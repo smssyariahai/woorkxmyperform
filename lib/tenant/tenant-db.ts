@@ -144,7 +144,9 @@ export async function runPsql(connectionString: string, sql: string): Promise<st
     ], { timeout: 60_000, maxBuffer: 10 * 1024 * 1024 });
     return stdout.trim();
   } catch (e: any) {
-    const stderr = redactCredentials(String(e?.stderr ?? e?.message ?? e));
+    // Pakai || (bukan ??): stderr KOSONG ('') harus jatuh ke e.message,
+    // kalau tidak pesan error yang tersimpan jadi kosong.
+    const stderr = redactCredentials(String(e?.stderr || e?.message || e));
     throw new Error(`psql failed: ${stderr}`);
   }
 }
@@ -189,14 +191,21 @@ export async function runTenantMigrateDeploy(tenantUrl: string): Promise<string>
     env.PRISMA_QUERY_ENGINE_LIBRARY = path.join(engines, 'libquery_engine-debian-openssl-3.0.x.so.node');
   }
   try {
+    // JANGAN spawn `npx`: di Windows `npx` adalah shim .cmd yang tidak
+    // bisa di-spawn execFile tanpa shell (ENOENT, stdout/stderr kosong —
+    // itulah kenapa job provisioning gagal tanpa pesan error). Jalankan CLI
+    // Prisma langsung dengan node — bekerja identik di Linux dan Windows.
+    const prismaCli = path.join(REPO_ROOT, 'node_modules', 'prisma', 'build', 'index.js');
     const { stdout, stderr } = await execFileAsync(
-      'npx',
-      ['prisma', 'migrate', 'deploy', '--schema=prisma/tenant/schema.prisma'],
+      process.execPath,
+      [prismaCli, 'migrate', 'deploy', '--schema=prisma/tenant/schema.prisma'],
       { cwd: REPO_ROOT, timeout: 180_000, maxBuffer: 10 * 1024 * 1024, env },
     );
     return (stdout + '\n' + stderr).trim();
   } catch (e: any) {
-    const out = redactCredentials(String(e?.stdout ?? '') + '\n' + String(e?.stderr ?? e?.message ?? e));
+    // Pakai || (bukan ??): stderr KOSONG ('') harus jatuh ke e.message,
+    // kalau tidak pesan error yang tersimpan jadi kosong seperti sebelumnya.
+    const out = redactCredentials(String(e?.stdout ?? '') + '\n' + String(e?.stderr || e?.message || e));
     throw new Error(`prisma migrate deploy failed: ${out.trim()}`);
   }
 }
