@@ -10,38 +10,26 @@ export const dynamic = 'force-dynamic';
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
- * PATCH /api/super/users/:id — edit data pengguna (khusus Administrator Pusat).
- * `:id` adalah membershipId (satu baris di halaman /admin/pengguna),
- * mengikuti pola /api/admin/users/:id dan /api/super/memberships/:id/*.
- * Body: { name?, email?, phone?, jobTitle? } — hanya field yang dikirim
- * yang diubah. Status TIDAK bisa diubah lewat sini (pakai tombol
- * aktif/nonaktif yang sudah ada); jadi tidak ada jalur menonaktifkan
+ * PATCH /api/super/users/:id — edit data akun admin (khusus Administrator Pusat).
+ * `:id` adalah userId (satu baris di halaman /admin/pengguna).
+ * Body: { name?, email?, phone? } — hanya field yang dikirim yang diubah.
+ * Status TIDAK bisa diubah lewat sini; jadi tidak ada jalur menonaktifkan
  * akun sendiri lewat endpoint ini.
  *
  * Perhatian: name/email/phone adalah field akun User (global) — mengubahnya
  * berlaku untuk akun tersebut di SEMUA kantor, sama seperti reset password.
- * jobTitle adalah field Membership (per kantor ini saja).
  * Email baru harus tetap unik (User.email unik global).
  */
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   try {
     const ctx = await requireSuperAdmin(req);
-    const membership = await prisma.membership.findUnique({
-      where: { id: params.id },
-      include: {
-        user: true,
-        role: { select: { id: true, name: true } },
-        organization: { select: { id: true, name: true } },
-      },
-    });
-    if (!membership) return apiErr('Pengguna tidak ditemukan.', 404);
+    const user = await prisma.user.findUnique({ where: { id: params.id } });
+    if (!user) return apiErr('Pengguna tidak ditemukan.', 404);
 
     const body = await req.json();
     const userData: any = {};
-    let jobTitleChanged = false;
-    let newJobTitle: string | null = null;
     let emailChanged = false;
-    const oldEmail = membership.user.email;
+    const oldEmail = user.email;
 
     if (body?.name !== undefined) {
       const name = String(body.name).trim();
@@ -51,9 +39,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (body?.email !== undefined) {
       const email = String(body.email).toLowerCase().trim();
       if (!EMAIL_RE.test(email)) return apiErr('Format email tidak valid.', 422);
-      if (email !== membership.user.email) {
+      if (email !== user.email) {
         const clash = await prisma.user.findFirst({
-          where: { email, NOT: { id: membership.userId } },
+          where: { email, NOT: { id: user.id } },
           select: { id: true },
         });
         if (clash) return apiErr('Email sudah dipakai pengguna lain.', 409);
@@ -68,37 +56,24 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       }
       userData.phone = digits || null;
     }
-    if (body?.jobTitle !== undefined) {
-      newJobTitle = String(body.jobTitle).trim() || null;
-      jobTitleChanged = true;
-    }
 
-    if (Object.keys(userData).length === 0 && !jobTitleChanged) {
+    if (Object.keys(userData).length === 0) {
       return apiErr('Tidak ada perubahan untuk disimpan.', 422);
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      if (Object.keys(userData).length > 0) {
-        await tx.user.update({ where: { id: membership.userId }, data: userData });
-      }
-      if (jobTitleChanged) {
-        await tx.membership.update({ where: { id: membership.id }, data: { jobTitle: newJobTitle } });
-      }
-      return tx.user.findUnique({ where: { id: membership.userId } });
-    });
+    const updated = await prisma.user.update({ where: { id: user.id }, data: userData });
 
     await audit({
-      organizationId: membership.organizationId,
+      organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: 'UPDATE_USER',
       module: 'USERS',
       description:
-        `Administrator Pusat mengedit pengguna ${updated?.name ?? membership.user.name} (${updated?.email ?? membership.user.email})` +
-        (emailChanged ? ` — email ${oldEmail} → ${updated?.email}` : '') +
-        ` di kantor ${membership.organization.name}`,
+        `Administrator Pusat mengedit Administrator Pusat ${updated.name} (${updated.email})` +
+        (emailChanged ? ` — email ${oldEmail} → ${updated.email}` : ''),
       ipAddress: getClientIp(req),
     });
-    return apiOk({ id: membership.id });
+    return apiOk({ id: updated.id });
   } catch (e: any) {
     if (e instanceof Response) return e;
     return apiErr('Gagal mengedit pengguna.', 500);
