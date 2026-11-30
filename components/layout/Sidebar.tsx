@@ -377,9 +377,23 @@ export function Sidebar({
         return next;
       });
     }
+    // Sub-seksi pusat (Manajemen Kantor, dst.) yang memuat halaman aktif
+    // otomatis terbuka saat pindah halaman.
+    const pusatPage = MODULAR_MODULES.find((m) => m.key === 'pusat')?.pages.find(
+      (p) => pathname === p.href || pathname.startsWith(p.href + '/')
+    );
+    if (pusatPage?.section) {
+      const key = `pusat:${pusatPage.section}`;
+      setCollapsedSections((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
   }, [pathname]);
 
-  const toggleSection = (key: ModularKey) =>
+  const toggleSection = (key: string) =>
     setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const can = (perms?: string[]) => {
@@ -518,10 +532,86 @@ export function Sidebar({
         </Link>
       );
     }
-    // Mode ikon (sidebar menciut): seksi selalu terbuka, judul disembunyikan seperti sebelumnya.
-    const isCollapsed = !collapsed && !!collapsedSections[moduleKey];
     // Seksi ikut menyala bila salah satu halamannya sedang dibuka.
     const sectionActive = visible.some((p) => isActive(p.href, visible));
+    // Modul Administrator Pusat: judul grup STATIS (bukan tombol — tidak bisa
+    // dilipat), yang bisa dilipat justru sub-seksinya (Manajemen Kantor,
+    // Manajemen Pengguna, Keuangan & Paket, Sistem & Pengawasan). Modulnya
+    // sendiri selalu terbuka; lipatan sub-seksi tersimpan di sessionStorage
+    // seperti lipatan modul lainnya (kunci `pusat:<nama seksi>`).
+    if (moduleKey === 'pusat') {
+      const groups = groupedPages(visible);
+      return (
+        <div key={moduleKey}>
+          {!collapsed && (
+            <div
+              className={cn(
+                'flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[13px] font-semibold',
+                sectionActive
+                  ? isNavy
+                    ? 'text-white'
+                    : 'text-brand-700 dark:text-brand-100'
+                  : isNavy
+                    ? 'text-white/85'
+                    : 'text-ink/85'
+              )}
+            >
+              <ModuleIcon className="h-[18px] w-[18px] shrink-0" />
+              <span className="flex-1 text-left">{title}</span>
+            </div>
+          )}
+          <div className={cn('mt-1 space-y-0.5 pb-1', !collapsed && 'pl-5')}>
+            {groups.map((group) => {
+              // Grup tanpa header: tampilkan langsung (tidak ada di pusat saat ini).
+              if (!group.section) {
+                return (
+                  <div key="" className="space-y-0.5">
+                    {group.pages.map((p) => item(p, moduleKey, visible))}
+                  </div>
+                );
+              }
+              const key = `pusat:${group.section}`;
+              const isCollapsed = !collapsed && !!collapsedSections[key];
+              const groupActive = group.pages.some((p) => isActive(p.href, visible));
+              return (
+                <div key={group.section}>
+                  {!collapsed && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(key)}
+                      aria-expanded={!isCollapsed}
+                      aria-label={isCollapsed ? `Buka ${group.section}` : `Tutup ${group.section}`}
+                      className={cn(
+                        'flex w-full items-center gap-2 rounded-btn px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest transition-colors',
+                        groupActive
+                          ? isNavy
+                            ? 'text-white'
+                            : 'text-brand-700 dark:text-brand-100'
+                          : isNavy
+                            ? 'text-white/60 hover:text-white'
+                            : 'text-muted hover:text-ink'
+                      )}
+                    >
+                      <span className="flex-1 text-left">{group.section}</span>
+                      <ChevronDown
+                        className={cn('h-3.5 w-3.5 shrink-0 transition-transform', isCollapsed && '-rotate-90')}
+                      />
+                    </button>
+                  )}
+                  {!isCollapsed && (
+                    <div className="space-y-0.5">
+                      {group.pages.map((p) => item(p, moduleKey, visible))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+    // Mode ikon (sidebar menciut): seksi selalu terbuka, judul disembunyikan seperti sebelumnya.
+    const isCollapsed = !collapsed && !!collapsedSections[moduleKey];
     // Halaman utama modul sama dengan judul grup (mis. TAL > TAL):
     // jadikan judul grup sebagai tautan ke halaman utama, dan sembunyikan
     // anak pertama yang duplikat (hanya saat sidebar terbuka; saat menciut
