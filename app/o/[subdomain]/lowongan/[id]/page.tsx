@@ -1,9 +1,9 @@
-import { prisma } from '@/lib/db';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ApplyForm } from '@/components/karir/ApplyForm';
 import { MapPin, Building2, ArrowLeft, Users, Banknote, Menu } from 'lucide-react';
 import { officeBase, officeHome } from '@/lib/office-site';
+import { resolveOfficeClient } from '@/lib/office-lookup';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,13 +16,16 @@ export default async function OfficeVacancyPage({
 }: {
   params: { subdomain: string; id: string };
 }) {
-  const org = await prisma.organization.findFirst({
-    where: { subdomain: params.subdomain.toLowerCase(), isActive: true },
+  const resolved = await resolveOfficeClient(params.subdomain);
+  if (!resolved) notFound();
+
+  const org = await resolved.client.organization.findFirst({
+    where: { id: resolved.orgId },
     select: { id: true, name: true, subdomain: true, logoPath: true },
   });
   if (!org) notFound();
 
-  const v = await prisma.hrVacancy.findFirst({
+  const v = await resolved.client.hrVacancy.findFirst({
     where: { id: params.id, organizationId: org.id, status: 'OPEN' },
     select: {
       id: true, title: true, department: true, location: true, employmentType: true,

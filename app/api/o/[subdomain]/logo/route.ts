@@ -1,7 +1,7 @@
-import { prisma } from '@/lib/db';
 import { readFile } from 'fs/promises';
 import { join, extname } from 'path';
 import { existsSync } from 'fs';
+import { resolveOfficeClient } from '@/lib/office-lookup';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,10 +15,13 @@ const MIME: Record<string, string> = {
 
 /** Serve logo kantor (publik, untuk situs subdomain). */
 export async function GET(_: Request, { params }: { params: { subdomain: string } }) {
-  const org = await prisma.organization.findFirst({
-    where: { subdomain: params.subdomain.toLowerCase(), isActive: true },
-    select: { logoPath: true },
-  });
+  const resolved = await resolveOfficeClient(params.subdomain);
+  const org = resolved
+    ? await resolved.client.organization.findFirst({
+        where: { id: resolved.orgId },
+        select: { logoPath: true },
+      })
+    : null;
   if (!org?.logoPath) {
     return new Response('Not found', { status: 404 });
   }

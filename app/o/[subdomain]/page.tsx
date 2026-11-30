@@ -1,4 +1,3 @@
-import { prisma } from '@/lib/db';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -7,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { officeBase, officeHome } from '@/lib/office-site';
+import { resolveOfficeClient } from '@/lib/office-lookup';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,25 +14,62 @@ const EMP_LABEL: Record<string, string> = {
   PKWTT: 'PKWTT (Tetap)', PKWT: 'PKWT (Kontrak)', FREELANCE: 'Freelance', MAGANG: 'Magang',
 };
 
-async function getOffice(subdomain: string) {
-  return prisma.organization.findFirst({
-    where: { subdomain: subdomain.toLowerCase(), isActive: true },
+interface OfficeVacancyItem {
+  id: string;
+  title: string;
+  department: string | null;
+  location: string | null;
+  employmentType: string;
+  quota: number;
+  salaryMin: number | null;
+  salaryMax: number | null;
+}
+
+interface OfficeSiteData {
+  id: string;
+  name: string;
+  subdomain: string | null;
+  description: string | null;
+  tagline: string | null;
+  industry: string | null;
+  teamSize: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  website: string | null;
+  logoPath: string | null;
+  coverPath: string | null;
+  hrVacancies: OfficeVacancyItem[];
+  _count: { memberships: number };
+}
+
+async function getOffice(subdomain: string): Promise<OfficeSiteData | null> {
+  const resolved = await resolveOfficeClient(subdomain);
+  if (!resolved) return null;
+  const org = await resolved.client.organization.findFirst({
+    where: { id: resolved.orgId },
     select: {
       id: true, name: true, subdomain: true, description: true,
       tagline: true, industry: true, teamSize: true,
       phone: true, email: true, address: true, website: true,
       logoPath: true, coverPath: true,
-      hrVacancies: {
-        where: { status: 'OPEN' },
-        select: {
-          id: true, title: true, department: true, location: true,
-          employmentType: true, quota: true, salaryMin: true, salaryMax: true,
-        },
-        orderBy: { createdAt: 'desc' },
-      },
-      _count: { select: { memberships: true } },
     },
   });
+  if (!org) return null;
+  // Mirror Organization di DB tenant TIDAK punya relasi (Lapisan E) — ambil
+  // lowongan + jumlah anggota dengan query terpisah (berlaku juga untuk legacy).
+  const [hrVacancies, memberships] = await Promise.all([
+    resolved.client.hrVacancy.findMany({
+      where: { organizationId: org.id, status: 'OPEN' },
+      select: {
+        id: true, title: true, department: true, location: true,
+        employmentType: true, quota: true, salaryMin: true, salaryMax: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    resolved.client.membership.count({ where: { organizationId: org.id } }),
+  ]);
+  return { ...org, hrVacancies, _count: { memberships } };
 }
 
 export async function generateMetadata({ params }: { params: { subdomain: string } }): Promise<Metadata> {
