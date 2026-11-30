@@ -26,6 +26,7 @@ import {
 } from '@/lib/tenant/tenant-registration';
 import { slugify } from '@/lib/utils';
 import { syncPackageModulesToTenant } from './package-sync';
+import { ensureOfficeDns } from '@/lib/cloudflare';
 import {
   deriveBusinessType,
   normalizeLegalEntityType,
@@ -40,6 +41,11 @@ export interface ApproveRegistrationResult {
    *  belum selesai) — persetujuan TETAP berhasil; jalankan ulang via
    *  scripts/sync-package-modules.ts. */
   packageSyncWarning?: string;
+  /** Bila pembuatan DNS subdomain kantor gagal — persetujuan TETAP berhasil;
+   *  situs kantor <slug>.xsramazys.dev belum bisa dibuka sampai DNS dibuat
+   *  (tombol/endpoint subdomain di halaman tenant, atau manual di dashboard
+   *  Cloudflare). Tanpa cert Cloudflare di server, DNS selalu gagal di sini. */
+  dnsWarning?: string;
 }
 
 function parseSelfAssessment(raw: string): SelfAssessmentInput {
@@ -263,7 +269,31 @@ export async function approveRegistration(
     console.error('[approveRegistration] sinkronisasi modul paket gagal:', packageSyncWarning);
   }
 
-  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning };
+  // Buatkan DNS subdomain kantor otomatis (sama seperti Jalur A): tanpa ini
+  // <slug>.xsramazys.dev tidak mengarah ke server dan situs kantor 404.
+  // Gagal di sini TIDAK menggagalkan persetujuan — DNS bisa dibuat ulang
+  // dari halaman tenant; situs kantor tetap bisa dibuka via /o/<slug>.
+  let dnsWarning: string | undefined;
+  try {
+    const tenant = await masterPrisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { companySlug: true },
+    });
+    if (!tenant?.companySlug) {
+      dnsWarning = 'Slug perusahaan tidak ditemukan — DNS subdomain kantor tidak dibuat.';
+    } else {
+      const dns = await ensureOfficeDns(tenant.companySlug);
+      if (!dns.ok) {
+        dnsWarning = `DNS subdomain kantor (${tenant.companySlug}.xsramazys.dev) gagal dibuat: ${dns.error ?? 'tidak diketahui'}.`;
+        console.error('[approveRegistration] pembuatan DNS kantor gagal:', dnsWarning);
+      }
+    }
+  } catch (e) {
+    dnsWarning = `DNS subdomain kantor gagal dibuat: ${(e as Error)?.message ?? String(e)}.`;
+    console.error('[approveRegistration] pembuatan DNS kantor gagal:', dnsWarning);
+  }
+
+  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning };
 }
 
 async function decideRegistration(

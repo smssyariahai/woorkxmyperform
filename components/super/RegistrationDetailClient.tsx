@@ -116,6 +116,7 @@ interface ApproveResult {
   startChoice: string;
   invitationNote: string;
   packageSyncWarning?: string;
+  dnsWarning?: string;
 }
 
 function fmtDate(v: string | null | undefined): string {
@@ -417,6 +418,14 @@ export function RegistrationDetailClient({ id }: { id: string }) {
                 <p className="font-bold text-ink">Modul paket belum tersinkron</p>
                 <p className="mt-1 text-muted">
                   {approveResult.packageSyncWarning} Modul berbayar belum aktif di tenant ini — tenant tidak akan melihat modul apa pun sampai sinkronisasi diulang (jalankan skrip sync-package-modules atau ubah paket di halaman tenant).
+                </p>
+              </div>
+            )}
+            {approveResult?.dnsWarning && (
+              <div className="rounded-input border border-amber-200 bg-amber-50 px-4 py-3">
+                <p className="font-bold text-ink">DNS situs kantor belum dibuat</p>
+                <p className="mt-1 text-muted">
+                  {approveResult.dnsWarning} Situs kantor baru bisa dibuka lewat /o/[slug] sampai DNS dibuat (atur subdomain di halaman tenant, atau buat CNAME manual di dashboard Cloudflare ke tunnel woork-pc).
                 </p>
               </div>
             )}

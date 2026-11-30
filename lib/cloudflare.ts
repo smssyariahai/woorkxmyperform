@@ -2,12 +2,15 @@
  * Helper Cloudflare (SERVER ONLY — jangan diimpor di client component).
  * Mengelola DNS subdomain kantor. Token dibaca dari ~/.cloudflared/cert.pem
  * (format "ARGO TUNNEL TOKEN" berisi zoneID + apiToken).
+ * Server utama = PC user (tunnel woork-pc); VPS hanya staging.
+ * ID tunnel bisa ditimpa via env OFFICE_TUNNEL_ID bila perlu.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const TUNNEL_ID = 'fb39b2ec-0817-4ed2-b2e2-34908fc4ac72';
+const TUNNEL_ID =
+  process.env.OFFICE_TUNNEL_ID ?? '45416d68-0a9d-427a-89c9-6afacea36c19'; // woork-pc (server utama, PC user)
 const DOMAIN = 'xsramazys.dev';
 
 interface CfCreds {
@@ -53,16 +56,25 @@ async function cf(path: string, method: string, body?: any) {
 }
 
 /**
- * Pastikan CNAME <subdomain>.xsramazys.dev -> tunnel woork-saas ada.
- * Mengembalikan { ok, alreadyExisted }.
+ * Pastikan CNAME <subdomain>.xsramazys.dev -> tunnel woork-pc (server utama)
+ * ada. Mengembalikan { ok, alreadyExisted }.
  */
 export async function ensureOfficeDns(
   subdomain: string
 ): Promise<{ ok: boolean; alreadyExisted: boolean; error?: string }> {
   const name = `${subdomain}.${DOMAIN}`;
+  const creds = getCreds();
+  if (!creds) {
+    return {
+      ok: false,
+      alreadyExisted: false,
+      error:
+        'Kredensial Cloudflare tidak tersedia di server ini (file ~/.cloudflared/cert.pem tidak ada) — buat record CNAME manual di dashboard Cloudflare.',
+    };
+  }
   try {
     const list = await cf(
-      `/zones/${getCreds()!.zoneID}/dns_records?type=CNAME&name=${encodeURIComponent(name)}`,
+      `/zones/${creds.zoneID}/dns_records?type=CNAME&name=${encodeURIComponent(name)}`,
       'GET'
     );
     const existing = (list.data?.result ?? []).find((r: any) => r.name === name);
