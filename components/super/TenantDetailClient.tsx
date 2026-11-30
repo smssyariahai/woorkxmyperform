@@ -955,6 +955,15 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
     );
   }
 
+  async function retryProvisioning() {
+    await postAction(
+      `/api/super/tenants/${tenantId}/retry`,
+      'retry-provisioning',
+      'Provisioning diulang — pantau statusnya di kartu ini.',
+      `Ulangi provisioning tenant "${data?.companyName}" dari langkah yang gagal? Database dan role yang sudah dibuat akan dipakai kembali.`,
+    );
+  }
+
   async function makeBackup() {
     await postAction(
       `/api/super/tenants/${tenantId}/backup`,
@@ -1157,6 +1166,14 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
                   </div>
                 );
               })}
+            </div>
+          )}
+          {jobs[0]?.status === 'FAILED' && (
+            <div className="mt-4">
+              <button onClick={retryProvisioning} disabled={busy !== ''} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
+                <RotateCcw className="h-4 w-4" /> Ulangi Provisioning
+              </button>
+              <p className="mt-2 text-[12px] text-muted">Mengulang dari langkah yang gagal — database dan role yang sudah dibuat dipakai kembali.</p>
             </div>
           )}
         </Card>

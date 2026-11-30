@@ -171,15 +171,23 @@ export function latestTenantMigrationVersion(): string {
  *  Timeout 180s. Throws on non-zero exit. */
 export async function runTenantMigrateDeploy(tenantUrl: string): Promise<string> {
   const engines = path.join(REPO_ROOT, 'node_modules', '@prisma', 'engines');
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     DATABASE_URL: tenantUrl,
-    PRISMA_ENGINES_MIRROR: 'http://localhost:8765',
     PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: '1',
-    PRISMA_SCHEMA_ENGINE_BINARY: path.join(engines, 'schema-engine-debian-openssl-3.0.x'),
-    PRISMA_QUERY_ENGINE_LIBRARY: path.join(engines, 'libquery_engine-debian-openssl-3.0.x.so.node'),
     CHECKPOINT_DISABLE: '1',
   };
+  // Path engine + mirror lokal HANYA berlaku di VM (Linux, tanpa internet).
+  // Di Windows (PC server user) file engine Linux itu tidak ada — biarkan
+  // Prisma menyelesaikan engine-nya sendiri dari node_modules (sudah
+  // terunduh saat npm install). Inilah penyebab provisioning tenant baru
+  // gagal di langkah MIGRATING di PC (job FAILED, "prisma migrate deploy
+  // failed:" tanpa detail).
+  if (process.platform !== 'win32') {
+    env.PRISMA_ENGINES_MIRROR = 'http://localhost:8765';
+    env.PRISMA_SCHEMA_ENGINE_BINARY = path.join(engines, 'schema-engine-debian-openssl-3.0.x');
+    env.PRISMA_QUERY_ENGINE_LIBRARY = path.join(engines, 'libquery_engine-debian-openssl-3.0.x.so.node');
+  }
   try {
     const { stdout, stderr } = await execFileAsync(
       'npx',
