@@ -1,7 +1,13 @@
 /**
  * Helper Cloudflare (SERVER ONLY — jangan diimpor di client component).
- * Mengelola DNS subdomain kantor. Token dibaca dari ~/.cloudflared/cert.pem
- * (format "ARGO TUNNEL TOKEN" berisi zoneID + apiToken).
+ * Mengelola DNS subdomain kantor.
+ *
+ * Kredensial (urutan prioritas):
+ *  1) Env CLOUDFLARE_API_TOKEN + CLOUDFLARE_ZONE_ID — token API Cloudflare
+ *     (template "Edit zone DNS", cakupan zona xsramazys.dev) + Zone ID zona
+ *     tersebut. Cara isi: dashboard Cloudflare → API Tokens → Create Token.
+ *  2) ~/.cloudflared/cert.pem (format lama "ARGO TUNNEL TOKEN" berisi
+ *     zoneID + apiToken) — fallback bila env tidak diisi.
  * Server utama = PC user (tunnel woork-pc); VPS hanya staging.
  * ID tunnel bisa ditimpa via env OFFICE_TUNNEL_ID bila perlu.
  */
@@ -22,6 +28,14 @@ let credsCache: CfCreds | null = null;
 
 function getCreds(): CfCreds | null {
   if (credsCache) return credsCache;
+  // 1) Token API via env (cara yang didukung — lihat header file ini).
+  const envToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  const envZone = process.env.CLOUDFLARE_ZONE_ID?.trim();
+  if (envToken && envZone) {
+    credsCache = { zoneID: envZone, apiToken: envToken };
+    return credsCache;
+  }
+  // 2) Fallback: cert.pem format lama.
   try {
     const p = join(homedir(), '.cloudflared', 'cert.pem');
     if (!existsSync(p)) return null;
@@ -69,7 +83,7 @@ export async function ensureOfficeDns(
       ok: false,
       alreadyExisted: false,
       error:
-        'Kredensial Cloudflare tidak tersedia di server ini (file ~/.cloudflared/cert.pem tidak ada) — buat record CNAME manual di dashboard Cloudflare.',
+        'Kredensial Cloudflare belum diatur di server ini — isi CLOUDFLARE_API_TOKEN + CLOUDFLARE_ZONE_ID di .env (token template "Edit zone DNS" untuk zona xsramazys.dev), lalu restart server.',
     };
   }
   try {
