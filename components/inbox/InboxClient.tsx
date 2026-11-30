@@ -11,6 +11,7 @@ import { ChatThread } from './ChatThread';
 import { CustomerPanel } from './CustomerPanel';
 import { MessageSquare, Trash2, CheckSquare, X, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 export interface ConversationItem {
   id: string;
@@ -375,14 +376,19 @@ export function InboxClient() {
                       </span>
                     </span>
                   </button>
-                  <button
-                    onClick={() => deleteOne(c.id, c.customer.name)}
-                    title={`Hapus percakapan dengan ${c.customer.name}`}
-                    aria-label={`Hapus ${c.customer.name}`}
-                    className="mr-1 shrink-0 rounded-lg p-2 text-muted opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:bg-red-50 hover:text-danger dark:hover:bg-red-950/40 transition-all"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <ActionMenu
+                    label={`Menu aksi percakapan dengan ${c.customer.name}`}
+                    className="mr-1 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                    items={[
+                      {
+                        label: 'Hapus percakapan',
+                        icon: Trash2,
+                        danger: true,
+                        disabled: deleting,
+                        onClick: () => deleteOne(c.id, c.customer.name),
+                      },
+                    ]}
+                  />
                 </div>
               );
             })}

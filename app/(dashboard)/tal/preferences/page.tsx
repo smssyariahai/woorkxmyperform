@@ -32,6 +32,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   fetchTalPreferences, saveTalPreferences, sendTalTestNotification,
 } from '@/lib/tal/client';
@@ -197,9 +198,12 @@ export default function TalPreferencesPage() {
             value={t.time}
             onChange={(e) => onChange(triggers.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}
           />
-          <button type="button" onClick={() => onChange(triggers.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-red-500 hover:bg-red-50">
-            <Trash2 size={14} />
-          </button>
+          <ActionMenu
+            label="Menu aksi pengingat"
+            items={[
+              { label: 'Hapus', icon: Trash2, danger: true, onClick: () => onChange(triggers.filter((_, j) => j !== i)) },
+            ]}
+          />
         </div>
       ))}
       <button
@@ -250,9 +254,12 @@ export default function TalPreferencesPage() {
             value={t.time}
             onChange={(e) => onChange(triggers.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}
           />
-          <button type="button" onClick={() => onChange(triggers.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-red-500 hover:bg-red-50">
-            <Trash2 size={14} />
-          </button>
+          <ActionMenu
+            label="Menu aksi pengingat"
+            items={[
+              { label: 'Hapus', icon: Trash2, danger: true, onClick: () => onChange(triggers.filter((_, j) => j !== i)) },
+            ]}
+          />
         </div>
       ))}
       <button
@@ -292,9 +299,12 @@ export default function TalPreferencesPage() {
             value={t.time}
             onChange={(e) => onChange(triggers.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}
           />
-          <button type="button" onClick={() => onChange(triggers.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-red-500 hover:bg-red-50">
-            <Trash2 size={14} />
-          </button>
+          <ActionMenu
+            label="Menu aksi pengingat"
+            items={[
+              { label: 'Hapus', icon: Trash2, danger: true, onClick: () => onChange(triggers.filter((_, j) => j !== i)) },
+            ]}
+          />
         </div>
       ))}
       <button

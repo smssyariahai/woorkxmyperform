@@ -7,7 +7,8 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Settings2 } from 'lucide-react';
+import { ArrowLeft, Settings2, Trash2 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 interface SettingsUser {
   id: string;
@@ -306,9 +307,12 @@ export default function TalTimSayaPengaturanPage() {
                     <b>{g.viewerNama}</b> <span className="text-slate-400">boleh melihat TAL</span>{' '}
                     <b>{g.targetNama}</b>
                   </span>
-                  <button onClick={() => deleteGrant(g.id)} className="text-xs font-semibold text-red-600 hover:underline shrink-0">
-                    Hapus
-                  </button>
+                  <ActionMenu
+                    label="Menu aksi akses kustom"
+                    items={[
+                      { label: 'Hapus', icon: Trash2, danger: true, onClick: () => deleteGrant(g.id) },
+                    ]}
+                  />
                 </div>
               ))}
             </div>

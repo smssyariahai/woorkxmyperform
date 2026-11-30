@@ -12,6 +12,7 @@ import { Badge, Card } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { Modal, ConfirmDialog } from '@/components/ui/modal';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   createCategory,
   deleteCategory,
@@ -287,19 +288,15 @@ function CategoryRow({
         {c.createdByName && <span className="mt-0.5 block text-xs text-slate-400">Dibuat oleh {c.createdByName}</span>}
       </div>
       {canManage && (
-        <span className="flex gap-1">
-          {onAddChild && (
-            <button onClick={onAddChild} className="btn-ghost !px-2.5 !py-1.5 text-xs" title="Tambah subkategori">
-              <Plus size={14} /> Subkategori
-            </button>
-          )}
-          <button onClick={onEdit} className="btn-ghost !px-2 !py-1.5" title="Edit">
-            <Pencil size={14} />
-          </button>
-          <button onClick={onDelete} className="btn-ghost !px-2 !py-1.5 text-red-600" title="Hapus">
-            <Trash2 size={14} />
-          </button>
-        </span>
+        <ActionMenu
+          label="Menu aksi kategori"
+          items={[
+            { label: 'Tambah subkategori', icon: Plus, hidden: !onAddChild, onClick: () => onAddChild?.() },
+            { label: 'Edit', icon: Pencil, onClick: onEdit },
+            { divider: true },
+            { label: 'Hapus', icon: Trash2, danger: true, onClick: onDelete },
+          ]}
+        />
       )}
     </div>
   );

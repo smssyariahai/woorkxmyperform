@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
 import { toast } from 'sonner';
 import { friendlyFetchError } from '@/lib/fetch-error';
-import { FileSignature, Trash2, ExternalLink, Download, Users, History, Send, XCircle, CheckCircle2, ShieldCheck, AlertTriangle, Copy, PenLine, ChevronLeft } from 'lucide-react';
+import { FileSignature, Trash2, ExternalLink, Download, Users, History, Send, XCircle, CheckCircle2, ShieldCheck, AlertTriangle, Copy, PenLine, ChevronLeft, RotateCcw } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { PdfViewer } from './PdfViewer';
 import { EsignUpload } from './EsignUpload';
 import { SignerManager } from './SignerManager';
@@ -273,58 +274,58 @@ export function DocumentDetail({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={STATUS_TONE[item.status] ?? 'gray'}>{meta.label}</Badge>
-          {mySign.turn && mySign.token && (
-            <Link href={`/esign/sign/${mySign.token}`} className="btn-primary">
-              <PenLine className="mr-1 inline h-4 w-4" /> Tanda Tangani
-            </Link>
-          )}
+          <ActionMenu
+            label="Menu aksi dokumen"
+            items={[
+              {
+                label: 'Tanda Tangani',
+                icon: PenLine,
+                hidden: !(mySign.turn && mySign.token),
+                onClick: () => router.push(`/esign/sign/${mySign.token}`),
+              },
+              {
+                label: acting === 'send' ? 'Mengirim…' : 'Kirim',
+                icon: Send,
+                hidden: item.status !== 'DRAFT',
+                disabled: acting !== null,
+                onClick: () => act('send', 'Dokumen dikirim untuk ditandatangani.'),
+              },
+              {
+                label: deleting ? 'Menghapus…' : 'Hapus',
+                icon: Trash2,
+                danger: true,
+                hidden: item.status !== 'DRAFT',
+                disabled: deleting,
+                onClick: remove,
+              },
+              {
+                label: 'Setujui',
+                icon: CheckCircle2,
+                hidden: !(item.status === 'PENDING_APPROVAL' && viewerUserId && item.approver?.id === viewerUserId),
+                disabled: acting !== null,
+                onClick: () => act('approve', 'Dokumen disetujui — lanjut ke tahap tanda tangan.'),
+              },
+              {
+                label: 'Tolak',
+                icon: XCircle,
+                danger: true,
+                hidden: !(item.status === 'PENDING_APPROVAL' && viewerUserId && item.approver?.id === viewerUserId),
+                disabled: acting !== null,
+                onClick: () => act('reject-approval', 'Persetujuan ditolak.'),
+              },
+              { divider: true },
+              {
+                label: acting === 'cancel' ? 'Membatalkan…' : 'Batalkan',
+                icon: XCircle,
+                danger: true,
+                hidden: !['PENDING_APPROVAL', 'PENDING_SIGNATURE', 'PARTIALLY_SIGNED'].includes(item.status),
+                disabled: acting !== null,
+                onClick: () => act('cancel', 'Dokumen dibatalkan.'),
+              },
+            ]}
+          />
           {!mySign.turn && mySign.waiting && (
             <span className="text-[12.5px] text-muted">Menunggu giliran penandatangan sebelumnya</span>
-          )}
-          {item.status === 'DRAFT' && (
-            <>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => act('send', 'Dokumen dikirim untuk ditandatangani.')}
-                disabled={acting !== null}
-              >
-                <Send className="mr-1 inline h-4 w-4" /> {acting === 'send' ? 'Mengirim…' : 'Kirim'}
-              </button>
-              <button type="button" className="btn-secondary !text-danger" onClick={remove} disabled={deleting}>
-                <Trash2 className="mr-1 inline h-4 w-4" /> {deleting ? 'Menghapus…' : 'Hapus'}
-              </button>
-            </>
-          )}
-          {item.status === 'PENDING_APPROVAL' && viewerUserId && item.approver?.id === viewerUserId && (
-            <>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => act('approve', 'Dokumen disetujui — lanjut ke tahap tanda tangan.')}
-                disabled={acting !== null}
-              >
-                <CheckCircle2 className="mr-1 inline h-4 w-4" /> Setujui
-              </button>
-              <button
-                type="button"
-                className="btn-secondary !text-danger"
-                onClick={() => act('reject-approval', 'Persetujuan ditolak.')}
-                disabled={acting !== null}
-              >
-                <XCircle className="mr-1 inline h-4 w-4" /> Tolak
-              </button>
-            </>
-          )}
-          {['PENDING_APPROVAL', 'PENDING_SIGNATURE', 'PARTIALLY_SIGNED'].includes(item.status) && (
-            <button
-              type="button"
-              className="btn-secondary !text-danger"
-              onClick={() => act('cancel', 'Dokumen dibatalkan.')}
-              disabled={acting !== null}
-            >
-              <XCircle className="mr-1 inline h-4 w-4" /> {acting === 'cancel' ? 'Membatalkan…' : 'Batalkan'}
-            </button>
           )}
         </div>
       </div>
@@ -390,21 +391,36 @@ export function DocumentDetail({ id }: { id: string }) {
         </dl>
         {(item.originalFilePath || (item.status === 'COMPLETED' && item.finalFilePath)) && (
           <div className="mt-4 flex flex-wrap gap-2 border-t border-line/70 pt-4">
-            {item.originalFilePath && (
-              <a href={fileUrl} target="_blank" rel="noreferrer" className="btn-secondary">
-                <ExternalLink className="mr-1 inline h-4 w-4" /> Buka PDF di tab baru
-              </a>
-            )}
-            {item.status === 'COMPLETED' && item.finalFilePath && (
-              <>
-                <a href={`/api/esign/documents/${item.id}/final`} className="btn-primary">
-                  <Download className="mr-1 inline h-4 w-4" /> Unduh PDF Final
-                </a>
-                <button type="button" className="btn-secondary" onClick={regenerate} disabled={regenerating}>
-                  {regenerating ? 'Membuat ulang…' : 'Buat ulang PDF final'}
-                </button>
-              </>
-            )}
+            <ActionMenu
+              label="Menu aksi file"
+              items={[
+                {
+                  label: 'Buka PDF di tab baru',
+                  icon: ExternalLink,
+                  hidden: !item.originalFilePath,
+                  onClick: () => window.open(fileUrl, '_blank', 'noopener,noreferrer'),
+                },
+                {
+                  label: 'Unduh PDF Final',
+                  icon: Download,
+                  hidden: !(item.status === 'COMPLETED' && item.finalFilePath),
+                  onClick: () => {
+                    const aEl = document.createElement('a');
+                    aEl.href = `/api/esign/documents/${item.id}/final`;
+                    document.body.appendChild(aEl);
+                    aEl.click();
+                    aEl.remove();
+                  },
+                },
+                {
+                  label: regenerating ? 'Membuat ulang…' : 'Buat ulang PDF final',
+                  icon: RotateCcw,
+                  hidden: !(item.status === 'COMPLETED' && item.finalFilePath),
+                  disabled: regenerating,
+                  onClick: regenerate,
+                },
+              ]}
+            />
           </div>
         )}
       </Card>

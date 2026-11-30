@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { 
   BookOpen, Search, Bookmark, BookmarkCheck, Volume2, 
   Settings2, ChevronLeft, ChevronRight, Copy, Check, 
-  Sparkles, ArrowLeft, Share2, Info, X
+  Sparkles, ArrowLeft, Share2, Info, X, Trash2
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { DAFTAR_KITAB_MAULID } from '@/lib/islami/data/maulidData';
 import { KitabMaulidInfo, FashlMaulid, BaitMaulid, MaulidBookmarkItem, MaulidReaderSettings } from '@/lib/islami/types/maulid';
 import { MaulidStorageService } from '@/lib/islami/maulidStorage';
@@ -401,35 +402,35 @@ export default function KitabMaulidPage() {
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const targetKitab = DAFTAR_KITAB_MAULID.find(k => k.id === bm.kitabId);
-                              if (targetKitab) {
-                                setSelectedKitab(targetKitab);
-                                const fashlIdx = targetKitab.fashls.findIndex(f => f.id === bm.fashlId);
-                                setSelectedFashlIndex(fashlIdx >= 0 ? fashlIdx : 0);
-                                setActiveTab('reader');
-                              }
-                            }}
-                            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
-                          >
-                            <span>Buka Bait</span>
-                            <ChevronRight size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              MaulidStorageService.removeBookmark(bm.id);
-                              setBookmarks(MaulidStorageService.getBookmarks());
-                              showToast('Bookmark berhasil dihapus');
-                            }}
-                            className="text-xs text-rose-500 hover:text-rose-700 px-2 py-1 hover:bg-rose-50 rounded-lg transition"
-                          >
-                            Hapus
-                          </button>
-                        </div>
+                        <ActionMenu
+                          label="Menu aksi bookmark"
+                          items={[
+                            {
+                              label: 'Buka Bait',
+                              icon: ChevronRight,
+                              onClick: () => {
+                                const targetKitab = DAFTAR_KITAB_MAULID.find(k => k.id === bm.kitabId);
+                                if (targetKitab) {
+                                  setSelectedKitab(targetKitab);
+                                  const fashlIdx = targetKitab.fashls.findIndex(f => f.id === bm.fashlId);
+                                  setSelectedFashlIndex(fashlIdx >= 0 ? fashlIdx : 0);
+                                  setActiveTab('reader');
+                                }
+                              },
+                            },
+                            { divider: true },
+                            {
+                              label: 'Hapus',
+                              icon: Trash2,
+                              danger: true,
+                              onClick: () => {
+                                MaulidStorageService.removeBookmark(bm.id);
+                                setBookmarks(MaulidStorageService.getBookmarks());
+                                showToast('Bookmark berhasil dihapus');
+                              },
+                            },
+                          ]}
+                        />
                       </div>
 
                       <p className="text-right text-lg text-slate-800 leading-loose" dir="rtl" style={getArabicFontFamilyStyle()}>

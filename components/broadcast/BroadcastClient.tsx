@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/search';
 import { formatDateTime, cn } from '@/lib/utils';
 import { Plus, Megaphone, Send, Check, Trash2, X, ImagePlus, Eye } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 interface Campaign {
   id: string;
@@ -280,32 +281,14 @@ export function BroadcastClient() {
                   </td>
                   <td className="text-[13px] text-muted">{formatDateTime(c.createdAt)}</td>
                   <td className="!text-right">
-                    <span className="inline-flex items-center gap-2">
-                      {['DRAFT', 'SCHEDULED'].includes(c.status) ? (
-                        <button
-                          className="btn-primary !py-1.5 !px-3 text-[12.5px]"
-                          onClick={() => sendNow(c)}
-                          disabled={sendingId === c.id}
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                          {sendingId === c.id ? 'Mengirim…' : 'Kirim'}
-                        </button>
-                      ) : c.status === 'SENDING' ? (
-                        <span className="text-[12px] font-medium text-blue-600">Mengirim…</span>
-                      ) : (
-                        <span className="text-[12px] text-muted">Selesai</span>
-                      )}
-                      {c.status !== 'SENDING' && (
-                        <button
-                          className="inline-flex items-center justify-center rounded-btn p-2 text-muted transition-colors hover:bg-red-50 hover:text-danger"
-                          onClick={() => removeCampaign(c)}
-                          title="Hapus broadcast"
-                          aria-label={`Hapus ${c.name}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </span>
+                    <ActionMenu
+                      items={[
+                        { label: 'Detail', icon: Eye, onClick: () => openDetail(c) },
+                        { label: sendingId === c.id ? 'Mengirim…' : 'Kirim', icon: Send, hidden: !['DRAFT', 'SCHEDULED'].includes(c.status), disabled: sendingId === c.id, onClick: () => sendNow(c) },
+                        { divider: true },
+                        { label: 'Hapus broadcast', icon: Trash2, danger: true, hidden: c.status === 'SENDING', onClick: () => removeCampaign(c) },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

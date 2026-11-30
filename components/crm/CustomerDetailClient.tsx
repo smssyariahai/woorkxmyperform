@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Avatar, Badge, Card, CardTitle } from '@/components/ui/primitives';
@@ -14,6 +15,7 @@ import {
   ArrowLeft, StickyNote, CalendarClock, UserCheck, Flag,
   MessageSquare, Phone, FileText,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 interface Detail {
   id: string;
@@ -45,6 +47,7 @@ interface Detail {
 const STAGES = ['Baru', 'Dihubungi', 'Terkualifikasi', 'Proposal', 'Negosiasi', 'Pelanggan'];
 
 export function CustomerDetailClient({ id }: { id: string }) {
+  const router = useRouter();
   const [data, setData] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -275,30 +278,28 @@ export function CustomerDetailClient({ id }: { id: string }) {
         {/* Kanan: aksi & metadata */}
         <div className="space-y-4">
           <Card>
-            <CardTitle className="!text-[13px] mb-3">Aksi Cepat</CardTitle>
-            <div className="grid grid-cols-2 gap-2">
-              <button className="btn-secondary !py-2 !px-2 text-[12.5px]" onClick={() => setNoteOpen(true)}>
-                <StickyNote className="h-4 w-4" /> Catatan
-              </button>
-              <button className="btn-secondary !py-2 !px-2 text-[12.5px]" onClick={() => setFuOpen(true)}>
-                <CalendarClock className="h-4 w-4" /> Follow Up
-              </button>
-              <Link href="/settings/team" className="btn-secondary !py-2 !px-2 text-[12.5px] inline-flex">
-                <UserCheck className="h-4 w-4" /> Assign Tim
-              </Link>
-              <div className="relative">
-                <select
-                  className="input !py-2 !text-[12.5px]"
-                  value={data.stage}
-                  disabled={stageBusy}
-                  onChange={(e) => changeStage(e.target.value)}
-                  aria-label="Ubah tahap"
-                >
-                  {STAGES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <CardTitle className="!text-[13px]">Aksi Cepat</CardTitle>
+              <ActionMenu
+                items={[
+                  { label: 'Catatan', icon: StickyNote, onClick: () => setNoteOpen(true) },
+                  { label: 'Follow Up', icon: CalendarClock, onClick: () => setFuOpen(true) },
+                  { label: 'Assign Tim', icon: UserCheck, onClick: () => router.push('/settings/team') },
+                ]}
+              />
+            </div>
+            <div>
+              <select
+                className="input !py-2 !text-[12.5px] w-full"
+                value={data.stage}
+                disabled={stageBusy}
+                onChange={(e) => changeStage(e.target.value)}
+                aria-label="Ubah tahap"
+              >
+                {STAGES.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
             </div>
           </Card>
 

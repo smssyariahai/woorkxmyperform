@@ -12,8 +12,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  Check,
   Clock,
   Copy,
+  Crown,
   Hand,
   LayoutGrid,
   LogOut,
@@ -26,12 +28,14 @@ import {
   Settings,
   Smile,
   User,
+  UserX,
   Users,
   Video,
   VideoOff,
   Volume2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   MEETING_STATUS_LABEL,
   PARTICIPANT_ROLE_LABEL,
@@ -1457,50 +1461,48 @@ export default function MeetingRoom({
                             {row.rttMs ? ` • ${row.rttMs} ms` : ''}
                             {typeof row.relayCandidates === 'number' ? ` • relay ${row.relayCandidates}` : ''}
                           </span>
-                          <button
-                            onClick={() => handleReconnectPeer(row.peerId, row.name)}
-                            title="Putuskan lalu buat ulang koneksi video ke peserta ini"
-                            className="flex items-center gap-1 rounded-md bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
-                          >
-                            <RefreshCw size={11} /> Hubungkan ulang
-                          </button>
                         </div>
                       )}
-                      {identity.isHost && !row.isSelf && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {row.waiting ? (
-                            <button
-                              onClick={() => handleAdmitPeer(row.peerId, row.name)}
-                              className="rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white"
-                            >
-                              Izinkan Masuk
-                            </button>
-                          ) : (
-                            <>
-                              {row.live && (
-                                <button
-                                  onClick={() => handleMutePeer(row.peerId)}
-                                  className="rounded-md bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
-                                >
-                                  Bisukan
-                                </button>
-                              )}
-                              <button
-                                onClick={() => void handlePromotePeer(row.peerId, row.name, row.role !== 'CO_HOST')}
-                                disabled={!row.participantId}
-                                title={row.participantId ? undefined : 'Hanya untuk peserta terdaftar'}
-                                className="rounded-md bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40"
-                              >
-                                {row.role === 'CO_HOST' ? 'Cabut Co-Host' : 'Jadikan Co-Host'}
-                              </button>
-                              <button
-                                onClick={() => handleRemovePeer(row.peerId, row.name)}
-                                className="rounded-md bg-red-600/20 px-2 py-1 text-[11px] font-medium text-red-300 hover:bg-red-600/30"
-                              >
-                                Keluarkan
-                              </button>
-                            </>
-                          )}
+                      {((row.live && !row.isSelf) || (identity.isHost && !row.isSelf)) && (
+                        <div className="mt-2">
+                          <ActionMenu
+                            label={`Menu aksi peserta ${row.name}`}
+                            items={[
+                              {
+                                label: 'Hubungkan ulang',
+                                icon: RefreshCw,
+                                hidden: !(row.live && !row.isSelf),
+                                onClick: () => handleReconnectPeer(row.peerId, row.name),
+                              },
+                              {
+                                label: 'Izinkan Masuk',
+                                icon: Check,
+                                hidden: !(identity.isHost && !row.isSelf && row.waiting),
+                                onClick: () => handleAdmitPeer(row.peerId, row.name),
+                              },
+                              {
+                                label: 'Bisukan',
+                                icon: MicOff,
+                                hidden: !(identity.isHost && !row.isSelf && !row.waiting && row.live),
+                                onClick: () => handleMutePeer(row.peerId),
+                              },
+                              {
+                                label: row.role === 'CO_HOST' ? 'Cabut Co-Host' : 'Jadikan Co-Host',
+                                icon: Crown,
+                                hidden: !(identity.isHost && !row.isSelf && !row.waiting),
+                                disabled: !row.participantId,
+                                onClick: () => void handlePromotePeer(row.peerId, row.name, row.role !== 'CO_HOST'),
+                              },
+                              { divider: true },
+                              {
+                                label: 'Keluarkan',
+                                icon: UserX,
+                                danger: true,
+                                hidden: !(identity.isHost && !row.isSelf && !row.waiting),
+                                onClick: () => handleRemovePeer(row.peerId, row.name),
+                              },
+                            ]}
+                          />
                         </div>
                       )}
                     </li>

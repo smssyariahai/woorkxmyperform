@@ -10,6 +10,7 @@ import {
   Clock,
   FileText,
   Megaphone,
+  Pencil,
   Plus,
   Search,
   Send,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Badge, Card } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { ConfirmDialog } from '@/components/ui/modal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { NotificationPreferenceModal } from '@/components/pengumuman/NotificationPreferenceModal';
@@ -812,38 +814,35 @@ function AnnouncementCard({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          {onPublish && (
-            <button
-              type="button"
-              className="btn-primary !px-3 !py-1.5 text-sm"
-              onClick={onPublish}
-              disabled={publishing}
-            >
-              <Send className="mr-1.5 h-3.5 w-3.5" />
-              {publishing ? 'Mengirim…' : 'Kirim Sekarang'}
-            </button>
-          )}
-          {onEdit && (
-            <button
-              type="button"
-              className="btn-secondary !px-3 !py-1.5 text-sm"
-              onClick={onEdit}
-            >
-              Muat / Edit
-            </button>
-          )}
-          {onDelete && (
-            <button
-              type="button"
-              className="btn-ghost !px-2.5 !py-1.5 text-danger"
-              onClick={onDelete}
-              aria-label="Hapus"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        {(onPublish || onEdit || onDelete) && (
+          <ActionMenu
+            label="Menu aksi pengumuman"
+            className="shrink-0"
+            items={[
+              {
+                label: publishing ? 'Mengirim…' : 'Kirim Sekarang',
+                icon: Send,
+                hidden: !onPublish,
+                disabled: publishing,
+                onClick: () => onPublish?.(),
+              },
+              {
+                label: 'Muat / Edit',
+                icon: Pencil,
+                hidden: !onEdit,
+                onClick: () => onEdit?.(),
+              },
+              { divider: true },
+              {
+                label: 'Hapus',
+                icon: Trash2,
+                danger: true,
+                hidden: !onDelete,
+                onClick: () => onDelete?.(),
+              },
+            ]}
+          />
+        )}
       </div>
     </Card>
   );

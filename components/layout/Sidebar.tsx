@@ -62,6 +62,9 @@ import {
   Archive,
   ListChecks,
   ClipboardList,
+  ClipboardCheck,
+  Package,
+  Activity,
   LayoutTemplate,
   BarChart3,
   Trophy,
@@ -101,6 +104,10 @@ const ICONS: Record<string, any> = {
   '/admin/dashboard': Crown,
   '/admin/offices': Globe2,
   '/admin/tenants': Database,
+  '/admin/verifikasi-pendaftaran': ClipboardCheck,
+  '/admin/paket-harga': Package,
+  '/admin/langganan': Activity,
+  '/admin/billing': Banknote,
   '/admin/offices/new': Building2,
   '/admin/pengumuman': Megaphone,
   '/admin/pengguna': Users,
@@ -255,6 +262,10 @@ export function Sidebar({
    *  Administrator Pusat — modul kantor (TAL, Emas, Islami, ...) disembunyikan
    *  agar admin fokus. */
   const isAdminArea = pathname === '/admin' || pathname.startsWith('/admin/');
+  /** Varian navy (Master): sidebar di luar area /admin memakai navy
+   *  brand-900 #0F2A4A; area /admin tetap putih seperti sebelumnya.
+   *  Dark mode tidak mengubah navy (tetap #0F2A4A). */
+  const isNavy = !isAdminArea;
   const router = useRouter();
   const { update } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -445,8 +456,12 @@ export function Sidebar({
         className={cn(
           'flex items-center gap-2.5 rounded-btn px-3 py-2 text-[12.5px] font-medium transition-colors',
           active
-            ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-100'
-            : 'text-muted hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
+            ? isNavy
+              ? 'bg-white/15 text-white'
+              : 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-100'
+            : isNavy
+              ? 'text-white/70 hover:bg-white/10 hover:text-white'
+              : 'text-muted hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
           collapsed && 'justify-center px-0'
         )}
       >
@@ -491,8 +506,12 @@ export function Sidebar({
           className={cn(
             'flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[13px] font-semibold transition-colors',
             active
-              ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-100'
-              : 'text-ink/85 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
+              ? isNavy
+                ? 'bg-white/15 text-white'
+                : 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-100'
+              : isNavy
+                ? 'text-white/85 hover:bg-white/10 hover:text-white'
+                : 'text-ink/85 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
             collapsed && 'justify-center px-0'
           )}
         >
@@ -521,10 +540,16 @@ export function Sidebar({
               className={cn(
                 'flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[13px] font-semibold transition-colors',
                 mainActive
-                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-100'
+                  ? isNavy
+                    ? 'bg-white/15 text-white'
+                    : 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-100'
                   : sectionActive
-                    ? 'text-brand-700 dark:text-brand-100'
-                    : 'text-ink/85 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? isNavy
+                      ? 'text-white'
+                      : 'text-brand-700 dark:text-brand-100'
+                    : isNavy
+                      ? 'text-white/85 hover:bg-white/10'
+                      : 'text-ink/85 hover:bg-slate-100 dark:hover:bg-slate-800'
               )}
             >
               <Link
@@ -541,7 +566,10 @@ export function Sidebar({
                 onClick={() => toggleSection(moduleKey)}
                 aria-expanded={!isCollapsed}
                 aria-label={isCollapsed ? `Buka submenu ${title}` : `Tutup submenu ${title}`}
-                className="shrink-0 rounded-btn p-0.5 text-muted transition-colors hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className={cn(
+                  'shrink-0 rounded-btn p-0.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                  isNavy ? 'text-white/60 hover:text-white' : 'text-muted hover:text-ink'
+                )}
               >
                 <ChevronDown
                   className={cn('h-4 w-4 transition-transform', isCollapsed && '-rotate-90')}
@@ -559,14 +587,22 @@ export function Sidebar({
                 // header ikut ber-background biru, bloknya menempel dengan
                 // item anak yang aktif dan terlihat seperti satu blok bug.
                 sectionActive
-                  ? 'text-brand-700 dark:text-brand-100'
-                  : 'text-ink/85 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? isNavy
+                    ? 'text-white'
+                    : 'text-brand-700 dark:text-brand-100'
+                  : isNavy
+                    ? 'text-white/85 hover:bg-white/10'
+                    : 'text-ink/85 hover:bg-slate-100 dark:hover:bg-slate-800'
               )}
             >
               <ModuleIcon className="h-[18px] w-[18px] shrink-0" />
               <span className="flex-1 text-left">{title}</span>
               <ChevronDown
-                className={cn('h-4 w-4 shrink-0 text-muted transition-transform', isCollapsed && '-rotate-90')}
+                className={cn(
+                  'h-4 w-4 shrink-0 transition-transform',
+                  isNavy ? 'text-white/60' : 'text-muted',
+                  isCollapsed && '-rotate-90'
+                )}
               />
             </button>
           )
@@ -576,7 +612,7 @@ export function Sidebar({
             {groupedPages(listPages).map((group) => (
               <div key={group.section ?? ''}>
                 {group.section && (
-                  <p className="px-3 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-widest text-muted/70">
+                  <p className={cn('px-3 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-widest', isNavy ? 'text-white/50' : 'text-muted/70')}>
                     {group.section}
                   </p>
                 )}
@@ -592,11 +628,12 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        'flex h-full flex-col bg-white dark:bg-slate-900 border-r border-line transition-all',
+        'flex h-full flex-col transition-all',
+        isNavy ? 'bg-brand-900 border-r border-white/10' : 'bg-white dark:bg-slate-900 border-r border-line',
         collapsed ? 'w-[68px]' : 'w-[248px]'
       )}
     >
-      <div className={cn('flex items-center px-4 h-16 border-b border-line', collapsed && 'justify-center px-0')}>
+      <div className={cn('flex items-center px-4 h-16 border-b', isNavy ? 'border-white/10' : 'border-line', collapsed && 'justify-center px-0')}>
         <Link href="/dashboard" onClick={onNavigate} aria-label="WOORK Dashboard">
           <Logo withText={!collapsed} />
         </Link>
@@ -606,7 +643,10 @@ export function Sidebar({
       <div className="px-3 pt-3 relative">
         <div
           className={cn(
-            'w-full flex items-center gap-2.5 rounded-btn border border-line bg-canvas px-3 py-2.5 text-left hover:border-brand/40 transition-colors',
+            'w-full flex items-center gap-2.5 rounded-btn border px-3 py-2.5 text-left transition-colors',
+            isNavy
+              ? 'border-white/15 bg-white/10 hover:border-white/40'
+              : 'border-line bg-canvas hover:border-brand/40',
             collapsed && 'justify-center px-0'
           )}
           title={orgName}
@@ -645,13 +685,13 @@ export function Sidebar({
               aria-label="Ganti kantor"
             >
               <span className="flex-1 min-w-0">
-                <span className="block truncate text-[13px] font-semibold text-ink">{orgName}</span>
-                <span className="block text-[11px] text-muted capitalize">
+                <span className={cn('block truncate text-[13px] font-semibold', isNavy ? 'text-white' : 'text-ink')}>{orgName}</span>
+                <span className={cn('block text-[11px] capitalize', isNavy ? 'text-white/60' : 'text-muted')}>
                   {role.toLowerCase()}
                   {isSuperAdmin ? ' · pusat' : ''}
                 </span>
               </span>
-              <ChevronsUpDown className="h-4 w-4 text-muted shrink-0" />
+              <ChevronsUpDown className={cn('h-4 w-4 shrink-0', isNavy ? 'text-white/60' : 'text-muted')} />
             </button>
           )}
         </div>
@@ -716,9 +756,9 @@ export function Sidebar({
           if (rendered.every((r) => r === null)) return null;
           return (
             <div key={group.key} className={gi === 0 ? undefined : 'mt-2'}>
-              {gi > 0 && !collapsed && <div className="mx-2 mb-2 border-t border-line" />}
+              {gi > 0 && !collapsed && <div className={cn('mx-2 mb-2 border-t', isNavy ? 'border-white/10' : 'border-line')} />}
               {!collapsed && (
-                <p className="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-widest text-muted/60">
+                <p className={cn('px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-widest', isNavy ? 'text-white/50' : 'text-muted/60')}>
                   {group.label}
                 </p>
               )}
@@ -733,14 +773,15 @@ export function Sidebar({
         <button
           onClick={() => setMenuOpen((v) => !v)}
           className={cn(
-            'w-full flex items-center gap-2.5 rounded-btn px-2 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left'
+            'w-full flex items-center gap-2.5 rounded-btn px-2 py-2 transition-colors text-left',
+            isNavy ? 'hover:bg-white/10' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
           )}
         >
           <Avatar name={userName} size={36} src={userAvatar} />
           {!collapsed && (
             <span className="flex-1 min-w-0">
-              <span className="block truncate text-[13px] font-semibold text-ink">{userName}</span>
-              <span className="block truncate text-[11px] text-muted">{userEmail}</span>
+              <span className={cn('block truncate text-[13px] font-semibold', isNavy ? 'text-white' : 'text-ink')}>{userName}</span>
+              <span className={cn('block truncate text-[11px]', isNavy ? 'text-white/60' : 'text-muted')}>{userEmail}</span>
             </span>
           )}
         </button>

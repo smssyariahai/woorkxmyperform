@@ -34,6 +34,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import KirimJsonModal from '@/components/koperasi/KirimJsonModal';
 import { buildAnggotaJson } from '@/lib/koperasi/kirimJson';
 import {
@@ -522,18 +523,16 @@ export default function KoperasiAnggotaListPage() {
                       </td>
                     ))}
                     <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                      <button type="button" onClick={() => setDetail(r)} aria-label="Lihat detail" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
-                        <Eye size={16} />
-                      </button>
-                      <button type="button" onClick={() => router.push(`/koperasi/anggota-baru/${r.id}`)} aria-label="Edit" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
-                        <Pencil size={16} />
-                      </button>
-                      <button type="button" onClick={() => setKirimTarget(r)} aria-label="Kirim JSON" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-emerald-700">
-                        <Send size={16} />
-                      </button>
-                      <button type="button" onClick={() => { setDeleteError(''); setPendingDelete(r); }} aria-label="Hapus" className="p-1.5 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600">
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionMenu
+                        label="Menu aksi anggota"
+                        items={[
+                          { label: 'Lihat detail', icon: Eye, onClick: () => setDetail(r) },
+                          { label: 'Edit', icon: Pencil, onClick: () => router.push(`/koperasi/anggota-baru/${r.id}`) },
+                          { label: 'Kirim JSON', icon: Send, onClick: () => setKirimTarget(r) },
+                          { divider: true },
+                          { label: 'Hapus', icon: Trash2, danger: true, onClick: () => { setDeleteError(''); setPendingDelete(r); } },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))
@@ -573,20 +572,18 @@ export default function KoperasiAnggotaListPage() {
                     <span className="flex-1 text-slate-800 break-words">{cell(r, c.key)}</span>
                   </div>
                 ))}
-                <div className="flex gap-2 pt-2 border-t border-slate-100">
-                  <button type="button" onClick={() => setDetail(r)} className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    <Eye size={13} /> Detail
-                  </button>
-                  <button type="button" onClick={() => router.push(`/koperasi/anggota-baru/${r.id}`)} className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    <Pencil size={13} /> Edit
-                  </button>
-                  <button type="button" onClick={() => { setDeleteError(''); setPendingDelete(r); }} className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-red-200 text-xs font-medium text-red-600 hover:bg-red-50">
-                    <Trash2 size={13} /> Hapus
-                  </button>
+                <div className="flex justify-end pt-2 border-t border-slate-100">
+                  <ActionMenu
+                    label="Menu aksi anggota"
+                    items={[
+                      { label: 'Detail', icon: Eye, onClick: () => setDetail(r) },
+                      { label: 'Edit', icon: Pencil, onClick: () => router.push(`/koperasi/anggota-baru/${r.id}`) },
+                      { label: 'Kirim JSON', icon: Send, onClick: () => setKirimTarget(r) },
+                      { divider: true },
+                      { label: 'Hapus', icon: Trash2, danger: true, onClick: () => { setDeleteError(''); setPendingDelete(r); } },
+                    ]}
+                  />
                 </div>
-                <button type="button" onClick={() => setKirimTarget(r)} className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border border-emerald-200 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
-                  <Send size={13} /> Kirim JSON
-                </button>
               </div>
             ))
           )}

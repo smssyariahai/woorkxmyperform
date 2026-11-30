@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { X, MapPin, Link2, Copy, Check, ExternalLink, Users, Bell, CalendarDays, Clock, Trash2, Pencil, CopyPlus, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   apiJson,
   formatTimeId,
@@ -268,32 +269,42 @@ export function EventDetailModal({ open, event, onClose, onEdit, onDeleted, onDu
         )}
 
         {/* Aksi */}
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          {canEdit && !isSource && (
-            <button type="button" onClick={() => onEdit(event)} className="inline-flex items-center gap-1.5 rounded-btn bg-brand-600 px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-700">
-              <Pencil className="h-4 w-4" /> Edit
-            </button>
-          )}
-          {canEdit && !isSource && (
-            <button type="button" onClick={() => onEdit(event)} className="inline-flex items-center gap-1.5 rounded-btn border border-line px-3.5 py-2 text-[13px] font-semibold text-ink/80 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800">
-              <UserPlus className="h-4 w-4" /> Tambah Peserta
-            </button>
-          )}
-          {!isSource && (
-            <button type="button" disabled={busy} onClick={() => void doDuplicate()} className="inline-flex items-center gap-1.5 rounded-btn border border-line px-3.5 py-2 text-[13px] font-semibold text-ink/80 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:hover:bg-slate-800">
-              <CopyPlus className="h-4 w-4" /> Duplikat
-            </button>
-          )}
-          {canDelete && !isSource && (
-            <button
-              type="button" disabled={busy}
-              onClick={() => setConfirmDelete(true)}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-btn border border-danger/40 px-3.5 py-2 text-[13px] font-semibold text-danger transition-colors hover:bg-danger/10 disabled:opacity-60"
-            >
-              <Trash2 className="h-4 w-4" /> Hapus
-            </button>
-          )}
-        </div>
+        {!isSource && (
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            <ActionMenu
+              label="Menu aksi event"
+              items={[
+              {
+                label: 'Edit',
+                icon: Pencil,
+                hidden: !canEdit,
+                onClick: () => onEdit(event),
+              },
+              {
+                label: 'Tambah Peserta',
+                icon: UserPlus,
+                hidden: !canEdit,
+                onClick: () => onEdit(event),
+              },
+              {
+                label: 'Duplikat',
+                icon: CopyPlus,
+                disabled: busy,
+                onClick: () => void doDuplicate(),
+              },
+              { divider: true },
+              {
+                label: 'Hapus',
+                icon: Trash2,
+                danger: true,
+                hidden: !canDelete,
+                disabled: busy,
+                onClick: () => setConfirmDelete(true),
+              },
+            ]}
+          />
+          </div>
+        )}
 
         {confirmDelete && (
           <div className="mt-3 rounded-btn border border-danger/40 bg-danger/10 p-3">

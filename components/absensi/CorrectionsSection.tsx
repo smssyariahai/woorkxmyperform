@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { FileEdit, Send, Check, X } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 import {
   apiJson,
@@ -339,20 +340,13 @@ export function CorrectionsSection({ canManage }: { canManage: boolean }) {
                     placeholder="Catatan peninjau (opsional)"
                     className="min-w-[180px] flex-1 rounded-btn border border-line bg-white px-2 py-1.5 text-[12px] text-ink outline-none focus:border-brand dark:bg-slate-800"
                   />
-                  <button
-                    type="button"
-                    onClick={() => void review(c.id, 'approve')}
-                    className="inline-flex items-center gap-1 rounded-btn bg-emerald-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
-                  >
-                    <Check className="h-3.5 w-3.5" /> Setujui
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void review(c.id, 'reject')}
-                    className="inline-flex items-center gap-1 rounded-btn border border-line px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-slate-50 dark:hover:bg-slate-800"
-                  >
-                    <X className="h-3.5 w-3.5" /> Tolak
-                  </button>
+                  <ActionMenu
+                    label="Menu aksi pengajuan"
+                    items={[
+                      { label: 'Setujui', icon: Check, onClick: () => void review(c.id, 'approve') },
+                      { label: 'Tolak', icon: X, onClick: () => void review(c.id, 'reject') },
+                    ]}
+                  />
                 </div>
               )}
             </li>

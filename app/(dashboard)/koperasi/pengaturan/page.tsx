@@ -13,7 +13,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Loader2, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   addKoperasiCabang,
   addKoperasiUrl,
@@ -304,27 +305,22 @@ export default function KoperasiPengaturanPage() {
                       {c.jumlah} anggota
                     </span>
                     {canWrite && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setEditing({ lama: c.nama, baru: c.nama })}
-                          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                          aria-label={`Ubah ${c.nama}`}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDeleting(c);
-                            setPindahTujuan('');
-                          }}
-                          className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
-                          aria-label={`Hapus ${c.nama}`}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </>
+                      <ActionMenu
+                        label={`Menu aksi ${c.nama}`}
+                        items={[
+                          { label: 'Ubah', icon: Pencil, onClick: () => setEditing({ lama: c.nama, baru: c.nama }) },
+                          { divider: true },
+                          {
+                            label: 'Hapus',
+                            icon: Trash2,
+                            danger: true,
+                            onClick: () => {
+                              setDeleting(c);
+                              setPindahTujuan('');
+                            },
+                          },
+                        ]}
+                      />
                     )}
                   </>
                 )}
@@ -440,36 +436,23 @@ export default function KoperasiPengaturanPage() {
                         </p>
                         <p className="text-[11px] text-slate-500 break-all">{u.url}</p>
                         {u.deskripsi && <p className="text-[11px] text-slate-500">{u.deskripsi}</p>}
-                        {defaultUrlId !== u.id && (
-                          <button
-                            type="button"
-                            onClick={() => setDefault(u.id)}
-                            disabled={busyUrl}
-                            className="mt-1 text-[11px] font-semibold text-emerald-700 underline disabled:opacity-50"
-                          >
-                            Jadikan default
-                          </button>
-                        )}
                       </div>
-                      {canWrite && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setEditingUrl({ ...u })}
-                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                            aria-label={`Ubah ${u.judul}`}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingUrl(u)}
-                            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
-                            aria-label={`Hapus ${u.judul}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </>
+                      {(canWrite || defaultUrlId !== u.id) && (
+                        <ActionMenu
+                          label={`Menu aksi ${u.judul}`}
+                          items={[
+                            {
+                              label: 'Jadikan default',
+                              icon: Star,
+                              hidden: defaultUrlId === u.id,
+                              disabled: busyUrl,
+                              onClick: () => void setDefault(u.id),
+                            },
+                            { label: 'Ubah', icon: Pencil, hidden: !canWrite, onClick: () => setEditingUrl({ ...u }) },
+                            ...(canWrite ? [{ divider: true } as const] : []),
+                            { label: 'Hapus', icon: Trash2, danger: true, hidden: !canWrite, onClick: () => setDeletingUrl(u) },
+                          ]}
+                        />
                       )}
                     </div>
                   )}

@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { X } from 'lucide-react'
+import { X, Play, Eye, Square } from 'lucide-react'
+import { ActionMenu } from '@/components/ui/ActionMenu'
 import type { BriefingContent } from '@/lib/kantor/briefing'
 import type { NextPrayer, PrayerScheduleDay } from '@/lib/kantor/prayer'
 
@@ -432,15 +433,31 @@ export function KantorActivityPanels({ open, onClose, canManage = false }: { ope
                         <select value={startPrayerName} onChange={(e) => setStartPrayerName(e.target.value)} className={inputCls('w-auto')} aria-label="Waktu salat untuk simulasi">
                           {PRAYER_ROWS.map((r) => <option key={r.key} value={r.nextName}>{r.label}</option>)}
                         </select>
-                        <button type="button" onClick={() => void prayerSession('start')} disabled={busy === 'prayer-start'} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
-                          {busy === 'prayer-start' ? 'Memulai…' : 'Mulai Simulasi Sekarang'}
-                        </button>
-                        <button type="button" onClick={() => void prayerSession('preview')} disabled={busy === 'prayer-preview'} className="rounded-lg border px-3 py-2 text-sm text-muted hover:text-ink disabled:opacity-50">
-                          {busy === 'prayer-preview' ? 'Memuat…' : 'Preview'}
-                        </button>
-                        <button type="button" onClick={() => void prayerSession('stop')} disabled={busy === 'prayer-stop'} className="rounded-lg border border-danger/50 px-3 py-2 text-sm text-danger disabled:opacity-50">
-                          {busy === 'prayer-stop' ? 'Menghentikan…' : 'Hentikan'}
-                        </button>
+                        <ActionMenu
+                          label="Menu aksi sesi salat"
+                          items={[
+                            {
+                              label: busy === 'prayer-start' ? 'Memulai…' : 'Mulai Simulasi Sekarang',
+                              icon: Play,
+                              disabled: busy === 'prayer-start',
+                              onClick: () => void prayerSession('start'),
+                            },
+                            {
+                              label: busy === 'prayer-preview' ? 'Memuat…' : 'Preview',
+                              icon: Eye,
+                              disabled: busy === 'prayer-preview',
+                              onClick: () => void prayerSession('preview'),
+                            },
+                            { divider: true },
+                            {
+                              label: busy === 'prayer-stop' ? 'Menghentikan…' : 'Hentikan',
+                              icon: Square,
+                              danger: true,
+                              disabled: busy === 'prayer-stop',
+                              onClick: () => void prayerSession('stop'),
+                            },
+                          ]}
+                        />
                       </div>
                       {prayerPreview && (
                         <div className="mt-2 text-xs text-muted">
@@ -527,15 +544,31 @@ export function KantorActivityPanels({ open, onClose, canManage = false }: { ope
                     <div className="rounded-lg border p-3">
                       <p className="font-medium text-ink">Sesi Briefing</p>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => void briefingSession('start')} disabled={busy === 'briefing-start'} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
-                          {busy === 'briefing-start' ? 'Memulai…' : 'Mulai Briefing Sekarang'}
-                        </button>
-                        <button type="button" onClick={() => void briefingSession('preview')} disabled={busy === 'briefing-preview'} className="rounded-lg border px-3 py-2 text-sm text-muted hover:text-ink disabled:opacity-50">
-                          {busy === 'briefing-preview' ? 'Memuat…' : 'Preview'}
-                        </button>
-                        <button type="button" onClick={() => void briefingSession('stop')} disabled={busy === 'briefing-stop'} className="rounded-lg border border-danger/50 px-3 py-2 text-sm text-danger disabled:opacity-50">
-                          {busy === 'briefing-stop' ? 'Menghentikan…' : 'Hentikan'}
-                        </button>
+                        <ActionMenu
+                          label="Menu aksi sesi briefing"
+                          items={[
+                            {
+                              label: busy === 'briefing-start' ? 'Memulai…' : 'Mulai Briefing Sekarang',
+                              icon: Play,
+                              disabled: busy === 'briefing-start',
+                              onClick: () => void briefingSession('start'),
+                            },
+                            {
+                              label: busy === 'briefing-preview' ? 'Memuat…' : 'Preview',
+                              icon: Eye,
+                              disabled: busy === 'briefing-preview',
+                              onClick: () => void briefingSession('preview'),
+                            },
+                            { divider: true },
+                            {
+                              label: busy === 'briefing-stop' ? 'Menghentikan…' : 'Hentikan',
+                              icon: Square,
+                              danger: true,
+                              disabled: busy === 'briefing-stop',
+                              onClick: () => void briefingSession('stop'),
+                            },
+                          ]}
+                        />
                       </div>
                       {briefingPreview && (
                         <div className="mt-2 text-xs text-muted">

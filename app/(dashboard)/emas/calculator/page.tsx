@@ -30,6 +30,7 @@ import {
 } from '@/lib/emas/client';
 import type { SimulationItem } from '@/lib/emas/client';
 import { defaultSettingsData } from '@/lib/emas/defaultSettings';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 export default function CalculatorPage() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -1169,21 +1170,14 @@ export default function CalculatorPage() {
                             {sim.createdAt ? new Date(sim.createdAt).toLocaleString('id-ID') : 'Baru saja'}
                           </td>
                           <td className="py-3 px-4 flex gap-2 justify-center">
-                            <button
-                              type="button"
-                              onClick={() => { applySimulation(sim.dataString); setIsLoadModalOpen(false); }}
-                              className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm font-medium transition-colors"
-                            >
-                              Muat
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteConfirmId(sim.id)}
-                              className="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded transition-colors"
-                              title="Hapus"
-                            >
-                              <Trash2 size={16} />
-                            </button>
+                            <ActionMenu
+                              label="Menu aksi simulasi"
+                              items={[
+                                { label: 'Muat', icon: FolderOpen, onClick: () => { applySimulation(sim.dataString); setIsLoadModalOpen(false); } },
+                                { divider: true },
+                                { label: 'Hapus', icon: Trash2, danger: true, onClick: () => setDeleteConfirmId(sim.id) },
+                              ]}
+                            />
                           </td>
                         </tr>
                       ))}

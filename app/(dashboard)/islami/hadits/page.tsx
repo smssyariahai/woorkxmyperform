@@ -9,6 +9,7 @@ import {
   Copy,
   Check,
   ArrowRight,
+  Trash2,
   Database,
   ChevronLeft,
   ChevronRight,
@@ -21,6 +22,7 @@ import {
   Hash
 } from "lucide-react";
 import { HaditsDatabaseService, BookmarkItem } from "@/lib/islami/haditsClient";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { KitabInfo, HaditsItem, HaditsGroupType, HaditsDatabaseReport } from "@/lib/islami/types/hadits";
 
 type TabView = "katalog" | "pembaca" | "bookmark" | "audit_db";
@@ -762,23 +764,40 @@ export default function HaditsDatabasePage() {
                         <span className="font-bold text-emerald-600 dark:text-emerald-400">
                           {b.kitabNama} • No. {b.nomor}
                         </span>
-                        <button
-                          onClick={() => {
-                            HaditsDatabaseService.toggleBookmark({
-                              id: b.id,
-                              kitabId: b.kitabId,
-                              kitabNama: b.kitabNama,
-                              nomor: b.nomor,
-                              arab: "",
-                              terjemahan: ""
-                            });
-                            setBookmarks(HaditsDatabaseService.getBookmarks());
-                          }}
-                          className="text-slate-400 hover:text-red-500 text-xs transition-colors"
-                          title="Hapus bookmark"
-                        >
-                          Hapus
-                        </button>
+                        <ActionMenu
+                          label="Menu aksi bookmark"
+                          items={[
+                            {
+                              label: 'Buka Hadits',
+                              icon: ArrowRight,
+                              onClick: () => {
+                                setSelectedKitabId(b.kitabId);
+                                const k = allKitab.find(item => item.id === b.kitabId);
+                                if (k) setActiveKitab(k);
+                                setActiveNomorFilter(b.nomor);
+                                setInputHaditsNomor(b.nomor.toString());
+                                setActiveTab("pembaca");
+                              },
+                            },
+                            { divider: true },
+                            {
+                              label: 'Hapus',
+                              icon: Trash2,
+                              danger: true,
+                              onClick: () => {
+                                HaditsDatabaseService.toggleBookmark({
+                                  id: b.id,
+                                  kitabId: b.kitabId,
+                                  kitabNama: b.kitabNama,
+                                  nomor: b.nomor,
+                                  arab: "",
+                                  terjemahan: ""
+                                });
+                                setBookmarks(HaditsDatabaseService.getBookmarks());
+                              },
+                            },
+                          ]}
+                        />
                       </div>
 
                       <div dir="rtl" className="text-right text-slate-800 dark:text-slate-200 text-sm line-clamp-2 my-1" style={{ fontFamily: "'Amiri', 'Traditional Arabic', serif" }}>
@@ -790,24 +809,10 @@ export default function HaditsDatabasePage() {
                       </p>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
                       <span className="text-[10px] text-slate-400">
                         Disimpan: {new Date(b.savedAt).toLocaleDateString("id-ID")}
                       </span>
-                      <button
-                        onClick={() => {
-                          setSelectedKitabId(b.kitabId);
-                          const k = allKitab.find(item => item.id === b.kitabId);
-                          if (k) setActiveKitab(k);
-                          setActiveNomorFilter(b.nomor);
-                          setInputHaditsNomor(b.nomor.toString());
-                          setActiveTab("pembaca");
-                        }}
-                        className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1"
-                      >
-                        <span>Buka Hadits</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
                     </div>
                   </div>
                 ))}

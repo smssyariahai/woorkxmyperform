@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: 'no-store', ...init });
@@ -342,55 +343,49 @@ export function AgentManager() {
                   </p>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => void openEdit(a)}
-                  className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Ubah
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === a.id}
-                  onClick={() => void toggleEnabled(a)}
-                  className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
-                >
-                  <Power className="h-3.5 w-3.5" />
-                  {a.isEnabled ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
-                {!a.isBuiltin && (
-                  <>
-                    {confirmDeleteId === a.id ? (
-                      <span className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={busyId === a.id}
-                          onClick={() => void remove(a)}
-                          className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white disabled:opacity-50"
-                        >
-                          Ya, hapus
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-lg border px-2.5 py-1.5 text-xs font-medium text-ink"
-                        >
-                          Batal
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(a.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Hapus
-                      </button>
-                    )}
-                  </>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <ActionMenu
+                  label="Menu aksi agent"
+                  items={[
+                    {
+                      label: 'Ubah',
+                      icon: Pencil,
+                      onClick: () => void openEdit(a),
+                    },
+                    {
+                      label: a.isEnabled ? 'Nonaktifkan' : 'Aktifkan',
+                      icon: Power,
+                      disabled: busyId === a.id,
+                      onClick: () => void toggleEnabled(a),
+                    },
+                    { divider: true },
+                    {
+                      label: 'Hapus',
+                      icon: Trash2,
+                      danger: true,
+                      hidden: a.isBuiltin,
+                      onClick: () => setConfirmDeleteId(a.id),
+                    },
+                  ]}
+                />
+                {!a.isBuiltin && confirmDeleteId === a.id && (
+                  <span className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={busyId === a.id}
+                      onClick={() => void remove(a)}
+                      className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                    >
+                      Ya, hapus
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="rounded-lg border px-2.5 py-1.5 text-xs font-medium text-ink"
+                    >
+                      Batal
+                    </button>
+                  </span>
                 )}
               </div>
             </article>

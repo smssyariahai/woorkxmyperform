@@ -15,7 +15,9 @@ import Link from 'next/link';
 import {
   Calendar as CalendarIcon, Sliders, Plus, RefreshCw, ChevronLeft, ChevronRight,
   Database, Award, AlertTriangle, Palmtree, X, Search, Calculator, Info,
+  Pencil, Trash2,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { TalAdminDatabaseTab } from '@/components/tal/TalAdminDatabaseTab';
 import { addWorkingDays } from '@/lib/tal/date';
 
@@ -433,17 +435,18 @@ export default function KalenderKerjaPage() {
                       <div className="text-xs text-slate-500">{h.date} · {h.category}{h.isRecurringYearly ? ' · berulang tiap tahun' : ''}</div>
                     </div>
                     {isAdmin && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          onClick={() => setHolModal({ id: h.id, date: h.date, title: h.title, category: h.category as any, description: h.description, isRecurringYearly: h.isRecurringYearly })}
-                          className="text-xs font-semibold text-blue-600 hover:underline px-2"
-                        >
-                          Ubah
-                        </button>
-                        <button onClick={() => setHolDeleting(h)} className="text-xs font-semibold text-red-600 hover:underline px-2">
-                          Hapus
-                        </button>
-                      </div>
+                      <ActionMenu
+                        label="Menu aksi libur"
+                        items={[
+                          {
+                            label: 'Ubah',
+                            icon: Pencil,
+                            onClick: () => setHolModal({ id: h.id, date: h.date, title: h.title, category: h.category as any, description: h.description, isRecurringYearly: h.isRecurringYearly }),
+                          },
+                          { divider: true },
+                          { label: 'Hapus', icon: Trash2, danger: true, onClick: () => setHolDeleting(h) },
+                        ]}
+                      />
                     )}
                   </div>
                 ))}

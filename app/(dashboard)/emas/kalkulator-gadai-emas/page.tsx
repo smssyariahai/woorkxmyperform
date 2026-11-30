@@ -10,6 +10,7 @@ import {
   deleteSimulation,
 } from '@/lib/emas/client';
 import { getTodayWibDateString } from '@/lib/islami/logamMuliaApi';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Save, FolderOpen, Loader2, Trash2, X, Plus, Edit, Printer, ChevronDown, ChevronUp, RefreshCw, CheckCircle2, LayoutGrid, List } from 'lucide-react';
 
 // Porting dari backup src/pages/KalkulatorGadaiEmas.tsx (1473 baris).
@@ -915,20 +916,14 @@ export default function KalkulatorGadaiEmasPage() {
                 {jaminanList.map((item) => (
                   <div key={item.id} className="relative border-l-4 border-l-amber-500 bg-amber-50/50 rounded-r-xl sm:rounded-r-2xl p-3.5 sm:p-5 border-2 border-amber-300 shadow-sm flex flex-col justify-between hover:bg-amber-50/80 hover:border-amber-400 transition">
                     <div className="absolute top-3 right-3 flex gap-1 no-print">
-                      <button
-                        onClick={() => handleEditJaminan(item)}
-                        className="bg-white p-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 shadow-sm"
-                        title="Edit"
-                      >
-                        <Edit size={13} />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteJaminan(item.id)}
-                        className="bg-white p-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 shadow-sm"
-                        title="Hapus"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      <ActionMenu
+                        label="Menu aksi jaminan"
+                        items={[
+                          { label: 'Edit', icon: Edit, onClick: () => handleEditJaminan(item) },
+                          { divider: true },
+                          { label: 'Hapus', icon: Trash2, danger: true, onClick: () => handleDeleteJaminan(item.id) },
+                        ]}
+                      />
                     </div>
 
                     <div className="space-y-1">
@@ -1242,22 +1237,15 @@ export default function KalkulatorGadaiEmasPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => applySimulation(sim.dataString)}
-                          className="flex-1 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white py-2 px-3 rounded-lg text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <FolderOpen size={14} /> Muat Simulasi
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteConfirmId(sim.id)}
-                          className="bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 p-2 rounded-lg transition border border-red-200 flex items-center justify-center cursor-pointer shrink-0"
-                          title="Hapus Simulasi"
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                      <div className="flex items-center justify-end pt-2 border-t border-slate-100">
+                        <ActionMenu
+                          label="Menu aksi simulasi"
+                          items={[
+                            { label: 'Muat Simulasi', icon: FolderOpen, onClick: () => applySimulation(sim.dataString) },
+                            { divider: true },
+                            { label: 'Hapus', icon: Trash2, danger: true, onClick: () => setDeleteConfirmId(sim.id) },
+                          ]}
+                        />
                       </div>
                     </div>
                   ))}
@@ -1289,19 +1277,14 @@ export default function KalkulatorGadaiEmasPage() {
                             {formatSimDate(sim.createdAt)}
                           </td>
                           <td className="py-3 px-4 flex gap-2 justify-center">
-                            <button
-                              onClick={() => applySimulation(sim.dataString)}
-                              className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm font-medium transition-colors"
-                            >
-                              Muat
-                            </button>
-                            <button
-                              onClick={() => setDeleteConfirmId(sim.id)}
-                              className="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded transition-colors"
-                              title="Hapus"
-                            >
-                              <Trash2 size={16} />
-                            </button>
+                            <ActionMenu
+                              label="Menu aksi simulasi"
+                              items={[
+                                { label: 'Muat', icon: FolderOpen, onClick: () => applySimulation(sim.dataString) },
+                                { divider: true },
+                                { label: 'Hapus', icon: Trash2, danger: true, onClick: () => setDeleteConfirmId(sim.id) },
+                              ]}
+                            />
                           </td>
                         </tr>
                       ))}

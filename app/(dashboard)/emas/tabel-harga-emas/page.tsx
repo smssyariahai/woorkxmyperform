@@ -35,6 +35,7 @@ import {
   fetchGoldSettings, saveGoldSetting, syncGoldPricesToday,
 } from '@/lib/emas/client';
 import type { GoldHistoryItem } from '@/lib/emas/client';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 // Formatting Helpers
 const formatRibuan = (num: number | string): string => {
@@ -2825,29 +2826,29 @@ export default function TabelHargaEmasPage() {
                               )}
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
-                              {!isEditing && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingTypeDescName(type);
-                                    setEditingTypeDescValue(desc || '');
-                                    setEditingTypeSourceValue(source || '');
-                                    setEditingTypeCategoryValue(category || '');
-                                  }}
-                                  className="text-xs text-slate-500 hover:text-amber-700 hover:bg-amber-50 p-1 rounded font-medium transition"
-                                  title="Edit Info"
-                                >
-                                  <Edit size={13} />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setGoldTypeToDelete(type)}
-                                className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 font-bold text-sm p-1 rounded transition"
-                                title={`Hapus ${type}`}
-                              >
-                                <Trash2 size={13} />
-                              </button>
+                              <ActionMenu
+                                label={`Menu aksi ${type}`}
+                                items={[
+                                  {
+                                    label: 'Edit Info',
+                                    icon: Edit,
+                                    hidden: isEditing,
+                                    onClick: () => {
+                                      setEditingTypeDescName(type);
+                                      setEditingTypeDescValue(desc || '');
+                                      setEditingTypeSourceValue(source || '');
+                                      setEditingTypeCategoryValue(category || '');
+                                    },
+                                  },
+                                  ...(isEditing ? [] : [{ divider: true } as const]),
+                                  {
+                                    label: 'Hapus',
+                                    icon: Trash2,
+                                    danger: true,
+                                    onClick: () => setGoldTypeToDelete(type),
+                                  },
+                                ]}
+                              />
                             </div>
                           </div>
 

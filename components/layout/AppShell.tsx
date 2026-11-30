@@ -218,7 +218,6 @@ export function AppShell({
           onMenu={() => setDrawer(true)}
           collapsed={collapsed}
           onToggleCollapse={toggleCollapse}
-          userName={userName}
         />
         <main className="flex-1 overflow-auto"><div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">{children}</div></main>
       </div>

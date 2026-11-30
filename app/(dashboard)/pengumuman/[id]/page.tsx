@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, Card } from '@/components/ui/primitives';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { ConfirmDialog, Modal } from '@/components/ui/modal';
 import { ErrorState, Skeleton } from '@/components/ui/states';
 import {
@@ -279,28 +280,29 @@ export default function PengumumanDetailPage() {
 
         {a.status !== 'published' && (
           <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={handlePublish}
-              disabled={publishing}
-            >
-              <Send className="mr-1.5 h-4 w-4" />
-              {publishing ? 'Mengirim…' : 'Kirim Sekarang'}
-            </button>
-            <Link
-              href={`/pengumuman?edit=${a.id}`}
-              className="btn-secondary"
-            >
-              <Pencil className="mr-1.5 h-4 w-4" /> Edit
-            </Link>
-            <button
-              type="button"
-              className="btn-ghost text-danger"
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 className="mr-1.5 h-4 w-4" /> Hapus
-            </button>
+            <ActionMenu
+              label="Menu aksi pengumuman"
+              items={[
+                {
+                  label: publishing ? 'Mengirim…' : 'Kirim Sekarang',
+                  icon: Send,
+                  disabled: publishing,
+                  onClick: handlePublish,
+                },
+                {
+                  label: 'Edit',
+                  icon: Pencil,
+                  onClick: () => router.push(`/pengumuman?edit=${a.id}`),
+                },
+                { divider: true },
+                {
+                  label: 'Hapus',
+                  icon: Trash2,
+                  danger: true,
+                  onClick: () => setDeleteOpen(true),
+                },
+              ]}
+            />
           </div>
         )}
       </Card>

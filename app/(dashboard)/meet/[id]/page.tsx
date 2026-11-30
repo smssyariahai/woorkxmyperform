@@ -18,6 +18,7 @@ import {
 import { toast } from 'sonner';
 import { Badge, Card } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { formatTanggal, formatTanggalJam } from '@/lib/pengumuman/client';
 import { CopyLinkButton, InviteLinkBox } from '@/components/meet/CopyLinkButton';
@@ -310,14 +311,24 @@ export default function MeetDetailPage({ params }: { params: { id: string } }) {
           <CopyLinkButton link={meetingInviteLink(meeting.id)} label="Salin Link Undangan" />
           {canEdit && meeting.status !== 'CANCELLED' && meeting.status !== 'COMPLETED' && (
             <>
-              <button onClick={() => setShowEdit((v) => !v)} className="btn-secondary inline-flex items-center gap-1.5">
-                <Pencil size={14} /> Edit
-              </button>
-              {!confirmCancel ? (
-                <button onClick={() => setConfirmCancel(true)} className="btn-secondary inline-flex items-center gap-1.5 !text-red-600">
-                  <Trash2 size={14} /> Batalkan
-                </button>
-              ) : (
+              <ActionMenu
+                label="Menu aksi meeting"
+                items={[
+                  {
+                    label: 'Edit',
+                    icon: Pencil,
+                    onClick: () => setShowEdit((v) => !v),
+                  },
+                  { divider: true },
+                  {
+                    label: 'Batalkan',
+                    icon: Trash2,
+                    danger: true,
+                    onClick: () => setConfirmCancel(true),
+                  },
+                ]}
+              />
+              {confirmCancel && (
                 <span className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs">
                   <span className="font-medium text-red-700">Batalkan meeting ini?</span>
                   <button onClick={handleCancel} disabled={cancelling} className="font-bold text-red-700 underline disabled:opacity-50">

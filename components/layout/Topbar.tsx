@@ -16,12 +16,10 @@ export function Topbar({
   onMenu,
   collapsed,
   onToggleCollapse,
-  userName,
 }: {
   onMenu: () => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
-  userName: string;
 }) {
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -207,10 +205,6 @@ export function Topbar({
           </div>
         )}
       </div>
-
-      <span className="hidden sm:block text-[13px] font-medium text-ink max-w-[140px] truncate" title={userName}>
-        {userName}
-      </span>
     </header>
   );
 }

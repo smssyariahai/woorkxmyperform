@@ -12,6 +12,7 @@ import { syncPackageModulesToTenant } from '@/lib/tenant/package-sync';
 import { changePackage } from '@/lib/tenant/subscription-lifecycle';
 import { getBillingSettings, validatePackageSelection } from '@/lib/pricing-catalog';
 import { LEGACY_TO_MODULAR, PAID_MODULE_KEYS } from '@/lib/modular';
+import { normalizeLegalEntityType } from '@/lib/tenant/legal-entity';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,8 +86,14 @@ export async function GET(req: Request) {
  * - Paket wizard (userTierId/storageTierId/modules/billingCycle) DITERAPKAN
  *   via changePackage (validasi + snapshot + sinkronisasi modul eksplisit);
  *   userQuota/startDate masih DIABAIKAN (trial selalu kuota 10, mulai saat dibuat).
- * - description/phone/email/address kantor DIABAIKAN — Tenant master tidak
- *   punya kolom untuk itu (bisa ditambah di lapisan berikutnya bila perlu).
+ * - description kantor DIABAIKAN (tidak ada kolomnya; wizard Phase 3
+ *   tidak lagi mengirimnya). Field profil perusahaan (Phase 3: jenis
+ *   usaha, PIC, telepon/alamat, wilayah, pajak, logo, dokumen) DISIMPAN
+ *   ke TenantRegistration berstatus APPROVED yang tertaut ke tenant baru
+ *   (lihat blok Phase 3 di bawah) — bukan ke Tenant master (tidak punya
+ *   kolomnya). Pembuatan tenant TIDAK gagal bila penyimpanan profil gagal
+ *   (dilaporkan sebagai profileWarning, pola yang sama dengan
+ *   packageSyncWarning).
  * - Audit CREATE_OFFICE ke log audit legacy DIHAPUS (itu tulis ke
  *   woork_saas); jejak audit kini COMPANY_REGISTERED di master DB.
  * - Subdomain DNS diturunkan dari slug tenant; keunikannya tidak lagi
@@ -161,6 +168,17 @@ export async function POST(req: Request) {
         adminPassword,
         billingCycle,
         startChoice: trialOn ? 'TRIAL' : 'PAID',
+        // Phase 2: wizard Jalur A saat ini BELUM mengirim jenis usaha,
+        // jadi nilainya null dan Tenant lahir dengan legalEntityType/
+        // businessType NULL (bukan ditebak). Bila body membawa
+        // legalEntityType yang valid, nilainya diteruskan. Phase 3
+        // menambahkan field jenis usaha ke wizard.
+        legalEntityType:
+          normalizeLegalEntityType(
+            typeof body?.legalEntityType === 'string'
+              ? body.legalEntityType
+              : null,
+          ) ?? undefined,
         ...(existingPlatformUser ? { platformUserId: existingPlatformUser.id } : {}),
       });
     } catch (e: any) {
@@ -229,6 +247,157 @@ export async function POST(req: Request) {
       console.error('[super/offices] penerapan paket gagal:', packageSyncWarning);
     }
 
+    // Phase 3 (Master Admin / Tenant / Sidebar): simpan profil perusahaan
+    // ke TenantRegistration berstatus APPROVED yang tertaut ke tenant baru,
+    // agar tab Detail Tenant bisa menampilkannya (kolom yang sudah ada:
+    // legalEntityType, businessField, picName, picPosition, picEmail,
+    // picPhone, companyPhone, companyAddress, city, nib + paket). Hanya
+    // bila pemanggil mengirim profil (wizard 3-tab selalu mengirim;
+    // pemanggil lama tanpa profil dilewati). TIDAK menggagalkan pembuatan
+    // kantor bila gagal — dilaporkan sebagai profileWarning.
+    // Field yang tidak punya kolom khusus (businessType/entityForm,
+    // wilayah detail, koordinat, pajak, logo, pilihan dokumen) diarsipkan
+    // sebagai JSON namespaced `wizardPhase3` di selfAssessmentJson. Baris
+    // ini APPROVED sehingga tidak pernah masuk alur review verifikasi yang
+    // mem-parsing selfAssessment sebagai jawaban assessment; halaman
+    // detail pendaftaran hanya membaca field yang dikenalnya.
+    let registrationId: string | null = null;
+    let profileWarning: string | undefined;
+    const profileLegalEntity = normalizeLegalEntityType(
+      typeof body?.legalEntityType === 'string' ? body.legalEntityType : null,
+    );
+    const hasProfile =
+      profileLegalEntity !== null &&
+      typeof body?.picPosition === 'string' &&
+      typeof body?.picPhone === 'string';
+    if (hasProfile) {
+      try {
+        const str = (v: unknown, max = 500): string | null => {
+          if (typeof v !== 'string') return null;
+          const t = v.trim();
+          return t ? t.slice(0, max) : null;
+        };
+        const digits = (v: unknown, max: number): string | null => {
+          if (typeof v !== 'string') return null;
+          const d = v.replace(/[^0-9]/g, '').slice(0, max);
+          return d || null;
+        };
+        const rawTax =
+          body?.tax && typeof body.tax === 'object' ? body.tax : null;
+        const wizardProfile = {
+          businessType: str(body?.businessType, 20),
+          entityForm: str(body?.entityForm, 40),
+          industry: str(body?.industry, 60),
+          industryLabel: str(body?.businessField, 200),
+          companyEmail: str(body?.companyEmail, 200),
+          addressRaw: str(body?.addressRaw, 500),
+          country: str(body?.country, 100),
+          province: str(body?.province, 200),
+          district: str(body?.district, 200),
+          village: str(body?.village, 200),
+          postalCode: str(body?.postalCode, 10),
+          latitude: typeof body?.latitude === 'number' ? body.latitude : null,
+          longitude: typeof body?.longitude === 'number' ? body.longitude : null,
+          tax: rawTax
+            ? {
+                npwp15: digits(rawTax.npwp15, 15),
+                npwp16: digits(rawTax.npwp16, 16),
+                taxDate: str(rawTax.taxDate, 10),
+                taxpayerName: str(rawTax.taxpayerName, 200),
+                isTaxpayer: rawTax.isTaxpayer === true,
+                taxIdNumber: digits(rawTax.taxIdNumber, 16),
+              }
+            : null,
+          // Logo HANYA metadata: file fisik tidak diunggah saat create
+          // (POST /api/admin/office/branding memakai sesi kantor legacy,
+          // bukan super-admin). Admin tenant mengunggahnya via /perusahaan
+          // setelah provisioning selesai.
+          logo:
+            body?.logoMeta && typeof body.logoMeta === 'object'
+              ? {
+                  fileName: str(body.logoMeta.fileName, 120),
+                  size:
+                    typeof body.logoMeta.size === 'number'
+                      ? body.logoMeta.size
+                      : null,
+                  mimeType: str(body.logoMeta.mimeType, 100),
+                }
+              : null,
+          // Arsip pilihan dokumen wizard. Kebenaran file fisik ada di
+          // TenantRegistrationDocument (diisi endpoint upload tahap 2);
+          // entri di sini ditandai uploaded:true + documentId oleh endpoint
+          // itu bila berhasil.
+          wizardDocuments: Array.isArray(body?.pendingDocuments)
+            ? body.pendingDocuments
+                .filter(
+                  (d: any) =>
+                    d &&
+                    typeof d.docType === 'string' &&
+                    typeof d.fileName === 'string' &&
+                    typeof d.fileSize === 'number',
+                )
+                .slice(0, 30)
+                .map((d: any) => ({
+                  docType: String(d.docType).slice(0, 60),
+                  label: typeof d.label === 'string' ? d.label.slice(0, 100) : null,
+                  fileName: String(d.fileName).slice(0, 120),
+                  mimeType: typeof d.mimeType === 'string' ? d.mimeType.slice(0, 100) : null,
+                  fileSize: d.fileSize,
+                  uploaded: false,
+                  documentId: null,
+                }))
+            : [],
+        };
+        const reg = await masterPrisma.tenantRegistration.create({
+          data: {
+            companyName: name,
+            legalEntityType: profileLegalEntity,
+            businessField:
+              String(body?.businessField || '').trim() ||
+              String(body?.industry || '') ||
+              '—',
+            companyAddress:
+              String(body?.companyAddress || '').trim() ||
+              String(body?.city || '').trim() ||
+              '-',
+            city: String(body?.city || '').trim() || '-',
+            companyPhone: String(body?.companyPhone || '').trim() || '-',
+            picName: adminName,
+            picPosition: String(body.picPosition).trim(),
+            picEmail: adminEmail,
+            picPhone: String(body.picPhone).trim(),
+            nib:
+              typeof body?.nib === 'string' && body.nib.trim()
+                ? body.nib.trim()
+                : null,
+            userTierId: userTierId || null,
+            storageTierId: storageTierId || null,
+            moduleKeys: picked,
+            billingCycle,
+            startChoice: trialOn ? 'TRIAL' : 'PAID',
+            packageSnapshotJson: JSON.stringify({
+              userTierId: userTierId || null,
+              storageTierId: storageTierId || null,
+              moduleKeys: picked,
+              billingCycle,
+              source: 'wizard-phase3',
+            }),
+            selfAssessmentJson: JSON.stringify({ wizardPhase3: wizardProfile }),
+            npwpStatus: 'HAS_NPWP',
+            status: 'APPROVED',
+            statusToken: randomUUID(),
+            decidedByUserId: ctx.userId,
+            decidedAt: new Date(),
+            tenantId: created.tenantId,
+          },
+        });
+        registrationId = reg.id;
+      } catch (e: any) {
+        profileWarning = e?.message ?? String(e);
+        console.error('[super/offices] simpan profil pendaftaran gagal:', profileWarning);
+      }
+    }
+
     return apiOk(
       {
         id: created.tenantId,
@@ -240,6 +409,8 @@ export async function POST(req: Request) {
         dnsOk,
         dnsError,
         packageSyncWarning,
+        registrationId,
+        profileWarning,
         subscription: {
           plan: 'FREE',
           status: 'ACTIVE',

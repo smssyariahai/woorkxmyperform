@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { MoonStar, Send, Check, X, CalendarDays } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 import {
   apiJson,
@@ -229,23 +230,14 @@ export function OvertimeSection({ canManage }: { canManage: boolean }) {
                 </span>
               </div>
               {canManage && o.status === 'PENDING' && (
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void review(o.id, 'approve')}
-                    disabled={processingId === o.id}
-                    className="inline-flex items-center gap-1 rounded-btn bg-emerald-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
-                  >
-                    <Check className="h-3.5 w-3.5" /> Setujui
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void review(o.id, 'reject')}
-                    disabled={processingId === o.id}
-                    className="inline-flex items-center gap-1 rounded-btn border border-line px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
-                  >
-                    <X className="h-3.5 w-3.5" /> Tolak
-                  </button>
+                <div className="mt-2 flex justify-end">
+                  <ActionMenu
+                    label="Menu aksi pengajuan"
+                    items={[
+                      { label: 'Setujui', icon: Check, disabled: processingId === o.id, onClick: () => void review(o.id, 'approve') },
+                      { label: 'Tolak', icon: X, disabled: processingId === o.id, onClick: () => void review(o.id, 'reject') },
+                    ]}
+                  />
                 </div>
               )}
             </li>

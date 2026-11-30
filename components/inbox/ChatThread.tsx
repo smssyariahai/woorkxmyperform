@@ -9,6 +9,7 @@ import { channelMeta } from './channel-meta';
 import { TemplatePicker } from './TemplatePicker';
 import { TemplateManager } from './TemplateManager';
 import { ArrowLeft, Send, Settings2, Sparkles, AlertTriangle, RotateCcw, Bot } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 interface Message {
   id: string;
@@ -353,13 +354,17 @@ export function ChatThread({
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-danger">
                       <AlertTriangle className="h-3 w-3" /> Tidak terkirim ke WhatsApp
                     </span>
-                    <button
-                      onClick={() => retrySend(m)}
-                      disabled={sending}
-                      className="inline-flex items-center gap-1 rounded-full bg-danger/10 px-2.5 py-1 text-[11px] font-semibold text-danger hover:bg-danger/20 transition-colors disabled:opacity-40"
-                    >
-                      <RotateCcw className="h-3 w-3" /> Kirim ulang
-                    </button>
+                    <ActionMenu
+                      label="Menu aksi pesan"
+                      items={[
+                        {
+                          label: 'Kirim ulang',
+                          icon: RotateCcw,
+                          disabled: sending,
+                          onClick: () => retrySend(m),
+                        },
+                      ]}
+                    />
                   </div>
                 )}
               </div>

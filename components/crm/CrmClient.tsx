@@ -14,6 +14,7 @@ import { Modal, ConfirmDialog } from '@/components/ui/modal';
 import { customerSchema } from '@/lib/validation';
 import { maskPhone, timeAgo, cn } from '@/lib/utils';
 import { Plus, Pencil, Trash2, KanbanSquare, CalendarClock, FileDown } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { z } from 'zod';
 
 type CustomerForm = z.infer<typeof customerSchema>;
@@ -253,23 +254,14 @@ export function CrmClient() {
                   <td className="text-[13px] text-muted">{c.owner?.name ?? '-'}</td>
                   <td className="text-[13px] text-muted">{timeAgo(c.updatedAt)}</td>
                   <td>
-                    <div className="flex justify-end gap-1">
-                      <button
-                        className="btn-ghost !px-2 !py-1.5"
-                        onClick={() => openEdit(c)}
-                        aria-label={`Ubah ${c.name}`}
-                        title="Ubah"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        className="btn-ghost !px-2 !py-1.5 !text-danger"
-                        onClick={() => setDeleting(c)}
-                        aria-label={`Hapus ${c.name}`}
-                        title="Hapus"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                    <div className="flex justify-end">
+                      <ActionMenu
+                        items={[
+                          { label: 'Ubah', icon: Pencil, onClick: () => openEdit(c) },
+                          { divider: true },
+                          { label: 'Hapus', icon: Trash2, danger: true, onClick: () => setDeleting(c) },
+                        ]}
+                      />
                     </div>
                   </td>
                 </tr>

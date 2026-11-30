@@ -15,6 +15,7 @@ import {
   ArrowLeft, Pencil, Trash2, FileText, FileDown, Upload,
   User, Briefcase, FolderOpen, Settings2,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { toast } from 'sonner';
 import { friendlyFetchError } from '@/lib/fetch-error';
 import { EmployeeModal } from '@/components/hr/HrClient';
@@ -198,14 +199,13 @@ export function HrDetailClient({ id }: { id: string }) {
         </div>
         <span className={EMP_STATUS[e.status]?.cls || 'badge'}>{EMP_STATUS[e.status]?.label || e.status}</span>
         {canManage && (
-          <>
-            <button onClick={() => setShowEdit(true)} className="btn-secondary">
-              <Pencil className="h-4 w-4" /> Ubah
-            </button>
-            <button onClick={remove} disabled={deleting} className="btn-ghost text-red-600">
-              <Trash2 className="h-4 w-4" /> {deleting ? 'Menghapus…' : 'Hapus'}
-            </button>
-          </>
+          <ActionMenu
+            items={[
+              { label: 'Ubah', icon: Pencil, onClick: () => setShowEdit(true) },
+              { divider: true },
+              { label: deleting ? 'Menghapus…' : 'Hapus', icon: Trash2, danger: true, disabled: deleting, onClick: remove },
+            ]}
+          />
         )}
       </div>
 
@@ -275,19 +275,13 @@ export function HrDetailClient({ id }: { id: string }) {
                   </p>
                 </div>
                 <span className={CONTRACT_STATUS[c.status]?.cls || 'badge'}>{CONTRACT_STATUS[c.status]?.label || c.status}</span>
-                {c.fileUrl ? (
-                  <a href={contractFileUrl(c.id)} target="_blank" rel="noreferrer" className="btn-secondary !py-1.5 !px-3 text-[12.5px]">
-                    <FileDown className="h-3.5 w-3.5" /> Unduh PDF
-                  </a>
-                ) : null}
-                {canManage && (
-                  <button
-                    onClick={() => pickFile(c.id)}
-                    disabled={uploading === c.id}
-                    className="btn-secondary !py-1.5 !px-3 text-[12.5px]"
-                  >
-                    <Upload className="h-3.5 w-3.5" /> {uploading === c.id ? 'Mengunggah…' : c.fileUrl ? 'Ganti file' : 'Unggah file'}
-                  </button>
+                {(c.fileUrl || canManage) && (
+                  <ActionMenu
+                    items={[
+                      { label: 'Unduh PDF', icon: FileDown, hidden: !c.fileUrl, onClick: () => window.open(contractFileUrl(c.id), '_blank') },
+                      { label: uploading === c.id ? 'Mengunggah…' : c.fileUrl ? 'Ganti file' : 'Unggah file', icon: Upload, hidden: !canManage, disabled: uploading === c.id, onClick: () => pickFile(c.id) },
+                    ]}
+                  />
                 )}
               </div>
             ))}

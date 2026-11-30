@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { friendlyFetchError } from '@/lib/fetch-error';
 import { Search, Plus, Trash2, MapPin, GripVertical } from 'lucide-react';
 import { PdfViewer, type EsignPosition } from './PdfViewer';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 async function api(path: string, init?: RequestInit) {
   const r = await fetch(path, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
@@ -393,15 +394,18 @@ export function SignerManager({
                         <span className="flex items-center gap-2">
                           <span className={statusCls[s.signingStatus] ?? 'badge-gray'}>{s.signingStatus}</span>
                           {canManage && (
-                            <button
-                              type="button"
-                              className="text-danger hover:underline disabled:opacity-50"
-                              onClick={() => removeSigner(s)}
-                              disabled={busyId === s.id}
-                              title="Hapus penandatangan"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                            <ActionMenu
+                              label="Menu aksi penandatangan"
+                              items={[
+                                {
+                                  label: 'Hapus penandatangan',
+                                  icon: Trash2,
+                                  danger: true,
+                                  disabled: busyId === s.id,
+                                  onClick: () => removeSigner(s),
+                                },
+                              ]}
+                            />
                           )}
                         </span>
                       </li>

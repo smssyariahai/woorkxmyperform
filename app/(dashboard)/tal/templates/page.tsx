@@ -49,6 +49,7 @@ import {
   getWeekNumberAndYear,
 } from '@/lib/tal/date';
 import TalApplyTemplateModal from '@/components/tal/TalApplyTemplateModal';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 const CATEGORY_TAGS = ['Semua', 'Operasional', 'Bisnis', 'Audit', 'Custom'];
 const COLOR_PRESETS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#475569'];
@@ -512,44 +513,28 @@ export default function TalTemplatesPage() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSelectTemplate(tmpl);
-                            startEdit(tmpl);
-                          }}
-                          className="p-1 text-blue-600 hover:bg-blue-100 rounded transition"
-                          title={tmpl.isPreset ? 'Duplikasi & Edit Template' : 'Edit Template'}
-                        >
-                          <Edit3 size={12} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDuplicate(tmpl);
-                          }}
-                          className="p-1 text-slate-600 hover:bg-slate-200 rounded transition"
-                          title="Salin Template"
-                        >
-                          <Copy size={12} />
-                        </button>
-                        {!tmpl.isPreset && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDelete(tmpl.id);
-                            }}
-                            className="p-1 text-rose-600 hover:bg-rose-100 rounded transition"
-                            title="Hapus Template"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        )}
-                      </div>
+                      <ActionMenu
+                        label="Menu aksi template"
+                        items={[
+                          {
+                            label: tmpl.isPreset ? 'Duplikasi & Edit' : 'Edit',
+                            icon: Edit3,
+                            onClick: () => {
+                              handleSelectTemplate(tmpl);
+                              startEdit(tmpl);
+                            },
+                          },
+                          { label: 'Duplikat', icon: Copy, onClick: () => handleDuplicate(tmpl) },
+                          { divider: true },
+                          {
+                            label: 'Hapus',
+                            icon: Trash2,
+                            danger: true,
+                            hidden: tmpl.isPreset,
+                            onClick: () => handleDelete(tmpl.id),
+                          },
+                        ]}
+                      />
                     </div>
                   </div>
                 );
@@ -589,36 +574,24 @@ export default function TalTemplatesPage() {
 
             <div className="flex items-center gap-1.5">
               {!isEditing ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setIsApplyModalOpen(true)}
-                    className="px-2.5 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  >
-                    <Sparkles size={13} className="text-amber-500" />
-                    <span>Terapkan</span>
-                  </button>
-                  {selectedTemplate && (
-                    <button
-                      type="button"
-                      onClick={() => startEdit(selectedTemplate)}
-                      className="px-2.5 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Edit3 size={13} />
-                      <span>{selectedTemplate.isPreset ? 'Duplikasi & Edit' : 'Edit'}</span>
-                    </button>
-                  )}
-                  {selectedTemplate && (
-                    <button
-                      type="button"
-                      onClick={() => handleDuplicate(selectedTemplate)}
-                      className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition flex items-center gap-1 cursor-pointer"
-                      title="Salin"
-                    >
-                      <Copy size={13} />
-                    </button>
-                  )}
-                </>
+                <ActionMenu
+                  label="Menu aksi template"
+                  items={[
+                    { label: 'Terapkan', icon: Sparkles, onClick: () => setIsApplyModalOpen(true) },
+                    {
+                      label: selectedTemplate?.isPreset ? 'Duplikasi & Edit' : 'Edit',
+                      icon: Edit3,
+                      hidden: !selectedTemplate,
+                      onClick: () => selectedTemplate && startEdit(selectedTemplate),
+                    },
+                    {
+                      label: 'Duplikat',
+                      icon: Copy,
+                      hidden: !selectedTemplate,
+                      onClick: () => selectedTemplate && handleDuplicate(selectedTemplate),
+                    },
+                  ]}
+                />
               ) : (
                 <>
                   <button
@@ -831,14 +804,12 @@ export default function TalTemplatesPage() {
                         </div>
 
                         {isEditing && (
-                          <button
-                            type="button"
-                            onClick={() => deleteMonthlyTask(task.id)}
-                            className="p-1 text-rose-500 hover:bg-rose-50 rounded transition"
-                            title="Hapus"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          <ActionMenu
+                            label="Menu aksi target"
+                            items={[
+                              { label: 'Hapus', icon: Trash2, danger: true, onClick: () => deleteMonthlyTask(task.id) },
+                            ]}
+                          />
                         )}
                       </div>
 
@@ -976,14 +947,12 @@ export default function TalTemplatesPage() {
                         </div>
 
                         {isEditing && (
-                          <button
-                            type="button"
-                            onClick={() => deleteWeeklyTask(task.id)}
-                            className="p-1 text-rose-500 hover:bg-rose-50 rounded transition"
-                            title="Hapus"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          <ActionMenu
+                            label="Menu aksi target"
+                            items={[
+                              { label: 'Hapus', icon: Trash2, danger: true, onClick: () => deleteWeeklyTask(task.id) },
+                            ]}
+                          />
                         )}
                       </div>
 
@@ -1176,14 +1145,12 @@ export default function TalTemplatesPage() {
                           </div>
 
                           {isEditing && (
-                            <button
-                              type="button"
-                              onClick={() => deleteDailyTask(task.id)}
-                              className="p-1 text-rose-500 hover:bg-rose-50 rounded transition"
-                              title="Hapus"
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                            <ActionMenu
+                              label="Menu aksi tugas"
+                              items={[
+                                { label: 'Hapus', icon: Trash2, danger: true, onClick: () => deleteDailyTask(task.id) },
+                              ]}
+                            />
                           )}
                         </div>
 

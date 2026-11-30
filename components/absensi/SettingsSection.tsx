@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   apiJson,
   formatHHMM,
@@ -363,25 +364,14 @@ function LocationsManager({
                   {loc.address ?? '—'} · {loc.latitude.toFixed(6)}, {loc.longitude.toFixed(6)} · radius {loc.radiusMeters} m
                 </p>
               </div>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => openEdit(loc)}
-                  className="rounded-btn border border-line p-1.5 text-muted hover:text-ink dark:hover:bg-slate-800"
-                  aria-label={`Ubah ${loc.name}`}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void remove(loc)}
-                  disabled={deletingId === loc.id}
-                  className="rounded-btn border border-line p-1.5 text-muted hover:text-red-600 disabled:opacity-50 dark:hover:bg-slate-800"
-                  aria-label={`Hapus ${loc.name}`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
+              <ActionMenu
+                label={`Menu aksi ${loc.name}`}
+                items={[
+                  { label: 'Ubah', icon: Pencil, onClick: () => openEdit(loc) },
+                  { divider: true },
+                  { label: 'Hapus', icon: Trash2, danger: true, disabled: deletingId === loc.id, onClick: () => void remove(loc) },
+                ]}
+              />
             </li>
           ))}
         </ul>
@@ -603,25 +593,14 @@ function ShiftsManager({ shifts, onChanged }: { shifts: Shift[]; onChanged: () =
                   </p>
                 </div>
               </div>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => openEdit(s)}
-                  className="rounded-btn border border-line p-1.5 text-muted hover:text-ink dark:hover:bg-slate-800"
-                  aria-label={`Ubah ${s.name}`}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void remove(s)}
-                  disabled={deletingId === s.id}
-                  className="rounded-btn border border-line p-1.5 text-muted hover:text-red-600 disabled:opacity-50 dark:hover:bg-slate-800"
-                  aria-label={`Hapus ${s.name}`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
+              <ActionMenu
+                label={`Menu aksi ${s.name}`}
+                items={[
+                  { label: 'Ubah', icon: Pencil, onClick: () => openEdit(s) },
+                  { divider: true },
+                  { label: 'Hapus', icon: Trash2, danger: true, disabled: deletingId === s.id, onClick: () => void remove(s) },
+                ]}
+              />
             </li>
           ))}
         </ul>
@@ -889,25 +868,14 @@ function SchedulesManager({
                     })}
                   </p>
                 </div>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(s)}
-                    className="rounded-btn border border-line p-1.5 text-muted hover:text-ink dark:hover:bg-slate-800"
-                    aria-label={`Ubah ${s.name}`}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void remove(s)}
-                    disabled={deletingId === s.id}
-                    className="rounded-btn border border-line p-1.5 text-muted hover:text-red-600 disabled:opacity-50 dark:hover:bg-slate-800"
-                    aria-label={`Hapus ${s.name}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                <ActionMenu
+                  label={`Menu aksi ${s.name}`}
+                  items={[
+                    { label: 'Ubah', icon: Pencil, onClick: () => openEdit(s) },
+                    { divider: true },
+                    { label: 'Hapus', icon: Trash2, danger: true, disabled: deletingId === s.id, onClick: () => void remove(s) },
+                  ]}
+                />
               </div>
             </li>
           ))}

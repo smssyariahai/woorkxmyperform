@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   fetchKirimUrls,
   addKirimUrl,
@@ -176,24 +177,14 @@ export default function SimulasiPengaturanUrlPage() {
                         {u.deskripsi && <p className="text-[11px] text-muted">{u.deskripsi}</p>}
                       </div>
                       {canManage && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setEditing({ ...u })}
-                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-ink"
-                            aria-label={`Ubah ${u.judul}`}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleting(u)}
-                            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
-                            aria-label={`Hapus ${u.judul}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </>
+                        <ActionMenu
+                          label={`Menu aksi ${u.judul}`}
+                          items={[
+                            { label: 'Ubah', icon: Pencil, onClick: () => setEditing({ ...u }) },
+                            { divider: true },
+                            { label: 'Hapus', icon: Trash2, danger: true, onClick: () => setDeleting(u) },
+                          ]}
+                        />
                       )}
                     </div>
                   )}

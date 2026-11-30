@@ -9,9 +9,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
-import { Search, Plus, Users, Pencil, Trash2, ChevronRight } from 'lucide-react';
+import { Search, Plus, Users, Pencil, Trash2, Eye } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { toast } from 'sonner';
 import { friendlyFetchError } from '@/lib/fetch-error';
 import { EmployeeModal } from '@/components/hr/HrClient';
@@ -31,6 +33,7 @@ const tgl = (s?: string | null) =>
   s ? new Date(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
 export function HrEmployeeListClient() {
+  const router = useRouter();
   const [items, setItems] = useState<HrEmployeeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -203,27 +206,14 @@ export function HrEmployeeListClient() {
                         </span>
                       </td>
                       <td className="text-right whitespace-nowrap">
-                        <Link
-                          href={`/hr/detail/${e.id}`}
-                          className="btn-ghost !py-1 !px-2 text-[12.5px] text-brand"
-                        >
-                          Detail <ChevronRight className="h-3.5 w-3.5" />
-                        </Link>
-                        <button
-                          onClick={() => setShowEmployee(e)}
-                          className="btn-ghost !py-1 !px-2 text-[12.5px]"
-                          title="Ubah"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => remove(e)}
-                          disabled={busy === e.id}
-                          className="btn-ghost !py-1 !px-2 text-red-600 text-[12.5px]"
-                          title="Hapus"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <ActionMenu
+                          items={[
+                            { label: 'Detail', icon: Eye, onClick: () => router.push(`/hr/detail/${e.id}`) },
+                            { label: 'Ubah', icon: Pencil, onClick: () => setShowEmployee(e) },
+                            { divider: true },
+                            { label: 'Hapus', icon: Trash2, danger: true, disabled: busy === e.id, onClick: () => remove(e) },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

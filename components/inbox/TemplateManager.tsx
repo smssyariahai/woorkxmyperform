@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Modal, ConfirmDialog } from '@/components/ui/modal';
 import { Pencil, Plus, Trash2, Power, PowerOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import type { Template } from './TemplatePicker';
 
 const CATEGORIES = ['Sapaan', 'Paket & Harga', 'Follow Up', 'Penutup', 'Umum'];
@@ -141,25 +142,29 @@ export function TemplateManager({ open, onClose }: { open: boolean; onClose: () 
                   <div className="flex items-center gap-2">
                     <span className="text-[13px] font-semibold text-ink truncate">{t.name}</span>
                     <span className="badge !text-[10.5px] !py-0.5 !px-2 shrink-0">{t.category}</span>
-                    <div className="ml-auto flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => toggleActive(t)}
-                        className="btn-ghost !px-2 !py-1.5"
-                        title={t.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                      >
-                        {t.isActive ? <Power className="h-3.5 w-3.5" /> : <PowerOff className="h-3.5 w-3.5" />}
-                      </button>
-                      <button onClick={() => startEdit(t)} className="btn-ghost !px-2 !py-1.5" title="Ubah">
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setDeleting(t)}
-                        className="btn-ghost !px-2 !py-1.5 !text-red-600"
-                        title="Hapus"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <ActionMenu
+                      label="Menu aksi template"
+                      className="ml-auto shrink-0"
+                      items={[
+                        {
+                          label: t.isActive ? 'Nonaktifkan' : 'Aktifkan',
+                          icon: t.isActive ? Power : PowerOff,
+                          onClick: () => toggleActive(t),
+                        },
+                        {
+                          label: 'Ubah',
+                          icon: Pencil,
+                          onClick: () => startEdit(t),
+                        },
+                        { divider: true },
+                        {
+                          label: 'Hapus',
+                          icon: Trash2,
+                          danger: true,
+                          onClick: () => setDeleting(t),
+                        },
+                      ]}
+                    />
                   </div>
                   <p className="mt-1.5 text-[12px] text-muted line-clamp-2 whitespace-pre-wrap">{t.body}</p>
                 </div>

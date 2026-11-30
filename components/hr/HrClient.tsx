@@ -1,14 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/primitives';
 import { Modal } from '@/components/ui/modal';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { toast } from 'sonner';
 import { friendlyFetchError } from '@/lib/fetch-error';
 import {
   Plus, Search, Pencil, Trash2, X, Briefcase, Users, UserCheck,
-  FileText, ChevronRight, Star, MapPin, Building, FileDown, Send,
+  FileText, Star, MapPin, Building, FileDown, Send,
+  Eye, Power,
 } from 'lucide-react';
 
 /* ---------------- meta ---------------- */
@@ -326,12 +328,15 @@ function VacancyTab({ items, q, setQ, onAdd, onEdit, onReload }: any) {
               {(v.salaryMin || v.salaryMax) && (
                 <p className="text-[12.5px] text-muted mt-1.5">{rupiah(v.salaryMin)} – {rupiah(v.salaryMax)}</p>
               )}
-              <div className="flex gap-2 mt-4 pt-3 border-t border-line/70">
-                <button onClick={() => onEdit(v)} className="btn-secondary !py-1.5 !px-3 text-[12.5px] flex-1"><Pencil className="h-3.5 w-3.5" /> Ubah</button>
-                <button onClick={() => toggleStatus(v)} disabled={busy === v.id} className="btn-secondary !py-1.5 !px-3 text-[12.5px] flex-1">
-                  {v.status === 'OPEN' ? 'Tutup' : 'Buka lagi'}
-                </button>
-                <button onClick={() => remove(v)} disabled={busy === v.id} className="btn-ghost !py-1.5 !px-2.5 text-red-600"><Trash2 className="h-4 w-4" /></button>
+              <div className="flex gap-2 mt-4 pt-3 border-t border-line/70 justify-end">
+                <ActionMenu
+                  items={[
+                    { label: 'Ubah', icon: Pencil, onClick: () => onEdit(v) },
+                    { label: v.status === 'OPEN' ? 'Tutup' : 'Buka lagi', icon: Power, disabled: busy === v.id, onClick: () => toggleStatus(v) },
+                    { divider: true },
+                    { label: 'Hapus', icon: Trash2, danger: true, disabled: busy === v.id, onClick: () => remove(v) },
+                  ]}
+                />
               </div>
             </Card>
           ))}
@@ -431,7 +436,7 @@ function CandidateTab({ items, vacancies, q, setQ, onAdd, onOpen }: any) {
                     <td className="text-muted text-[13px]">{c.phone || c.email || '—'}</td>
                     <td><span className={st?.cls || 'badge'}>{st?.label || c.stage}</span></td>
                     <td>{c.rating ? <span className="flex items-center gap-1 text-[13px]"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />{c.rating}</span> : '—'}</td>
-                    <td className="text-right"><button onClick={() => onOpen(c)} className="btn-ghost !py-1 !px-2 text-[12.5px]">Detail <ChevronRight className="h-3.5 w-3.5" /></button></td>
+                    <td className="text-right"><ActionMenu items={[{ label: 'Detail', icon: Eye, onClick: () => onOpen(c) }]} /></td>
                   </tr>
                 );
               })}
@@ -623,6 +628,7 @@ function HireModal({ candidate, onClose, onSaved }: any) {
 /* ============================== KARYAWAN ============================== */
 
 function EmployeeTab({ items, q, setQ, onAdd, onEdit, onReload }: any) {
+  const router = useRouter();
   const [busy, setBusy] = useState('');
   const filtered = items.filter((e: any) =>
     !q || e.name.toLowerCase().includes(q.toLowerCase()) || e.employeeNo.toLowerCase().includes(q.toLowerCase()) || e.position.toLowerCase().includes(q.toLowerCase()));
@@ -658,9 +664,14 @@ function EmployeeTab({ items, q, setQ, onAdd, onEdit, onReload }: any) {
                     <td>{latest ? <span className={latest.type === 'PKWTT' ? 'badge-green' : 'badge-blue'}>{latest.type}</span> : <span className="text-muted text-[12px]">Belum ada</span>}</td>
                     <td><span className={EMP_STATUS[e.status]?.cls || 'badge'}>{EMP_STATUS[e.status]?.label || e.status}</span></td>
                     <td className="text-right whitespace-nowrap">
-                      <Link href={`/hr/detail/${e.id}`} className="btn-ghost !py-1 !px-2 text-[12.5px] text-brand">Detail <ChevronRight className="h-3.5 w-3.5" /></Link>
-                      <button onClick={() => onEdit(e)} className="btn-ghost !py-1 !px-2 text-[12.5px]"><Pencil className="h-3.5 w-3.5" /></button>
-                      <button onClick={() => remove(e)} disabled={busy === e.id} className="btn-ghost !py-1 !px-2 text-red-600 text-[12.5px]"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <ActionMenu
+                        items={[
+                          { label: 'Detail', icon: Eye, onClick: () => router.push(`/hr/detail/${e.id}`) },
+                          { label: 'Ubah', icon: Pencil, onClick: () => onEdit(e) },
+                          { divider: true },
+                          { label: 'Hapus', icon: Trash2, danger: true, disabled: busy === e.id, onClick: () => remove(e) },
+                        ]}
+                      />
                     </td>
                   </tr>
                 );
@@ -770,9 +781,14 @@ function ContractTab({ items, q, setQ, onAdd, onEdit, onReload, onLetter }: any)
                   <td className="text-muted">{rupiah(c.salary)}</td>
                   <td><span className={CONTRACT_STATUS[c.status]?.cls || 'badge'}>{CONTRACT_STATUS[c.status]?.label || c.status}</span></td>
                   <td className="text-right whitespace-nowrap">
-                    <button onClick={() => onLetter(c)} title="Surat perjanjian (PDF)" className="btn-ghost !py-1 !px-2 text-brand text-[12.5px]"><FileDown className="h-4 w-4" /></button>
-                    <button onClick={() => onEdit(c)} className="btn-ghost !py-1 !px-2 text-[12.5px]"><Pencil className="h-3.5 w-3.5" /></button>
-                    <button onClick={() => remove(c)} disabled={busy === c.id} className="btn-ghost !py-1 !px-2 text-red-600 text-[12.5px]"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <ActionMenu
+                      items={[
+                        { label: 'Unduh surat perjanjian (PDF)', icon: FileDown, onClick: () => onLetter(c) },
+                        { label: 'Ubah', icon: Pencil, onClick: () => onEdit(c) },
+                        { divider: true },
+                        { label: 'Hapus', icon: Trash2, danger: true, disabled: busy === c.id, onClick: () => remove(c) },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

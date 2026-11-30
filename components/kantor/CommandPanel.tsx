@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { Card } from '@/components/ui/primitives';
 import { AgentMarkdown } from './AgentMarkdown';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { useKantorRealtime } from './useKantorRealtime';
 import { reportFormatLabelForFile } from '@/lib/agents/format';
 import { cn } from '@/lib/utils';
@@ -856,31 +857,31 @@ export function CommandPanel({
 
   const approvalCard = (ap: PendingApproval) => (
     <div key={ap.id} className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
-      <p className="text-sm font-medium">Menunggu persetujuan</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-medium">Menunggu persetujuan</p>
+        <ActionMenu
+          label="Menu aksi persetujuan"
+          items={[
+            {
+              label: 'Setujui',
+              icon: Check,
+              disabled: busyApprovalId === ap.id,
+              onClick: () => void review(ap.id, true),
+            },
+            {
+              label: 'Tolak',
+              icon: X,
+              danger: true,
+              disabled: busyApprovalId === ap.id,
+              onClick: () => void review(ap.id, false),
+            },
+          ]}
+        />
+      </div>
       <p className="mt-0.5 text-xs text-muted">
         {ap.requestedBy?.name ? `${ap.requestedBy.name} meminta persetujuan` : 'Agent meminta persetujuan'}
         {ap.description ? ` — ${ap.description}` : ''}
       </p>
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          disabled={busyApprovalId === ap.id}
-          onClick={() => void review(ap.id, true)}
-          className="inline-flex items-center gap-1 rounded-md bg-brand px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50"
-        >
-          <Check className="h-3.5 w-3.5" />
-          Setujui
-        </button>
-        <button
-          type="button"
-          disabled={busyApprovalId === ap.id}
-          onClick={() => void review(ap.id, false)}
-          className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2.5 py-1 text-xs font-medium text-muted hover:text-ink disabled:opacity-50"
-        >
-          <X className="h-3.5 w-3.5" />
-          Tolak
-        </button>
-      </div>
     </div>
   );
 
@@ -1150,13 +1151,6 @@ export function CommandPanel({
                                         {detail.reportFile.size ? ` · ${formatBytes(detail.reportFile.size)}` : ''}
                                       </p>
                                     </div>
-                                    <a
-                                      href={`/api/agent-tasks/${t.id}/file`}
-                                      download={detail.reportFile.name}
-                                      className="shrink-0 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white"
-                                    >
-                                      Unduh
-                                    </a>
                                   </div>
                                 )}
                               </div>
@@ -1174,26 +1168,40 @@ export function CommandPanel({
                               <span className="text-[11px] font-medium uppercase tracking-wide text-muted">
                                 {STATUS_LABEL[t.status] ?? t.status}
                               </span>
-                              {isActive && (
-                                <button
-                                  type="button"
-                                  disabled={busyTaskId === t.id}
-                                  onClick={() => void actTask(t.id, 'cancel')}
-                                  className="rounded-md border px-2 py-0.5 text-xs font-medium text-muted hover:text-ink disabled:opacity-50"
-                                >
-                                  Batal
-                                </button>
-                              )}
-                              {(t.status === 'FAILED' || t.status === 'CANCELLED') && (
-                                <button
-                                  type="button"
-                                  disabled={busyTaskId === t.id}
-                                  onClick={() => void actTask(t.id, 'retry')}
-                                  className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium text-muted hover:text-ink disabled:opacity-50"
-                                >
-                                  <RotateCcw className="h-3 w-3" />
-                                  Ulangi
-                                </button>
+                              {(isActive || t.status === 'FAILED' || t.status === 'CANCELLED' || detail?.reportFile) && (
+                                <ActionMenu
+                                  label="Menu aksi tugas"
+                                  items={[
+                                    {
+                                      label: 'Unduh laporan',
+                                      icon: FileDown,
+                                      hidden: !detail?.reportFile,
+                                      onClick: () => {
+                                        const aEl = document.createElement('a');
+                                        aEl.href = `/api/agent-tasks/${t.id}/file`;
+                                        aEl.download = detail?.reportFile?.name ?? 'laporan';
+                                        document.body.appendChild(aEl);
+                                        aEl.click();
+                                        aEl.remove();
+                                      },
+                                    },
+                                    {
+                                      label: 'Batal',
+                                      icon: X,
+                                      danger: true,
+                                      hidden: !isActive,
+                                      disabled: busyTaskId === t.id,
+                                      onClick: () => void actTask(t.id, 'cancel'),
+                                    },
+                                    {
+                                      label: 'Ulangi',
+                                      icon: RotateCcw,
+                                      hidden: !(t.status === 'FAILED' || t.status === 'CANCELLED'),
+                                      disabled: busyTaskId === t.id,
+                                      onClick: () => void actTask(t.id, 'retry'),
+                                    },
+                                  ]}
+                                />
                               )}
                             </div>
                           </div>

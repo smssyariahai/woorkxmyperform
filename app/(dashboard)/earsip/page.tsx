@@ -27,6 +27,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { Modal, ConfirmDialog } from '@/components/ui/modal';
 import { Pagination, SearchInput } from '@/components/ui/search';
 import { formatTanggal, formatTanggalJam } from '@/lib/pengumuman/client';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   EARSIP_ALLOWED_LABEL,
   EARSIP_CONFIDENTIALITIES,
@@ -433,41 +434,32 @@ export default function EarsipPage() {
                         </Badge>
                       </td>
                       <td className="py-3">
-                        <span className="flex gap-1">
-                          <a
-                            href={`/api/earsip/documents/${d.id}/file`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn-ghost !px-2 !py-1.5"
-                            title="Preview"
-                          >
-                            <Eye size={14} />
-                          </a>
-                          <a
-                            href={`/api/earsip/documents/${d.id}/file?download=1`}
-                            className="btn-ghost !px-2 !py-1.5"
-                            title="Download"
-                          >
-                            <Download size={14} />
-                          </a>
-                          {canManage && (
-                            <>
-                              <button onClick={() => openEdit(d)} className="btn-ghost !px-2 !py-1.5" title="Edit">
-                                <Pencil size={14} />
-                              </button>
-                              <button
-                                onClick={() => handleArchive(d)}
-                                className="btn-ghost !px-2 !py-1.5"
-                                title={d.status === 'ACTIVE' ? 'Arsipkan' : 'Aktifkan kembali'}
-                              >
-                                <ArchiveIcon size={14} />
-                              </button>
-                              <button onClick={() => setDeleting(d)} className="btn-ghost !px-2 !py-1.5 text-red-600" title="Hapus">
-                                <Trash2 size={14} />
-                              </button>
-                            </>
-                          )}
-                        </span>
+                        <ActionMenu
+                          label="Menu aksi dokumen"
+                          items={[
+                            {
+                              label: 'Preview',
+                              icon: Eye,
+                              onClick: () => window.open(`/api/earsip/documents/${d.id}/file`, '_blank', 'noopener,noreferrer'),
+                            },
+                            {
+                              label: 'Download',
+                              icon: Download,
+                              onClick: () => {
+                                window.location.href = `/api/earsip/documents/${d.id}/file?download=1`;
+                              },
+                            },
+                            ...(canManage ? [{ divider: true } as const] : []),
+                            { label: 'Edit', icon: Pencil, hidden: !canManage, onClick: () => openEdit(d) },
+                            {
+                              label: d.status === 'ACTIVE' ? 'Arsipkan' : 'Aktifkan kembali',
+                              icon: ArchiveIcon,
+                              hidden: !canManage,
+                              onClick: () => handleArchive(d),
+                            },
+                            { label: 'Hapus', icon: Trash2, danger: true, hidden: !canManage, onClick: () => setDeleting(d) },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

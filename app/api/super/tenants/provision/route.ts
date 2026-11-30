@@ -1,12 +1,14 @@
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { createTenantRecord, runProvisioningSteps } from '@/lib/tenant/provisioning';
+import { normalizeLegalEntityType } from '@/lib/tenant/legal-entity';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/super/tenants/provision — buat tenant baru (database-per-tenant).
- * Body: { companyName, slug, adminName, adminEmail, adminPassword }
+ * Body: { companyName, slug, adminName, adminEmail, adminPassword,
+ *   legalEntityType? }
  * Membuat record Tenant + job di master, lalu menjalankan provisioning
  * secara ASYNC (tidak ditunggu) dan mengembalikan 202 segera.
  * Status provisioning bisa dipantau lewat GET /api/super/tenants.
@@ -21,6 +23,13 @@ export async function POST(req: Request) {
       adminName: String(body?.adminName ?? '').trim(),
       adminEmail: String(body?.adminEmail ?? '').trim(),
       adminPassword: String(body?.adminPassword ?? ''),
+      // Phase 2: jenis usaha opsional (nilai di luar 7 yang dikenal -> null).
+      legalEntityType:
+        normalizeLegalEntityType(
+          typeof body?.legalEntityType === 'string'
+            ? body.legalEntityType
+            : null,
+        ) ?? undefined,
     };
     if (!input.companyName || !input.slug || !input.adminName || !input.adminEmail || !input.adminPassword) {
       return apiErr('companyName, slug, adminName, adminEmail, dan adminPassword wajib diisi.', 400);

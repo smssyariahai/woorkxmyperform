@@ -60,6 +60,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       databasePort: tenant.databasePort,
       databaseStatus: tenant.databaseStatus,
       tenantStatus: tenant.tenantStatus,
+      legalEntityType: tenant.legalEntityType ?? null,
+      businessType: tenant.businessType ?? null,
       createdAt: tenant.createdAt,
       updatedAt: tenant.updatedAt,
       connectionStatus: tenant.registry?.connectionStatus ?? null,
