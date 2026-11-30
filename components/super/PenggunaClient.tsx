@@ -366,6 +366,8 @@ export function PenggunaClient() {
               Akun baru langsung menjadi Administrator Pusat (akses penuh /admin).
               Bila email sudah memiliki akun WOORK, akun lama dipakai kembali dan
               dipromosikan menjadi Administrator Pusat (password di bawah diabaikan).
+              Akun yang belum menjadi anggota kantor mana pun otomatis dijadikan
+              anggota WOORK.ID (role Karyawan) agar bisa login.
             </p>
             <div className="mt-4 space-y-3">
               <div>

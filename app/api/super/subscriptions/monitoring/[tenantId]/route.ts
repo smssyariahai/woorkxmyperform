@@ -22,7 +22,7 @@ export async function GET(
   { params }: { params: { tenantId: string } },
 ) {
   try {
-    await requirePlatformPermission('PLATFORM_TENANTS_VIEW', req);
+    await requirePlatformPermission('PLATFORM_BILLING_VIEW', req);
     const { subscription, tenant, history } =
       await getSubscriptionLifecycle(params.tenantId);
     const [autoActions, invoices, settings] = await Promise.all([

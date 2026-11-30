@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 /** GET /api/super/invoices/[id] — detail invoice + item + langganan terkait. */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   try {
-    await requirePlatformPermission('PLATFORM_TENANTS_VIEW', req);
+    await requirePlatformPermission('PLATFORM_BILLING_VIEW', req);
     const inv = await prisma.invoice.findUnique({
       where: { id: params.id },
       include: {

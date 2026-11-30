@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requireSuperAdmin } from '@/lib/auth-helpers';
+import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   hydrateTicket,
@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
-    const ctx = await requireSuperAdmin(req);
+    const ctx = await requirePlatformPermission('PLATFORM_TICKETS_MANAGE', req);
     const ticket = await prisma.ticket.findUnique({ where: { id: params.id } });
     if (!ticket) return apiErr('Tiket tidak ditemukan.', 404);
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;

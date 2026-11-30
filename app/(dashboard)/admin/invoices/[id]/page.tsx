@@ -9,7 +9,7 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
   if (!ctx) redirect('/login');
   if (!ctx.isSuperAdmin) {
     const pp = await getUserPlatformPermissions(ctx);
-    if (!pp.has('PLATFORM_TENANTS_VIEW') && !pp.has('PLATFORM_TENANTS_MANAGE')) redirect('/dashboard');
+    if (!pp.has('PLATFORM_BILLING_VIEW') && !pp.has('PLATFORM_BILLING_MANAGE')) redirect('/dashboard');
   }
   return <InvoiceDetailClient invoiceId={params.id} />;
 }

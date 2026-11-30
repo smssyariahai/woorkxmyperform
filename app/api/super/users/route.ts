@@ -130,6 +130,12 @@ export async function GET(req: Request) {
  *   password saat login pertama" di codebase, jadi password tidak boleh
  *   kosong untuk akun baru.
  * - Status akun: ACTIVE (default) atau INACTIVE.
+ * - Pintu login legacy mengharuskan keanggotaan kantor AKTIF (lihat
+ *   lib/auth.ts): akun tanpa keanggotaan tidak bisa login walau sudah
+ *   Super Admin. Karena itu, akun yang belum punya keanggotaan aktif
+ *   otomatis dijadikan anggota kantor WOORK.ID (role Karyawan — peran staf
+ *   biasa, tanpa hak admin kantor) dalam transaksi yang sama, supaya akun
+ *   yang dibuat di sini langsung bisa login lewat /admin.
  */
 export async function POST(req: Request) {
   try {
@@ -157,26 +163,70 @@ export async function POST(req: Request) {
       return apiErr('Password awal minimal 8 karakter.', 422);
     }
 
+    // Keanggotaan WOORK.ID (role Karyawan) untuk akun yang belum punya
+    // keanggotaan aktif — syarat login lewat pintu legacy. Dicari dulu di
+    // luar transaksi supaya kegagalan di sini membatalkan pembuatan akun.
+    const needsMembership =
+      !existingUser ||
+      !(await prisma.membership.findFirst({
+        where: { userId: existingUser.id, status: 'ACTIVE' },
+        select: { id: true },
+      }));
+    let woorkOrgId: string | null = null;
+    let karyawanRoleId: string | null = null;
+    if (needsMembership) {
+      const org = await prisma.organization.findUnique({
+        where: { slug: 'woork-demo' },
+        select: { id: true },
+      });
+      const karyawanRole = org
+        ? await prisma.role.findFirst({
+            where: { organizationId: org.id, name: 'Karyawan' },
+            select: { id: true },
+          })
+        : null;
+      if (!org || !karyawanRole) {
+        return apiErr(
+          'Kantor WOORK.ID / role Karyawan tidak ditemukan — tidak dapat membuat akun administrator.',
+          500
+        );
+      }
+      woorkOrgId = org.id;
+      karyawanRoleId = karyawanRole.id;
+    }
+
     const user = await prisma.$transaction(async (tx) => {
+      let u;
       if (existingUser) {
-        const u = await tx.user.update({
+        u = await tx.user.update({
           where: { id: existingUser.id },
           data: { name, phone, isSuperAdmin: true, status },
         });
         // Cabut sesi aktif agar promosi langsung berlaku.
         await tx.session.deleteMany({ where: { userId: existingUser.id } });
-        return u;
+      } else {
+        u = await tx.user.create({
+          data: {
+            name,
+            email,
+            phone,
+            password: await hashPassword(password),
+            status,
+            isSuperAdmin: true,
+          },
+        });
       }
-      return tx.user.create({
-        data: {
-          name,
-          email,
-          phone,
-          password: await hashPassword(password),
-          status,
-          isSuperAdmin: true,
-        },
-      });
+      if (needsMembership && woorkOrgId && karyawanRoleId) {
+        await tx.membership.create({
+          data: {
+            userId: u.id,
+            organizationId: woorkOrgId,
+            roleId: karyawanRoleId,
+            status: 'ACTIVE',
+          },
+        });
+      }
+      return u;
     });
 
     await audit({

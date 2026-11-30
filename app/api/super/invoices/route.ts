@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 /** GET /api/super/invoices — daftar seluruh invoice (?status= & q=). */
 export async function GET(req: Request) {
   try {
-    await requirePlatformPermission('PLATFORM_TENANTS_VIEW', req);
+    await requirePlatformPermission('PLATFORM_BILLING_VIEW', req);
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status')?.trim() ?? '';
     const q = searchParams.get('q')?.trim() ?? '';

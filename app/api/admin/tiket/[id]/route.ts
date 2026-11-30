@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requireSuperAdmin } from '@/lib/auth-helpers';
+import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { hydrateTicket, mapTicket, listTicketMembers, parseTicketUpdate, ticketDetailInclude } from '@/lib/tiket/server';
 
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 /** GET /api/admin/tiket/[id] — detail tiket lintas kantor + balasan. */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   try {
-    await requireSuperAdmin(req);
+    await requirePlatformPermission('PLATFORM_TICKETS_VIEW', req);
     const found = await prisma.ticket.findUnique({
       where: { id: params.id },
       include: ticketDetailInclude,
@@ -29,7 +29,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
  */
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   try {
-    await requireSuperAdmin(req);
+    await requirePlatformPermission('PLATFORM_TICKETS_MANAGE', req);
     const row = await prisma.ticket.findUnique({ where: { id: params.id } });
     if (!row) return apiErr('Tiket tidak ditemukan.', 404);
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;

@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requireSuperAdmin } from '@/lib/auth-helpers';
+import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   hydrateTickets,
@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: Request) {
   try {
-    await requireSuperAdmin(req);
+    await requirePlatformPermission('PLATFORM_TICKETS_VIEW', req);
     const url = new URL(req.url);
     const organizationId = url.searchParams.get('organizationId') || undefined;
     const status = url.searchParams.get('status') || undefined;

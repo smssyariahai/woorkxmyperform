@@ -52,6 +52,20 @@ export async function POST(req: Request) {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, status: true, email: true } });
     if (!user) return apiErr('Pengguna tidak ditemukan.', 404);
     if (user.status !== 'ACTIVE') return apiErr('Pengguna tidak aktif.', 422);
+    // Pintu login legacy mengharuskan keanggotaan kantor AKTIF (lihat
+    // lib/auth.ts): pengguna tanpa keanggotaan tidak bisa login lewat /admin
+    // walau sudah memegang role platform — penugasan seperti itu hanya
+    // menghasilkan akun mati. Tolak dengan pesan yang menjelaskan langkahnya.
+    const hasMembership = await prisma.membership.findFirst({
+      where: { userId, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (!hasMembership) {
+      return apiErr(
+        'Pengguna belum menjadi anggota aktif kantor mana pun — tambahkan dulu sebagai anggota kantor (mis. WOORK.ID) sebelum diberi role platform.',
+        422
+      );
+    }
     const role = await prisma.role.findFirst({ where: { id: roleId, organizationId: null } });
     if (!role) return apiErr('Role platform tidak ditemukan.', 422);
     const existing = await prisma.platformRoleAssignment.findUnique({

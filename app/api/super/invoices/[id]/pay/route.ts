@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
-    const ctx = await requirePlatformPermission('PLATFORM_TENANTS_MANAGE', req);
+    const ctx = await requirePlatformPermission('PLATFORM_BILLING_MANAGE', req);
     const body = await req.json().catch(() => ({}));
     const paidNote = typeof body?.paidNote === 'string' ? body.paidNote.trim().slice(0, 200) : null;
 

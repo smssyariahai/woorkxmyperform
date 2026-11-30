@@ -31,7 +31,7 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const ctx = await requirePlatformPermission(
-      'PLATFORM_TENANTS_MANAGE',
+      'PLATFORM_BILLING_MANAGE',
       req,
     );
     const body = await req.json().catch(() => null);

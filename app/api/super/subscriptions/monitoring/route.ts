@@ -64,7 +64,7 @@ function packageSummaryFromSnapshot(snapshotJson: string): {
  *  JANGAN N+1 per tenant. */
 export async function GET(req: Request) {
   try {
-    await requirePlatformPermission('PLATFORM_TENANTS_VIEW', req);
+    await requirePlatformPermission('PLATFORM_BILLING_VIEW', req);
     const now = new Date();
     const [subs, invoices, logs, settings] = await Promise.all([
       masterPrisma.subscription.findMany({

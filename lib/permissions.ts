@@ -87,6 +87,8 @@ export const PERMISSIONS = {
   PLATFORM_MASTER_VIEW: 'PLATFORM_MASTER_VIEW',
   PLATFORM_MASTER_MANAGE: 'PLATFORM_MASTER_MANAGE',
   PLATFORM_AUDIT_VIEW: 'PLATFORM_AUDIT_VIEW',
+  PLATFORM_TICKETS_VIEW: 'PLATFORM_TICKETS_VIEW',
+  PLATFORM_TICKETS_MANAGE: 'PLATFORM_TICKETS_MANAGE',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -172,6 +174,8 @@ export const PERMISSION_CATALOG: PermissionDef[] = [
   { key: 'PLATFORM_MASTER_VIEW', module: 'Platform', description: 'Melihat saldo master & mutasi' },
   { key: 'PLATFORM_MASTER_MANAGE', module: 'Platform', description: 'Top-up & penyesuaian saldo master' },
   { key: 'PLATFORM_AUDIT_VIEW', module: 'Platform', description: 'Melihat audit log platform' },
+  { key: 'PLATFORM_TICKETS_VIEW', module: 'Platform', description: 'Melihat tiket semua kantor' },
+  { key: 'PLATFORM_TICKETS_MANAGE', module: 'Platform', description: 'Membalas tiket & mengubah status, prioritas, dan penugasan' },
 ];
 
 /** Role sistem bawaan per kantor (dibuat otomatis via seedOrgDefaults). */
