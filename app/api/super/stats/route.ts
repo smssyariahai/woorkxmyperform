@@ -1,6 +1,13 @@
 // Rute super-admin / platform (P2-2 Phase 4): baca data platform dan legacy eksplisit.
 // JANGAN pakai proxy `prisma` — rapuh bila super admin suatu hari punya sesi tenant.
+//
+// PERHATIAN (2026-11-30): angka Kantor di sini WAJIB dari master Tenant,
+// bukan legacy Organization. Tenant Jalur B (pendaftaran biasa) TIDAK punya
+// baris legacy (Tenant.legacyOrganizationId NULL), jadi hitungan legacy
+// melewatkan mereka — PT Aksara dkk. tidak pernah muncul di dashboard.
+// Pengguna & audit tetap dari legacy (metrik platform).
 import { legacyPrisma as prisma } from '@/lib/db';
+import { masterPrisma } from '@/lib/tenant/master';
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 
@@ -11,18 +18,19 @@ export async function GET(req: Request) {
   try {
     await requirePlatformPermission('PLATFORM_TENANTS_VIEW', req);
     const [offices, activeOffices, users, memberships, auditToday] = await Promise.all([
-      prisma.organization.count(),
-      prisma.organization.count({ where: { isActive: true } }),
+      masterPrisma.tenant.count({ where: { tenantStatus: { not: 'DELETED' } } }),
+      masterPrisma.tenant.count({ where: { tenantStatus: 'ACTIVE' } }),
       prisma.user.count(),
       prisma.membership.count({ where: { status: 'ACTIVE' } }),
       prisma.auditLog.count({
         where: { createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
       }),
     ]);
-    const recentOffices = await prisma.organization.findMany({
+    const recentOffices = await masterPrisma.tenant.findMany({
+      where: { tenantStatus: { not: 'DELETED' } },
       orderBy: { createdAt: 'desc' },
       take: 5,
-      include: { _count: { select: { memberships: true } } },
+      select: { id: true, companyName: true, companySlug: true, tenantStatus: true, createdAt: true },
     });
     return apiOk({
       offices,
@@ -32,9 +40,12 @@ export async function GET(req: Request) {
       auditToday,
       recentOffices: recentOffices.map((o) => ({
         id: o.id,
-        name: o.name,
-        isActive: o.isActive,
-        userCount: o._count.memberships,
+        name: o.companyName,
+        slug: o.companySlug,
+        isActive: o.tenantStatus === 'ACTIVE',
+        // Jumlah pengguna per tenant belum tersedia di master (sisa program
+        // Master Admin) — UI menampilkan '—' sampai ada endpoint hitungannya.
+        userCount: null,
         createdAt: o.createdAt,
       })),
     });

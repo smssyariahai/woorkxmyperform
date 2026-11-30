@@ -58,12 +58,12 @@ export function SuperDashboard() {
           {(stats?.recentOffices ?? []).map((o: any) => (
             <Link
               key={o.id}
-              href={`/admin/offices/${o.id}`}
+              href={`/admin/tenants/${o.id}`}
               className="flex items-center justify-between rounded-btn border border-line px-4 py-3 hover:border-brand/40 transition-colors"
             >
               <span>
                 <span className="block text-[14px] font-semibold text-ink">{o.name}</span>
-                <span className="block text-[12px] text-muted">{o.userCount} pengguna</span>
+                <span className="block text-[12px] text-muted">{o.userCount ?? '—'} pengguna</span>
               </span>
               <span className={`badge ${o.isActive ? 'badge-green' : 'badge-gray'}`}>
                 {o.isActive ? 'Aktif' : 'Nonaktif'}
