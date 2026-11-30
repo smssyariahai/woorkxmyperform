@@ -11,7 +11,8 @@ import { toast } from 'sonner';
 import { Card, CardTitle } from '@/components/ui/primitives';
 import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
-import { BedDouble, Pencil, Trash2, Bot, Plus, Moon, DoorOpen } from 'lucide-react';
+import { BedDouble, Pencil, Trash2, Bot, Plus, Moon, DoorOpen, Wrench } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 const TABS = [
   { key: 'pengaturan', label: 'Pengaturan' },
@@ -372,13 +373,9 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
                       </div>
                     </div>
                     {canManage && (
-                      <button
-                        onClick={() => { setRenameRoom(r); setRenameName(r.name); }}
-                        title="Ubah nama kamar"
-                        className="rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
+                      <ActionMenu
+                        items={[{ label: 'Ubah nama kamar', icon: Pencil, onClick: () => { setRenameRoom(r); setRenameName(r.name); } }]}
+                      />
                     )}
                   </div>
                   <div className="mt-3 border-t border-line pt-3">
@@ -420,14 +417,14 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
                         <span className="inline-flex items-center gap-2">
                           <span className="text-muted text-[12px]">{b.occupant ? `Ditempati ${b.occupant.name}` : 'Kosong'}</span>
                           {canManage && (
-                            <button
-                              onClick={() => toggleBed(b)}
-                              disabled={!!b.occupant && b.status !== 'MAINTENANCE'}
-                              title={b.occupant ? 'Pindahkan penghuni dulu sebelum maintenance' : 'Ubah status kasur'}
-                              className="rounded-btn px-2.5 py-1.5 text-[12px] font-semibold bg-slate-100 text-ink hover:bg-slate-200 disabled:opacity-50"
-                            >
-                              {b.status === 'MAINTENANCE' ? 'Aktifkan lagi' : 'Maintenance'}
-                            </button>
+                            <ActionMenu
+                              items={[{
+                                label: b.status === 'MAINTENANCE' ? 'Aktifkan lagi' : 'Maintenance',
+                                icon: Wrench,
+                                disabled: !!b.occupant && b.status !== 'MAINTENANCE',
+                                onClick: () => toggleBed(b),
+                              }]}
+                            />
                           )}
                         </span>
                       </li>
@@ -541,22 +538,13 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
                         )}
                       </span>
                       {canManage && (
-                        <span className="inline-flex gap-1 shrink-0">
-                          <button
-                            onClick={() => openSchedEdit(s)}
-                            title="Edit jadwal"
-                            className="rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => removeSched(s)}
-                            title="Hapus jadwal"
-                            className="rounded-btn p-2 text-muted hover:bg-red-50 hover:text-danger"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </span>
+                        <ActionMenu
+                          items={[
+                            { label: 'Edit jadwal', icon: Pencil, onClick: () => openSchedEdit(s) },
+                            { divider: true },
+                            { label: 'Hapus jadwal', icon: Trash2, danger: true, onClick: () => removeSched(s) },
+                          ]}
+                        />
                       )}
                     </li>
                   ))}

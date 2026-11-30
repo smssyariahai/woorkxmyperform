@@ -35,6 +35,7 @@ import {
   ShieldCheck, Save, RefreshCw, Lock, ChevronLeft, ChevronRight,
   UserX, Palmtree,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import type {
   TalScopeLockReport,
   TalUserObligation,
@@ -1109,24 +1110,30 @@ export function TalAdminDatabaseTab() {
                         )}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                          {lockStatus.isLocked ? (
-                            <button type="button" onClick={() => handleOpenMonthLockModal(monthNum, 'unlock', true)} className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs transition" title="Buka kunci bulan ini agar user dapat mengakses data TAL kembali">
-                              <Unlock size={13} />
-                              <span>Buka Kunci Bulan</span>
-                            </button>
-                          ) : (
-                            <button type="button" onClick={() => handleOpenMonthLockModal(monthNum, 'lock', false)} className="flex items-center gap-1 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-xs transition" title="Kunci bulan ini sekarang secara manual">
-                              <Lock size={13} />
-                              <span>Kunci Bulan Sekarang</span>
-                            </button>
-                          )}
-                          {lockStatus.isManualOverride && (
-                            <button type="button" onClick={() => handleOpenMonthLockModal(monthNum, 'reset_auto', lockStatus.isLocked)} className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 rounded-lg transition" title="Kembalikan status kunci ke jadwal otomatis sistem">
-                              <RotateCcw size={13} />
-                            </button>
-                          )}
-                        </div>
+                        <ActionMenu
+                          label="Menu aksi kunci bulan"
+                          items={[
+                            {
+                              label: 'Buka Kunci Bulan',
+                              icon: Unlock,
+                              hidden: !lockStatus.isLocked,
+                              onClick: () => handleOpenMonthLockModal(monthNum, 'unlock', true),
+                            },
+                            {
+                              label: 'Kunci Bulan Sekarang',
+                              icon: Lock,
+                              hidden: lockStatus.isLocked,
+                              onClick: () => handleOpenMonthLockModal(monthNum, 'lock', false),
+                            },
+                            { divider: true },
+                            {
+                              label: 'Kembalikan ke Otomatis',
+                              icon: RotateCcw,
+                              hidden: !lockStatus.isManualOverride,
+                              onClick: () => handleOpenMonthLockModal(monthNum, 'reset_auto', lockStatus.isLocked),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

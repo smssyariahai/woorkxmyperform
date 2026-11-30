@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
+import { Undo2, Clock, CalendarClock, CheckCircle2, Trash2 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 // ---------------------------------------------------------------------------
 // Modul Pemantauan Langganan Master (Fase 5 §7.7).
@@ -114,6 +117,7 @@ function invoiceTotal(inv: any): number {
 type DetailPanel = 'cancel-suspension' | 'extend-grace' | 'change-end-date' | 'mark-paid' | null;
 
 export default function SubscriptionMonitoringClient() {
+  const router = useRouter();
   const [items, setItems] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -653,49 +657,17 @@ export default function SubscriptionMonitoringClient() {
               {/* Tombol aksi manual */}
               <div>
                 <h3 className="text-[14px] font-bold text-ink">Aksi Manual</h3>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {sub?.lifecycleStatus === 'DITANGGUHKAN' && (
-                    <button
-                      type="button"
-                      onClick={() => openPanel('cancel-suspension')}
-                      className="rounded-btn bg-brand px-3.5 py-2 text-[13px] font-semibold text-white"
-                    >
-                      Batalkan Penangguhan
-                    </button>
-                  )}
-                  {sub?.lifecycleStatus === 'MENUNGGAK' && (
-                    <button
-                      type="button"
-                      onClick={() => openPanel('extend-grace')}
-                      className="rounded-btn bg-brand px-3.5 py-2 text-[13px] font-semibold text-white"
-                    >
-                      Perpanjang Tenggang
-                    </button>
-                  )}
-                  {sub?.lifecycleStatus !== 'DIHAPUS' && (
-                    <button
-                      type="button"
-                      onClick={() => openPanel('change-end-date')}
-                      className="rounded-btn border border-line px-3.5 py-2 text-[13px] font-medium text-ink"
-                    >
-                      Ubah Tanggal Berakhir
-                    </button>
-                  )}
-                  {sub?.lifecycleStatus !== 'DIHAPUS' && (
-                    <button
-                      type="button"
-                      onClick={() => openPanel('mark-paid')}
-                      className="rounded-btn border border-line px-3.5 py-2 text-[13px] font-medium text-ink"
-                    >
-                      Tandai Lunas
-                    </button>
-                  )}
-                  <Link
-                    href={`/admin/tenants/${selectedId}`}
-                    className="rounded-btn border border-danger px-3.5 py-2 text-[13px] font-medium text-danger"
-                  >
-                    Konfirmasi Hapus →
-                  </Link>
+                <div className="mt-2">
+                  <ActionMenu
+                    items={[
+                      { label: 'Batalkan Penangguhan', icon: Undo2, hidden: sub?.lifecycleStatus !== 'DITANGGUHKAN', onClick: () => openPanel('cancel-suspension') },
+                      { label: 'Perpanjang Tenggang', icon: Clock, hidden: sub?.lifecycleStatus !== 'MENUNGGAK', onClick: () => openPanel('extend-grace') },
+                      { label: 'Ubah Tanggal Berakhir', icon: CalendarClock, hidden: sub?.lifecycleStatus === 'DIHAPUS', onClick: () => openPanel('change-end-date') },
+                      { label: 'Tandai Lunas', icon: CheckCircle2, hidden: sub?.lifecycleStatus === 'DIHAPUS', onClick: () => openPanel('mark-paid') },
+                      { divider: true },
+                      { label: 'Konfirmasi Hapus', icon: Trash2, danger: true, onClick: () => router.push(`/admin/tenants/${selectedId}`) },
+                    ]}
+                  />
                 </div>
 
                 {panel && (

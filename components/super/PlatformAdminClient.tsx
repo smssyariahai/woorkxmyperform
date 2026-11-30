@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
 import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
-import { Plus, Pencil, Trash2, UserPlus, Search } from 'lucide-react';
+import { Plus, Pencil, Trash2, UserPlus, Search, UserX } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 
 interface PlatformRole {
@@ -268,14 +269,13 @@ export function PlatformAdminClient() {
                   <p className="text-[15px] font-bold text-ink">{r.name}</p>
                   <p className="text-[12.5px] text-muted mt-0.5">{r.description ?? '—'}</p>
                 </div>
-                <span className="inline-flex gap-1 shrink-0">
-                  <button onClick={() => startEdit(r)} title="Edit" className="rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink">
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button onClick={() => removeRole(r)} title="Hapus" className="rounded-btn p-2 text-muted hover:bg-red-50 hover:text-danger">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </span>
+                <ActionMenu
+                  items={[
+                    { label: 'Edit', icon: Pencil, onClick: () => startEdit(r) },
+                    { divider: true },
+                    { label: 'Hapus', icon: Trash2, danger: true, onClick: () => removeRole(r) },
+                  ]}
+                />
               </div>
               <div className="mt-3 flex items-center justify-between text-[12.5px] text-muted">
                 <span>{r.adminCount} admin</span>
@@ -380,7 +380,9 @@ export function PlatformAdminClient() {
                 <span className={cn('text-[12px] text-muted', a.userStatus !== 'ACTIVE' && 'text-amber-600')}>
                   {a.userStatus !== 'ACTIVE' ? `Pengguna ${a.userStatus}` : `Sejak ${new Date(a.createdAt).toLocaleDateString('id-ID')}`}
                 </span>
-                <button onClick={() => revoke(a)} className="btn-ghost !py-2 text-[13px] !text-danger">Cabut</button>
+                <ActionMenu
+                  items={[{ label: 'Cabut', icon: UserX, danger: true, onClick: () => revoke(a) }]}
+                />
               </div>
             ))}
           </div>

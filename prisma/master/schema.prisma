@@ -30,6 +30,15 @@ model Tenant {
   // tenant ini. Dipakai filter skip di pass legacy 4 cron + lookup
   // rollback. NULL untuk tenant dari pendaftaran biasa (tanpa org legacy).
   legacyOrganizationId String? @unique
+  // Phase 2 (Master Admin / Tenant / Sidebar): jenis usaha, disalin dari
+  // TenantRegistration saat approve (Jalur B) atau diisi saat pembuatan
+  // tenant. legalEntityType = 7 nilai pendaftaran (PT/CV/Koperasi/
+  // Yayasan/Firma/Perseorangan/Lainnya); businessType = turunan
+  // 'UMKM' | 'BADAN_USAHA' ('Perseorangan' -> UMKM, sisanya BADAN_USAHA).
+  // NULL = belum diketahui (mis. tenant Jalur A — wizard belum mengirim
+  // jenis usaha; diisi backfill / Phase 3).
+  legalEntityType String?
+  businessType    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

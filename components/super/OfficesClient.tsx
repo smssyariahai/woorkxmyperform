@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
-import { Plus, Search, Power, Globe2, Trash2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Plus, Search, Power, Globe2, Trash2, Settings } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 export function OfficesClient() {
+  const router = useRouter();
   const [items, setItems] = useState<any[]>([]);
   const [q, setQ] = useState('');
 
@@ -114,28 +116,14 @@ export function OfficesClient() {
             )}
             <div className="mt-3 flex items-center justify-between text-[12.5px] text-muted">
               <span>{o.userCount} pengguna · {o.customerCount} pelanggan</span>
-              <span className="inline-flex gap-1">
-                <Link href={`/admin/offices/${o.id}`} className="btn-ghost !py-1.5 !px-3 text-[12px]">
-                  Kelola
-                </Link>
-                <button
-                  onClick={() => deleteOffice(o)}
-                  title="Hapus permanen"
-                  className="inline-flex items-center justify-center rounded-btn p-2 text-muted transition-colors hover:bg-red-50 hover:text-danger"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => toggleActive(o)}
-                  title={o.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                  className={cn(
-                    'inline-flex items-center justify-center rounded-btn p-2 transition-colors',
-                    o.isActive ? 'text-muted hover:bg-red-50 hover:text-danger' : 'text-muted hover:bg-emerald-50 hover:text-emerald-600'
-                  )}
-                >
-                  <Power className="h-4 w-4" />
-                </button>
-              </span>
+              <ActionMenu
+                items={[
+                  { label: 'Kelola', icon: Settings, onClick: () => router.push(`/admin/offices/${o.id}`) },
+                  { label: o.isActive ? 'Nonaktifkan' : 'Aktifkan', icon: Power, onClick: () => toggleActive(o) },
+                  { divider: true },
+                  { label: 'Hapus permanen', icon: Trash2, danger: true, onClick: () => deleteOffice(o) },
+                ]}
+              />
             </div>
           </Card>
         ))}

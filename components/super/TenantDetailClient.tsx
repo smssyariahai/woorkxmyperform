@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
-import { Activity, ArrowLeft, Database, Download, Pause, Play, RotateCcw } from 'lucide-react';
+import { Activity, ArrowLeft, Database, Download, Pause, Play, RotateCcw, Package, CalendarPlus, Ban, Trash2, History, Building2, UserRound, Users, FileText, ScrollText } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
@@ -82,6 +83,244 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
       <p className="text-[12px] text-muted">{label}</p>
       <p className="text-[13.5px] font-medium text-ink mt-0.5 break-words">{value}</p>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Phase 2 (Master Admin / Tenant / Sidebar) — Detail tenant 7 tab.    */
+/* Pemetaan section lama: Database (+ Provisioning + Backup) -> tab    */
+/* Database; Langganan (SubscriptionSection) -> tab Paket & Langganan. */
+/* Zona Bahaya TETAP DI BAWAH tab (selalu terlihat) karena suspend      */
+/* menyangkut seluruh tenant, bukan hanya database. Tab baru           */
+/* (Informasi Perusahaan, Akun Master, Dokumen) membaca TenantRegis-   */
+/* tration — TIDAK ADA endpoint by-tenant, jadi dicari lewat           */
+/* GET /api/super/registrations?q=<nama perusahaan> lalu dicocokkan    */
+/* tenantId lewat detail tiap kandidat (lihat loadRegistration). Bila  */
+/* tidak ketemu / tanpa izin, tampil "data belum tersedia" — JANGAN    */
+/* dummy. Tab Pengguna hanya menampilkan hitungan dari API detail      */
+/* (belum ada endpoint daftar pengguna per-tenant). Tab Audit Log      */
+/* menampilkan jobs[] dari API detail; PlatformAuditLog belum punya    */
+/* endpoint per-tenant (GET /api/super/audit masih legacy).            */
+/* ------------------------------------------------------------------ */
+
+type TabId = 'info' | 'master' | 'paket' | 'database' | 'pengguna' | 'dokumen' | 'audit';
+
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'info', label: 'Informasi Perusahaan' },
+  { id: 'master', label: 'Akun Master' },
+  { id: 'paket', label: 'Paket & Langganan' },
+  { id: 'database', label: 'Database' },
+  { id: 'pengguna', label: 'Pengguna' },
+  { id: 'dokumen', label: 'Dokumen Perusahaan' },
+  { id: 'audit', label: 'Activity & Audit Log' },
+];
+
+type RegState = 'idle' | 'loading' | 'found' | 'missing' | 'forbidden';
+
+function RegEmptyState({ regState }: { regState: RegState }) {
+  if (regState === 'loading') {
+    return <p className="mt-3 text-sm text-muted">Memuat data pendaftaran…</p>;
+  }
+  if (regState === 'forbidden') {
+    return (
+      <p className="mt-3 text-sm text-muted">
+        Data pendaftaran tidak bisa dimuat — akun ini tidak punya izin melihat pendaftaran
+        (PLATFORM_REGISTRATIONS_VIEW) atau endpoint mengembalikan galat. Data perusahaan
+        dan PIC tidak ditampilkan, bukan karena tidak ada.
+      </p>
+    );
+  }
+  return (
+    <p className="mt-3 text-sm text-muted">
+      Data pendaftaran belum tersedia untuk tenant ini — tenant Jalur A / legacy tidak punya
+      baris TenantRegistration. Data pendaftaran Jalur B bisa dilihat di{' '}
+      <Link href="/admin/verifikasi-pendaftaran" className="font-medium text-brand hover:underline">Verifikasi Pendaftaran</Link>.
+    </p>
+  );
+}
+
+function InfoTab({ data, reg, regState }: { data: any; reg: any; regState: RegState }) {
+  if (regState !== 'found' || !reg) {
+    return (
+      <Card className="!p-5">
+        <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><Building2 className="h-4 w-4 text-muted" /> Informasi Perusahaan</h2>
+        <RegEmptyState regState={regState} />
+        <div className="mt-4 grid sm:grid-cols-2 gap-4">
+          <Fact label="Nama Perusahaan" value={data.companyName} />
+          <Fact label="Slug" value={data.companySlug} />
+          <Fact label="Kode Tenant" value={<code className="text-[12.5px]">{data.tenantCode}</code>} />
+          <Fact label="Tanggal Daftar" value={fmtDateTime(data.createdAt)} />
+        </div>
+      </Card>
+    );
+  }
+  // Jenis usaha diturunkan dari bentuk badan usaha (Perseorangan -> UMKM,
+  // lainnya -> Badan Usaha) sesuai pemetaan Phase 2 — API detail tenant
+  // belum mengembalikan businessType / legalEntityType.
+  const businessType = reg.legalEntityType === 'Perseorangan' ? 'UMKM' : 'Badan Usaha';
+  return (
+    <Card className="!p-5">
+      <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><Building2 className="h-4 w-4 text-muted" /> Informasi Perusahaan</h2>
+      <div className="mt-4 grid sm:grid-cols-2 gap-4">
+        <Fact label="Nama Perusahaan" value={reg.companyName} />
+        <Fact label="Bentuk Badan Usaha" value={reg.legalEntityType} />
+        <Fact label="Jenis Usaha" value={businessType} />
+        <Fact label="Bidang Usaha" value={reg.businessField} />
+        <Fact label="Telepon Perusahaan" value={reg.companyPhone} />
+        <Fact label="Kota" value={reg.city} />
+        <Fact label="Alamat Perusahaan" value={reg.companyAddress} />
+        <Fact label="NIB" value={reg.nib || '—'} />
+        <Fact label="Kode Tenant" value={<code className="text-[12.5px]">{data.tenantCode}</code>} />
+        <Fact label="Slug" value={data.companySlug} />
+        <Fact label="Tanggal Daftar" value={fmtDateTime(data.createdAt)} />
+        <Fact label="Status Pendaftaran" value={`${reg.status}${reg.decidedAt ? ` · diputuskan ${fmtDateTime(reg.decidedAt)}` : ''}`} />
+      </div>
+      {reg.decisionReason && (
+        <p className="mt-3 text-[13px] text-muted">Alasan keputusan: <span className="text-ink">{reg.decisionReason}</span></p>
+      )}
+      <p className="mt-3 text-[12px] text-muted">
+        * Jenis usaha diturunkan dari bentuk badan usaha (Perseorangan → UMKM, lainnya → Badan Usaha).
+        Data bersumber dari TenantRegistration (pendaftaran Jalur B).
+      </p>
+    </Card>
+  );
+}
+
+function MasterTab({ reg, regState }: { reg: any; regState: RegState }) {
+  return (
+    <Card className="!p-5">
+      <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><UserRound className="h-4 w-4 text-muted" /> Akun Master</h2>
+      {regState !== 'found' || !reg ? (
+        <RegEmptyState regState={regState} />
+      ) : (
+        <>
+          <div className="mt-4 grid sm:grid-cols-2 gap-4">
+            <Fact label="Nama PIC / Akun Master" value={reg.picName} />
+            <Fact label="Jabatan" value={reg.picPosition} />
+            <Fact label="Email PIC" value={reg.picEmail} />
+            <Fact label="Nomor HP PIC" value={reg.picPhone} />
+          </div>
+          <p className="mt-3 text-[12.5px] text-muted">
+            PIC di atas adalah penanggung jawab pendaftaran. Akun OWNER tenant dikelola lewat halaman{' '}
+            <Link href="/admin/pengguna" className="font-medium text-brand hover:underline">Pengguna</Link>.
+          </p>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function UsersTab({ data }: { data: any }) {
+  return (
+    <Card className="!p-5">
+      <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><Users className="h-4 w-4 text-muted" /> Pengguna</h2>
+      <div className="mt-4 grid sm:grid-cols-2 gap-4">
+        <Fact label="Jumlah Membership (Master)" value={`${data.membershipCount ?? 0} membership`} />
+        <Fact label="Jumlah User (Mirror di DB Tenant)" value={data.userMirrorCount != null ? `${data.userMirrorCount} user` : '— (database tidak terjangkau)'} />
+      </div>
+      <p className="mt-3 text-[13px] text-muted">
+        Daftar pengguna per-tenant belum bisa ditampilkan di sini — belum ada endpoint daftar
+        pengguna per-tenant (GET /api/super/users berbasis legacy, bukan master Tenant).
+        Kelola pengguna semua kantor di halaman{' '}
+        <Link href="/admin/pengguna" className="font-medium text-brand hover:underline">Pengguna</Link>.
+      </p>
+      <div className="mt-4">
+        <Link href="/admin/pengguna" className="btn-secondary !py-2 text-[13px]">Buka Halaman Pengguna</Link>
+      </div>
+    </Card>
+  );
+}
+
+function DocumentsTab({ reg, regState }: { reg: any; regState: RegState }) {
+  const docs: any[] = reg?.documents ?? [];
+  return (
+    <Card className="!p-5">
+      <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><FileText className="h-4 w-4 text-muted" /> Dokumen Perusahaan</h2>
+      {regState !== 'found' || !reg ? (
+        <RegEmptyState regState={regState} />
+      ) : docs.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">Tidak ada dokumen pada pendaftaran ini.</p>
+      ) : (
+        <>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-line text-muted">
+                  <th className="py-2 pr-3 font-semibold">Jenis Dokumen</th>
+                  <th className="py-2 pr-3 font-semibold">File</th>
+                  <th className="py-2 pr-3 font-semibold">Ukuran</th>
+                  <th className="py-2 pr-3 font-semibold">Diunggah</th>
+                  <th className="py-2 font-semibold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {docs.map((d: any) => (
+                  <tr key={d.id} className="border-b border-line last:border-0">
+                    <td className="py-2.5 pr-3 font-medium text-ink">{d.docType}{d.docSubtype ? ` (${d.docSubtype})` : ''}</td>
+                    <td className="py-2.5 pr-3 break-all">{d.fileName}</td>
+                    <td className="py-2.5 pr-3 text-muted whitespace-nowrap">{formatBytes(d.fileSize)}</td>
+                    <td className="py-2.5 pr-3 text-muted whitespace-nowrap">{fmtDateTime(d.createdAt)}</td>
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <a
+                        href={`/api/super/registrations/${encodeURIComponent(reg.id)}/documents/${encodeURIComponent(d.id)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-brand hover:underline"
+                      >
+                        Unduh
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-[12px] text-muted">
+            Unduhan butuh izin PLATFORM_REGISTRATIONS_MANAGE; dokumen KTP (PIC_KTP) hanya boleh
+            dibuka oleh Master Administrator dan setiap aksesnya dicatat di audit log.
+          </p>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function AuditTab({ jobs }: { jobs: any[] }) {
+  return (
+    <Card className="!p-5">
+      <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><ScrollText className="h-4 w-4 text-muted" /> Activity &amp; Audit Log</h2>
+      <p className="mt-2 text-[13px] text-muted">
+        Riwayat job provisioning tenant ini (dari API detail). PlatformAuditLog belum punya
+        endpoint per-tenant, jadi aktivitas admin atas tenant ini belum bisa ditampilkan
+        terpisah — audit global (legacy) ada di{' '}
+        <Link href="/admin/audit" className="font-medium text-brand hover:underline">Audit Global</Link>.
+        Riwayat perubahan status langganan ada di tab Paket &amp; Langganan.
+      </p>
+      {jobs.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">Belum ada aktivitas provisioning untuk tenant ini.</p>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {jobs.map((j: any) => {
+            const jb = jobBadge(j.status);
+            return (
+              <div key={j.id} className="border border-line rounded-btn p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge tone={jb.tone}>{jb.label}</Badge>
+                  <span className="text-[12px] text-muted">{fmtDateTime(j.createdAt)}</span>
+                </div>
+                <p className="mt-2 text-[13px] text-ink">
+                  Langkah: <b>{j.step || '—'}</b>{' · '}percobaan: {j.attempts}
+                  {j.finishedAt ? ` · selesai ${fmtDateTime(j.finishedAt)}` : ''}
+                </p>
+                {j.errorMessage && (
+                  <p className="mt-1 text-[12.5px] text-danger break-words whitespace-pre-wrap">{j.errorMessage}</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -364,43 +603,20 @@ function SubscriptionSection({
             </p>
           )}
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(status === 'TRIAL' || status === 'AKTIF' || status === 'MENUNGGAK') && (
-              <>
-                <button onClick={openPackagePanel} disabled={busy !== ''} className="btn-secondary !py-2 text-[13px] disabled:opacity-50">
-                  Ubah Paket
-                </button>
-                <button onClick={() => openPanel('extend')} disabled={busy !== ''} className="btn-secondary !py-2 text-[13px] disabled:opacity-50">
-                  Perpanjang
-                </button>
-                <button onClick={() => openPanel('suspend')} disabled={busy !== ''} className="btn-danger !py-2 text-[13px] disabled:opacity-50">
-                  Tangguhkan
-                </button>
-                <button onClick={() => openPanel('deactivate')} disabled={busy !== ''} className="btn-danger !py-2 text-[13px] disabled:opacity-50">
-                  Nonaktifkan
-                </button>
-              </>
-            )}
-            {status === 'DITANGGUHKAN' && (
-              <>
-                <button onClick={() => openPanel('reactivate')} disabled={busy !== ''} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
-                  Aktifkan Kembali
-                </button>
-                <button onClick={() => openPanel('deactivate')} disabled={busy !== ''} className="btn-danger !py-2 text-[13px] disabled:opacity-50">
-                  Nonaktifkan
-                </button>
-              </>
-            )}
-            {status === 'NONAKTIF' && (
-              <>
-                <button onClick={() => openPanel('reactivate')} disabled={busy !== ''} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
-                  Batalkan Penghentian
-                </button>
-                <button onClick={() => openPanel('delete')} disabled={busy !== ''} className="btn-danger !py-2 text-[13px] disabled:opacity-50">
-                  Konfirmasi Hapus
-                </button>
-              </>
-            )}
+          <div className="mt-4 flex justify-end">
+            <ActionMenu
+              disabled={busy !== ''}
+              items={[
+                { label: 'Ubah Paket', icon: Package, hidden: !(status === 'TRIAL' || status === 'AKTIF' || status === 'MENUNGGAK'), disabled: busy !== '', onClick: openPackagePanel },
+                { label: 'Perpanjang', icon: CalendarPlus, hidden: !(status === 'TRIAL' || status === 'AKTIF' || status === 'MENUNGGAK'), disabled: busy !== '', onClick: () => openPanel('extend') },
+                { label: 'Tangguhkan', icon: Pause, hidden: !(status === 'TRIAL' || status === 'AKTIF' || status === 'MENUNGGAK'), disabled: busy !== '', onClick: () => openPanel('suspend') },
+                { label: 'Nonaktifkan', icon: Ban, hidden: !(status === 'TRIAL' || status === 'AKTIF' || status === 'MENUNGGAK' || status === 'DITANGGUHKAN'), disabled: busy !== '', onClick: () => openPanel('deactivate') },
+                { label: 'Aktifkan Kembali', icon: Play, hidden: status !== 'DITANGGUHKAN', disabled: busy !== '', onClick: () => openPanel('reactivate') },
+                { label: 'Batalkan Penghentian', icon: History, hidden: status !== 'NONAKTIF', disabled: busy !== '', onClick: () => openPanel('reactivate') },
+                { divider: true },
+                { label: 'Konfirmasi Hapus', icon: Trash2, danger: true, hidden: status !== 'NONAKTIF', disabled: busy !== '', onClick: () => openPanel('delete') },
+              ]}
+            />
           </div>
 
           {panel === 'package' && (
@@ -632,6 +848,9 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const [tab, setTab] = useState<TabId>('info');
+  const [reg, setReg] = useState<any>(null);
+  const [regState, setRegState] = useState<RegState>('idle');
 
   const load = useCallback(async () => {
     try {
@@ -650,6 +869,45 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Cari baris TenantRegistration milik tenant ini. TIDAK ADA endpoint
+  // by-tenant: cari kandidat lewat antrean (q = nama perusahaan, halaman
+  // pertama) lalu cocokkan tenantId lewat detail tiap kandidat. Gagal
+  // (mis. 403 tanpa PLATFORM_REGISTRATIONS_VIEW) -> 'forbidden', bukan
+  // data palsu.
+  useEffect(() => {
+    if (!data?.companyName || regState !== 'idle') return;
+    let cancelled = false;
+    (async () => {
+      setRegState('loading');
+      try {
+        const list = await apiJson<any>(
+          `/api/super/registrations?q=${encodeURIComponent(data.companyName)}&page=1`,
+        );
+        const items: any[] = list.items ?? [];
+        for (const it of items) {
+          try {
+            const d = await apiJson<any>(`/api/super/registrations/${it.id}`);
+            if (d.tenantId === tenantId) {
+              if (!cancelled) {
+                setReg(d);
+                setRegState('found');
+              }
+              return;
+            }
+          } catch {
+            /* kandidat bukan tenant ini / tanpa akses detail — lanjut */
+          }
+        }
+        if (!cancelled) setRegState('missing');
+      } catch {
+        if (!cancelled) setRegState('forbidden');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [data?.companyName, regState, tenantId]);
 
   async function postAction(path: string, key: string, okMsg: string, confirmText?: string) {
     if (confirmText && !confirm(confirmText)) return;
@@ -805,6 +1063,24 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
         </div>
       </div>
 
+      <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              'whitespace-nowrap px-3 py-2 text-[13px] font-medium border-b-2 -mb-px',
+              tab === t.id ? 'border-brand text-brand-700' : 'border-transparent text-muted hover:text-ink',
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'database' && (
       <div className="grid lg:grid-cols-2 gap-4">
         <Card className="!p-5">
           <div className="flex items-center justify-between gap-2">
@@ -884,8 +1160,9 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
             </div>
           )}
         </Card>
-      </div>
+      </div>)}
 
+      {tab === 'database' && (
       <Card className="!p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><Download className="h-4 w-4 text-muted" /> Backup Database</h2>
@@ -913,13 +1190,9 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
                     <td className="py-2.5 pr-3 text-muted">{formatBytes(b.sizeBytes)}</td>
                     <td className="py-2.5 pr-3 text-muted">{fmtDateTime(b.createdAt)}</td>
                     <td className="py-2.5 text-right">
-                      <button
-                        onClick={() => restoreBackup(b.filename)}
-                        disabled={busy !== ''}
-                        className="btn-ghost !py-1.5 !px-3 text-[12px] disabled:opacity-50"
-                      >
-                        Restore
-                      </button>
+                      <ActionMenu
+                        items={[{ label: 'Restore', icon: History, disabled: busy !== '', onClick: () => restoreBackup(b.filename) }]}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -930,10 +1203,19 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
         <p className="mt-3 text-[12px] text-muted">
           Restore mengganti SELURUH isi database tenant ini dengan isi file backup, lalu menjalankan migrasi ke versi terbaru. Restore meminta kode tenant sebagai konfirmasi.
         </p>
-      </Card>
+      </Card>)}
 
-      <SubscriptionSection tenantId={tenantId} tenantCode={data.tenantCode} companyName={data.companyName} onTenantChanged={load} />
+      {tab === 'paket' && (
+        <SubscriptionSection tenantId={tenantId} tenantCode={data.tenantCode} companyName={data.companyName} onTenantChanged={load} />
+      )}
 
+      {tab === 'info' && <InfoTab data={data} reg={reg} regState={regState} />}
+      {tab === 'master' && <MasterTab reg={reg} regState={regState} />}
+      {tab === 'pengguna' && <UsersTab data={data} />}
+      {tab === 'dokumen' && <DocumentsTab reg={reg} regState={regState} />}
+      {tab === 'audit' && <AuditTab jobs={jobs} />}
+
+      {/* Zona Bahaya selalu tampil di bawah tab — suspend menyangkut seluruh tenant, bukan hanya database. */}
       <Card className="!p-5 !border-red-200">
         <h2 className="text-[15px] font-bold text-danger">Zona Bahaya</h2>
         <p className="mt-2 text-[13px] text-muted">

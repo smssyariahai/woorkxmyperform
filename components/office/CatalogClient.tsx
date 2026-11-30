@@ -17,7 +17,9 @@ import {
   MapPin,
   Layers,
   Wrench,
+  Eye,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 const FLOOR_LABEL: Record<string, string> = {
   '1': 'Lantai 1',
@@ -290,10 +292,10 @@ export function CatalogClient({ canManage }: { canManage: boolean }) {
             <p className="mt-2 text-[12px] text-muted inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5" /> {suggestedLine(t)}
             </p>
-            <div className="mt-3 border-t border-line pt-3">
-              <button onClick={() => openDetail(t)} className="btn-primary !py-2 text-[13px] w-full">
-                Lihat &amp; Install
-              </button>
+            <div className="mt-3 border-t border-line pt-3 flex justify-end">
+              <ActionMenu
+                items={[{ label: 'Lihat & Install', icon: Eye, onClick: () => openDetail(t) }]}
+              />
             </div>
           </Card>
         ))}

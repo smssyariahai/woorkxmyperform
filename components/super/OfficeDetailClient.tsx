@@ -7,6 +7,7 @@ import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, KeyRound, Crown } from 'lucide-react';
 import Link from 'next/link';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 
 export function OfficeDetailClient({ id }: { id: string }) {
@@ -185,25 +186,12 @@ export function OfficeDetailClient({ id }: { id: string }) {
                     </Badge>
                   </td>
                   <td className="!text-right">
-                    <span className="inline-flex gap-1 justify-end">
-                      <button
-                        onClick={() => setResetFor(m)}
-                        title="Reset password"
-                        className="inline-flex items-center justify-center rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink"
-                      >
-                        <KeyRound className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => toggleSuper(m)}
-                        title={m.user.isSuperAdmin ? 'Cabut Administrator Pusat' : 'Jadikan Administrator Pusat'}
-                        className={cn(
-                          'inline-flex items-center justify-center rounded-btn p-2 transition-colors',
-                          m.user.isSuperAdmin ? 'text-amber-600 hover:bg-amber-50' : 'text-muted hover:bg-amber-50 hover:text-amber-600'
-                        )}
-                      >
-                        <Crown className="h-4 w-4" />
-                      </button>
-                    </span>
+                    <ActionMenu
+                      items={[
+                        { label: 'Reset password', icon: KeyRound, onClick: () => setResetFor(m) },
+                        { label: m.user.isSuperAdmin ? 'Cabut Administrator Pusat' : 'Jadikan Administrator Pusat', icon: Crown, onClick: () => toggleSuper(m) },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

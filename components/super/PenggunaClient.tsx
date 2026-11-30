@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
-import { Search, KeyRound, UserX, UserCheck, X, Crown } from 'lucide-react';
+import { Search, KeyRound, UserX, UserCheck, X, Crown, Plus, Pencil, UserCog } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 /** Satu baris = satu keanggotaan (user di satu kantor). */
 interface PenggunaItem {
@@ -12,6 +13,7 @@ interface PenggunaItem {
   userId: string;
   name: string;
   email: string;
+  phone: string;
   userStatus: string;
   isSuperAdmin: boolean;
   /** Baris ini adalah akun sendiri (tombol super admin disembunyikan). */
@@ -21,6 +23,7 @@ interface PenggunaItem {
   role: string;
   organizationId: string;
   organization: string;
+  jobTitle: string;
   joinedAt: string;
 }
 
@@ -29,12 +32,19 @@ interface OrgOpt {
   name: string;
 }
 
+interface RoleOpt {
+  id: string;
+  name: string;
+  organizationId: string | null;
+}
+
 const PAGE_SIZE = 20;
 
 export function PenggunaClient() {
   const [items, setItems] = useState<PenggunaItem[]>([]);
   const [orgs, setOrgs] = useState<OrgOpt[]>([]);
   const [roles, setRoles] = useState<string[]>([]);
+  const [roleOptions, setRoleOptions] = useState<RoleOpt[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [page, setPage] = useState(1);
@@ -48,6 +58,28 @@ export function PenggunaClient() {
   const [resetTarget, setResetTarget] = useState<PenggunaItem | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [resetBusy, setResetBusy] = useState(false);
+  // Tambah pengguna
+  const [showCreate, setShowCreate] = useState(false);
+  const [createName, setCreateName] = useState('');
+  const [createEmail, setCreateEmail] = useState('');
+  const [createPhone, setCreatePhone] = useState('');
+  const [createOrg, setCreateOrg] = useState('');
+  const [createRoleId, setCreateRoleId] = useState('');
+  const [createJobTitle, setCreateJobTitle] = useState('');
+  const [createPassword, setCreatePassword] = useState('');
+  const [createStatus, setCreateStatus] = useState('ACTIVE');
+  const [createBusy, setCreateBusy] = useState(false);
+  // Edit pengguna
+  const [editTarget, setEditTarget] = useState<PenggunaItem | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editJobTitle, setEditJobTitle] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+  // Ubah role
+  const [roleTarget, setRoleTarget] = useState<PenggunaItem | null>(null);
+  const [newRoleId, setNewRoleId] = useState('');
+  const [roleBusy, setRoleBusy] = useState(false);
 
   // Debounce pencarian 400 ms (pola yang sama seperti PlatformAdminClient).
   useEffect(() => {
@@ -76,6 +108,7 @@ export function PenggunaClient() {
       setPage(d.page ?? p);
       setOrgs(d.organizations ?? []);
       setRoles(d.roles ?? []);
+      setRoleOptions(d.roleOptions ?? []);
     } catch (e: any) {
       toast.error(e.message || 'Gagal memuat pengguna.');
     } finally {
@@ -158,17 +191,141 @@ export function PenggunaClient() {
     }
   }
 
+  /** Role yang tersedia di satu kantor (role bersifat per-organisasi). */
+  function rolesForOrg(organizationId: string) {
+    return roleOptions.filter((r) => r.organizationId === organizationId);
+  }
+
+  function openCreate() {
+    setCreateName('');
+    setCreateEmail('');
+    setCreatePhone('');
+    setCreateOrg('');
+    setCreateRoleId('');
+    setCreateJobTitle('');
+    setCreatePassword('');
+    setCreateStatus('ACTIVE');
+    setShowCreate(true);
+  }
+
+  async function submitCreate() {
+    const name = createName.trim();
+    const email = createEmail.trim().toLowerCase();
+    const phone = createPhone.replace(/\D/g, '');
+    if (!name) { toast.error('Nama lengkap wajib diisi.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast.error('Format email tidak valid.'); return; }
+    if (phone && (phone.length < 8 || phone.length > 15)) { toast.error('Nomor HP harus 8–15 digit angka.'); return; }
+    if (!createOrg) { toast.error('Perusahaan wajib dipilih.'); return; }
+    if (!createRoleId) { toast.error('Role wajib dipilih.'); return; }
+    if (createPassword.length < 8) { toast.error('Password awal minimal 8 karakter.'); return; }
+    setCreateBusy(true);
+    try {
+      const r = await fetch('/api/super/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name, email, phone: phone || null,
+          organizationId: createOrg, roleId: createRoleId,
+          jobTitle: createJobTitle.trim() || null,
+          password: createPassword, status: createStatus,
+        }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      toast.success(`Pengguna ${name} (${email}) berhasil ditambahkan.`);
+      setShowCreate(false);
+      load(page);
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal menambah pengguna.');
+    } finally {
+      setCreateBusy(false);
+    }
+  }
+
+  function openEdit(u: PenggunaItem) {
+    setEditTarget(u);
+    setEditName(u.name);
+    setEditEmail(u.email);
+    setEditPhone(u.phone ?? '');
+    setEditJobTitle(u.jobTitle ?? '');
+  }
+
+  async function submitEdit() {
+    if (!editTarget) return;
+    const name = editName.trim();
+    const email = editEmail.trim().toLowerCase();
+    const phone = editPhone.replace(/\D/g, '');
+    if (!name) { toast.error('Nama tidak boleh kosong.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast.error('Format email tidak valid.'); return; }
+    if (phone && (phone.length < 8 || phone.length > 15)) { toast.error('Nomor HP harus 8–15 digit angka.'); return; }
+    setEditBusy(true);
+    try {
+      const r = await fetch(`/api/super/users/${editTarget.membershipId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name, email, phone: phone || null,
+          jobTitle: editJobTitle.trim() || null,
+        }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      toast.success(`Pengguna ${name} berhasil diubah.`);
+      setEditTarget(null);
+      load(page);
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal mengedit pengguna.');
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  function openRole(u: PenggunaItem) {
+    setRoleTarget(u);
+    setNewRoleId(u.roleId);
+  }
+
+  async function submitRole() {
+    if (!roleTarget) return;
+    if (!newRoleId) { toast.error('Role baru wajib dipilih.'); return; }
+    if (newRoleId === roleTarget.roleId) { toast.error('Role sudah sama dengan role saat ini.'); return; }
+    const roleName = rolesForOrg(roleTarget.organizationId).find((r) => r.id === newRoleId)?.name ?? '';
+    if (!confirm(`Ubah role ${roleTarget.name} (${roleTarget.email}) di kantor ${roleTarget.organization} dari "${roleTarget.role}" menjadi "${roleName}"?`)) return;
+    setRoleBusy(true);
+    try {
+      const r = await fetch(`/api/super/memberships/${roleTarget.membershipId}/role`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roleId: newRoleId }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      toast.success(`Role ${roleTarget.name} kini ${j.data?.role ?? roleName}.`);
+      setRoleTarget(null);
+      load(page);
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal mengubah role.');
+    } finally {
+      setRoleBusy(false);
+    }
+  }
+
   return (
     <div className="max-w-[1400px] mx-auto space-y-5">
-      <div>
-        <h1 className="text-[22px] font-bold text-ink">Pengguna</h1>
-        <p className="text-sm text-muted">
-          Semua pengguna dari semua kantor. Satu baris = satu pengguna di satu kantor.
-          Menonaktifkan hanya menutup akses pengguna di kantor tersebut; password yang
-          di-reset berlaku untuk akunnya di semua kantor dan mencabut sesi aktifnya.
-          Tombol &ldquo;Jadikan Super Admin&rdquo; memberi pengguna akses penuh Administrator
-          Pusat (pengguna harus login ulang lewat pintu admin /admin).
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] font-bold text-ink">Pengguna</h1>
+          <p className="text-sm text-muted">
+            Semua pengguna dari semua kantor. Satu baris = satu pengguna di satu kantor.
+            Menonaktifkan hanya menutup akses pengguna di kantor tersebut; nama, email,
+            nomor HP dan password yang diubah berlaku untuk akunnya di semua kantor.
+            Tombol &ldquo;Jadikan Super Admin&rdquo; memberi pengguna akses penuh Administrator
+            Pusat (pengguna harus login ulang lewat pintu admin /admin).
+          </p>
+        </div>
+        <button onClick={openCreate} className="btn-primary inline-flex items-center gap-1.5 !py-2 text-[13px] shrink-0">
+          <Plus className="h-4 w-4" /> Tambah Pengguna
+        </button>
       </div>
 
       <Card>
@@ -257,36 +414,16 @@ export function PenggunaClient() {
                       </span>
                     </td>
                     <td className="py-2.5 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => toggleActive(u)}
-                        disabled={busyId === u.membershipId}
-                        className="btn-ghost !py-1.5 text-[12.5px] disabled:opacity-50"
-                      >
-                        {u.status === 'ACTIVE' ? (
-                          <span className="inline-flex items-center gap-1"><UserX className="h-3.5 w-3.5" /> Nonaktifkan</span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" /> Aktifkan</span>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => { setResetTarget(u); setNewPassword(''); }}
-                        className="btn-ghost !py-1.5 text-[12.5px]"
-                      >
-                        <span className="inline-flex items-center gap-1"><KeyRound className="h-3.5 w-3.5" /> Reset password</span>
-                      </button>
-                      {!u.isSelf && (
-                        <button
-                          onClick={() => toggleSuperAdmin(u)}
-                          disabled={busyId === `super-${u.userId}`}
-                          className="btn-ghost !py-1.5 text-[12.5px] disabled:opacity-50"
-                          title={u.isSuperAdmin ? 'Cabut status Administrator Pusat' : 'Jadikan Administrator Pusat'}
-                        >
-                          <span className="inline-flex items-center gap-1">
-                            <Crown className="h-3.5 w-3.5" />
-                            {u.isSuperAdmin ? 'Cabut Super Admin' : 'Jadikan Super Admin'}
-                          </span>
-                        </button>
-                      )}
+                      <ActionMenu
+                        items={[
+                          { label: 'Edit pengguna', icon: Pencil, onClick: () => openEdit(u) },
+                          { label: 'Ubah role', icon: UserCog, hidden: u.isSelf, onClick: () => openRole(u) },
+                          { divider: true },
+                          { label: u.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan', icon: u.status === 'ACTIVE' ? UserX : UserCheck, disabled: busyId === u.membershipId, onClick: () => toggleActive(u) },
+                          { label: 'Reset password', icon: KeyRound, onClick: () => { setResetTarget(u); setNewPassword(''); } },
+                          { label: u.isSuperAdmin ? 'Cabut Super Admin' : 'Jadikan Super Admin', icon: Crown, hidden: u.isSelf, disabled: busyId === `super-${u.userId}`, onClick: () => toggleSuperAdmin(u) },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -331,6 +468,172 @@ export function PenggunaClient() {
               <button onClick={() => setResetTarget(null)} className="btn-ghost !py-2 text-[13px]">Batal</button>
               <button onClick={submitReset} disabled={resetBusy} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
                 {resetBusy ? 'Menyimpan…' : 'Reset Password'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShowCreate(false)}>
+          <div className="card w-full max-w-lg p-5 shadow-pop max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-[15px] font-semibold text-ink">Tambah Pengguna</h3>
+              <button onClick={() => setShowCreate(false)} className="rounded-btn p-1 text-muted hover:bg-slate-100" aria-label="Tutup">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-[12.5px] text-muted mt-1">
+              Pengguna baru didaftarkan ke satu kantor dengan role di kantor itu.
+              Bila email sudah memiliki akun WOORK, akun lama dipakai kembali
+              (tidak dibuat akun ganda) dan password di bawah diabaikan.
+            </p>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Nama Lengkap *</label>
+                <Input value={createName} onChange={(e) => setCreateName(e.target.value)} placeholder="Nama lengkap" className="mt-1" autoFocus />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Email *</label>
+                <Input type="email" value={createEmail} onChange={(e) => setCreateEmail(e.target.value)} placeholder="nama@perusahaan.id" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Nomor HP</label>
+                <Input value={createPhone} inputMode="numeric" onChange={(e) => setCreatePhone(e.target.value.replace(/\D/g, ''))} placeholder="08xxxxxxxxxx (8–15 digit)" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Perusahaan *</label>
+                <select
+                  value={createOrg}
+                  onChange={(e) => { setCreateOrg(e.target.value); setCreateRoleId(''); }}
+                  className="mt-1 w-full rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px]"
+                >
+                  <option value="">Pilih perusahaan</option>
+                  {orgs.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Role *</label>
+                <select
+                  value={createRoleId}
+                  onChange={(e) => setCreateRoleId(e.target.value)}
+                  disabled={!createOrg}
+                  className="mt-1 w-full rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px] disabled:opacity-50"
+                >
+                  <option value="">{!createOrg ? 'Pilih perusahaan dulu' : rolesForOrg(createOrg).length === 0 ? 'Tidak ada role di kantor ini' : 'Pilih role'}</option>
+                  {rolesForOrg(createOrg).map((r) => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Jabatan</label>
+                <Input value={createJobTitle} onChange={(e) => setCreateJobTitle(e.target.value)} placeholder="cth. Staff Operasional" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Password awal * (min. 8 karakter)</label>
+                <Input type="password" value={createPassword} onChange={(e) => setCreatePassword(e.target.value)} placeholder="Password awal untuk akun baru" className="mt-1" />
+                <p className="text-[12px] text-muted mt-1">Wajib diisi untuk akun baru. Tidak ada mekanisme paksa ganti password saat login pertama — sampaikan password awal ini ke pengguna lewat jalur aman.</p>
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Status</label>
+                <select
+                  value={createStatus}
+                  onChange={(e) => setCreateStatus(e.target.value)}
+                  className="mt-1 w-full rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px]"
+                >
+                  <option value="ACTIVE">Aktif</option>
+                  <option value="INACTIVE">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setShowCreate(false)} className="btn-ghost !py-2 text-[13px]">Batal</button>
+              <button onClick={submitCreate} disabled={createBusy} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
+                {createBusy ? 'Menyimpan…' : 'Tambah Pengguna'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setEditTarget(null)}>
+          <div className="card w-full max-w-md p-5 shadow-pop" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-[15px] font-semibold text-ink">Edit pengguna — {editTarget.name}</h3>
+              <button onClick={() => setEditTarget(null)} className="rounded-btn p-1 text-muted hover:bg-slate-100" aria-label="Tutup">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-[12.5px] text-muted mt-1">
+              Nama, email, dan nomor HP adalah data akun — perubahan berlaku di
+              semua kantor tempat {editTarget.email} terdaftar. Jabatan hanya
+              berlaku di kantor {editTarget.organization}.
+            </p>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Nama Lengkap *</label>
+                <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Nama lengkap" className="mt-1" autoFocus />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Email *</label>
+                <Input type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} placeholder="nama@perusahaan.id" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Nomor HP</label>
+                <Input value={editPhone} inputMode="numeric" onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, ''))} placeholder="08xxxxxxxxxx (8–15 digit)" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-ink">Jabatan</label>
+                <Input value={editJobTitle} onChange={(e) => setEditJobTitle(e.target.value)} placeholder="cth. Staff Operasional" className="mt-1" />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setEditTarget(null)} className="btn-ghost !py-2 text-[13px]">Batal</button>
+              <button onClick={submitEdit} disabled={editBusy} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
+                {editBusy ? 'Menyimpan…' : 'Simpan Perubahan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {roleTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setRoleTarget(null)}>
+          <div className="card w-full max-w-md p-5 shadow-pop" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-[15px] font-semibold text-ink">Ubah role — {roleTarget.name}</h3>
+              <button onClick={() => setRoleTarget(null)} className="rounded-btn p-1 text-muted hover:bg-slate-100" aria-label="Tutup">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-[12.5px] text-muted mt-1">
+              Role {roleTarget.email} di kantor {roleTarget.organization}.
+              Role saat ini: <span className="font-semibold text-ink">{roleTarget.role}</span>.
+              Perubahan langsung berlaku untuk akses pengguna di kantor ini.
+            </p>
+            <div className="mt-4">
+              <label className="text-[12.5px] font-semibold text-ink">Role baru *</label>
+              <select
+                value={newRoleId}
+                onChange={(e) => setNewRoleId(e.target.value)}
+                className="mt-1 w-full rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px]"
+              >
+                {rolesForOrg(roleTarget.organizationId).map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+              {rolesForOrg(roleTarget.organizationId).length === 0 && (
+                <p className="text-[12px] text-muted mt-1">Tidak ada role di kantor ini.</p>
+              )}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setRoleTarget(null)} className="btn-ghost !py-2 text-[13px]">Batal</button>
+              <button onClick={submitRole} disabled={roleBusy} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
+                {roleBusy ? 'Menyimpan…' : 'Ubah Role'}
               </button>
             </div>
           </div>

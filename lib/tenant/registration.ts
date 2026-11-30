@@ -36,6 +36,10 @@ import { generateTenantCode } from './tenant-code';
 import { runProvisioningSteps } from './provisioning';
 import { hashPassword } from '../password';
 import { slugify } from '../utils';
+import {
+  deriveBusinessType,
+  normalizeLegalEntityType,
+} from './legal-entity';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -61,6 +65,15 @@ export interface RegisterCompanyInput {
    * (dipakai Jalur A saat sistem trial dinonaktifkan).
    */
   startChoice?: 'TRIAL' | 'PAID';
+  /**
+   * Bentuk badan usaha (7 nilai pendaftaran: PT/CV/Koperasi/Yayasan/
+   * Firma/Perseorangan/Lainnya). Disalin ke Tenant.legalEntityType +
+   * businessType turunan. Opsional — Jalur A (wizard) belum mengirimnya,
+   * sehingga tenant Jalur A lahir dengan keduanya NULL sampai Phase 3
+   * menambahkan field jenis usaha ke wizard. Nilai di luar 7 yang dikenal
+   * diabaikan (tidak ditebak).
+   */
+  legalEntityType?: string;
 }
 
 export interface RegisterCompanyResult {
@@ -184,6 +197,12 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
           databasePort: 5432,
           databaseStatus: 'PROVISIONING',
           tenantStatus: 'PENDING_PROVISIONING',
+          // Phase 2: salin jenis usaha bila pemanggil membawanya
+          // (approve Jalur B selalu membawa; Jalur A belum -> NULL).
+          legalEntityType: normalizeLegalEntityType(input.legalEntityType),
+          businessType: deriveBusinessType(
+            normalizeLegalEntityType(input.legalEntityType),
+          ),
         },
       });
 

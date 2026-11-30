@@ -6,6 +6,7 @@ import { Card, CardTitle } from '@/components/ui/primitives';
 import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
 import { Plus, Pencil, Trash2, Network, Users, Bot, X } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 const FLOOR_LABEL: Record<string, string> = {
   '1': 'Lantai 1',
@@ -172,22 +173,13 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
                 </div>
               </div>
               {canManage && (
-                <span className="inline-flex gap-1 shrink-0">
-                  <button
-                    onClick={() => openEdit(d)}
-                    title="Edit"
-                    className="rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => removeItem(d)}
-                    title="Hapus"
-                    className="rounded-btn p-2 text-muted hover:bg-red-50 hover:text-danger"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </span>
+                <ActionMenu
+                  items={[
+                    { label: 'Edit', icon: Pencil, onClick: () => openEdit(d) },
+                    { divider: true },
+                    { label: 'Hapus', icon: Trash2, danger: true, onClick: () => removeItem(d) },
+                  ]}
+                />
               )}
             </div>
 
@@ -227,13 +219,9 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
                         <span className="text-muted text-[12px]">— {a.role}</span>
                       </span>
                       {canManage && (
-                        <button
-                          onClick={() => unassignAgent(d.id, a)}
-                          title="Lepas agent"
-                          className="rounded-btn p-1 text-muted hover:bg-red-50 hover:text-danger"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+                        <ActionMenu
+                          items={[{ label: 'Lepas agent', icon: X, onClick: () => unassignAgent(d.id, a) }]}
+                        />
                       )}
                     </li>
                   ))}

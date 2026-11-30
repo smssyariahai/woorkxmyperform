@@ -9,7 +9,8 @@ import { Skeleton, ErrorState, EmptyState } from '@/components/ui/states';
 import { Modal, ConfirmDialog } from '@/components/ui/modal';
 import { ROLE_DESCRIPTIONS } from '@/lib/permissions';
 import { timeAgo } from '@/lib/utils';
-import { Plus, Users, Mail, Trash2, KeyRound, UserPlus } from 'lucide-react';
+import { Plus, Users, Mail, Trash2, KeyRound, UserPlus, Power } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 interface Member {
   id: string;
@@ -289,30 +290,14 @@ export function TeamClient({ selfId }: { selfId: string }) {
                     ))}
                   </select>
                   {!isSelf && m.role.name !== 'OWNER' && (
-                    <>
-                      <button
-                        className="btn-secondary !py-2 !px-3 text-[12.5px]"
-                        onClick={() => toggleStatus(m)}
-                      >
-                        {m.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}
-                      </button>
-                      <button
-                        className="btn-ghost !px-2"
-                        onClick={() => { setResetTarget(m); setNewPw(''); }}
-                        aria-label={`Reset password ${m.user.name}`}
-                        title="Reset password"
-                      >
-                        <KeyRound className="h-4 w-4" />
-                      </button>
-                      <button
-                        className="btn-ghost !px-2 !text-danger"
-                        onClick={() => setRemoving(m)}
-                        aria-label={`Hapus ${m.user.name}`}
-                        title="Hapus dari workspace"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </>
+                    <ActionMenu
+                      items={[
+                        { label: m.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan', icon: Power, onClick: () => toggleStatus(m) },
+                        { label: 'Reset password', icon: KeyRound, onClick: () => { setResetTarget(m); setNewPw(''); } },
+                        { divider: true },
+                        { label: 'Hapus dari workspace', icon: Trash2, danger: true, onClick: () => setRemoving(m) },
+                      ]}
+                    />
                   )}
                 </div>
               );

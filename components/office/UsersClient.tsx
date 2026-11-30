@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, CardTitle, Badge, Avatar } from '@/components/ui/primitives';
 import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
 import { SearchInput, Pagination } from '@/components/ui/search';
 import { Plus, Pencil, Power, KeyRound, UserCog, ShieldCheck, Trash2 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 
 interface Member {
@@ -20,6 +22,7 @@ interface Member {
 }
 
 export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: string[]; isSuperAdmin: boolean; currentUserId: string }) {
+  const router = useRouter();
   const [items, setItems] = useState<Member[]>([]);
   const [roles, setRoles] = useState<any[]>([]);
   const [depts, setDepts] = useState<any[]>([]);
@@ -216,38 +219,17 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
                 <td className="text-muted">{m.jobTitle ?? '—'}</td>
                 <td><Badge tone={m.status === 'ACTIVE' ? 'green' : 'gray'}>{m.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}</Badge></td>
                 <td className="!text-right">
-                  <span className="inline-flex gap-1 justify-end">
-                    {can('USERS_UPDATE') && (
-                      <Link href={`/admin-kantor/users/${m.id}`} title="Edit" className="rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink"><Pencil className="h-4 w-4" /></Link>
-                    )}
-                    {can('USERS_ASSIGN_ROLE') && (
-                      <button onClick={() => { setSel(m); setForm((f) => ({ ...f, roleId: m.role.id })); setModal('role'); }} title="Ubah role" className="rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink"><UserCog className="h-4 w-4" /></button>
-                    )}
-                    {isSuperAdmin && (
-                      <button onClick={() => { setSel(m); setModal('super'); }} title="Administrator Pusat" className={cn('rounded-btn p-2 transition-colors', m.user.isSuperAdmin ? 'text-amber-500 hover:bg-amber-50' : 'text-muted hover:bg-slate-100 hover:text-ink')}><ShieldCheck className="h-4 w-4" /></button>
-                    )}
-                    {can('USERS_UPDATE') && (
-                      <button onClick={() => { setSel(m); setForm((f) => ({ ...f, password: '' })); setModal('reset'); }} title="Reset password" className="rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink"><KeyRound className="h-4 w-4" /></button>
-                    )}
-                    {can('USERS_DEACTIVATE') && (
-                      <button
-                        onClick={() => toggleActive(m)}
-                        title={m.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}
-                        className={cn('rounded-btn p-2 transition-colors', m.status === 'ACTIVE' ? 'text-muted hover:bg-red-50 hover:text-danger' : 'text-muted hover:bg-emerald-50 hover:text-emerald-600')}
-                      >
-                        <Power className="h-4 w-4" />
-                      </button>
-                    )}
-                    {can('USERS_DELETE') && m.user.id !== currentUserId && (
-                      <button
-                        onClick={() => deleteUser(m)}
-                        title="Hapus pengguna"
-                        className="rounded-btn p-2 text-muted hover:bg-red-50 hover:text-danger"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </span>
+                  <ActionMenu
+                    items={[
+                      { label: 'Edit', icon: Pencil, hidden: !can('USERS_UPDATE'), onClick: () => router.push(`/admin-kantor/users/${m.id}`) },
+                      { label: 'Ubah role', icon: UserCog, hidden: !can('USERS_ASSIGN_ROLE'), onClick: () => { setSel(m); setForm((f) => ({ ...f, roleId: m.role.id })); setModal('role'); } },
+                      { label: m.user.isSuperAdmin ? 'Cabut Administrator Pusat' : 'Jadikan Administrator Pusat', icon: ShieldCheck, hidden: !isSuperAdmin, onClick: () => { setSel(m); setModal('super'); } },
+                      { label: 'Reset password', icon: KeyRound, hidden: !can('USERS_UPDATE'), onClick: () => { setSel(m); setForm((f) => ({ ...f, password: '' })); setModal('reset'); } },
+                      { label: m.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan', icon: Power, hidden: !can('USERS_DEACTIVATE'), onClick: () => toggleActive(m) },
+                      { divider: true },
+                      { label: 'Hapus pengguna', icon: Trash2, danger: true, hidden: !(can('USERS_DELETE') && m.user.id !== currentUserId), onClick: () => deleteUser(m) },
+                    ]}
+                  />
                 </td>
               </tr>
             ))}

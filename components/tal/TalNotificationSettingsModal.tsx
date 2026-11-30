@@ -38,6 +38,7 @@ import {
   CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   fetchTalPreferences,
   saveTalPreferences,
@@ -516,14 +517,12 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                               className="px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] font-semibold shrink-0"
                             />
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveWeeklyTrigger(trig.id)}
-                            className="sm:hidden p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer shrink-0"
-                            title="Hapus"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          <ActionMenu
+                            label="Menu aksi pengingat"
+                            items={[
+                              { label: 'Hapus', icon: Trash2, danger: true, onClick: () => handleRemoveWeeklyTrigger(trig.id) },
+                            ]}
+                          />
                         </div>
                         <div className="w-full sm:flex-1 flex items-center gap-1.5">
                           <input
@@ -533,14 +532,6 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                             placeholder="Keterangan / label pengingat..."
                             className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] placeholder:text-slate-400"
                           />
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveWeeklyTrigger(trig.id)}
-                            className="hidden sm:block p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer shrink-0"
-                            title="Hapus"
-                          >
-                            <Trash2 size={12} />
-                          </button>
                         </div>
                       </div>
                     ))}
@@ -641,14 +632,12 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                               className="px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] font-semibold shrink-0"
                             />
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveDailyReportTrigger(trig.id)}
-                            className="sm:hidden p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer shrink-0"
-                            title="Hapus"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          <ActionMenu
+                            label="Menu aksi pengingat"
+                            items={[
+                              { label: 'Hapus', icon: Trash2, danger: true, onClick: () => handleRemoveDailyReportTrigger(trig.id) },
+                            ]}
+                          />
                         </div>
                         <div className="w-full sm:flex-1 flex items-center gap-1.5">
                           <input
@@ -658,14 +647,6 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                             placeholder="Keterangan / label pengingat..."
                             className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] placeholder:text-slate-400"
                           />
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveDailyReportTrigger(trig.id)}
-                            className="hidden sm:block p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer shrink-0"
-                            title="Hapus"
-                          >
-                            <Trash2 size={12} />
-                          </button>
                         </div>
                       </div>
                     ))}

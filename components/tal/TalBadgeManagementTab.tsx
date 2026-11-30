@@ -42,6 +42,7 @@ import {
   AlertTriangle,
   Wand2,
 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import type {
   TalBadgeDto as TalBadge,
   BadgeLevel,
@@ -519,47 +520,32 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                       {/* Actions */}
                       {canWrite && (
                         <td className="py-2.5 px-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleOpenEdit(badge)}
-                              className="p-1 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                              title="Edit Lencana & Target Level"
-                            >
-                              <Edit3 size={14} />
-                            </button>
-
-                            {badge.status !== 'archived' ? (
-                              <>
-                                <button
-                                  onClick={() => handleToggleStatus(badge)}
-                                  className={`p-1 rounded transition-colors ${
-                                    badge.status === 'active'
-                                      ? 'text-amber-600 hover:bg-amber-50'
-                                      : 'text-emerald-600 hover:bg-emerald-50'
-                                  }`}
-                                  title={badge.status === 'active' ? 'Matikan Sementara' : 'Aktifkan'}
-                                >
-                                  {badge.status === 'active' ? <XCircle size={14} /> : <CheckCircle2 size={14} />}
-                                </button>
-
-                                <button
-                                  onClick={() => handleArchive(badge)}
-                                  className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                                  title="Arsipkan (Anti-Hard-Delete)"
-                                >
-                                  <Archive size={14} />
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                onClick={() => handleRestore(badge)}
-                                className="p-1 text-emerald-600 hover:bg-emerald-50 rounded transition-colors"
-                                title="Kembalikan dari Arsip"
-                              >
-                                <RotateCcw size={14} />
-                              </button>
-                            )}
-                          </div>
+                          <ActionMenu
+                            label="Menu aksi lencana"
+                            items={[
+                              { label: 'Edit', icon: Edit3, onClick: () => handleOpenEdit(badge) },
+                              { divider: true },
+                              {
+                                label: badge.status === 'active' ? 'Nonaktifkan' : 'Aktifkan',
+                                icon: badge.status === 'active' ? XCircle : CheckCircle2,
+                                hidden: badge.status === 'archived',
+                                onClick: () => handleToggleStatus(badge),
+                              },
+                              {
+                                label: 'Arsipkan',
+                                icon: Archive,
+                                danger: true,
+                                hidden: badge.status === 'archived',
+                                onClick: () => handleArchive(badge),
+                              },
+                              {
+                                label: 'Pulihkan dari Arsip',
+                                icon: RotateCcw,
+                                hidden: badge.status !== 'archived',
+                                onClick: () => handleRestore(badge),
+                              },
+                            ]}
+                          />
                         </td>
                       )}
                     </tr>

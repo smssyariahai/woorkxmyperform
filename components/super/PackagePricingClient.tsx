@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Field, Input } from '@/components/ui/input';
 import { formatIDR } from '@/lib/modular';
+import { Pencil, Pause, Play, Trash2 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 type CatalogStatus = 'ACTIVE' | 'DISCONTINUED' | 'DELETED';
 
@@ -337,40 +339,19 @@ export function PackagePricingClient() {
 
   function rowActions(kind: ModalKind, row: UserTier | StorageTier | ModulePriceRow) {
     const deleted = row.status === 'DELETED';
+    if (deleted) return <span className="text-[12px] text-muted">Tidak bisa diubah</span>;
     return (
-      <div className="flex flex-wrap gap-1.5 justify-end">
-        {!deleted && (
-          <>
-            <button onClick={() => openEdit(kind, row)} className="btn-secondary !py-1 !px-2 text-[12px]">
-              Edit
-            </button>
-            {row.status === 'ACTIVE' ? (
-              <button
-                onClick={() => setStatus(kind, row, 'DISCONTINUED')}
-                disabled={busy === `status-${row.id}`}
-                className="btn-secondary !py-1 !px-2 text-[12px]"
-              >
-                Hentikan
-              </button>
-            ) : (
-              <button
-                onClick={() => setStatus(kind, row, 'ACTIVE')}
-                disabled={busy === `status-${row.id}`}
-                className="btn-secondary !py-1 !px-2 text-[12px]"
-              >
-                Aktifkan lagi
-              </button>
-            )}
-            <button
-              onClick={() => setDeleteTarget({ kind, row })}
-              disabled={busy === `delete-${row.id}`}
-              className="btn-danger !py-1 !px-2 text-[12px]"
-            >
-              Hapus
-            </button>
-          </>
-        )}
-        {deleted && <span className="text-[12px] text-muted">Tidak bisa diubah</span>}
+      <div className="flex justify-end">
+        <ActionMenu
+          items={[
+            { label: 'Edit', icon: Pencil, onClick: () => openEdit(kind, row) },
+            row.status === 'ACTIVE'
+              ? { label: 'Hentikan', icon: Pause, disabled: busy === `status-${row.id}`, onClick: () => setStatus(kind, row, 'DISCONTINUED') }
+              : { label: 'Aktifkan lagi', icon: Play, disabled: busy === `status-${row.id}`, onClick: () => setStatus(kind, row, 'ACTIVE') },
+            { divider: true },
+            { label: 'Hapus', icon: Trash2, danger: true, disabled: busy === `delete-${row.id}`, onClick: () => setDeleteTarget({ kind, row }) },
+          ]}
+        />
       </div>
     );
   }

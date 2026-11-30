@@ -325,10 +325,8 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
     pages: [
       // Manajemen Kantor
       { href: '/admin/dashboard', label: 'Dashboard Pusat', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_TENANTS_VIEW', 'PLATFORM_MASTER_VIEW', 'PLATFORM_AUDIT_VIEW'] },
-      { href: '/admin/offices', label: 'Kantor', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_TENANTS_VIEW', 'PLATFORM_TENANTS_MANAGE'] },
       { href: '/admin/tenants', label: 'Tenant & Database', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_TENANTS_VIEW', 'PLATFORM_TENANTS_MANAGE'] },
       { href: '/admin/verifikasi-pendaftaran', label: 'Verifikasi Pendaftaran', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_REGISTRATIONS_VIEW', 'PLATFORM_REGISTRATIONS_MANAGE'] },
-      { href: '/admin/offices/new', label: 'Tambah Kantor', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_TENANTS_MANAGE'] },
       { href: '/admin/pengumuman', label: 'Pengumuman Platform', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_ANNOUNCEMENTS_VIEW', 'PLATFORM_ANNOUNCEMENTS_MANAGE'] },
       { href: '/admin/tiket', label: 'Tiket', section: 'Manajemen Kantor', superOnly: true },
       // Manajemen Pengguna
@@ -337,7 +335,6 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
       { href: '/admin/peran-platform', label: 'Peran Platform', section: 'Manajemen Pengguna', superOnly: true },
       // Keuangan & Paket
       { href: '/admin/invoices', label: 'Invoice', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_TENANTS_VIEW', 'PLATFORM_TENANTS_MANAGE'] },
-      { href: '/admin/modul', label: 'Harga Modul', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_PACKAGES_MANAGE'] },
       { href: '/admin/paket-harga', label: 'Paket & Harga', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_PACKAGES_MANAGE'] },
       { href: '/admin/langganan', label: 'Pemantauan Langganan', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_TENANTS_VIEW', 'PLATFORM_TENANTS_MANAGE'] },
       { href: '/admin/billing', label: 'Billing & Rekonsiliasi', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_BILLING_VIEW', 'PLATFORM_BILLING_MANAGE'] },

@@ -26,6 +26,10 @@ import {
 } from '@/lib/tenant/tenant-registration';
 import { slugify } from '@/lib/utils';
 import { syncPackageModulesToTenant } from './package-sync';
+import {
+  deriveBusinessType,
+  normalizeLegalEntityType,
+} from './legal-entity';
 
 export interface ApproveRegistrationResult {
   tenantId: string;
@@ -137,6 +141,8 @@ export async function approveRegistration(
         companyName: reg.companyName,
         adminName: sa.adminName,
         adminEmail: sa.adminEmail,
+        // Phase 2: salin jenis usaha pendaftaran ke Tenant baru.
+        legalEntityType: reg.legalEntityType,
         ...(existing ? { platformUserId: existing.id } : {}),
       });
       tenantId = res.tenantId;
@@ -202,6 +208,18 @@ export async function approveRegistration(
         currentPeriodEndsAt,
         trialEndsAt,
         userQuota,
+      },
+    });
+    // Phase 2: pastikan jenis usaha tersalin ke Tenant — mencakup juga
+    // tenant yang sudah ada sebelum approve ini (adopsi orphan dari
+    // percobaan approve sebelumnya, atau tenantId sudah terisi).
+    await tx.tenant.update({
+      where: { id: tenantId },
+      data: {
+        legalEntityType: normalizeLegalEntityType(reg.legalEntityType),
+        businessType: deriveBusinessType(
+          normalizeLegalEntityType(reg.legalEntityType),
+        ),
       },
     });
     await tx.tenantRegistration.update({

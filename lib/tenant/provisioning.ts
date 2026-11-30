@@ -33,6 +33,10 @@ import {
 import { expectedPermissionCount, seedTenantDb, seedTenantMirrors } from './seed-tenant';
 import { invalidateTenantClient } from './resolver';
 import { hashPassword } from '../password';
+import {
+  deriveBusinessType,
+  normalizeLegalEntityType,
+} from './legal-entity';
 import { slugify } from '../utils';
 
 export interface ProvisionInput {
@@ -41,6 +45,9 @@ export interface ProvisionInput {
   adminName: string;
   adminEmail: string;
   adminPassword: string;
+  /** Opsional — bentuk badan usaha (7 nilai pendaftaran). Bila tidak
+   *  diberikan, Tenant lahir dengan legalEntityType/businessType NULL. */
+  legalEntityType?: string;
 }
 
 export interface ProvisionResult {
@@ -130,6 +137,11 @@ export async function createTenantRecord(input: ProvisionInput): Promise<TenantR
       databasePort: 5432,
       databaseStatus: 'PROVISIONING',
       tenantStatus: 'PENDING_PROVISIONING',
+      // Phase 2: salin jenis usaha bila pemanggil membawanya.
+      legalEntityType: normalizeLegalEntityType(input.legalEntityType),
+      businessType: deriveBusinessType(
+        normalizeLegalEntityType(input.legalEntityType),
+      ),
     },
   });
   const job = await masterPrisma.provisioningJob.create({

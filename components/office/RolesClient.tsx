@@ -6,6 +6,7 @@ import { Card, CardTitle, Badge } from '@/components/ui/primitives';
 import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
 import { Plus, Pencil, Trash2, Sparkles } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 
 interface RoleItem {
@@ -216,18 +217,13 @@ export function RolesClient({ perms }: { perms: string[] }) {
                   </p>
                   <p className="text-[12.5px] text-muted mt-1.5 leading-relaxed">{r.description ?? '—'}</p>
                 </div>
-                <span className="inline-flex gap-1 shrink-0">
-                  {(can('ROLES_UPDATE') || can('PERMISSIONS_MANAGE')) && (
-                    <button onClick={() => startEdit(r)} title="Edit" className="rounded-btn p-2 text-muted hover:bg-slate-100 hover:text-ink">
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                  )}
-                  {can('ROLES_DELETE') && !r.isSystem && (
-                    <button onClick={() => removeRole(r)} title="Hapus" className="rounded-btn p-2 text-muted hover:bg-red-50 hover:text-danger">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </span>
+                <ActionMenu
+                  items={[
+                    { label: 'Edit', icon: Pencil, hidden: !(can('ROLES_UPDATE') || can('PERMISSIONS_MANAGE')), onClick: () => startEdit(r) },
+                    { divider: true },
+                    { label: 'Hapus', icon: Trash2, danger: true, hidden: !(can('ROLES_DELETE') && !r.isSystem), onClick: () => removeRole(r) },
+                  ]}
+                />
               </div>
               <div className="mt-4 flex items-center justify-between text-[12.5px] text-muted">
                 <span>{r.memberCount} pengguna</span>

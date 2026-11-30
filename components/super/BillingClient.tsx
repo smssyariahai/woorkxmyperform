@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
+import { Pencil, CheckCircle2, RefreshCw, XCircle, Download, Settings2 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 // ---------------------------------------------------------------------------
 // Halaman Billing & Rekonsiliasi Master (Fase 6 §9.5).
@@ -672,9 +674,11 @@ export default function BillingClient() {
                         <span className="text-muted">Atas nama: </span>
                         <span className="font-medium text-ink">{acc?.accountHolderName || '—'}</span>
                       </p>
-                      <button type="button" onClick={() => openEdit(code)} className={BTN_GHOST + ' mt-2'}>
-                        {filled ? 'Ubah rekening' : 'Isi rekening'}
-                      </button>
+                      <div className="flex justify-end mt-2">
+                        <ActionMenu
+                          items={[{ label: filled ? 'Ubah rekening' : 'Isi rekening', icon: Pencil, onClick: () => openEdit(code) }]}
+                        />
+                      </div>
                     </div>
                   ) : (
                     <div className="mt-3 space-y-3">
@@ -901,9 +905,9 @@ export default function BillingClient() {
                         </td>
                         <td className="py-2">
                           {m.status !== 'RESOLVED_MANUAL' && m.status !== 'MATCHED' && (
-                            <button type="button" onClick={() => openResolveMutation(m)} className={BTN_GHOST}>
-                              Selesaikan
-                            </button>
+                            <ActionMenu
+                              items={[{ label: 'Selesaikan', icon: CheckCircle2, onClick: () => openResolveMutation(m) }]}
+                            />
                           )}
                         </td>
                       </tr>
@@ -1226,28 +1230,14 @@ export default function BillingClient() {
                           </td>
                           <td className="py-2 pr-3 whitespace-nowrap">{fmtDateTime(inv.validUntil)}</td>
                           <td className="py-2">
-                            <div className="flex gap-2">
-                              {inv.status === 'Kedaluwarsa' && (
-                                <button
-                                  type="button"
-                                  onClick={() => reissueInvoice(inv.id)}
-                                  disabled={busy === `reissue-${inv.id}`}
-                                  className={BTN_GHOST}
-                                >
-                                  Terbitkan ulang
-                                </button>
-                              )}
-                              {inv.status === 'Belum Dibayar' && (
-                                <button
-                                  type="button"
-                                  onClick={() => cancelInvoice(inv.id)}
-                                  disabled={busy === `cancel-${inv.id}`}
-                                  className={BTN_DANGER}
-                                >
-                                  Batalkan
-                                </button>
-                              )}
-                            </div>
+                            {(inv.status === 'Kedaluwarsa' || inv.status === 'Belum Dibayar') && (
+                              <ActionMenu
+                                items={[
+                                  { label: 'Terbitkan ulang', icon: RefreshCw, hidden: inv.status !== 'Kedaluwarsa', disabled: busy === `reissue-${inv.id}`, onClick: () => reissueInvoice(inv.id) },
+                                  { label: 'Batalkan', icon: XCircle, danger: true, hidden: inv.status !== 'Belum Dibayar', disabled: busy === `cancel-${inv.id}`, onClick: () => cancelInvoice(inv.id) },
+                                ]}
+                              />
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1296,14 +1286,7 @@ export default function BillingClient() {
                         <td className="py-2 pr-3">{r.invoiceId ? r.invoiceId.slice(0, 12) + '…' : '—'}</td>
                         <td className="py-2 pr-3">
                           {r.proofPath ? (
-                            <a
-                              className="text-brand underline"
-                              href={`/api/super/billing/queue/reports/${r.id}/proof`}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Unduh bukti
-                            </a>
+                            <span className="text-muted">Bukti tersedia</span>
                           ) : (
                             '—'
                           )}
@@ -1315,20 +1298,22 @@ export default function BillingClient() {
                           {r.resolveNote && <p className="text-muted mt-1">{r.resolveNote}</p>}
                         </td>
                         <td className="py-2">
-                          {r.status === 'PENDING' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReportResolveId(r.id);
-                                setReportDecision('settle');
-                                setReportInvoiceId(r.invoiceId ?? '');
-                                setReportAmount(String(r.amount ?? ''));
-                                setReportNote('');
-                              }}
-                              className={BTN_GHOST}
-                            >
-                              Proses
-                            </button>
+                          {(r.proofPath || r.status === 'PENDING') && (
+                            <ActionMenu
+                              items={[
+                                { label: 'Unduh bukti', icon: Download, hidden: !r.proofPath, onClick: () => window.open(`/api/super/billing/queue/reports/${r.id}/proof`, '_blank') },
+                                {
+                                  label: 'Proses', icon: Settings2, hidden: r.status !== 'PENDING',
+                                  onClick: () => {
+                                    setReportResolveId(r.id);
+                                    setReportDecision('settle');
+                                    setReportInvoiceId(r.invoiceId ?? '');
+                                    setReportAmount(String(r.amount ?? ''));
+                                    setReportNote('');
+                                  },
+                                },
+                              ]}
+                            />
                           )}
                         </td>
                       </tr>
