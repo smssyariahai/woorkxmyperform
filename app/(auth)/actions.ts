@@ -3,6 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
+import { masterPrisma } from '@/lib/tenant/master';
+import { sendPasswordResetEmail } from '@/lib/mailer';
 import { hashPassword } from '@/lib/password';
 import { audit } from '@/lib/audit';
 import { verifyTurnstile } from '@/lib/system-settings';
@@ -81,16 +83,40 @@ export async function forgotPasswordAction(email: string, turnstileToken?: strin
     return { ok: false as const, message: 'Format email tidak valid.' };
   }
   const normalizedEmail = parsed.data.email.toLowerCase().trim();
-  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
-  // Selalu balas sukses agar tidak membocorkan email terdaftar
-  if (user) {
-    await prisma.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } });
+  // Cari akun di kedua penyimpan identitas: User legacy (woork_saas) dan
+  // PlatformUser (master). Akun Client Admin baru hanya ada sebagai
+  // PlatformUser — alur lama yang hanya mencari User legacy diam-diam
+  // tidak pernah membuat token untuk mereka.
+  // Selalu balas sukses agar tidak membocorkan email terdaftar.
+  const [user, platformUser] = await Promise.all([
+    prisma.user.findUnique({ where: { email: normalizedEmail } }),
+    masterPrisma.platformUser.findUnique({ where: { email: normalizedEmail } }),
+  ]);
+  if (user || platformUser) {
+    if (user) {
+      await prisma.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } });
+    }
+    if (platformUser) {
+      await prisma.passwordResetToken.deleteMany({ where: { platformUserId: platformUser.id, usedAt: null } });
+    }
     const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
     await prisma.passwordResetToken.create({
-      data: { userId: user.id, token, expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+      data: {
+        userId: user?.id ?? null,
+        platformUserId: platformUser?.id ?? null,
+        token,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
     });
     const link = `${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/reset-password?token=${token}`;
-    console.log(`[auth] reset link untuk ${normalizedEmail}: ${link}`);
+    // Kirim tautan lewat SMTP (bukan cuma dicatat di console seperti dulu).
+    // Gagal kirim tidak dibocorkan ke pemanggil; tercatat di log server.
+    const sent = await sendPasswordResetEmail(normalizedEmail, link);
+    if (!sent.ok) {
+      console.error(
+        `[auth] reset email untuk ${normalizedEmail} gagal: ${sent.reason}${sent.error ? ` — ${sent.error}` : ''}`,
+      );
+    }
     if (process.env.NODE_ENV !== 'production') {
       return { ok: true as const, devLink: link };
     }
@@ -108,28 +134,52 @@ export async function resetPasswordAction(token: string, password: string, confi
   }
   const rec = await prisma.passwordResetToken.findUnique({
     where: { token: parsed.data.token },
-    include: { user: true },
   });
   if (!rec || rec.usedAt || rec.expiresAt < new Date()) {
     return { ok: false as const, message: 'Link reset tidak valid atau sudah kedaluwarsa.' };
   }
-  await prisma.user.update({
-    where: { id: rec.userId },
-    data: { password: await hashPassword(parsed.data.password) },
-  });
-  await prisma.passwordResetToken.update({ where: { id: rec.id }, data: { usedAt: new Date() } });
-  const membership = await prisma.membership.findFirst({
-    where: { userId: rec.userId, status: 'ACTIVE' },
-    orderBy: { joinedAt: 'asc' },
-  });
-  if (membership) {
-    await audit({
-      organizationId: membership.organizationId,
-      userId: rec.userId,
-      action: 'PASSWORD_RESET',
-      module: 'AUTH',
-      description: `${rec.user.email} mereset password`,
+  const hashed = await hashPassword(parsed.data.password);
+  // Token bisa menunjuk ke PlatformUser (master), User legacy, atau
+  // keduanya (email yang sama di kedua penyimpan) — perbarui semuanya
+  // agar password tetap sinkron.
+  if (rec.platformUserId) {
+    const pu = await masterPrisma.platformUser.findUnique({
+      where: { id: rec.platformUserId },
+      select: { id: true, email: true },
+    });
+    if (!pu) {
+      return { ok: false as const, message: 'Link reset tidak valid atau sudah kedaluwarsa.' };
+    }
+    await masterPrisma.platformUser.update({
+      where: { id: pu.id },
+      data: { passwordHash: hashed },
     });
   }
+  if (rec.userId) {
+    const lu = await prisma.user.findUnique({
+      where: { id: rec.userId },
+      select: { id: true, email: true },
+    });
+    if (lu) {
+      await prisma.user.update({
+        where: { id: lu.id },
+        data: { password: hashed },
+      });
+      const membership = await prisma.membership.findFirst({
+        where: { userId: lu.id, status: 'ACTIVE' },
+        orderBy: { joinedAt: 'asc' },
+      });
+      if (membership) {
+        await audit({
+          organizationId: membership.organizationId,
+          userId: lu.id,
+          action: 'PASSWORD_RESET',
+          module: 'AUTH',
+          description: `${lu.email} mereset password`,
+        });
+      }
+    }
+  }
+  await prisma.passwordResetToken.update({ where: { id: rec.id }, data: { usedAt: new Date() } });
   return { ok: true as const };
 }

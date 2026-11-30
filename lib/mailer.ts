@@ -298,3 +298,25 @@ export async function sendTestEmail(to: string): Promise<MailSendResult> {
     return { ok: false, reason: 'send_failed', error: message };
   }
 }
+
+/** Kirim email berisi tautan reset password (berlaku 1 jam). TIDAK PERNAH melempar. */
+export async function sendPasswordResetEmail(to: string, link: string): Promise<MailSendResult> {
+  const cfg = await getSmtpConfig();
+  const transport = cfg ? await getSmtpTransporter() : null;
+  if (!transport || !cfg) return { ok: false, reason: 'not_configured' };
+  const safeLink = escapeHtml(link);
+  try {
+    await transport.sendMail({
+      from: cfg.from,
+      to,
+      subject: '[WOORK] Reset password akun WOORK Anda',
+      html: `<p>Halo,</p><p>Anda meminta reset password akun WOORK. Klik tautan berikut untuk mengatur password baru (berlaku 1 jam):</p><p><a href="${safeLink}">${safeLink}</a></p><p>Jika Anda tidak meminta reset ini, abaikan email ini.</p><p>— WOORK</p>`,
+      text: `Halo,\n\nAnda meminta reset password akun WOORK. Buka tautan berikut untuk mengatur password baru (berlaku 1 jam):\n${link}\n\nJika Anda tidak meminta reset ini, abaikan email ini.\n\n— WOORK`,
+    });
+    return { ok: true };
+  } catch (e: any) {
+    const message = e?.message ? String(e.message) : 'Gagal mengirim email.';
+    console.error('[mailer] sendPasswordResetEmail gagal:', message);
+    return { ok: false, reason: 'send_failed', error: message };
+  }
+}
