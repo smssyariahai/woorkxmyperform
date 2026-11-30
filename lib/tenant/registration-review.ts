@@ -10,6 +10,7 @@
 // ditimpa sesudahnya dengan paket pendaftaran (satu transaksi master).
 import { rm } from 'fs/promises';
 import { join } from 'path';
+import { OFFICE_DOMAIN } from '../office-domain';
 import { masterPrisma } from '@/lib/tenant/master';
 import { registerCompany } from '@/lib/tenant/registration';
 import {
@@ -42,9 +43,9 @@ export interface ApproveRegistrationResult {
    *  scripts/sync-package-modules.ts. */
   packageSyncWarning?: string;
   /** Bila pembuatan DNS subdomain kantor gagal — persetujuan TETAP berhasil;
-   *  situs kantor <slug>.xsramazys.dev belum bisa dibuka sampai DNS dibuat
+   *  situs kantor <slug>.woork.id belum bisa dibuka sampai DNS dibuat
    *  (tombol/endpoint subdomain di halaman tenant, atau manual di dashboard
-   *  Cloudflare). Tanpa cert Cloudflare di server, DNS selalu gagal di sini. */
+   *  Cloudflare). Tanpa kredensial Cloudflare di server, DNS selalu gagal di sini. */
   dnsWarning?: string;
 }
 
@@ -270,7 +271,7 @@ export async function approveRegistration(
   }
 
   // Buatkan DNS subdomain kantor otomatis (sama seperti Jalur A): tanpa ini
-  // <slug>.xsramazys.dev tidak mengarah ke server dan situs kantor 404.
+  // <slug>.woork.id tidak mengarah ke server dan situs kantor 404.
   // Gagal di sini TIDAK menggagalkan persetujuan — DNS bisa dibuat ulang
   // dari halaman tenant; situs kantor tetap bisa dibuka via /o/<slug>.
   let dnsWarning: string | undefined;
@@ -284,7 +285,7 @@ export async function approveRegistration(
     } else {
       const dns = await ensureOfficeDns(tenant.companySlug);
       if (!dns.ok) {
-        dnsWarning = `DNS subdomain kantor (${tenant.companySlug}.xsramazys.dev) gagal dibuat: ${dns.error ?? 'tidak diketahui'}.`;
+        dnsWarning = `DNS subdomain kantor (${tenant.companySlug}.${OFFICE_DOMAIN}) gagal dibuat: ${dns.error ?? 'tidak diketahui'}.`;
         console.error('[approveRegistration] pembuatan DNS kantor gagal:', dnsWarning);
       }
     }

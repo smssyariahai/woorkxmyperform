@@ -1,11 +1,12 @@
 import { headers } from 'next/headers';
+import { OFFICE_DOMAIN } from './office-domain';
 
-const DOMAIN = 'xsramazys.dev';
+const DOMAIN = OFFICE_DOMAIN;
 
 /**
  * Base path untuk link di situs publik kantor.
- * - Diakses via <sub>.xsramazys.dev  -> ''  (link bersih: /lowongan/xxx)
- * - Diakses via domain utama           -> '/o/<sub>' (link: /o/<sub>/lowongan/xxx)
+ * - Diakses via <sub>.woork.id  -> ''  (link bersih: /lowongan/xxx)
+ * - Diakses via domain utama     -> '/o/<sub>' (link: /o/<sub>/lowongan/xxx)
  */
 export function officeBase(subdomain: string): string {
   const host = (headers().get('host') || '').split(':')[0].toLowerCase();

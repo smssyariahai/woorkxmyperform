@@ -3,6 +3,7 @@ import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { ensureOfficeDns, deleteOfficeDns } from '@/lib/cloudflare';
+import { OFFICE_DOMAIN } from '@/lib/office-domain';
 import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
@@ -47,7 +48,7 @@ export async function PUT(req: Request) {
     if (!org) return apiErr('Kantor tidak ditemukan.', 404);
 
     if (org.subdomain === next) {
-      return apiOk({ subdomain: next, siteUrl: `https://${next}.xsramazys.dev` });
+      return apiOk({ subdomain: next, siteUrl: `https://${next}.${OFFICE_DOMAIN}` });
     }
 
     // Batasan 1x: berlaku bila sudah pernah mengubah sebelumnya (kecuali super admin)
@@ -64,7 +65,7 @@ export async function PUT(req: Request) {
     // Buat DNS baru dulu; bila gagal, batalkan sebelum mengubah DB
     const dns = await ensureOfficeDns(next);
     if (!dns.ok) {
-      return apiErr(`Gagal membuat DNS untuk ${next}.xsramazys.dev: ${dns.error ?? ''}`, 502);
+      return apiErr(`Gagal membuat DNS untuk ${next}.${OFFICE_DOMAIN}: ${dns.error ?? ''}`, 502);
     }
 
     const isFirstSet = !org.subdomain;
@@ -85,11 +86,11 @@ export async function PUT(req: Request) {
       userId: ctx.userId,
       action: 'UPDATE_OFFICE_SUBDOMAIN',
       module: 'OFFICES',
-      description: `Mengubah subdomain ${org.subdomain ?? '(kosong)'} → ${next}.xsramazys.dev${isFirstSet ? '' : ' (jatah 1x terpakai)'}`,
+      description: `Mengubah subdomain ${org.subdomain ?? '(kosong)'} → ${next}.${OFFICE_DOMAIN}${isFirstSet ? '' : ' (jatah 1x terpakai)'}`,
       ipAddress: getClientIp(req),
     });
 
-    return apiOk({ subdomain: next, siteUrl: `https://${next}.xsramazys.dev`, locked: !isFirstSet });
+    return apiOk({ subdomain: next, siteUrl: `https://${next}.${OFFICE_DOMAIN}`, locked: !isFirstSet });
   } catch (e: any) {
     if (e instanceof Response) return e;
     return apiErr('Gagal mengubah subdomain.', 500);

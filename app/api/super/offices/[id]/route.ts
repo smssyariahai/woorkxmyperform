@@ -6,6 +6,7 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { AVAILABLE_MODULES } from '@/lib/modules';
 import { ensureOfficeDns, deleteOfficeDns } from '@/lib/cloudflare';
+import { OFFICE_DOMAIN } from '@/lib/office-domain';
 import { slugify } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -67,7 +68,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       name: updated.name,
       isActive: updated.isActive,
       subdomain: updated.subdomain,
-      siteUrl: updated.subdomain ? `https://${updated.subdomain}.xsramazys.dev` : null,
+      siteUrl: updated.subdomain ? `https://${updated.subdomain}.${OFFICE_DOMAIN}` : null,
       dnsOk: dnsResult?.ok,
       dnsError: dnsResult?.error,
     });

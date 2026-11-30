@@ -4,7 +4,7 @@
  *
  * Kredensial (urutan prioritas):
  *  1) Env CLOUDFLARE_API_TOKEN + CLOUDFLARE_ZONE_ID — token API Cloudflare
- *     (template "Edit zone DNS", cakupan zona xsramazys.dev) + Zone ID zona
+ *     (template "Edit zone DNS", cakupan zona woork.id) + Zone ID zona
  *     tersebut. Cara isi: dashboard Cloudflare → API Tokens → Create Token.
  *  2) ~/.cloudflared/cert.pem (format lama "ARGO TUNNEL TOKEN" berisi
  *     zoneID + apiToken) — fallback bila env tidak diisi.
@@ -14,10 +14,11 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { OFFICE_DOMAIN } from './office-domain';
 
 const TUNNEL_ID =
   process.env.OFFICE_TUNNEL_ID ?? '45416d68-0a9d-427a-89c9-6afacea36c19'; // woork-pc (server utama, PC user)
-const DOMAIN = 'xsramazys.dev';
+const DOMAIN = OFFICE_DOMAIN;
 
 interface CfCreds {
   zoneID: string;
@@ -70,7 +71,7 @@ async function cf(path: string, method: string, body?: any) {
 }
 
 /**
- * Pastikan CNAME <subdomain>.xsramazys.dev -> tunnel woork-pc (server utama)
+ * Pastikan CNAME <subdomain>.woork.id -> tunnel woork-pc (server utama)
  * ada. Mengembalikan { ok, alreadyExisted }.
  */
 export async function ensureOfficeDns(
@@ -83,7 +84,7 @@ export async function ensureOfficeDns(
       ok: false,
       alreadyExisted: false,
       error:
-        'Kredensial Cloudflare belum diatur di server ini — isi CLOUDFLARE_API_TOKEN + CLOUDFLARE_ZONE_ID di .env (token template "Edit zone DNS" untuk zona xsramazys.dev), lalu restart server.',
+        'Kredensial Cloudflare belum diatur di server ini — isi CLOUDFLARE_API_TOKEN + CLOUDFLARE_ZONE_ID di .env (token template "Edit zone DNS" untuk zona woork.id), lalu restart server.',
     };
   }
   try {

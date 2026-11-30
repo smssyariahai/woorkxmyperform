@@ -6,6 +6,7 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { slugify } from '@/lib/utils';
 import { randomUUID } from 'node:crypto';
 import { ensureOfficeDns } from '@/lib/cloudflare';
+import { OFFICE_DOMAIN } from '@/lib/office-domain';
 import { masterPrisma } from '@/lib/tenant/master';
 import { registerCompany } from '@/lib/tenant/registration';
 import { syncPackageModulesToTenant } from '@/lib/tenant/package-sync';
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
         name: o.name,
         slug: o.slug,
         subdomain: o.subdomain,
-        siteUrl: o.subdomain ? `https://${o.subdomain}.xsramazys.dev` : null,
+        siteUrl: o.subdomain ? `https://${o.subdomain}.${OFFICE_DOMAIN}` : null,
         isActive: o.isActive,
         modules: JSON.parse(o.modules || '[]'),
         userCount: o._count.memberships,
@@ -405,7 +406,7 @@ export async function POST(req: Request) {
         name,
         slug,
         subdomain,
-        siteUrl: `https://${subdomain}.xsramazys.dev`,
+        siteUrl: `https://${subdomain}.${OFFICE_DOMAIN}`,
         dnsOk,
         dnsError,
         packageSyncWarning,

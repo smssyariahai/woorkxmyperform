@@ -15,6 +15,10 @@ const TENANT_HEADER = 'x-tenant-code';
 const RESERVED_SUB = new Set([
   'www', 'api', 'admin', 'app', 'mail', 'ftp', 'blog', 'shop',
   'woork', 'router', 'karir', 'woork-saas',
+  // Subdomain aplikasi di woork.id — jangan jadi situs kantor.
+  'staging', 'full',
+  // Host staging VPS (tunnel woork-full) — cocok pola *.woork.id, wajib dicadangkan.
+  'staging-fgprxrfzsuzvhmqc',
 ]);
 
 const PUBLIC_PATHS = [
@@ -142,7 +146,9 @@ export default async function middleware(req: any) {
   // publik (tanpa sesi tenant) dan query-nya memakai jalur legacy.
   try {
     const host = String(req.headers.get('host') || '').split(':')[0].toLowerCase();
-    const m = host.match(/^([a-z0-9][a-z0-9-]{0,61})\.xsramazys\.dev$/);
+    // Domain kantor kanonis: woork.id (xsramazys.dev dipertahankan untuk
+    // kompatibilitas tautan lama). staging/full sudah dicadangkan di atas.
+    const m = host.match(/^([a-z0-9][a-z0-9-]{0,61})\.(woork\.id|xsramazys\.dev)$/);
     if (m && !RESERVED_SUB.has(m[1])) {
       const p = req.nextUrl.pathname;
       // Jangan rewrite API routes & file statis Next — serve langsung.

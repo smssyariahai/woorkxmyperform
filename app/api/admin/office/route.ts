@@ -4,6 +4,7 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { AVAILABLE_MODULES } from '@/lib/modules';
 import { publishModuleAccess } from '@/lib/realtime';
+import { OFFICE_DOMAIN } from '@/lib/office-domain';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
       logoUrl: org.logoPath ? `/api/o/${org.subdomain}/logo` : null,
       coverUrl: org.coverPath ? `/api/o/${org.subdomain}/cover` : null,
       subdomain: org.subdomain,
-      siteUrl: org.subdomain ? `https://${org.subdomain}.xsramazys.dev` : null,
+      siteUrl: org.subdomain ? `https://${org.subdomain}.${OFFICE_DOMAIN}` : null,
       subdomainLocked: !!org.subdomainChangedAt,
       canChangeSubdomain: ctx.isSuperAdmin || ctx.role === 'OWNER',
       isActive: org.isActive,
