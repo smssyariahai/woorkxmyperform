@@ -237,8 +237,8 @@ export default function AdminTiketPage() {
       </div>
 
       <Card>
-        <div className="flex flex-wrap gap-2">
-          <div className="relative min-w-[200px] flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-[260px] max-w-full shrink-0">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
               className="pl-9"
@@ -247,7 +247,7 @@ export default function AdminTiketPage() {
               placeholder="Cari judul atau deskripsi tiket…"
             />
           </div>
-          <select className="input" value={orgFilter} onChange={(e) => setOrgFilter(e.target.value)}>
+          <select className="input !w-auto shrink-0" value={orgFilter} onChange={(e) => setOrgFilter(e.target.value)}>
             <option value="">Semua kantor</option>
             {organizations.map((o) => (
               <option key={o.id} value={o.id}>
@@ -255,7 +255,7 @@ export default function AdminTiketPage() {
               </option>
             ))}
           </select>
-          <select className="input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select className="input !w-auto shrink-0" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">Semua status</option>
             {TICKET_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -263,7 +263,7 @@ export default function AdminTiketPage() {
               </option>
             ))}
           </select>
-          <select className="input" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+          <select className="input !w-auto shrink-0" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
             <option value="">Semua kategori</option>
             {TICKET_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -271,7 +271,7 @@ export default function AdminTiketPage() {
               </option>
             ))}
           </select>
-          <select className="input" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+          <select className="input !w-auto shrink-0" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
             <option value="">Semua prioritas</option>
             {TICKET_PRIORITIES.map((p) => (
               <option key={p} value={p}>
