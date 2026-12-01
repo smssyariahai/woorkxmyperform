@@ -223,7 +223,7 @@ export default function HaditsDatabasePage() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16 -mx-4 sm:-mx-6 lg:-mx-8">
+    <div className="w-full min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16 -mx-4">
       {/* Header Banner (Compact) */}
       <div className="bg-gradient-to-br from-emerald-800 via-teal-900 to-slate-900 text-white shadow-md border-b border-emerald-700/30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4">

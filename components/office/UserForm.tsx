@@ -284,7 +284,7 @@ export function UserForm({
           </div>
 
           {/* Bar simpan */}
-          <div className="sticky bottom-0 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-white/90 backdrop-blur border-t border-slate-200 flex items-center justify-end gap-2 z-10">
+          <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-white/90 backdrop-blur border-t border-slate-200 flex items-center justify-end gap-2 z-10">
             <button onClick={() => router.push('/admin-kantor/users')} className="btn-ghost !py-2 text-[13px]">
               Batal
             </button>

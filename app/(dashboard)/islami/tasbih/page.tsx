@@ -322,7 +322,7 @@ export default function TasbihPage() {
   const strokeDashoffset = circumference - (progressPercent / 100) * circumference;
 
   return (
-    <div className="w-full flex flex-col bg-white text-slate-900 select-none pb-6 -mx-4 sm:-mx-6 lg:-mx-8 -my-6 min-h-[calc(100dvh-4rem)]">
+    <div className="w-full flex flex-col bg-white text-slate-900 select-none pb-6 -mx-4 -my-6 min-h-[calc(100dvh-4rem)]">
       {/* Top Bar: Badges on left & Atur Target button on top-right */}
       <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:pt-5 w-full max-w-2xl mx-auto">
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">

@@ -338,7 +338,7 @@ export default function AlQuranPage() {
     QURAN_ARABIC_FONTS[0].fontFamily;
 
   return (
-    <div className="min-h-screen bg-slate-50/50 text-slate-800 pb-28 -mx-4 sm:-mx-6 lg:-mx-8">
+    <div className="min-h-screen bg-slate-50/50 text-slate-800 pb-28 -mx-4">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 backdrop-blur-md text-white px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-3">

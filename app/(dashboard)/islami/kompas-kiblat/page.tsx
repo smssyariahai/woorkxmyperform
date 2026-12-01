@@ -968,7 +968,7 @@ export default function KompasKiblatPage() {
   const currentTheme = COMPASS_THEMES[compassTheme] || COMPASS_THEMES.classic;
 
   return (
-    <div className={`w-full h-full flex-1 flex flex-col select-none relative overflow-hidden transition-colors duration-200 -mx-4 sm:-mx-6 lg:-mx-8 -my-6 min-h-[calc(100dvh-4rem)] ${
+    <div className={`w-full h-full flex-1 flex flex-col select-none relative overflow-hidden transition-colors duration-200 -mx-4 -my-6 min-h-[calc(100dvh-4rem)] ${
       isCameraMode ? 'bg-black text-white' : 'bg-white text-slate-900'
     }`}>
       

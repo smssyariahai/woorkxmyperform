@@ -116,7 +116,7 @@ export default function DoaHarianPage() {
   }, [selectedDua]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 pb-28 -mx-4 sm:-mx-6 lg:-mx-8">
+    <div className="min-h-screen bg-slate-50 text-slate-800 pb-28 -mx-4">
       {/* ------------------------------------------------------------- */}
       {/* VIEW 1: DAFTAR NAMA DOA (LIST VIEW)                           */}
       {/* ------------------------------------------------------------- */}
