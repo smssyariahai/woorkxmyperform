@@ -7,11 +7,17 @@ import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
-import { Undo2, Clock, CalendarClock, CheckCircle2, Trash2 } from 'lucide-react';
+import {
+  Undo2, Clock, CalendarClock, CheckCircle2, Trash2,
+  Search, ChevronDown, Eye, ArrowUpRight, Users, Hourglass,
+  AlertTriangle, PauseCircle, Settings2, Pencil,
+} from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 
 // ---------------------------------------------------------------------------
-// Modul Pemantauan Langganan Master (Fase 5 §7.7).
+// Modul Pemantauan Langganan Master (Fase 5 §7.7) — redesign 2026-12-01:
+// kartu ringkasan, filter ringkas, tabel profesional + menu ⋮ per baris,
+// detail dengan tombol aksi yang terlihat, pengaturan otomasi yang bisa dilipat.
 //
 // Kontrak API (desain §6 — dibuat Tugas A, file otomasi + route API):
 //   GET  /api/super/subscriptions/monitoring
@@ -128,6 +134,8 @@ export default function SubscriptionMonitoringClient() {
   const [detail, setDetail] = useState<any>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pendingPanel, setPendingPanel] = useState<DetailPanel>(null);
 
   // Form pengaturan otomasi.
   const [graceDays, setGraceDays] = useState(14);
@@ -203,6 +211,44 @@ export default function SubscriptionMonitoringClient() {
     });
   }, [items, lifecycleFilter, q]);
 
+  const summary = useMemo(() => {
+    const in7 = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    let aktif = 0;
+    let trial = 0;
+    let menunggak = 0;
+    let ditangguhkan = 0;
+    let dueSoon = 0;
+    for (const it of items) {
+      if (it.lifecycleStatus === 'AKTIF') aktif++;
+      else if (it.lifecycleStatus === 'TRIAL') trial++;
+      else if (it.lifecycleStatus === 'MENUNGGAK') menunggak++;
+      else if (it.lifecycleStatus === 'DITANGGUHKAN') ditangguhkan++;
+      if (it.dueAt) {
+        const d = new Date(it.dueAt).getTime();
+        if (
+          Number.isFinite(d) &&
+          d <= in7 &&
+          it.lifecycleStatus !== 'DIHAPUS' &&
+          it.lifecycleStatus !== 'NONAKTIF'
+        ) {
+          dueSoon++;
+        }
+      }
+    }
+    return { total: items.length, aktif, trial, menunggak, ditangguhkan, dueSoon };
+  }, [items]);
+
+  const statCards = [
+    { label: 'Total Tenant', value: loading ? '…' : summary.total, icon: Users, tone: 'bg-brand-50 text-brand dark:bg-brand-900/30' },
+    { label: 'Aktif', value: loading ? '…' : summary.aktif, icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30' },
+    { label: 'Trial', value: loading ? '…' : summary.trial, icon: Hourglass, tone: 'bg-sky-50 text-sky-600 dark:bg-sky-900/30' },
+    { label: 'Menunggak', value: loading ? '…' : summary.menunggak, icon: AlertTriangle, tone: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30' },
+    { label: 'Ditangguhkan', value: loading ? '…' : summary.ditangguhkan, icon: PauseCircle, tone: 'bg-red-50 text-red-600 dark:bg-red-900/30' },
+    { label: 'Jatuh tempo ≤ 7 hari', value: loading ? '…' : summary.dueSoon, icon: CalendarClock, tone: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30' },
+  ];
+
+  const filtersActive = lifecycleFilter !== '' || q.trim() !== '';
+
   function markDirty() {
     setSettingsDirty(true);
   }
@@ -275,6 +321,26 @@ export default function SubscriptionMonitoringClient() {
       setMarkPaidAt(todayInput());
     }
   }
+
+  // Aksi cepat dari menu ⋮ baris: pilih tenant, lalu buka panel aksinya
+  // begitu detail tenant tersebut selesai dimuat (detail memuat nilai awal
+  // form, mis. tanggal berakhir & invoice belum dibayar).
+  function selectAndOpen(tenantId: string, p: DetailPanel) {
+    if (selectedId === tenantId && detail?.tenant?.id === tenantId) {
+      openPanel(p);
+      return;
+    }
+    setSelectedId(tenantId);
+    setPendingPanel(p);
+  }
+
+  useEffect(() => {
+    if (pendingPanel && detail?.tenant?.id === selectedId) {
+      openPanel(pendingPanel);
+      setPendingPanel(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail, pendingPanel, selectedId]);
 
   function requireReason(): boolean {
     if (reason.trim().length < 10) {
@@ -363,121 +429,195 @@ export default function SubscriptionMonitoringClient() {
   const unpaidInvoices: any[] = (detail?.invoices ?? []).filter((inv: any) => inv.status === 'Belum Dibayar');
   const selectedInvoice = unpaidInvoices.find((inv: any) => inv.id === markInvoiceId);
 
+  const manualButtons = [
+    { key: 'cancel-suspension' as DetailPanel, label: 'Batalkan Penangguhan', icon: Undo2, hidden: sub?.lifecycleStatus !== 'DITANGGUHKAN' },
+    { key: 'extend-grace' as DetailPanel, label: 'Perpanjang Tenggang', icon: Clock, hidden: sub?.lifecycleStatus !== 'MENUNGGAK' },
+    { key: 'change-end-date' as DetailPanel, label: 'Ubah Tanggal Berakhir', icon: CalendarClock, hidden: sub?.lifecycleStatus === 'DIHAPUS' },
+    { key: 'mark-paid' as DetailPanel, label: 'Tandai Lunas', icon: CheckCircle2, hidden: sub?.lifecycleStatus === 'DIHAPUS' },
+  ].filter((b) => !b.hidden);
+
+  function rowActions(it: any) {
+    const st = it.lifecycleStatus;
+    return (
+      <ActionMenu
+        items={[
+          { label: 'Lihat Detail', icon: Eye, onClick: () => setSelectedId(it.tenantId) },
+          { label: 'Batalkan Penangguhan', icon: Undo2, hidden: st !== 'DITANGGUHKAN', onClick: () => selectAndOpen(it.tenantId, 'cancel-suspension') },
+          { label: 'Perpanjang Tenggang', icon: Clock, hidden: st !== 'MENUNGGAK', onClick: () => selectAndOpen(it.tenantId, 'extend-grace') },
+          { label: 'Ubah Tanggal Berakhir', icon: CalendarClock, hidden: st === 'DIHAPUS', onClick: () => selectAndOpen(it.tenantId, 'change-end-date') },
+          { label: 'Tandai Lunas', icon: CheckCircle2, hidden: st === 'DIHAPUS', onClick: () => selectAndOpen(it.tenantId, 'mark-paid') },
+          { divider: true },
+          { label: 'Detail Tenant', icon: ArrowUpRight, onClick: () => router.push(`/admin/tenants/${it.tenantId}`) },
+        ]}
+      />
+    );
+  }
+
   return (
     <div className="space-y-5">
-      {/* Kartu pengaturan otomasi */}
+      {/* Kartu ringkasan */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+        {statCards.map((c) => (
+          <Card key={c.label} className="!p-5">
+            <div className="flex items-center gap-3">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-btn ${c.tone}`}>
+                <c.icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[22px] font-bold text-ink leading-none">{c.value}</p>
+                <p className="text-[12px] text-muted mt-1 leading-tight">{c.label}</p>
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Pengaturan otomasi (bisa dilipat) */}
       <Card>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-[15px] font-bold text-ink">Pengaturan Otomasi</h2>
-            <p className="text-[13px] text-muted mt-0.5">
+        <button
+          type="button"
+          onClick={() => setSettingsOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-3 text-left"
+          aria-expanded={settingsOpen}
+        >
+          <span className="flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-btn bg-brand-50 text-brand dark:bg-brand-900/30">
+              <Settings2 className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[15px] font-bold text-ink">Pengaturan Otomasi</span>
+              <span className="block truncate text-[12.5px] text-muted">
+                Tenggang {graceDays} hari · Invoice H-{invoiceLeadDays} · Pengingat {reminderDaysText} · Retensi {retentionReminderDaysBefore} hari · Otomasi{' '}
+                {automationEnabled ? 'aktif' : 'MATI'}
+              </span>
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-2 text-[13px] font-medium text-muted">
+            {settingsDirty ? <span className="text-amber-600">Belum disimpan</span> : 'Ubah'}
+            <ChevronDown className={`h-4 w-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} />
+          </span>
+        </button>
+
+        {settingsOpen && (
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="text-[13px] text-muted">
               Aturan otomatis §7.7 — berlaku untuk semua tenant. Perubahan dicatat di audit.
             </p>
-          </div>
-          <label className="flex items-center gap-2 text-[13px] font-medium text-ink">
-            <input
-              type="checkbox"
-              checked={automationEnabled}
-              onChange={(e) => {
-                setAutomationEnabled(e.target.checked);
-                markDirty();
-              }}
-            />
-            Otomasi aktif
-          </label>
-        </div>
 
-        {!automationEnabled && (
-          <div className="mt-3 rounded-btn border border-amber-300 bg-amber-50 px-4 py-3">
-            <p className="text-[13.5px] font-semibold text-amber-900">
-              Peringatan: mematikan otomasi menghentikan SEMUA aksi otomatis — termasuk terbit
-              invoice perpanjangan, penanda Menunggak, penangguhan otomatis, dan kedaluwarsa
-              invoice. Master yang mematikan otomasi bertanggung jawab atas tindak lanjut manual.
-            </p>
+            {!automationEnabled && (
+              <div className="mt-3 rounded-btn border border-amber-300 bg-amber-50 px-4 py-3">
+                <p className="text-[13.5px] font-semibold text-amber-900">
+                  Peringatan: mematikan otomasi menghentikan SEMUA aksi otomatis — termasuk terbit
+                  invoice perpanjangan, penanda Menunggak, penangguhan otomatis, dan kedaluwarsa
+                  invoice. Master yang mematikan otomasi bertanggung jawab atas tindak lanjut manual.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <label className="block">
+                <span className="text-[12px] text-muted">Tenggang Menunggak (hari)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={graceDays}
+                  onChange={(e) => {
+                    setGraceDays(Number(e.target.value));
+                    markDirty();
+                  }}
+                  className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[12px] text-muted">Invoice terbit sebelum jatuh tempo (hari)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={invoiceLeadDays}
+                  onChange={(e) => {
+                    setInvoiceLeadDays(Number(e.target.value));
+                    markDirty();
+                  }}
+                  className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[12px] text-muted">Pengingat tenggang (sisa hari, koma)</span>
+                <input
+                  type="text"
+                  value={reminderDaysText}
+                  onChange={(e) => {
+                    setReminderDaysText(e.target.value);
+                    markDirty();
+                  }}
+                  placeholder="7,3,1"
+                  className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[12px] text-muted">Pengingat retensi sebelum habis (hari)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={retentionReminderDaysBefore}
+                  onChange={(e) => {
+                    setRetentionReminderDaysBefore(Number(e.target.value));
+                    markDirty();
+                  }}
+                  className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                />
+              </label>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={automationEnabled}
+                  onChange={(e) => {
+                    setAutomationEnabled(e.target.checked);
+                    markDirty();
+                  }}
+                />
+                Otomasi aktif
+              </label>
+              <button
+                type="button"
+                onClick={saveSettings}
+                disabled={!settingsDirty || busy === 'settings'}
+                className="rounded-btn bg-brand px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+              >
+                {busy === 'settings' ? 'Menyimpan…' : 'Simpan Pengaturan'}
+              </button>
+              {!settingsDirty && settings && (
+                <span className="text-[12.5px] text-muted">Pengaturan tersimpan.</span>
+              )}
+            </div>
           </div>
         )}
-
-        <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <label className="block">
-            <span className="text-[12px] text-muted">Tenggang Menunggak (hari)</span>
-            <input
-              type="number"
-              min={1}
-              max={30}
-              value={graceDays}
-              onChange={(e) => {
-                setGraceDays(Number(e.target.value));
-                markDirty();
-              }}
-              className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-            />
-          </label>
-          <label className="block">
-            <span className="text-[12px] text-muted">Invoice terbit sebelum jatuh tempo (hari)</span>
-            <input
-              type="number"
-              min={1}
-              max={30}
-              value={invoiceLeadDays}
-              onChange={(e) => {
-                setInvoiceLeadDays(Number(e.target.value));
-                markDirty();
-              }}
-              className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-            />
-          </label>
-          <label className="block">
-            <span className="text-[12px] text-muted">Pengingat tenggang (sisa hari, koma)</span>
-            <input
-              type="text"
-              value={reminderDaysText}
-              onChange={(e) => {
-                setReminderDaysText(e.target.value);
-                markDirty();
-              }}
-              placeholder="7,3,1"
-              className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-            />
-          </label>
-          <label className="block">
-            <span className="text-[12px] text-muted">Pengingat retensi sebelum habis (hari)</span>
-            <input
-              type="number"
-              min={1}
-              max={30}
-              value={retentionReminderDaysBefore}
-              onChange={(e) => {
-                setRetentionReminderDaysBefore(Number(e.target.value));
-                markDirty();
-              }}
-              className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-            />
-          </label>
-        </div>
-
-        <div className="mt-4 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={saveSettings}
-            disabled={!settingsDirty || busy === 'settings'}
-            className="rounded-btn bg-brand px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
-          >
-            {busy === 'settings' ? 'Menyimpan…' : 'Simpan Pengaturan'}
-          </button>
-          {!settingsDirty && settings && (
-            <span className="text-[12.5px] text-muted">Pengaturan tersimpan.</span>
-          )}
-        </div>
       </Card>
 
-      {/* Filter + tabel tenant */}
-      <Card>
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-[15px] font-bold text-ink">Tenant</h2>
+      {/* Tabel langganan tenant */}
+      <Card className="!p-0 overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+          <h2 className="text-[15px] font-bold text-ink mr-1">Langganan Tenant</h2>
+          <div className="relative w-[260px] max-w-full shrink-0">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari perusahaan / kode tenant…"
+              className="input pl-9"
+            />
+          </div>
           <select
             value={lifecycleFilter}
             onChange={(e) => setLifecycleFilter(e.target.value)}
-            className="rounded-btn border border-line bg-white px-2.5 py-1.5 text-[13px] text-ink"
+            className="input !w-auto shrink-0"
             aria-label="Filter status langganan"
           >
             <option value="">Semua status</option>
@@ -487,105 +627,114 @@ export default function SubscriptionMonitoringClient() {
               </option>
             ))}
           </select>
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari perusahaan / kode tenant…"
-            className="min-w-[220px] flex-1 rounded-btn border border-line bg-white px-3 py-1.5 text-[13px] text-ink"
-          />
-          <span className="text-[12.5px] text-muted">{filtered.length} tenant</span>
+          {filtersActive && (
+            <button
+              type="button"
+              onClick={() => {
+                setLifecycleFilter('');
+                setQ('');
+              }}
+              className="rounded-btn border border-line px-3 py-1.5 text-[13px] text-ink"
+            >
+              Reset Filter
+            </button>
+          )}
+          <span className="ml-auto text-[12.5px] text-muted">
+            Menampilkan {filtered.length} dari {items.length} tenant
+          </span>
         </div>
 
         {loading ? (
-          <p className="mt-4 text-[13.5px] text-muted">Memuat…</p>
+          <p className="px-4 pb-4 text-[13.5px] text-muted">Memuat…</p>
         ) : error ? (
-          <p className="mt-4 text-[13.5px] text-danger">{error}</p>
+          <p className="px-4 pb-4 text-[13.5px] text-danger">{error}</p>
         ) : filtered.length === 0 ? (
-          <p className="mt-4 text-[13.5px] text-muted">Tidak ada tenant yang cocok.</p>
+          <p className="px-4 pb-4 text-[13.5px] text-muted">Tidak ada tenant yang cocok.</p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-line text-muted">
-                  <th className="py-2 pr-3 font-medium">Perusahaan</th>
-                  <th className="py-2 pr-3 font-medium">Paket</th>
-                  <th className="py-2 pr-3 font-medium">Berakhir</th>
-                  <th className="py-2 pr-3 font-medium">Pembayaran</th>
-                  <th className="py-2 pr-3 font-medium">Sisa tenggang</th>
-                  <th className="py-2 pr-3 font-medium">Deposit AI</th>
-                  <th className="py-2 font-medium">Aksi otomatis terakhir</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((it: any) => {
-                  const lb = lifecycleBadge(it.lifecycleStatus ?? '');
-                  const ps = it.paymentStatus ?? {};
-                  const unpaid = ps.unpaidInvoice;
-                  const last = it.lastAutoAction;
-                  return (
-                    <tr
-                      key={it.tenantId}
-                      onClick={() => setSelectedId(it.tenantId)}
-                      className={`cursor-pointer border-b border-line hover:bg-canvas ${
-                        selectedId === it.tenantId ? 'bg-canvas' : ''
-                      }`}
-                    >
-                      <td className="py-2.5 pr-3">
-                        <span className="font-semibold text-ink">{it.companyName}</span>
+          <table className="w-full min-w-[980px] text-left text-[13px]">
+            <thead>
+              <tr className="border-y border-line text-muted">
+                <th className="px-4 py-3 font-medium">Perusahaan</th>
+                <th className="px-3 py-3 font-medium">Paket</th>
+                <th className="px-3 py-3 font-medium">Berakhir</th>
+                <th className="px-3 py-3 font-medium">Pembayaran</th>
+                <th className="px-3 py-3 font-medium">Sisa tenggang</th>
+                <th className="px-3 py-3 font-medium">Aksi otomatis terakhir</th>
+                <th className="px-3 py-3 font-medium text-right sticky right-0 bg-white dark:bg-slate-900 z-10">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((it: any) => {
+                const lb = lifecycleBadge(it.lifecycleStatus ?? '');
+                const ps = it.paymentStatus ?? {};
+                const unpaid = ps.unpaidInvoice;
+                const last = it.lastAutoAction;
+                return (
+                  <tr
+                    key={it.tenantId}
+                    onClick={() => setSelectedId(it.tenantId)}
+                    className={`cursor-pointer border-b border-line hover:bg-canvas ${
+                      selectedId === it.tenantId ? 'bg-canvas' : ''
+                    }`}
+                  >
+                    <td className="px-4 py-3">
+                      <span className="font-semibold text-ink">{it.companyName}</span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                        <code className="bg-canvas px-1 rounded">{it.tenantCode}</code>
+                        <Badge tone={lb.tone}>{lb.label}</Badge>
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-ink">
+                      {it.packageSummary
+                        ? `${it.packageSummary.userTierName ?? '—'} · ${it.packageSummary.storageTierName ?? '—'}${it.packageSummary.moduleNames?.length ? ` · ${it.packageSummary.moduleNames.join(', ')}` : ''}`
+                        : '—'}
+                      {typeof it.packageSummary?.monthlyPrice === 'number' && (
                         <span className="block text-[12px] text-muted">
-                          <code className="bg-canvas px-1 rounded">{it.tenantCode}</code>{' '}
-                          <Badge tone={lb.tone}>{lb.label}</Badge>
+                          {formatIDR(it.packageSummary.monthlyPrice)}/bln
                         </span>
-                      </td>
-                      <td className="py-2.5 pr-3 text-ink">
-                        {it.packageSummary
-                          ? `${it.packageSummary.userTierName ?? '—'} · ${it.packageSummary.storageTierName ?? '—'}${it.packageSummary.moduleNames?.length ? ` · ${it.packageSummary.moduleNames.join(', ')}` : ''}`
-                          : '—'}
-                        {typeof it.packageSummary?.monthlyPrice === 'number' && (
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-ink">{fmtDate(it.dueAt)}</td>
+                    <td className="px-3 py-3 text-ink">
+                      {ps.label ?? ps.status ?? '—'}
+                      {unpaid && (
+                        <span className="block text-[12px] text-muted">
+                          {unpaid.number}
+                          {unpaid.validUntil ? ` · berlaku s.d. ${fmtDateTime(unpaid.validUntil)}` : ''}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      {typeof it.graceDaysRemaining === 'number' ? (
+                        <span className={it.lifecycleStatus === 'MENUNGGAK' ? 'font-semibold text-amber-600' : 'text-ink'}>
+                          {it.graceDaysRemaining} hari
+                        </span>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-ink">
+                      {last ? (
+                        <>
+                          {autoActionLabel(last.action)}
                           <span className="block text-[12px] text-muted">
-                            {formatIDR(it.packageSummary.monthlyPrice)}/bln
+                            {last.detail ?? ''}
+                            {last.createdAt ? ` · ${fmtDateTime(last.createdAt)}` : ''}
                           </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-3 text-ink">{fmtDate(it.dueAt)}</td>
-                      <td className="py-2.5 pr-3 text-ink">
-                        {ps.label ?? ps.status ?? '—'}
-                        {unpaid && (
-                          <span className="block text-[12px] text-muted">
-                            {unpaid.number}
-                            {unpaid.validUntil ? ` · berlaku s.d. ${fmtDateTime(unpaid.validUntil)}` : ''}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-3 text-ink">
-                        {typeof it.graceDaysRemaining === 'number'
-                          ? `${it.graceDaysRemaining} hari`
-                          : '—'}
-                      </td>
-                      <td className="py-2.5 pr-3 text-muted">Belum tersedia</td>
-                      <td className="py-2.5 text-ink">
-                        {last ? (
-                          <>
-                            {autoActionLabel(last.action)}
-                            <span className="block text-[12px] text-muted">
-                              {last.detail ?? ''}
-                              {last.createdAt ? ` · ${fmtDateTime(last.createdAt)}` : ''}
-                            </span>
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions(it)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
-        <p className="mt-3 text-[12.5px] text-muted">
-          Klik baris untuk melihat detail, riwayat, log otomasi, invoice, dan aksi manual.
+        <p className="px-4 py-3 text-[12.5px] text-muted">
+          Klik baris untuk melihat detail, riwayat, log otomasi, dan invoice. Menu ⋮ di tiap baris berisi aksi cepat untuk tenant tersebut.
         </p>
       </Card>
 
@@ -624,8 +773,8 @@ export default function SubscriptionMonitoringClient() {
             <p className="mt-4 text-[13.5px] text-muted">Detail tidak dapat dimuat.</p>
           ) : (
             <div className="mt-4 space-y-5">
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-[13.5px]">
-                <div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[13.5px]">
+                <div className="rounded-btn border border-line bg-canvas p-3">
                   <p className="text-[12px] text-muted">Paket</p>
                   <p className="font-medium text-ink mt-0.5 break-words">
                     {sub?.packageSnapshot
@@ -633,15 +782,26 @@ export default function SubscriptionMonitoringClient() {
                       : '—'}
                   </p>
                 </div>
-                <div>
+                <div className="rounded-btn border border-line bg-canvas p-3">
                   <p className="text-[12px] text-muted">Trial berakhir</p>
                   <p className="font-medium text-ink mt-0.5">{fmtDateTime(sub?.trialEndsAt)}</p>
                 </div>
-                <div>
+                <div className="rounded-btn border border-line bg-canvas p-3">
                   <p className="text-[12px] text-muted">Periode berakhir</p>
-                  <p className="font-medium text-ink mt-0.5">{fmtDateTime(sub?.currentPeriodEndsAt)}</p>
+                  <p className="font-medium text-ink mt-0.5 flex items-center gap-2">
+                    {fmtDateTime(sub?.currentPeriodEndsAt)}
+                    {sub?.lifecycleStatus !== 'DIHAPUS' && (
+                      <button
+                        type="button"
+                        onClick={() => openPanel('change-end-date')}
+                        className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
+                      >
+                        <Pencil className="h-3 w-3" /> Ubah
+                      </button>
+                    )}
+                  </p>
                 </div>
-                <div>
+                <div className="rounded-btn border border-line bg-canvas p-3">
                   <p className="text-[12px] text-muted">Tenggang berakhir</p>
                   <p className="font-medium text-ink mt-0.5">{fmtDateTime(sub?.graceEndsAt)}</p>
                 </div>
@@ -654,20 +814,36 @@ export default function SubscriptionMonitoringClient() {
                 </p>
               )}
 
-              {/* Tombol aksi manual */}
+              {/* Tombol aksi manual — terlihat langsung, bukan tersembunyi */}
               <div>
                 <h3 className="text-[14px] font-bold text-ink">Aksi Manual</h3>
-                <div className="mt-2">
-                  <ActionMenu
-                    items={[
-                      { label: 'Batalkan Penangguhan', icon: Undo2, hidden: sub?.lifecycleStatus !== 'DITANGGUHKAN', onClick: () => openPanel('cancel-suspension') },
-                      { label: 'Perpanjang Tenggang', icon: Clock, hidden: sub?.lifecycleStatus !== 'MENUNGGAK', onClick: () => openPanel('extend-grace') },
-                      { label: 'Ubah Tanggal Berakhir', icon: CalendarClock, hidden: sub?.lifecycleStatus === 'DIHAPUS', onClick: () => openPanel('change-end-date') },
-                      { label: 'Tandai Lunas', icon: CheckCircle2, hidden: sub?.lifecycleStatus === 'DIHAPUS', onClick: () => openPanel('mark-paid') },
-                      { divider: true },
-                      { label: 'Konfirmasi Hapus', icon: Trash2, danger: true, onClick: () => router.push(`/admin/tenants/${selectedId}`) },
-                    ]}
-                  />
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {manualButtons.map((b) => (
+                    <button
+                      key={b.key}
+                      type="button"
+                      onClick={() => openPanel(b.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-btn border px-3 py-1.5 text-[13px] font-medium ${
+                        panel === b.key
+                          ? 'border-brand bg-brand text-white'
+                          : 'border-line text-ink hover:bg-canvas'
+                      }`}
+                    >
+                      <b.icon className="h-4 w-4" />
+                      {b.label}
+                    </button>
+                  ))}
+                  {manualButtons.length === 0 && (
+                    <p className="text-[13px] text-muted">Tidak ada aksi manual untuk status ini.</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/admin/tenants/${selectedId}`)}
+                    className="inline-flex items-center gap-1.5 rounded-btn border border-line px-3 py-1.5 text-[13px] font-medium text-danger hover:bg-canvas"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Konfirmasi Hapus
+                  </button>
                 </div>
 
                 {panel && (
@@ -795,31 +971,31 @@ export default function SubscriptionMonitoringClient() {
                     <table className="w-full min-w-[640px] text-left text-[13px]">
                       <thead>
                         <tr className="border-b border-line text-muted">
-                          <th className="py-2 pr-3 font-medium">Nomor</th>
-                          <th className="py-2 pr-3 font-medium">Periode</th>
-                          <th className="py-2 pr-3 font-medium">Total transfer</th>
-                          <th className="py-2 pr-3 font-medium">Status</th>
-                          <th className="py-2 font-medium">Berlaku s.d.</th>
+                          <th className="px-3 py-2 font-medium">Nomor</th>
+                          <th className="px-3 py-2 font-medium">Periode</th>
+                          <th className="px-3 py-2 font-medium">Total transfer</th>
+                          <th className="px-3 py-2 font-medium">Status</th>
+                          <th className="px-3 py-2 font-medium">Berlaku s.d.</th>
                         </tr>
                       </thead>
                       <tbody>
                         {detail.invoices.map((inv: any) => (
                           <tr key={inv.id} className="border-b border-line">
-                            <td className="py-2 pr-3 font-medium text-ink">{inv.number}</td>
-                            <td className="py-2 pr-3 text-ink">
+                            <td className="px-3 py-2 font-medium text-ink">{inv.number}</td>
+                            <td className="px-3 py-2 text-ink">
                               {fmtDate(inv.periodStart)} – {fmtDate(inv.periodEnd)}
                             </td>
-                            <td className="py-2 pr-3 text-ink">
+                            <td className="px-3 py-2 text-ink">
                               {formatIDR(invoiceTotal(inv))}
                               <span className="block text-[12px] text-muted">
                                 Dasar {formatIDR(inv.baseAmount ?? 0)} + PPN{' '}
                                 {formatIDR(inv.ppnAmount ?? 0)} + kode {inv.uniqueCode ?? '—'}
                               </span>
                             </td>
-                            <td className="py-2 pr-3">
+                            <td className="px-3 py-2">
                               <Badge tone={INVOICE_STATUS_TONE[inv.status] ?? 'gray'}>{inv.status}</Badge>
                             </td>
-                            <td className="py-2 text-ink">{fmtDateTime(inv.validUntil)}</td>
+                            <td className="px-3 py-2 text-ink">{fmtDateTime(inv.validUntil)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -838,19 +1014,19 @@ export default function SubscriptionMonitoringClient() {
                     <table className="w-full min-w-[640px] text-left text-[13px]">
                       <thead>
                         <tr className="border-b border-line text-muted">
-                          <th className="py-2 pr-3 font-medium">Waktu</th>
-                          <th className="py-2 pr-3 font-medium">Aksi</th>
-                          <th className="py-2 pr-3 font-medium">Aktor</th>
-                          <th className="py-2 font-medium">Detail / alasan</th>
+                          <th className="px-3 py-2 font-medium">Waktu</th>
+                          <th className="px-3 py-2 font-medium">Aksi</th>
+                          <th className="px-3 py-2 font-medium">Aktor</th>
+                          <th className="px-3 py-2 font-medium">Detail / alasan</th>
                         </tr>
                       </thead>
                       <tbody>
                         {detail.autoActions.map((a: any) => (
                           <tr key={a.id} className="border-b border-line">
-                            <td className="py-2 pr-3 text-ink">{fmtDateTime(a.createdAt)}</td>
-                            <td className="py-2 pr-3 font-medium text-ink">{autoActionLabel(a.action)}</td>
-                            <td className="py-2 pr-3 text-ink">{a.actorType ?? '—'}</td>
-                            <td className="py-2 text-ink">
+                            <td className="px-3 py-2 text-ink">{fmtDateTime(a.createdAt)}</td>
+                            <td className="px-3 py-2 font-medium text-ink">{autoActionLabel(a.action)}</td>
+                            <td className="px-3 py-2 text-ink">{a.actorType ?? '—'}</td>
+                            <td className="px-3 py-2 text-ink">
                               {a.detail ?? ''}
                               {a.reason ? (
                                 <span className="block text-[12px] text-muted">{a.reason}</span>
@@ -874,19 +1050,23 @@ export default function SubscriptionMonitoringClient() {
                     <table className="w-full min-w-[560px] text-left text-[13px]">
                       <thead>
                         <tr className="border-b border-line text-muted">
-                          <th className="py-2 pr-3 font-medium">Waktu</th>
-                          <th className="py-2 pr-3 font-medium">Dari → Ke</th>
-                          <th className="py-2 font-medium">Alasan</th>
+                          <th className="px-3 py-2 font-medium">Waktu</th>
+                          <th className="px-3 py-2 font-medium">Dari → Ke</th>
+                          <th className="px-3 py-2 font-medium">Alasan</th>
                         </tr>
                       </thead>
                       <tbody>
                         {detail.history.map((h: any) => (
                           <tr key={h.id} className="border-b border-line">
-                            <td className="py-2 pr-3 text-ink">{fmtDateTime(h.createdAt)}</td>
-                            <td className="py-2 pr-3 text-ink">
-                              {h.fromStatus} → {h.toStatus}
+                            <td className="px-3 py-2 text-ink">{fmtDateTime(h.createdAt)}</td>
+                            <td className="px-3 py-2">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Badge tone={lifecycleBadge(h.fromStatus).tone}>{lifecycleBadge(h.fromStatus).label}</Badge>
+                                <span className="text-muted">→</span>
+                                <Badge tone={lifecycleBadge(h.toStatus).tone}>{lifecycleBadge(h.toStatus).label}</Badge>
+                              </span>
                             </td>
-                            <td className="py-2 text-ink">{h.reason ?? '—'}</td>
+                            <td className="px-3 py-2 text-ink">{h.reason ?? '—'}</td>
                           </tr>
                         ))}
                       </tbody>
