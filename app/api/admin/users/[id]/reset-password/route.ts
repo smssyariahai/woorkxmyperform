@@ -1,4 +1,5 @@
-import { prisma } from '@/lib/db';
+import { prisma, legacyPrisma } from '@/lib/db';
+import { masterPrisma } from '@/lib/tenant/master';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -27,11 +28,30 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const password = String(body?.password || '');
     if (password.length < 8) return apiErr('Password baru minimal 8 karakter.', 422);
 
-    await prisma.user.update({
-      where: { id: membership.userId },
-      data: { password: await hashPassword(password) },
-    });
-    await prisma.session.deleteMany({ where: { userId: membership.userId } });
+    const hashed = await hashPassword(password);
+    // Password TIDAK ada di User cermin tenant — tulis ke penyimpan
+    // identitas yang benar. Anggota tenant login lewat master
+    // (PlatformUser.passwordHash), anggota legacy lewat User.password;
+    // perbarui keduanya bila ada agar reset benar-benar berlaku di jalur
+    // login mana pun (pola yang sama dengan resetPasswordAction).
+    const legacyUser = await legacyPrisma.user.findUnique({ where: { email: membership.user.email } });
+    if (legacyUser) {
+      await legacyPrisma.user.update({
+        where: { id: legacyUser.id },
+        data: { password: hashed },
+      });
+      await legacyPrisma.session.deleteMany({ where: { userId: legacyUser.id } });
+    }
+    const platformUser = await masterPrisma.platformUser.findUnique({ where: { email: membership.user.email } });
+    if (platformUser) {
+      await masterPrisma.platformUser.update({
+        where: { id: platformUser.id },
+        data: { passwordHash: hashed },
+      });
+    }
+    if (!legacyUser && !platformUser) {
+      return apiErr('Akun identitas pengguna tidak ditemukan.', 500);
+    }
 
     await audit({
       organizationId: ctx.organizationId,

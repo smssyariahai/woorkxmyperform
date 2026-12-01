@@ -1,4 +1,6 @@
-import { prisma } from '@/lib/db';
+import { prisma, legacyPrisma } from '@/lib/db';
+import { getTenantClientForCode } from '@/lib/tenant/resolver';
+import { createTenantMember } from '@/lib/tenant/member-identity';
 import { requirePermission, getUserPermissions, assertCanGrant } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -108,11 +110,21 @@ export async function POST(req: Request) {
       if (!dept) return apiErr('Divisi tidak ditemukan di kantor ini.', 404);
     }
 
-    const existingUser = await prisma.user.findUnique({ where: { email } });
+    // Cek duplikat SEBELUM membuat apa pun. Sumber kebenaran keanggotaan
+    // mengikuti konteks pemanggil: pemanggil tenant membaca cermin tenant,
+    // pemanggil legacy membaca woork_saas. `existingUser` dipakai validasi
+    // detail sebagai id sementara (atau 'new').
+    const existingUser = ctx.tenantCode
+      ? await prisma.user.findUnique({ where: { email } })
+      : await legacyPrisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      const existingMember = await prisma.membership.findFirst({
-        where: { userId: existingUser.id, organizationId: ctx.organizationId },
-      });
+      const existingMember = ctx.tenantCode
+        ? await prisma.membership.findFirst({
+            where: { userId: existingUser.id, organizationId: ctx.organizationId },
+          })
+        : await legacyPrisma.membership.findFirst({
+            where: { userId: existingUser.id, organizationId: ctx.organizationId },
+          });
       if (existingMember) return apiErr('Email sudah terdaftar di kantor ini.', 409);
     }
 
@@ -136,29 +148,60 @@ export async function POST(req: Request) {
       userId: existingUser ? existingUser.id : 'new',
     });
 
-    const user = existingUser
-      ? existingUser
-      : await prisma.user.create({
-          data: {
-            name,
-            email,
-            username,
-            phone: body?.phone ? String(body.phone).trim() : null,
-            password: password ? await hashPassword(password) : null,
-            status: 'ACTIVE',
-          },
-        });
-
-    const membership = await prisma.membership.create({
-      data: {
-        userId: user.id,
-        organizationId: ctx.organizationId,
+    // Pembuatan identitas mengikuti konteks pemanggil — JANGAN lewat proxy
+    // `prisma` untuk User/Membership: dalam konteks tenant, proxy menulis ke
+    // database tenant yang User-nya TIDAK punya field password ("Unknown
+    // argument `password`") dan Membership-nya hanya cermin.
+    // - Pemanggil tenant: identitas modern (PlatformUser + TenantMembership
+    //   di master, cermin User + Membership di database tenant, jangkar User
+    //   legacy) — lihat lib/tenant/member-identity.ts.
+    // - Pemanggil legacy (tanpa tenant): perilaku lama, eksplisit legacyPrisma.
+    const phone = body?.phone ? String(body.phone).trim() : null;
+    const jobTitle = body?.jobTitle ? String(body.jobTitle).trim() : null;
+    const passwordHash = password ? await hashPassword(password) : null;
+    let user: { id: string; name: string; email: string };
+    let membership: any;
+    if (ctx.tenantCode) {
+      const created = await createTenantMember({
+        tenantClient: await getTenantClientForCode(ctx.tenantCode),
+        tenantId: ctx.organizationId,
+        name,
+        email,
+        username,
+        phone,
+        passwordHash,
         roleId: role.id,
+        roleName: role.name,
         departmentId,
-        jobTitle: body?.jobTitle ? String(body.jobTitle).trim() : null,
-        status: 'ACTIVE',
-      },
-    });
+        jobTitle,
+      });
+      user = created.user;
+      membership = created.membership;
+    } else {
+      const legacyUser = existingUser
+        ? existingUser
+        : await legacyPrisma.user.create({
+            data: {
+              name,
+              email,
+              username,
+              phone,
+              password: passwordHash,
+              status: 'ACTIVE',
+            },
+          });
+      user = legacyUser;
+      membership = await legacyPrisma.membership.create({
+        data: {
+          userId: legacyUser.id,
+          organizationId: ctx.organizationId,
+          roleId: role.id,
+          departmentId,
+          jobTitle,
+          status: 'ACTIVE',
+        },
+      });
+    }
 
     // Data lengkap (profil, keluarga, ketenagakerjaan, pendidikan,
     // pengalaman, nilai custom, akses modul) — dua transaksi terpisah

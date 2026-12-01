@@ -1,4 +1,5 @@
-import { prisma } from '@/lib/db';
+import { prisma, legacyPrisma } from '@/lib/db';
+import { masterPrisma } from '@/lib/tenant/master';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -38,10 +39,27 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return apiErr('Hanya owner yang dapat mereset password owner lain.', 403);
     }
 
-    await prisma.user.update({
-      where: { id: membership.userId },
-      data: { password: await hashPassword(parsed.data.newPassword) },
-    });
+    const hashed = await hashPassword(parsed.data.newPassword);
+    // Password TIDAK ada di User cermin tenant — tulis ke penyimpan
+    // identitas yang benar (legacy dan/atau master, mana pun yang ada),
+    // agar reset benar-benar berlaku di jalur login anggota tersebut.
+    const legacyUser = await legacyPrisma.user.findUnique({ where: { email: membership.user.email } });
+    if (legacyUser) {
+      await legacyPrisma.user.update({
+        where: { id: legacyUser.id },
+        data: { password: hashed },
+      });
+    }
+    const platformUser = await masterPrisma.platformUser.findUnique({ where: { email: membership.user.email } });
+    if (platformUser) {
+      await masterPrisma.platformUser.update({
+        where: { id: platformUser.id },
+        data: { passwordHash: hashed },
+      });
+    }
+    if (!legacyUser && !platformUser) {
+      return apiErr('Akun identitas anggota tidak ditemukan.', 500);
+    }
 
     await audit({
       organizationId: ctx.organizationId,

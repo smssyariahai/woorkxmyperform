@@ -1,4 +1,7 @@
-import { prisma } from '@/lib/db';
+// Rute super-admin: baca/tulis identitas legacy eksplisit (pola yang sama
+// dengan /api/super/*). JANGAN pakai proxy `prisma` — rapuh bila pemanggil
+// suatu hari punya sesi tenant (isSuperAdmin hanya ada di legacy).
+import { legacyPrisma as prisma } from '@/lib/db';
 import { requireSuperAdmin } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';

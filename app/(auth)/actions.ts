@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/db';
+import { legacyPrisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
 import { sendPasswordResetEmail } from '@/lib/mailer';
 import { hashPassword } from '@/lib/password';
@@ -89,18 +89,18 @@ export async function forgotPasswordAction(email: string, turnstileToken?: strin
   // tidak pernah membuat token untuk mereka.
   // Selalu balas sukses agar tidak membocorkan email terdaftar.
   const [user, platformUser] = await Promise.all([
-    prisma.user.findUnique({ where: { email: normalizedEmail } }),
+    legacyPrisma.user.findUnique({ where: { email: normalizedEmail } }),
     masterPrisma.platformUser.findUnique({ where: { email: normalizedEmail } }),
   ]);
   if (user || platformUser) {
     if (user) {
-      await prisma.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } });
+      await legacyPrisma.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } });
     }
     if (platformUser) {
-      await prisma.passwordResetToken.deleteMany({ where: { platformUserId: platformUser.id, usedAt: null } });
+      await legacyPrisma.passwordResetToken.deleteMany({ where: { platformUserId: platformUser.id, usedAt: null } });
     }
     const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
-    await prisma.passwordResetToken.create({
+    await legacyPrisma.passwordResetToken.create({
       data: {
         userId: user?.id ?? null,
         platformUserId: platformUser?.id ?? null,
@@ -132,7 +132,7 @@ export async function resetPasswordAction(token: string, password: string, confi
   if (!parsed.success) {
     return { ok: false as const, errors: parsed.error.flatten().fieldErrors, message: 'Periksa kembali form Anda.' };
   }
-  const rec = await prisma.passwordResetToken.findUnique({
+  const rec = await legacyPrisma.passwordResetToken.findUnique({
     where: { token: parsed.data.token },
   });
   if (!rec || rec.usedAt || rec.expiresAt < new Date()) {
@@ -156,16 +156,16 @@ export async function resetPasswordAction(token: string, password: string, confi
     });
   }
   if (rec.userId) {
-    const lu = await prisma.user.findUnique({
+    const lu = await legacyPrisma.user.findUnique({
       where: { id: rec.userId },
       select: { id: true, email: true },
     });
     if (lu) {
-      await prisma.user.update({
+      await legacyPrisma.user.update({
         where: { id: lu.id },
         data: { password: hashed },
       });
-      const membership = await prisma.membership.findFirst({
+      const membership = await legacyPrisma.membership.findFirst({
         where: { userId: lu.id, status: 'ACTIVE' },
         orderBy: { joinedAt: 'asc' },
       });
@@ -180,6 +180,6 @@ export async function resetPasswordAction(token: string, password: string, confi
       }
     }
   }
-  await prisma.passwordResetToken.update({ where: { id: rec.id }, data: { usedAt: new Date() } });
+  await legacyPrisma.passwordResetToken.update({ where: { id: rec.id }, data: { usedAt: new Date() } });
   return { ok: true as const };
 }

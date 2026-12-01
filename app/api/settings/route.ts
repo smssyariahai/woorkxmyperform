@@ -1,4 +1,5 @@
-import { prisma } from '@/lib/db';
+import { prisma, legacyPrisma } from '@/lib/db';
+import { masterPrisma } from '@/lib/tenant/master';
 import { requirePermission, requireAuth } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -65,21 +66,56 @@ export async function PUT(req: Request) {
         data: { name: body.name?.trim(), phone: body.phone?.trim() || null },
         select: { id: true, name: true, email: true, phone: true, avatar: true },
       });
+      // Nama/telepon di cermin tenant sudah benar (GET membaca dari sana
+      // juga) — sinkronkan best-effort ke penyimpan identitas agar nama di
+      // sidebar/sesi ikut berubah. Kegagalan sinkron tidak menggagalkan
+      // penyimpanan profil yang sudah berhasil.
+      try {
+        const [platformUser, legacyUser] = await Promise.all([
+          masterPrisma.platformUser.findUnique({ where: { id: ctx.userId } }),
+          legacyPrisma.user.findUnique({ where: { id: ctx.userId } }),
+        ]);
+        if (platformUser && platformUser.name !== body.name?.trim()) {
+          await masterPrisma.platformUser.update({ where: { id: platformUser.id }, data: { name: body.name?.trim() } });
+        }
+        if (legacyUser) {
+          await legacyPrisma.user.update({
+            where: { id: legacyUser.id },
+            data: { name: body.name?.trim(), phone: body.phone?.trim() || null },
+          });
+        }
+      } catch (e) {
+        console.error('[settings] sinkron profil ke penyimpan identitas gagal:', (e as any)?.message ?? e);
+      }
       return apiOk(user);
     }
 
     if (scope === 'password') {
-      const user = await prisma.user.findUnique({ where: { id: ctx.userId } });
-      if (!user?.password || !(await verifyPassword(body.currentPassword ?? '', user.password))) {
+      // Password TIDAK ada di User cermin tenant — baca + tulis ke penyimpan
+      // identitas. Anggota tenant login lewat master (passwordHash), anggota
+      // legacy lewat User.password; verifikasi memakai hash jalur loginnya,
+      // lalu kedua penyimpan yang ada diperbarui agar tetap sinkron.
+      const [platformUser, legacyUser] = await Promise.all([
+        masterPrisma.platformUser.findUnique({ where: { id: ctx.userId } }),
+        legacyPrisma.user.findUnique({ where: { id: ctx.userId } }),
+      ]);
+      const currentHash = platformUser?.passwordHash ?? legacyUser?.password ?? null;
+      if (!currentHash) {
+        return apiErr('Akun ini belum memiliki password. Gunakan "Lupa password" untuk membuatnya.', 422);
+      }
+      if (!(await verifyPassword(body.currentPassword ?? '', currentHash))) {
         return apiErr('Password saat ini salah.', 422);
       }
       if (!body.newPassword || body.newPassword.length < 8) {
         return apiErr('Password baru minimal 8 karakter.', 422);
       }
-      await prisma.user.update({
-        where: { id: ctx.userId },
-        data: { password: await hashPassword(body.newPassword) },
-      });
+      const hashed = await hashPassword(body.newPassword);
+      if (platformUser) {
+        await masterPrisma.platformUser.update({ where: { id: platformUser.id }, data: { passwordHash: hashed } });
+      }
+      if (legacyUser) {
+        await legacyPrisma.user.update({ where: { id: legacyUser.id }, data: { password: hashed } });
+      }
       await audit({
         organizationId: ctx.organizationId, userId: ctx.userId,
         action: 'CHANGE_PASSWORD', module: 'SECURITY',

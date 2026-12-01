@@ -1,4 +1,6 @@
-import { prisma } from '@/lib/db';
+import { prisma, legacyPrisma } from '@/lib/db';
+import { getTenantClientForCode } from '@/lib/tenant/resolver';
+import { createTenantMember } from '@/lib/tenant/member-identity';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -33,31 +35,66 @@ export async function POST(req: Request) {
     });
     if (!role) return apiErr('Role tidak valid.', 422);
 
-    let user = await prisma.user.findUnique({ where: { email } });
-    if (user) {
-      const existing = await prisma.membership.findFirst({
-        where: { userId: user.id, organizationId: ctx.organizationId },
+    // Pembuatan identitas mengikuti konteks pemanggil — JANGAN lewat proxy
+    // `prisma`: dalam konteks tenant, proxy menulis ke database tenant yang
+    // User-nya TIDAK punya field password ("Unknown argument `password`").
+    // - Pemanggil tenant: identitas modern (PlatformUser + TenantMembership
+    //   di master, cermin User + Membership di database tenant, jangkar User
+    //   legacy) — lihat lib/tenant/member-identity.ts.
+    // - Pemanggil legacy (tanpa tenant): perilaku lama, eksplisit legacyPrisma.
+    const passwordHash = await hashPassword(parsed.data.password);
+    let user: { id: string; name: string; email: string };
+    let membership: any;
+    if (ctx.tenantCode) {
+      const existingMirror = await prisma.user.findUnique({ where: { email } });
+      if (existingMirror) {
+        const existing = await prisma.membership.findFirst({
+          where: { userId: existingMirror.id, organizationId: ctx.organizationId },
+        });
+        if (existing) return apiErr('Email sudah menjadi anggota workspace.', 409);
+      }
+      const created = await createTenantMember({
+        tenantClient: await getTenantClientForCode(ctx.tenantCode),
+        tenantId: ctx.organizationId,
+        name: parsed.data.name.trim(),
+        email,
+        username: null,
+        phone: null,
+        passwordHash,
+        roleId: role.id,
+        roleName: role.name,
+        departmentId: null,
+        jobTitle: null,
       });
-      if (existing) return apiErr('Email sudah menjadi anggota workspace.', 409);
+      user = created.user;
+      membership = created.membership;
     } else {
-      user = await prisma.user.create({
+      let legacyUser = await legacyPrisma.user.findUnique({ where: { email } });
+      if (legacyUser) {
+        const existing = await legacyPrisma.membership.findFirst({
+          where: { userId: legacyUser.id, organizationId: ctx.organizationId },
+        });
+        if (existing) return apiErr('Email sudah menjadi anggota workspace.', 409);
+      } else {
+        legacyUser = await legacyPrisma.user.create({
+          data: {
+            name: parsed.data.name.trim(),
+            email,
+            password: passwordHash,
+            emailVerified: new Date(),
+          },
+        });
+      }
+      user = legacyUser;
+      membership = await legacyPrisma.membership.create({
         data: {
-          name: parsed.data.name.trim(),
-          email,
-          password: await hashPassword(parsed.data.password),
-          emailVerified: new Date(),
+          userId: legacyUser.id,
+          organizationId: ctx.organizationId,
+          roleId: role.id,
+          status: 'ACTIVE',
         },
       });
     }
-
-    const membership = await prisma.membership.create({
-      data: {
-        userId: user.id,
-        organizationId: ctx.organizationId,
-        roleId: role.id,
-        status: 'ACTIVE',
-      },
-    });
 
     await audit({
       organizationId: ctx.organizationId,
