@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requirePermission } from '@/lib/auth-helpers';
+import { requirePermission, getFreshMemberRoleName } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { AVAILABLE_MODULES } from '@/lib/modules';
@@ -31,6 +31,10 @@ export async function GET(req: Request) {
       })),
     ]);
     if (!org) return apiErr('Kantor tidak ditemukan.', 404);
+    // Role SEGAR dari membership (bukan beku di sesi): promosi ke OWNER
+    // langsung membuka gerbang subdomain tanpa logout/login.
+    const freshRole = await getFreshMemberRoleName(ctx);
+    const effectiveRole = freshRole ?? ctx.role;
     return apiOk({
       id: org.id,
       name: org.name,
@@ -50,7 +54,7 @@ export async function GET(req: Request) {
       subdomain: org.subdomain,
       siteUrl: org.subdomain ? `https://${org.subdomain}.${OFFICE_DOMAIN}` : null,
       subdomainLocked: !!org.subdomainChangedAt,
-      canChangeSubdomain: ctx.isSuperAdmin || ctx.role === 'OWNER',
+      canChangeSubdomain: ctx.isSuperAdmin || effectiveRole === 'OWNER',
       isActive: org.isActive,
       modules: JSON.parse(org.modules || '[]'),
       availableModules: AVAILABLE_MODULES,

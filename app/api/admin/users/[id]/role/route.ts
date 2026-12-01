@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import { requirePermission, getUserPermissions, assertCanGrant } from '@/lib/auth-helpers';
+import { syncMemberRoleStores } from '@/lib/tenant/member-identity';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 
@@ -55,6 +56,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     await prisma.membership.update({ where: { id: membership.id }, data: { roleId: role.id } });
+
+    // Sinkronkan role ke semua penyimpan identitas (master roleReference +
+    // legacy membership) — tanpa ini login ulang tetap membawa role lama,
+    // karena login membekukan role dari penyimpan-penyimpan itu.
+    await syncMemberRoleStores({ userId: membership.userId, roleName: role.name, tenantId: ctx.organizationId });
 
     await audit({
       organizationId: ctx.organizationId,

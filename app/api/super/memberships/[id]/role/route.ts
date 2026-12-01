@@ -2,6 +2,7 @@
 // JANGAN pakai proxy `prisma` — rapuh bila super admin suatu hari punya sesi tenant.
 import { legacyPrisma as prisma } from '@/lib/db';
 import { requireSuperAdmin, getUserPermissions, assertCanGrant } from '@/lib/auth-helpers';
+import { syncMemberRoleStores } from '@/lib/tenant/member-identity';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 
@@ -70,6 +71,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     await prisma.membership.update({ where: { id: membership.id }, data: { roleId: role.id } });
+
+    // Sinkronkan role ke semua penyimpan identitas (master roleReference +
+    // cermin tenant) — rute ini hanya menulis legacy; tanpa sinkron, login
+    // jalur tenant + permission konteks tenant tetap membawa role lama.
+    await syncMemberRoleStores({ userId: membership.userId, roleName: role.name, legacyOrganizationId: membership.organizationId });
 
     await audit({
       organizationId: membership.organizationId,

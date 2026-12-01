@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import { requirePermission, getUserPermissions, assertCanGrant } from '@/lib/auth-helpers';
+import { syncMemberRoleStores } from '@/lib/tenant/member-identity';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { getUserDetail, validateUserDetailInput, buildUserDetailOps, runUserDetailOps } from '@/lib/user-detail';
@@ -107,6 +108,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
     // Role baru (bila diubah): harus milik kantor ini + anti-eskalasi.
     let roleId: string | null = null;
+    let newRoleName: string | null = null;
     if (body?.roleId !== undefined && body.roleId !== null && String(body.roleId) !== '') {
       roleId = String(body.roleId);
       const role = await prisma.role.findFirst({
@@ -116,6 +118,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       if (!role) return apiErr('Role tidak ditemukan di kantor ini.', 404);
       const granterKeys = await getUserPermissions(ctx);
       assertCanGrant(granterKeys, role.permissions.map((rp) => rp.permission.key));
+      newRoleName = role.name;
     }
 
     const userData: any = {};
@@ -173,6 +176,13 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     // Ops tenant (user/membership + detail tenant) satu transaksi;
     // ops profil global transaksi terpisah (lihat runUserDetailOps).
     await runUserDetailOps({ tenant: [...ops, ...detailOps.tenant], profile: detailOps.profile });
+
+    // Sinkronkan role ke semua penyimpan identitas (master roleReference +
+    // legacy membership) — tanpa ini login ulang tetap membawa role lama.
+    if (newRoleName) {
+      await syncMemberRoleStores({ userId: membership.userId, roleName: newRoleName, tenantId: ctx.organizationId });
+    }
+
     const newLevels = await getUserModuleLevels(membership.userId, ctx.organizationId);
     const moduleChanges: string[] = [];
     const changedKeys = new Set([

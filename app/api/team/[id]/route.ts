@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
+import { syncMemberRoleStores } from '@/lib/tenant/member-identity';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 
@@ -29,6 +30,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     }
 
     const data: any = {};
+    let newRoleName: string | null = null;
     if (body.role) {
       const role = await prisma.role.findFirst({
         where: { organizationId: ctx.organizationId, name: body.role },
@@ -44,6 +46,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
         if (ownerCount <= 1) return apiErr('Workspace harus memiliki minimal 1 owner.', 409);
       }
       data.roleId = role.id;
+      newRoleName = role.name;
     }
     if (body.status && ['ACTIVE', 'DISABLED'].includes(body.status)) {
       data.status = body.status;
@@ -55,6 +58,11 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       data,
       include: { role: true },
     });
+    // Sinkronkan role ke semua penyimpan identitas (master roleReference +
+    // legacy membership) — tanpa ini login ulang tetap membawa role lama.
+    if (newRoleName) {
+      await syncMemberRoleStores({ userId: membership.userId, roleName: newRoleName, tenantId: ctx.organizationId });
+    }
     const updatedUser = await prisma.user.findUnique({
       where: { id: updatedRow.userId },
       select: { id: true, name: true, email: true },

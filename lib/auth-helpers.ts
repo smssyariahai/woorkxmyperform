@@ -283,6 +283,30 @@ export async function getUserPermissions(ctx: AuthContext): Promise<Set<string>>
 }
 
 /**
+ * Nama role SEGAR pemanggil dari membership di database (bukan role beku di
+ * sesi/JWT). Role dibekukan ke JWT saat login (`lib/auth.ts`), jadi promosi
+ * role tidak terlihat oleh gerbang yang membaca `ctx.role` — sesi lama tetap
+ * membawa nama role lama, dan login ulang pun tetap lama bila penyimpan
+ * `roleReference` tidak ikut diperbarui. Gerbang yang harus langsung melihat
+ * promosi (mis. subdomain: hanya Owner) memakai helper ini berdampingan
+ * dengan `ctx.isSuperAdmin`. Membaca lewat proxy `prisma` — penyimpan yang
+ * sama dengan yang ditulis rute ubah-role — jadi benar di konteks tenant
+ * maupun legacy. null bila tidak ada membership aktif (pemanggil memakai
+ * `ctx.role` sebagai fallback).
+ */
+export async function getFreshMemberRoleName(ctx: AuthContext): Promise<string | null> {
+  try {
+    const membership = await prisma.membership.findFirst({
+      where: { userId: ctx.userId, organizationId: ctx.organizationId, status: 'ACTIVE' },
+      include: { role: { select: { name: true } } },
+    });
+    return membership?.role?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Pastikan modul paket aktif untuk kantor pemanggil (Sistem Modular).
  * Administrator Pusat bypass. Tanpa langganan / tanpa pilihan modul =
  * semua aktif (grandfathering: tenant lama tanpa pembatasan tidak terkunci).

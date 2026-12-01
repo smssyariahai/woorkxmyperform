@@ -24,6 +24,7 @@
 import { randomUUID } from 'node:crypto';
 import { legacyPrisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
+import { getTenantClientForCode } from '@/lib/tenant/resolver';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 
 export async function createTenantMember(args: {
@@ -125,4 +126,124 @@ export async function createTenantMember(args: {
   });
 
   return { userId, membership, user: { id: userId, name: args.name, email: args.email } };
+}
+
+// ── Sinkronisasi role ke semua penyimpan identitas ──────────────────────────
+// Masalah yang diperbaiki (2026-12-01): rute ubah-role hanya menulis cermin
+// tenant (`Membership.roleId`), sementara login membekukan role dari DUA
+// penyimpan lain — master `TenantMembership.roleReference` (jalur tenant,
+// `lib/auth.ts` ~baris 148) dan legacy `Membership.role` (jalur legacy,
+// `lib/auth.ts` ~baris 194). Akibatnya promosi tidak terlihat di mana-mana:
+// sesi lama tetap membawa role lama, dan login ulang pun tetap lama karena
+// `roleReference` tidak pernah diperbarui.
+//
+// Helper ini dipanggil SETELAH rute ubah-role berhasil menulis cermin tenant,
+// dan menyinkronkan:
+//   (a) master `TenantMembership.roleReference` = nama role baru
+//       (updateMany — aman bila tidak ada barisnya);
+//   (b) legacy `Membership.roleId` → Role legacy bernama sama di org legacy
+//       (hanya bila ada membership legacy + Role legacy bernama itu — anggota
+//       baru dari `createTenantMember` tidak punya membership legacy);
+//   (c) cermin tenant `Membership.roleId` → Role cermin bernama sama
+//       (pengulangan yang tidak berbahaya untuk rute tenant — rute sudah
+//       menulisnya; WAJIB untuk rute super yang hanya menulis legacy).
+//
+// Best-effort per penyimpan: kegagalan satu penyimpan dicatat (console.error)
+// dan TIDAK menggagalkan pemanggil — gerbang sensitif (mis. subdomain)
+// membaca role segar dari cermin lewat `getFreshMemberRoleName`, jadi tetap
+// benar walau sinkron master/legacy sempat gagal.
+export async function syncMemberRoleStores(args: {
+  userId: string;
+  roleName: string;
+  /** Master Tenant id — sama dengan ctx.organizationId dalam konteks tenant. */
+  tenantId?: string | null;
+  /** Id Organization legacy — membership.organizationId di rute super; bila tidak diisi, dicari via tenant.legacyOrganizationId. */
+  legacyOrganizationId?: string | null;
+}): Promise<{ master: boolean; legacy: boolean; mirror: boolean }> {
+  const result = { master: false, legacy: false, mirror: false };
+
+  // 1. Cari baris Tenant master (id + tenantCode + legacyOrganizationId).
+  let tenant: { id: string; tenantCode: string; legacyOrganizationId: string | null } | null = null;
+  try {
+    if (args.tenantId) {
+      tenant = await masterPrisma.tenant.findUnique({
+        where: { id: args.tenantId },
+        select: { id: true, tenantCode: true, legacyOrganizationId: true },
+      });
+    } else if (args.legacyOrganizationId) {
+      tenant = await masterPrisma.tenant.findFirst({
+        where: { legacyOrganizationId: args.legacyOrganizationId },
+        select: { id: true, tenantCode: true, legacyOrganizationId: true },
+      });
+    }
+  } catch (e) {
+    console.error('[syncMemberRole] cari tenant gagal:', e);
+  }
+
+  // 2. Master: TenantMembership.roleReference.
+  if (tenant) {
+    try {
+      const r = await masterPrisma.tenantMembership.updateMany({
+        where: { userId: args.userId, tenantId: tenant.id },
+        data: { roleReference: args.roleName },
+      });
+      result.master = r.count > 0;
+    } catch (e) {
+      console.error('[syncMemberRole] master gagal:', e);
+    }
+  }
+
+  // 3. Legacy: Membership.roleId → Role legacy bernama sama.
+  const legacyOrgId = args.legacyOrganizationId ?? tenant?.legacyOrganizationId ?? null;
+  if (legacyOrgId) {
+    try {
+      const [legacyRole, legacyMembership] = await Promise.all([
+        legacyPrisma.role.findFirst({
+          where: { organizationId: legacyOrgId, name: args.roleName },
+          select: { id: true },
+        }),
+        legacyPrisma.membership.findFirst({
+          where: { userId: args.userId, organizationId: legacyOrgId },
+          select: { id: true },
+        }),
+      ]);
+      if (legacyRole && legacyMembership) {
+        await legacyPrisma.membership.update({
+          where: { id: legacyMembership.id },
+          data: { roleId: legacyRole.id },
+        });
+        result.legacy = true;
+      }
+    } catch (e) {
+      console.error('[syncMemberRole] legacy gagal:', e);
+    }
+  }
+
+  // 4. Cermin tenant: Membership.roleId → Role cermin bernama sama.
+  if (tenant) {
+    try {
+      const tenantClient = await getTenantClientForCode(tenant.tenantCode);
+      const [mirrorRole, mirrorMembership] = await Promise.all([
+        tenantClient.role.findFirst({
+          where: { organizationId: tenant.id, name: args.roleName },
+          select: { id: true },
+        }),
+        tenantClient.membership.findFirst({
+          where: { userId: args.userId, organizationId: tenant.id },
+          select: { id: true },
+        }),
+      ]);
+      if (mirrorRole && mirrorMembership) {
+        await tenantClient.membership.update({
+          where: { id: mirrorMembership.id },
+          data: { roleId: mirrorRole.id },
+        });
+        result.mirror = true;
+      }
+    } catch (e) {
+      console.error('[syncMemberRole] cermin gagal:', e);
+    }
+  }
+
+  return result;
 }

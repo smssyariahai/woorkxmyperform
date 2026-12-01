@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requirePermission } from '@/lib/auth-helpers';
+import { requirePermission, getFreshMemberRoleName } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { ensureOfficeDns, deleteOfficeDns } from '@/lib/cloudflare';
@@ -29,7 +29,11 @@ const RESERVED = new Set(['www', 'api', 'admin', 'app', 'mail', 'blog', 'cdn', '
 export async function PUT(req: Request) {
   try {
     const ctx = await requirePermission('SETTINGS_MANAGE', req);
-    if (!ctx.isSuperAdmin && ctx.role !== 'OWNER') {
+    // Role SEGAR dari membership (bukan beku di sesi): promosi ke OWNER
+    // langsung lolos gerbang tanpa logout/login.
+    const freshRole = await getFreshMemberRoleName(ctx);
+    const effectiveRole = freshRole ?? ctx.role;
+    if (!ctx.isSuperAdmin && effectiveRole !== 'OWNER') {
       return apiErr('Hanya Owner yang dapat mengubah subdomain.', 403);
     }
 
