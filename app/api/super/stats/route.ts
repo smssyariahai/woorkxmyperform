@@ -29,7 +29,7 @@ export async function GET(req: Request) {
     const recentOffices = await masterPrisma.tenant.findMany({
       where: { tenantStatus: { not: 'DELETED' } },
       orderBy: { createdAt: 'desc' },
-      take: 5,
+      // Tanpa batas: dashboard menampilkan SEMUA kantor (bukan 5 terbaru).
       select: { id: true, companyName: true, companySlug: true, tenantStatus: true, createdAt: true },
     });
     return apiOk({

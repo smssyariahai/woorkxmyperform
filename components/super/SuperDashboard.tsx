@@ -53,7 +53,7 @@ export function SuperDashboard() {
       </div>
 
       <Card>
-        <CardTitle>Kantor terbaru</CardTitle>
+        <CardTitle>Semua Kantor</CardTitle>
         <div className="mt-4 space-y-2">
           {(stats?.recentOffices ?? []).map((o: any) => (
             <Link
