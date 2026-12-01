@@ -144,11 +144,23 @@ export async function replyTicket(
 
 export interface ListAdminTicketsParams extends ListTicketsParams {
   organizationId?: string;
+  limit?: number;
+}
+
+export interface AdminTicketSummary {
+  total: number;
+  terbuka: number;
+  mendesak: number;
+  selesai: number;
 }
 
 export async function listAdminTickets(
   params: ListAdminTicketsParams = {}
-): Promise<{ tickets: TicketItem[]; organizations: Array<{ id: string; name: string }> }> {
+): Promise<{
+  tickets: TicketItem[];
+  organizations: Array<{ id: string; name: string }>;
+  summary: AdminTicketSummary;
+}> {
   return apiJson(`/api/admin/tiket${qs(params)}`);
 }
 

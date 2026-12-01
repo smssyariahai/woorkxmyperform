@@ -39,7 +39,7 @@ export async function GET(req: Request) {
         { description: { contains: q, mode: 'insensitive' } },
       ];
     }
-    const [rows, organizations] = await Promise.all([
+    const [rows, organizations, total, terbuka, mendesak, selesai] = await Promise.all([
       hydrateTickets(
         await prisma.ticket.findMany({
           where: where as never,
@@ -52,8 +52,19 @@ export async function GET(req: Request) {
         orderBy: { name: 'asc' },
         select: { id: true, name: true },
       }),
+      // Ringkasan global (tidak ikut filter halaman) untuk kartu statistik.
+      prisma.ticket.count(),
+      prisma.ticket.count({ where: { status: { in: ['TERBUKA', 'DIPROSES', 'MENUNGGU_BALASAN'] } } }),
+      prisma.ticket.count({
+        where: { priority: 'mendesak', status: { notIn: ['SELESAI', 'DITUTUP'] } },
+      }),
+      prisma.ticket.count({ where: { status: { in: ['SELESAI', 'DITUTUP'] } } }),
     ]);
-    return apiOk({ tickets: rows.map((r) => mapTicket(r as never)), organizations });
+    return apiOk({
+      tickets: rows.map((r) => mapTicket(r as never)),
+      organizations,
+      summary: { total, terbuka, mendesak, selesai },
+    });
   } catch (e: unknown) {
     if (e instanceof Response) return e;
     return apiErr('Gagal memuat tiket.', 500);
