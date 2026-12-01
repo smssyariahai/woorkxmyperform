@@ -1,11 +1,15 @@
+// Halaman Paket & Harga — katalog paket tenant (Administrator Pusat).
+// Edit ala Excel: semua sel tabel bisa diubah langsung dari tabel — klik sel,
+// ketik, tekan Enter / klik di luar sel, otomatis tersimpan (PATCH per field).
+// Modal hanya dipakai untuk TAMBAH baris baru; hapus & ubah status tetap
+// lewat menu titik tiga. Semua teks Bahasa Indonesia.
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Field, Input } from '@/components/ui/input';
-import { formatIDR } from '@/lib/modular';
-import { Pencil, Pause, Play, Trash2 } from 'lucide-react';
+import { Info, Pause, Play, Trash2 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 
 type CatalogStatus = 'ACTIVE' | 'DISCONTINUED' | 'DELETED';
@@ -92,26 +96,110 @@ function statusBadge(status: CatalogStatus) {
   return <Badge tone="red">Dihapus</Badge>;
 }
 
-function priceCell(monthly: number | null, yearly: number | null) {
-  if (monthly === null && yearly === null) {
-    return <span className="text-muted italic">Harga khusus (hubungi Master)</span>;
+/**
+ * Satu sel yang bisa diedit langsung (ala Excel). Nilai tersimpan otomatis
+ * saat fokus keluar (blur) atau Enter ditekan; Esc membatalkan perubahan.
+ * `onCommit` mengembalikan true bila server menerima nilai baru — bila
+ * false, sel kembali ke nilai semula.
+ */
+function CellInput({
+  value,
+  type = 'text',
+  disabled = false,
+  placeholder,
+  className = '',
+  ariaLabel,
+  onCommit,
+}: {
+  value: string;
+  type?: 'text' | 'number';
+  disabled?: boolean;
+  placeholder?: string;
+  className?: string;
+  ariaLabel?: string;
+  onCommit: (text: string) => Promise<boolean>;
+}) {
+  const [text, setText] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!focused) setText(value);
+  }, [value, focused]);
+
+  useEffect(
+    () => () => {
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+    },
+    []
+  );
+
+  async function commit() {
+    if (text === value) return;
+    setSaving(true);
+    let ok = false;
+    try {
+      ok = await onCommit(text);
+    } finally {
+      setSaving(false);
+    }
+    if (ok) {
+      setSaved(true);
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setSaved(false), 1200);
+    } else {
+      setText(value);
+    }
   }
+
   return (
-    <span>
-      {monthly !== null ? formatIDR(monthly) : '—'}
-      {' / bln · '}
-      {yearly !== null ? formatIDR(yearly) : '—'}
-      {' / thn'}
-    </span>
+    <input
+      type={type}
+      min={type === 'number' ? 0 : undefined}
+      value={text}
+      disabled={disabled || saving}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      onChange={(e) => setText(e.target.value)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        void commit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Escape') {
+          setText(value);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      className={`rounded-md border px-2 py-1.5 text-[13px] text-ink transition-colors placeholder:text-muted/60 hover:border-line focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:opacity-50 ${
+        saved ? 'border-emerald-400 bg-emerald-50' : 'border-transparent bg-transparent'
+      } ${saving ? 'opacity-60' : ''} ${className}`}
+    />
   );
 }
+
+type CellField = 'name' | 'maxUsers' | 'capacityGb' | 'monthlyPrice' | 'yearlyPrice' | 'minStorageGb' | 'sortOrder';
+
+const FIELD_LABEL: Record<CellField, string> = {
+  name: 'Nama',
+  maxUsers: 'Maks pengguna',
+  capacityGb: 'Kapasitas',
+  monthlyPrice: 'Harga bulanan',
+  yearlyPrice: 'Harga tahunan',
+  minStorageGb: 'Storage minimum',
+  sortOrder: 'Urutan tampil',
+};
 
 export function PackagePricingClient() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('user');
   const [busy, setBusy] = useState<string | null>(null);
-  const [modal, setModal] = useState<{ kind: ModalKind; row: UserTier | StorageTier | ModulePriceRow | null } | null>(null);
+  const [modal, setModal] = useState<{ kind: ModalKind } | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [deleteTarget, setDeleteTarget] = useState<{ kind: ModalKind; row: UserTier | StorageTier | ModulePriceRow } | null>(null);
   const [ppnPct, setPpnPct] = useState('11');
@@ -138,36 +226,118 @@ export function PackagePricingClient() {
     load();
   }, []);
 
-  function openAdd(kind: ModalKind) {
-    setDraft(EMPTY_DRAFT);
-    setModal({ kind, row: null });
+  function endpointFor(kind: ModalKind) {
+    return kind === 'user' ? 'user-tiers' : kind === 'storage' ? 'storage-tiers' : 'modules';
   }
 
-  function openEdit(kind: ModalKind, row: UserTier | StorageTier | ModulePriceRow) {
-    const base: Draft = { ...EMPTY_DRAFT, name: row.name, sortOrder: String(row.sortOrder ?? 0) };
-    if (kind === 'user') {
-      const r = row as UserTier;
-      base.maxUsers = r.maxUsers !== null ? String(r.maxUsers) : '';
-      base.noMaxUsers = r.maxUsers === null;
-      base.monthlyPrice = r.monthlyPrice !== null ? String(r.monthlyPrice) : '';
-      base.yearlyPrice = r.yearlyPrice !== null ? String(r.yearlyPrice) : '';
-      base.isCustomPrice = r.isCustomPrice;
-      base.minStorageGb = String(r.minStorageGb);
-    } else if (kind === 'storage') {
-      const r = row as StorageTier;
-      base.capacityGb = r.capacityGb !== null ? String(r.capacityGb) : '';
-      base.noCapacity = r.capacityGb === null;
-      base.monthlyPrice = r.monthlyPrice !== null ? String(r.monthlyPrice) : '';
-      base.yearlyPrice = r.yearlyPrice !== null ? String(r.yearlyPrice) : '';
-      base.isCustomPrice = r.isCustomPrice;
+  /** Terapkan baris hasil PATCH ke state lokal (tanpa reload penuh). */
+  function applyUpdated(kind: ModalKind, updated: UserTier | StorageTier | ModulePriceRow) {
+    setCatalog((prev) => {
+      if (!prev) return prev;
+      const merge = <T extends { id: string }>(rows: T[]) =>
+        rows.map((r) => (r.id === updated.id ? { ...r, ...updated } : r));
+      if (kind === 'user') return { ...prev, userTiers: merge(prev.userTiers) };
+      if (kind === 'storage') return { ...prev, storageTiers: merge(prev.storageTiers) };
+      return { ...prev, modules: merge(prev.modules) };
+    });
+  }
+
+  async function patchRow(
+    kind: ModalKind,
+    row: UserTier | StorageTier | ModulePriceRow,
+    patch: Record<string, unknown>
+  ): Promise<UserTier | StorageTier | ModulePriceRow | null> {
+    const r = await fetch(`/api/super/pricing/${endpointFor(kind)}/${row.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    const j = await r.json();
+    if (!j.success) throw new Error(j.message || 'Gagal menyimpan.');
+    return j.data as UserTier | StorageTier | ModulePriceRow;
+  }
+
+  /**
+   * Simpan satu sel yang diubah langsung di tabel. Mengembalikan true bila
+   * server menerima nilai baru (sel menampilkan kilau hijau), false bila
+   * ditolak (sel kembali ke nilai semula + toast).
+   */
+  async function saveCell(
+    kind: ModalKind,
+    row: UserTier | StorageTier | ModulePriceRow,
+    field: CellField,
+    raw: string
+  ): Promise<boolean> {
+    const label = FIELD_LABEL[field];
+    const patch: Record<string, unknown> = {};
+    if (field === 'name') {
+      const v = raw.trim();
+      if (!v) {
+        toast.error('Nama wajib diisi.');
+        return false;
+      }
+      if (v === row.name) return true;
+      patch.name = v;
     } else {
-      const r = row as ModulePriceRow;
-      base.moduleKey = r.moduleKey;
-      base.monthlyPrice = String(r.monthlyPrice);
-      base.yearlyPrice = String(r.yearlyPrice);
+      const empty = raw.trim() === '';
+      if (field === 'maxUsers' || field === 'capacityGb') {
+        if (empty) {
+          patch[field] = null;
+        } else {
+          const n = Number(raw);
+          if (!Number.isInteger(n) || n <= 0) {
+            toast.error(`${label} harus angka bulat > 0, atau dikosongkan untuk tanpa batas.`);
+            return false;
+          }
+          patch[field] = n;
+        }
+      } else {
+        if (empty) {
+          toast.error(`${label} wajib diisi.`);
+          return false;
+        }
+        const n = Number(raw);
+        if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0) {
+          toast.error(`${label} harus angka bulat >= 0.`);
+          return false;
+        }
+        patch[field] = n;
+      }
     }
-    setDraft(base);
-    setModal({ kind, row });
+    try {
+      const updated = await patchRow(kind, row, patch);
+      if (updated) applyUpdated(kind, updated);
+      return true;
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Gagal menyimpan.');
+      return false;
+    }
+  }
+
+  /** Saklar "Harga khusus" di sel harga: harga angka lama tetap tersimpan. */
+  async function toggleCustom(kind: 'user' | 'storage', row: UserTier | StorageTier) {
+    const patch = row.isCustomPrice
+      ? { isCustomPrice: false, monthlyPrice: row.monthlyPrice ?? 0, yearlyPrice: row.yearlyPrice ?? 0 }
+      : { isCustomPrice: true };
+    setBusy(`custom-${row.id}`);
+    try {
+      const updated = await patchRow(kind, row, patch);
+      if (updated) applyUpdated(kind, updated);
+      toast.success(
+        row.isCustomPrice
+          ? 'Harga khusus dimatikan — silakan isi harga angka.'
+          : 'Diubah ke harga khusus (hubungi Master).'
+      );
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Gagal mengubah harga khusus.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function openAdd(kind: ModalKind) {
+    setDraft(EMPTY_DRAFT);
+    setModal({ kind });
   }
 
   function parsePrice(v: string): number | null {
@@ -176,9 +346,10 @@ export function PackagePricingClient() {
     return Number.isInteger(n) ? n : NaN;
   }
 
+  /** Simpan baris BARU dari modal tambah (modal tidak lagi dipakai untuk edit). */
   async function saveModal() {
     if (!modal) return;
-    const { kind, row } = modal;
+    const { kind } = modal;
     const name = draft.name.trim();
     if (!name) {
       toast.error('Nama wajib diisi.');
@@ -227,14 +398,12 @@ export function PackagePricingClient() {
       body.yearlyPrice = yearly;
       body.isCustomPrice = draft.isCustomPrice;
     } else {
-      if (!row) {
-        const key = draft.moduleKey.trim().toLowerCase();
-        if (!/^[a-z0-9_-]+$/.test(key)) {
-          toast.error('Kunci modul wajib diisi (huruf kecil, angka, - atau _).');
-          return;
-        }
-        body.moduleKey = key;
+      const key = draft.moduleKey.trim().toLowerCase();
+      if (!/^[a-z0-9_-]+$/.test(key)) {
+        toast.error('Kunci modul wajib diisi (huruf kecil, angka, - atau _).');
+        return;
       }
+      body.moduleKey = key;
       if (monthly === null || yearly === null) {
         toast.error('Modul berbayar wajib punya harga bulanan dan tahunan.');
         return;
@@ -243,21 +412,16 @@ export function PackagePricingClient() {
       body.yearlyPrice = yearly;
     }
 
-    const endpoint =
-      kind === 'user' ? 'user-tiers' : kind === 'storage' ? 'storage-tiers' : 'modules';
     setBusy('save');
     try {
-      const r = await fetch(
-        row ? `/api/super/pricing/${endpoint}/${row.id}` : `/api/super/pricing/${endpoint}`,
-        {
-          method: row ? 'PATCH' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        },
-      );
+      const r = await fetch(`/api/super/pricing/${endpointFor(kind)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
       const j = await r.json();
       if (!j.success) throw new Error(j.message);
-      toast.success(row ? 'Perubahan disimpan.' : 'Data baru ditambahkan.');
+      toast.success('Data baru ditambahkan.');
       setModal(null);
       load();
     } catch (e: unknown) {
@@ -268,11 +432,9 @@ export function PackagePricingClient() {
   }
 
   async function setStatus(kind: ModalKind, row: UserTier | StorageTier | ModulePriceRow, status: 'ACTIVE' | 'DISCONTINUED') {
-    const endpoint =
-      kind === 'user' ? 'user-tiers' : kind === 'storage' ? 'storage-tiers' : 'modules';
     setBusy(`status-${row.id}`);
     try {
-      const r = await fetch(`/api/super/pricing/${endpoint}/${row.id}`, {
+      const r = await fetch(`/api/super/pricing/${endpointFor(kind)}/${row.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
@@ -291,11 +453,9 @@ export function PackagePricingClient() {
   async function doDelete() {
     if (!deleteTarget) return;
     const { kind, row } = deleteTarget;
-    const endpoint =
-      kind === 'user' ? 'user-tiers' : kind === 'storage' ? 'storage-tiers' : 'modules';
     setBusy(`delete-${row.id}`);
     try {
-      const r = await fetch(`/api/super/pricing/${endpoint}/${row.id}`, { method: 'DELETE' });
+      const r = await fetch(`/api/super/pricing/${endpointFor(kind)}/${row.id}`, { method: 'DELETE' });
       const j = await r.json();
       if (!j.success) throw new Error(j.message);
       toast.success('Dihapus dari katalog. Riwayat langganan yang sudah berjalan tidak ikut terhapus.');
@@ -344,7 +504,6 @@ export function PackagePricingClient() {
       <div className="flex justify-end">
         <ActionMenu
           items={[
-            { label: 'Edit', icon: Pencil, onClick: () => openEdit(kind, row) },
             row.status === 'ACTIVE'
               ? { label: 'Hentikan', icon: Pause, disabled: busy === `status-${row.id}`, onClick: () => setStatus(kind, row, 'DISCONTINUED') }
               : { label: 'Aktifkan lagi', icon: Play, disabled: busy === `status-${row.id}`, onClick: () => setStatus(kind, row, 'ACTIVE') },
@@ -352,6 +511,68 @@ export function PackagePricingClient() {
             { label: 'Hapus', icon: Trash2, danger: true, disabled: busy === `delete-${row.id}`, onClick: () => setDeleteTarget({ kind, row }) },
           ]}
         />
+      </div>
+    );
+  }
+
+  /** Sel harga: dua input angka (bulanan/tahunan) + saklar harga khusus. */
+  function priceCell(kind: ModalKind, row: UserTier | StorageTier | ModulePriceRow) {
+    const deleted = row.status === 'DELETED';
+    const isTier = kind === 'user' || kind === 'storage';
+    const tier = row as UserTier | StorageTier;
+    if (isTier && tier.isCustomPrice) {
+      return (
+        <div>
+          <span className="text-muted italic">Harga khusus (hubungi Master)</span>
+          <label className="mt-1 flex items-center gap-1.5 text-[12px] text-ink">
+            <input
+              type="checkbox"
+              checked
+              disabled={deleted || busy === `custom-${row.id}`}
+              onChange={() => toggleCustom(kind as 'user' | 'storage', tier)}
+            />
+            Harga khusus
+          </label>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1.5">
+          <span className="w-7 shrink-0 text-[12px] text-muted">Bln</span>
+          <CellInput
+            type="number"
+            value={row.monthlyPrice !== null ? String(row.monthlyPrice) : ''}
+            disabled={deleted}
+            ariaLabel="Harga bulanan (Rp)"
+            className="w-28"
+            onCommit={(t) => saveCell(kind, row, 'monthlyPrice', t)}
+          />
+          <span className="shrink-0 text-[12px] text-muted">/ bln</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="w-7 shrink-0 text-[12px] text-muted">Thn</span>
+          <CellInput
+            type="number"
+            value={row.yearlyPrice !== null ? String(row.yearlyPrice) : ''}
+            disabled={deleted}
+            ariaLabel="Harga tahunan (Rp)"
+            className="w-28"
+            onCommit={(t) => saveCell(kind, row, 'yearlyPrice', t)}
+          />
+          <span className="shrink-0 text-[12px] text-muted">/ thn</span>
+        </div>
+        {isTier && (
+          <label className="flex items-center gap-1.5 text-[12px] text-ink">
+            <input
+              type="checkbox"
+              checked={false}
+              disabled={deleted || busy === `custom-${row.id}`}
+              onChange={() => toggleCustom(kind as 'user' | 'storage', tier)}
+            />
+            Harga khusus
+          </label>
+        )}
       </div>
     );
   }
@@ -387,6 +608,14 @@ export function PackagePricingClient() {
         ))}
       </div>
 
+      {tab !== 'settings' && (
+        <p className="flex items-start gap-1.5 text-[12.5px] text-muted">
+          <Info size={14} className="mt-0.5 shrink-0" />
+          Ubah langsung di tabel: klik sel, ketik nilai baru, lalu tekan Enter atau klik
+          di luar sel — tersimpan otomatis (sel berkilau hijau bila berhasil, Esc untuk batal).
+        </p>
+      )}
+
       {loading && (
         <Card><p className="text-sm text-muted text-center py-8">Memuat katalog…</p></Card>
       )}
@@ -397,30 +626,77 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Tier Pengguna</h2>
             <button onClick={() => openAdd('user')} className="btn-primary !py-2 text-[13px]">+ Tambah Tier</button>
           </div>
-          <table className="w-full min-w-[760px] text-left text-[13px]">
+          <table className="w-full min-w-[980px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
                 <th className="px-4 py-3 font-semibold">Nama</th>
                 <th className="px-4 py-3 font-semibold">Maks Pengguna</th>
                 <th className="px-4 py-3 font-semibold">Harga</th>
                 <th className="px-4 py-3 font-semibold">Min. Storage</th>
+                <th className="px-4 py-3 font-semibold">Urutan</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              {catalog.userTiers.map((row) => (
-                <tr key={row.id} className="border-t border-line">
-                  <td className="px-4 py-3 font-medium text-ink">{row.name}</td>
-                  <td className="px-4 py-3">{row.maxUsers !== null ? `${row.maxUsers} pengguna` : 'Di atas 500'}</td>
-                  <td className="px-4 py-3">{priceCell(row.monthlyPrice, row.yearlyPrice)}</td>
-                  <td className="px-4 py-3">{row.minStorageGb >= 1000 ? `${row.minStorageGb / 1000} TB` : `${row.minStorageGb} GB`}</td>
-                  <td className="px-4 py-3">{statusBadge(row.status)}</td>
-                  <td className="px-4 py-3">{rowActions('user', row)}</td>
-                </tr>
-              ))}
+              {catalog.userTiers.map((row) => {
+                const deleted = row.status === 'DELETED';
+                return (
+                  <tr key={row.id} className="border-t border-line align-top">
+                    <td className="px-4 py-3">
+                      <CellInput
+                        value={row.name}
+                        disabled={deleted}
+                        ariaLabel="Nama tier"
+                        className="min-w-[170px] font-medium"
+                        onCommit={(t) => saveCell('user', row, 'name', t)}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <CellInput
+                          type="number"
+                          value={row.maxUsers !== null ? String(row.maxUsers) : ''}
+                          disabled={deleted}
+                          placeholder="Tanpa batas"
+                          ariaLabel="Maks pengguna"
+                          className="w-24"
+                          onCommit={(t) => saveCell('user', row, 'maxUsers', t)}
+                        />
+                        <span className="shrink-0 text-[12px] text-muted">pengguna</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">{priceCell('user', row)}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <CellInput
+                          type="number"
+                          value={String(row.minStorageGb)}
+                          disabled={deleted}
+                          ariaLabel="Storage minimum (GB)"
+                          className="w-20"
+                          onCommit={(t) => saveCell('user', row, 'minStorageGb', t)}
+                        />
+                        <span className="shrink-0 text-[12px] text-muted">GB</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <CellInput
+                        type="number"
+                        value={String(row.sortOrder)}
+                        disabled={deleted}
+                        ariaLabel="Urutan tampil"
+                        className="w-16"
+                        onCommit={(t) => saveCell('user', row, 'sortOrder', t)}
+                      />
+                    </td>
+                    <td className="px-4 py-3">{statusBadge(row.status)}</td>
+                    <td className="px-4 py-3">{rowActions('user', row)}</td>
+                  </tr>
+                );
+              })}
               {catalog.userTiers.length === 0 && (
-                <tr className="border-t border-line"><td colSpan={6} className="px-4 py-6 text-center text-muted">Belum ada tier pengguna.</td></tr>
+                <tr className="border-t border-line"><td colSpan={7} className="px-4 py-6 text-center text-muted">Belum ada tier pengguna.</td></tr>
               )}
             </tbody>
           </table>
@@ -433,28 +709,63 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Tier Storage</h2>
             <button onClick={() => openAdd('storage')} className="btn-primary !py-2 text-[13px]">+ Tambah Tier</button>
           </div>
-          <table className="w-full min-w-[760px] text-left text-[13px]">
+          <table className="w-full min-w-[860px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
                 <th className="px-4 py-3 font-semibold">Nama</th>
                 <th className="px-4 py-3 font-semibold">Kapasitas</th>
                 <th className="px-4 py-3 font-semibold">Harga</th>
+                <th className="px-4 py-3 font-semibold">Urutan</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              {catalog.storageTiers.map((row) => (
-                <tr key={row.id} className="border-t border-line">
-                  <td className="px-4 py-3 font-medium text-ink">{row.name}</td>
-                  <td className="px-4 py-3">{row.capacityGb !== null ? (row.capacityGb >= 1000 ? `${row.capacityGb / 1000} TB` : `${row.capacityGb} GB`) : 'Di atas 2 TB'}</td>
-                  <td className="px-4 py-3">{priceCell(row.monthlyPrice, row.yearlyPrice)}</td>
-                  <td className="px-4 py-3">{statusBadge(row.status)}</td>
-                  <td className="px-4 py-3">{rowActions('storage', row)}</td>
-                </tr>
-              ))}
+              {catalog.storageTiers.map((row) => {
+                const deleted = row.status === 'DELETED';
+                return (
+                  <tr key={row.id} className="border-t border-line align-top">
+                    <td className="px-4 py-3">
+                      <CellInput
+                        value={row.name}
+                        disabled={deleted}
+                        ariaLabel="Nama tier"
+                        className="min-w-[150px] font-medium"
+                        onCommit={(t) => saveCell('storage', row, 'name', t)}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <CellInput
+                          type="number"
+                          value={row.capacityGb !== null ? String(row.capacityGb) : ''}
+                          disabled={deleted}
+                          placeholder="Di atas 2 TB"
+                          ariaLabel="Kapasitas (GB)"
+                          className="w-24"
+                          onCommit={(t) => saveCell('storage', row, 'capacityGb', t)}
+                        />
+                        <span className="shrink-0 text-[12px] text-muted">GB</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">{priceCell('storage', row)}</td>
+                    <td className="px-4 py-3">
+                      <CellInput
+                        type="number"
+                        value={String(row.sortOrder)}
+                        disabled={deleted}
+                        ariaLabel="Urutan tampil"
+                        className="w-16"
+                        onCommit={(t) => saveCell('storage', row, 'sortOrder', t)}
+                      />
+                    </td>
+                    <td className="px-4 py-3">{statusBadge(row.status)}</td>
+                    <td className="px-4 py-3">{rowActions('storage', row)}</td>
+                  </tr>
+                );
+              })}
               {catalog.storageTiers.length === 0 && (
-                <tr className="border-t border-line"><td colSpan={5} className="px-4 py-6 text-center text-muted">Belum ada tier storage.</td></tr>
+                <tr className="border-t border-line"><td colSpan={6} className="px-4 py-6 text-center text-muted">Belum ada tier storage.</td></tr>
               )}
             </tbody>
           </table>
@@ -467,28 +778,50 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Modul Berbayar</h2>
             <button onClick={() => openAdd('module')} className="btn-primary !py-2 text-[13px]">+ Tambah Modul</button>
           </div>
-          <table className="w-full min-w-[760px] text-left text-[13px]">
+          <table className="w-full min-w-[860px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
                 <th className="px-4 py-3 font-semibold">Modul</th>
                 <th className="px-4 py-3 font-semibold">Kunci</th>
                 <th className="px-4 py-3 font-semibold">Harga</th>
+                <th className="px-4 py-3 font-semibold">Urutan</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              {catalog.modules.map((row) => (
-                <tr key={row.id} className="border-t border-line">
-                  <td className="px-4 py-3 font-medium text-ink">{row.name}</td>
-                  <td className="px-4 py-3 text-muted">{row.moduleKey}</td>
-                  <td className="px-4 py-3">{formatIDR(row.monthlyPrice)} / bln · {formatIDR(row.yearlyPrice)} / thn</td>
-                  <td className="px-4 py-3">{statusBadge(row.status)}</td>
-                  <td className="px-4 py-3">{rowActions('module', row)}</td>
-                </tr>
-              ))}
+              {catalog.modules.map((row) => {
+                const deleted = row.status === 'DELETED';
+                return (
+                  <tr key={row.id} className="border-t border-line align-top">
+                    <td className="px-4 py-3">
+                      <CellInput
+                        value={row.name}
+                        disabled={deleted}
+                        ariaLabel="Nama modul"
+                        className="min-w-[150px] font-medium"
+                        onCommit={(t) => saveCell('module', row, 'name', t)}
+                      />
+                    </td>
+                    <td className="px-4 py-3 text-muted">{row.moduleKey}</td>
+                    <td className="px-4 py-3">{priceCell('module', row)}</td>
+                    <td className="px-4 py-3">
+                      <CellInput
+                        type="number"
+                        value={String(row.sortOrder)}
+                        disabled={deleted}
+                        ariaLabel="Urutan tampil"
+                        className="w-16"
+                        onCommit={(t) => saveCell('module', row, 'sortOrder', t)}
+                      />
+                    </td>
+                    <td className="px-4 py-3">{statusBadge(row.status)}</td>
+                    <td className="px-4 py-3">{rowActions('module', row)}</td>
+                  </tr>
+                );
+              })}
               {catalog.modules.length === 0 && (
-                <tr className="border-t border-line"><td colSpan={5} className="px-4 py-6 text-center text-muted">Belum ada modul berbayar.</td></tr>
+                <tr className="border-t border-line"><td colSpan={6} className="px-4 py-6 text-center text-muted">Belum ada modul berbayar.</td></tr>
               )}
             </tbody>
           </table>
@@ -545,14 +878,14 @@ export function PackagePricingClient() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setModal(null)}>
           <div className="card w-full max-w-md p-5 shadow-pop max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-[15px] font-semibold text-ink">
-              {modal.row ? 'Edit ' : 'Tambah '}
+              Tambah{' '}
               {modal.kind === 'user' ? 'Tier Pengguna' : modal.kind === 'storage' ? 'Tier Storage' : 'Modul Berbayar'}
             </h3>
             <div className="mt-4 space-y-4">
               <Field label="Nama">
                 <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={modal.kind === 'user' ? 'Sampai 50 pengguna' : modal.kind === 'storage' ? '500 GB' : 'TAL'} />
               </Field>
-              {modal.kind === 'module' && !modal.row && (
+              {modal.kind === 'module' && (
                 <Field label="Kunci modul">
                   <Input value={draft.moduleKey} onChange={(e) => setDraft({ ...draft, moduleKey: e.target.value })} placeholder="tal" />
                 </Field>
