@@ -260,7 +260,13 @@ export function Sidebar({
   const pathname = usePathname();
   /** Area /admin (bukan /admin-kantor): sidebar hanya menampilkan modul
    *  Administrator Pusat — modul kantor (TAL, Emas, Islami, ...) disembunyikan
-   *  agar admin fokus. */
+   *  agar admin fokus. Pemisahan berlaku dua arah (2026-12-01): di luar area
+   *  /admin, modul Administrator Pusat TIDAK PERNAH tampil — halaman kantor
+   *  hanya menampilkan menu kantor, walau sesinya Administrator Pusat.
+   *  Login master + login tenant di browser yang sama memakai satu cookie
+   *  sesi, jadi menu harus ikut HALAMAN yang sedang dibuka, bukan sesi.
+   *  Tautan "Dashboard Kantor" di area /admin juga dihapus: dari /admin
+   *  tidak ada jalan pintas ke menu kantor. */
   const isAdminArea = pathname === '/admin' || pathname.startsWith('/admin/');
   /** Varian navy (Master): sidebar di luar area /admin memakai navy
    *  brand-900 #0F2A4A; area /admin tetap putih seperti sebelumnya.
@@ -825,23 +831,12 @@ export function Sidebar({
               'Administrator Pusat',
               MODULAR_MODULES.find((m) => m.key === 'pusat')!.pages
             )}
-            {!collapsed && <div className="mx-2 mb-2 mt-2 border-t border-line" />}
-            <Link
-              href="/dashboard"
-              onClick={onNavigate}
-              title="Dashboard Kantor"
-              className={cn(
-                'flex items-center gap-2.5 rounded-btn px-3 py-2 text-[12.5px] font-medium transition-colors text-muted hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
-                collapsed && 'justify-center px-0'
-              )}
-            >
-              <LayoutDashboard className="h-4 w-4 shrink-0" />
-              {!collapsed && <span className="flex-1">Dashboard Kantor</span>}
-            </Link>
           </div>
         ) : (
           SIDEBAR_GROUPS.map((group, gi) => {
-          const mods = MODULAR_MODULES.filter((m) => (m.group ?? 'utama') === group.key);
+          // Modul Administrator Pusat tidak tampil di halaman kantor —
+          // lihat catatan di `isAdminArea` di atas.
+          const mods = MODULAR_MODULES.filter((m) => (m.group ?? 'utama') === group.key && m.key !== 'pusat');
           const rendered = mods.map((mod) => section(mod.key, mod.label, mod.pages));
           if (rendered.every((r) => r === null)) return null;
           return (
