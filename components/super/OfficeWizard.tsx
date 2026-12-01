@@ -839,7 +839,7 @@ export function OfficeWizard() {
                 <Input value={companyPhone} onChange={(e) => setCompanyPhone(digitsOnly(e.target.value))} placeholder="08xxxxxxxxxx" inputMode="numeric" />
               </Field>
             </div>
-            <p className="-mt-2 text-[12px] text-muted">Subdomain & situs publik dibuat otomatis dari nama perusahaan, mis. <b>sinergi.xsramazys.dev</b>.</p>
+            <p className="-mt-2 text-[12px] text-muted">Subdomain & situs publik dibuat otomatis dari nama perusahaan, mis. <b>sinergi.woork.id</b>.</p>
 
             <Field label="Jenis Usaha *" error={fieldErrors.businessType}>
               <div className="grid gap-3 sm:grid-cols-2">

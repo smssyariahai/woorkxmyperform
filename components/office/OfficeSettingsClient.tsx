@@ -32,10 +32,6 @@ export function OfficeSettingsClient() {
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState<'logo' | 'cover' | null>(null);
   const [siteUrl, setSiteUrl] = useState<string | null>(null);
-  const [subdomain, setSubdomain] = useState('');
-  const [subdomainLocked, setSubdomainLocked] = useState(false);
-  const [canChangeSubdomain, setCanChangeSubdomain] = useState(false);
-  const [subSaving, setSubSaving] = useState(false);
   const [counts, setCounts] = useState<any>(null);
   const [saving, setSaving] = useState(false);
 
@@ -57,9 +53,6 @@ export function OfficeSettingsClient() {
       setLogoUrl(j.data.logoUrl ?? null);
       setCoverUrl(j.data.coverUrl ?? null);
       setSiteUrl(j.data.siteUrl ?? null);
-      setSubdomain(j.data.subdomain ?? '');
-      setSubdomainLocked(!!j.data.subdomainLocked);
-      setCanChangeSubdomain(!!j.data.canChangeSubdomain);
     }
   }, []);
 
@@ -122,30 +115,6 @@ export function OfficeSettingsClient() {
     }
   }
 
-  async function saveSubdomain() {
-    const v = subdomain.trim().toLowerCase();
-    if (!v) { toast.error('Subdomain tidak boleh kosong.'); return; }
-    if (!confirm(`Ubah subdomain menjadi ${v}.xsramazys.dev?\n\nPerhatian: subdomain hanya dapat diubah 1 kali.`)) return;
-    setSubSaving(true);
-    try {
-      const r = await fetch('/api/admin/office/subdomain', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subdomain: v }),
-      });
-      const j = await r.json();
-      if (!j.success) throw new Error(j.message);
-      setSubdomain(j.data.subdomain);
-      setSiteUrl(j.data.siteUrl);
-      setSubdomainLocked(!!j.data.locked);
-      toast.success(`Subdomain diubah ke ${j.data.siteUrl.replace('https://', '')}`);
-    } catch (e: any) {
-      toast.error(e.message || 'Gagal mengubah subdomain.');
-    } finally {
-      setSubSaving(false);
-    }
-  }
-
   return (
     <div className="max-w-[900px] mx-auto space-y-5">
       <div>
@@ -157,42 +126,6 @@ export function OfficeSettingsClient() {
           </a>
         )}
       </div>
-
-      <Card>
-        <CardTitle>Subdomain Situs Publik</CardTitle>
-        <p className="mt-1 text-[12.5px] text-muted">
-          Alamat situs publik kantor Anda. Hanya <b>Owner</b> yang dapat mengubah, dan hanya <b>1 kali</b>.
-        </p>
-        <div className="mt-3 flex flex-col sm:flex-row sm:items-end gap-3">
-          <div className="flex-1">
-            <Field label="Subdomain">
-              <div className="flex items-center gap-1.5">
-                <Input
-                  value={subdomain}
-                  onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                  placeholder="namakantor"
-                  className="!w-48"
-                  disabled={!canChangeSubdomain || subdomainLocked}
-                />
-                <span className="text-[13px] text-muted whitespace-nowrap">.xsramazys.dev</span>
-              </div>
-            </Field>
-          </div>
-          {canChangeSubdomain && !subdomainLocked && (
-            <button onClick={saveSubdomain} disabled={subSaving} className="btn-primary !py-2 text-[13px] shrink-0">
-              {subSaving ? 'Menyimpan…' : 'Simpan Subdomain'}
-            </button>
-          )}
-        </div>
-        {subdomainLocked && (
-          <p className="mt-2 text-[12.5px] font-medium text-amber-600">
-            Jatah perubahan subdomain sudah digunakan — hubungi Administrator Pusat bila perlu diubah.
-          </p>
-        )}
-        {!canChangeSubdomain && (
-          <p className="mt-2 text-[12.5px] text-muted">Hanya Owner yang dapat mengubah subdomain.</p>
-        )}
-      </Card>
 
       <Card>
         <CardTitle>Profil Kantor</CardTitle>

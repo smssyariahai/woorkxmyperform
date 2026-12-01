@@ -116,7 +116,7 @@ export function OfficeDetailClient({ id }: { id: string }) {
           <Field label="Subdomain (situs publik)">
             <div className="flex items-center gap-1.5">
               <Input value={subdomain} onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))} placeholder="sinergi" className="!w-40" />
-              <span className="text-[13px] text-muted whitespace-nowrap">.xsramazys.dev</span>
+              <span className="text-[13px] text-muted whitespace-nowrap">.woork.id</span>
             </div>
           </Field>
           <Field label="Status">

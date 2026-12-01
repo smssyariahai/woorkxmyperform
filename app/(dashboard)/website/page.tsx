@@ -10,7 +10,9 @@ import Link from 'next/link';
 import { Eye, Globe, History, PenLine, Rocket, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiJson } from '@/lib/api-client';
-import { Badge, Card } from '@/components/ui/primitives';
+import { OFFICE_DOMAIN } from '@/lib/office-domain';
+import { Badge, Card, CardTitle } from '@/components/ui/primitives';
+import { Field, Input } from '@/components/ui/input';
 import { EmptyState, Skeleton } from '@/components/ui/states';
 
 interface SiteResponse {
@@ -34,6 +36,17 @@ export default function WebsiteDashboardPage() {
   const [pubs, setPubs] = useState<PublicationItem[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Subdomain situs publik — dipindah dari Pengaturan Kantor (2026-12-01).
+  // Data dari GET /api/admin/office (butuh SETTINGS_MANAGE, sama seperti
+  // sebelumnya); gagal muat = kartu disembunyikan, halaman tetap jalan.
+  const [office, setOffice] = useState<{
+    subdomain: string;
+    siteUrl: string | null;
+    subdomainLocked: boolean;
+    canChangeSubdomain: boolean;
+  } | null>(null);
+  const [subdomainInput, setSubdomainInput] = useState('');
+  const [subSaving, setSubSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -48,11 +61,55 @@ export default function WebsiteDashboardPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat situs.');
     }
+    try {
+      const o = await apiJson<{
+        subdomain?: string | null;
+        siteUrl?: string | null;
+        subdomainLocked?: boolean;
+        canChangeSubdomain?: boolean;
+      }>('/api/admin/office');
+      setOffice({
+        subdomain: o.subdomain ?? '',
+        siteUrl: o.siteUrl ?? null,
+        subdomainLocked: !!o.subdomainLocked,
+        canChangeSubdomain: !!o.canChangeSubdomain,
+      });
+      setSubdomainInput(o.subdomain ?? '');
+    } catch {
+      setOffice(null);
+    }
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Aturan SAMA seperti di Pengaturan Kantor dulu: hanya Owner yang dapat
+  // mengubah, hanya 1 kali (ditegakkan server di PUT /api/admin/office/subdomain
+  // lewat subdomainChangedAt). Pengujian perubahan TIDAK pernah dilakukan
+  // untuk tenant asli — hanya penolakan validasi yang diuji.
+  async function saveSubdomain() {
+    if (!office) return;
+    const v = subdomainInput.trim().toLowerCase();
+    if (!v) { toast.error('Subdomain tidak boleh kosong.'); return; }
+    if (!confirm(`Ubah subdomain menjadi ${v}.${OFFICE_DOMAIN}?\n\nPerhatian: subdomain hanya dapat diubah 1 kali.`)) return;
+    setSubSaving(true);
+    try {
+      const res = await apiJson<{ subdomain: string; siteUrl: string; locked?: boolean }>(
+        '/api/admin/office/subdomain',
+        { method: 'PUT', body: JSON.stringify({ subdomain: v }) },
+      );
+      setSubdomainInput(res.subdomain);
+      setOffice((prev) =>
+        prev ? { ...prev, subdomain: res.subdomain, siteUrl: res.siteUrl, subdomainLocked: !!res.locked } : prev,
+      );
+      toast.success(`Subdomain diubah ke ${res.siteUrl.replace('https://', '')}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Gagal mengubah subdomain.');
+    } finally {
+      setSubSaving(false);
+    }
+  }
 
   const handlePublish = async () => {
     if (!site) return;
@@ -156,6 +213,49 @@ export default function WebsiteDashboardPage() {
           <p className="mt-3 text-[13px] font-semibold text-ink">Kuota: 5 template</p>
         </Card>
       </div>
+
+      {office && (
+        <Card className="!p-5">
+          <CardTitle>Subdomain Situs Publik</CardTitle>
+          <p className="mt-1 text-[12.5px] text-muted">
+            Alamat situs publik kantor Anda. Hanya <b>Owner</b> yang dapat mengubah, dan hanya <b>1 kali</b>.
+          </p>
+          {office.siteUrl && (
+            <a href={office.siteUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand hover:underline">
+              <Globe className="h-4 w-4" /> Situs publik: {office.siteUrl.replace('https://', '')}
+            </a>
+          )}
+          <div className="mt-3 flex flex-col sm:flex-row sm:items-end gap-3">
+            <div className="flex-1">
+              <Field label="Subdomain">
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    value={subdomainInput}
+                    onChange={(e) => setSubdomainInput(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                    placeholder="namakantor"
+                    className="!w-48"
+                    disabled={!office.canChangeSubdomain || office.subdomainLocked}
+                  />
+                  <span className="text-[13px] text-muted whitespace-nowrap">.{OFFICE_DOMAIN}</span>
+                </div>
+              </Field>
+            </div>
+            {office.canChangeSubdomain && !office.subdomainLocked && (
+              <button onClick={saveSubdomain} disabled={subSaving} className="btn-primary !py-2 text-[13px] shrink-0">
+                {subSaving ? 'Menyimpan…' : 'Simpan Subdomain'}
+              </button>
+            )}
+          </div>
+          {office.subdomainLocked && (
+            <p className="mt-2 text-[12.5px] font-medium text-amber-600">
+              Jatah perubahan subdomain sudah digunakan — hubungi Administrator Pusat bila perlu diubah.
+            </p>
+          )}
+          {!office.canChangeSubdomain && (
+            <p className="mt-2 text-[12.5px] text-muted">Hanya Owner yang dapat mengubah subdomain.</p>
+          )}
+        </Card>
+      )}
 
       <Card className="!p-5">
         <h2 className="text-[15px] font-bold text-ink flex items-center gap-2">
