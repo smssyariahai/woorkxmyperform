@@ -7,6 +7,10 @@ import {
 import type { Metadata } from 'next';
 import { officeBase, officeHome } from '@/lib/office-site';
 import { resolveOfficeClient } from '@/lib/office-lookup';
+import { WebsiteRenderer } from '@/components/website/WebsiteRenderer';
+import { injectVacancies, refreshStatsCount } from '@/lib/website/default-site';
+import { getActivePublicationDocument } from '@/lib/website/server';
+import type { Data } from '@measured/puck';
 
 export const dynamic = 'force-dynamic';
 
@@ -99,6 +103,46 @@ function OfficeLogo({ name, logoUrl, size = 'md' }: { name: string; logoUrl: str
 export default async function OfficeSitePage({ params }: { params: { subdomain: string } }) {
   const o = await getOffice(params.subdomain);
   if (!o) notFound();
+
+  // Website Builder 2.0 (Fase 1, Langkah 3): bila tenant sudah pernah
+  // menerbitkan situs, tayangkan snapshot publikasi aktif lewat renderer
+  // bersama (editor/preview/publik). Bila belum ada publikasi ATAU
+  // snapshot rusak, jatuh kembali ke rendering legacy di bawah —
+  // URL dan konten tetap sama seperti sebelum perubahan.
+  try {
+    const resolved = await resolveOfficeClient(params.subdomain);
+    const hasWebsite =
+      resolved && typeof resolved.client?.websiteSite?.findUnique === 'function';
+    if (hasWebsite) {
+      const site = await resolved.client.websiteSite.findUnique({
+        where: { organizationId: resolved.orgId },
+      });
+      if (site?.isPublished) {
+        const pub = await getActivePublicationDocument(resolved.client, site.id);
+        const snapshot = pub?.snapshot as { pages?: { slug: string; title: string; isHomepage: boolean; document: unknown }[] } | null;
+        const home = snapshot?.pages?.find((p) => p.isHomepage) ?? snapshot?.pages?.[0];
+        const doc = home?.document as Data | null;
+        if (doc && typeof doc === 'object' && Array.isArray((doc as Data).content)) {
+          const injected = injectVacancies(
+            refreshStatsCount(doc, o.hrVacancies.length),
+            o.hrVacancies.map((v) => ({
+              id: v.id,
+              title: v.title,
+              department: v.department,
+              location: v.location,
+              employmentType: v.employmentType,
+              salaryMin: v.salaryMin,
+              salaryMax: v.salaryMax,
+            })),
+          );
+          return <WebsiteRenderer data={injected} />;
+        }
+      }
+    }
+  } catch {
+    // Fallback ke rendering legacy di bawah.
+  }
+
   const base = officeBase(o.subdomain as string);
   const home = officeHome(o.subdomain as string);
   const logoUrl = o.logoPath ? `/api/o/${o.subdomain}/logo` : null;

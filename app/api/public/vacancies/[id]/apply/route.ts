@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/db';
+import { masterPrisma } from '@/lib/tenant/master';
+import { getTenantClientForCode } from '@/lib/tenant/resolver';
 import { apiOk, apiErr } from '@/lib/utils';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
@@ -24,6 +26,48 @@ function throttled(ip: string): boolean {
 }
 
 /**
+ * Cari lowongan OPEN berdasarkan id (cuid) di semua database.
+ * Urutan: legacy dulu (perilaku lama tidak berubah — id yang sama di
+ * legacy dan tenant dimenangkan legacy), lalu SEMUA tenant AKTIF dari
+ * master, satu per satu lewat getTenantClientForCode. Tenant yang
+ * DB-nya tidak bisa dijangkau dilewati (dicatat), bukan menggagalkan
+ * lamaran ke tenant lain. Kembalikan client pemilik vacancy agar
+ * hrCandidate dibuat di DB yang sama dengan vacancy-nya.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function findOpenVacancy(id: string): Promise<{ client: any; vacancy: { id: string; organizationId: string; title: string } } | null> {
+  const legacy = await prisma.hrVacancy.findFirst({
+    where: { id, status: 'OPEN' },
+    select: { id: true, organizationId: true, title: true },
+  });
+  if (legacy) return { client: prisma, vacancy: legacy };
+
+  let codes: { tenantCode: string }[] = [];
+  try {
+    codes = await masterPrisma.tenant.findMany({
+      where: { tenantStatus: 'ACTIVE' },
+      select: { tenantCode: true },
+    });
+  } catch (e) {
+    console.error('[public-apply] gagal membaca daftar tenant:', e);
+    return null;
+  }
+  for (const { tenantCode } of codes) {
+    try {
+      const client = await getTenantClientForCode(tenantCode);
+      const vacancy = await client.hrVacancy.findFirst({
+        where: { id, status: 'OPEN' },
+        select: { id: true, organizationId: true, title: true },
+      });
+      if (vacancy) return { client, vacancy };
+    } catch (e) {
+      console.error(`[public-apply] lewati tenant ${tenantCode}:`, (e as Error).message);
+    }
+  }
+  return null;
+}
+
+/**
  * POST /api/public/vacancies/[id]/apply — kirim lamaran (publik, multipart).
  * Field: name*, phone*, email, address, birthDate, education, experience,
  *        notes, website (honeypot — harus kosong), cv (file PDF/DOC/DOCX ≤5MB).
@@ -34,11 +78,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       || (req as any).ip || 'unknown';
     if (throttled(ip)) return apiErr('Terlalu banyak percobaan. Coba lagi nanti.', 429);
 
-    const vacancy = await prisma.hrVacancy.findFirst({
-      where: { id: params.id, status: 'OPEN' },
-      select: { id: true, organizationId: true, title: true },
-    });
-    if (!vacancy) return apiErr('Lowongan tidak ditemukan atau sudah ditutup.', 404);
+    const found = await findOpenVacancy(params.id);
+    if (!found) return apiErr('Lowongan tidak ditemukan atau sudah ditutup.', 404);
+    const { client, vacancy } = found;
 
     const form = await req.formData();
     if (String(form.get('website') || '').trim() !== '') {
@@ -76,7 +118,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     const birthRaw = String(form.get('birthDate') || '').trim();
-    const candidate = await prisma.hrCandidate.create({
+    const birthParsed = birthRaw ? new Date(birthRaw) : null;
+    // Tanggal lahir tidak valid (mis. "31-02-2026" / teks bebas) jangan
+    // sampai melempar 500 dari Prisma — simpan sebagai null.
+    const birthDate = birthParsed && !Number.isNaN(birthParsed.getTime()) ? birthParsed : null;
+    const candidate = await client.hrCandidate.create({
       data: {
         organizationId: vacancy.organizationId,
         vacancyId: vacancy.id,
@@ -84,7 +130,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         email: email || null,
         phone,
         address: String(form.get('address') || '').trim() || null,
-        birthDate: birthRaw ? new Date(birthRaw) : null,
+        birthDate,
         education: String(form.get('education') || '').trim() || null,
         experience: String(form.get('experience') || '').trim() || null,
         source: 'Website Karir',

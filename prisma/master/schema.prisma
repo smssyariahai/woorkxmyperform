@@ -565,3 +565,35 @@ model PlatformAnnouncementDelivery {
   @@index([tenantId])
 }
 
+// ---------------------------------------------------------------------------
+// Website Builder 2.0 (Fase 1, Langkah 2) — katalog template sistem.
+// Pola mengikuti AgentTemplate: slug unik, isActive (template yang
+// dinonaktifkan JANGAN dihapus — site yang sudah memakainya tetap jalan).
+// Katalog diisi Fase 3–4; langkah ini TIDAK men-seed template apa pun.
+// ---------------------------------------------------------------------------
+
+model WebsiteTemplateCategory {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String   @default("")
+  sortOrder   Int      @default(0)
+  status      String   @default("active") // active | inactive
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model WebsiteTemplate {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  category        String
+  description     String   @default("")
+  definition      Json
+  previewImageUrl String?
+  isActive        Boolean  @default(true)
+  templateVersion String   @default("1")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+

@@ -188,6 +188,10 @@ const MODULE_ICONS: Record<ModularKey, LucideIcon> = {
   kalender: CalendarDays,
   daily: Sun,
   absensi: Clock,
+  // Placeholder ikon — modul 'website' belum punya entri MODULAR_MODULES
+  // (dibuat agen editor beserta halamannya), jadi ikon ini belum tampil
+  // di mana pun. Wajib ada karena map ini Record<ModularKey, ...>.
+  website: Globe2,
   audit: ScrollText,
   setting: Settings,
   pusat: Crown,

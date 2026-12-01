@@ -2643,3 +2643,118 @@ model AgentRestSession {
   @@index([bedId])
   @@index([status])
 }
+
+// ---------------------------------------------------------------------------
+// Website Builder 2.0 (Fase 1, Langkah 2) — model kanonis website tenant.
+// DESAIN: WebsiteDocument.content menyimpan data Puck
+// (format { root, content, zones }) — satu dokumen per halaman.
+// TIDAK ada model WebsiteSection terpisah: section hidup di dalam array
+// content Puck. Riwayat halaman = WebsiteRevision; snapshot yang tayang
+// = WebsitePublication (satu active per site via activePublicationId).
+// ---------------------------------------------------------------------------
+
+model WebsiteSite {
+  id                   String   @id @default(cuid())
+  organizationId       String   @unique
+  name                 String
+  websiteTitle         String?
+  websiteTheme         Json     @default("{}")
+  customDomain         String?
+  isPublished          Boolean  @default(false)
+  activePublicationId  String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model WebsitePage {
+  id         String   @id @default(cuid())
+  organizationId String
+  siteId     String
+  slug       String
+  title      String
+  status     String   @default("draft") // draft | published
+  sortOrder  Int      @default(0)
+  isHomepage Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([siteId, slug])
+  @@index([siteId])
+}
+
+model WebsiteDocument {
+  id            String   @id @default(cuid())
+  organizationId String
+  pageId        String   @unique
+  schemaVersion Int      @default(1)
+  content       Json     @default("{}") // data Puck: { root, content, zones }
+  revision      Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model WebsiteMedia {
+  id               String   @id @default(cuid())
+  organizationId   String
+  filePath         String
+  originalFilename String
+  mimeType         String
+  fileSize         Int
+  altText          String?
+  createdById      String?
+  createdAt        DateTime @default(now())
+
+  @@index([organizationId])
+}
+
+model WebsiteRevision {
+  id             String   @id @default(cuid())
+  organizationId String
+  pageId         String
+  revisionNumber Int
+  snapshot       Json
+  createdBy      String?
+  note           String?
+  createdAt      DateTime @default(now())
+
+  @@index([pageId])
+}
+
+model WebsitePublication {
+  id            String   @id @default(cuid())
+  organizationId String
+  siteId        String
+  versionNumber Int
+  snapshot      Json
+  status        String   @default("active") // active | superseded
+  publishedBy   String?
+  publishedAt   DateTime @default(now())
+
+  @@index([siteId])
+}
+
+model TenantWebsiteTemplate {
+  id               String    @id @default(cuid())
+  organizationId   String
+  name             String
+  description      String    @default("")
+  category         String    @default("")
+  definition       Json
+  thumbnailUrl     String?
+  versionNumber    Int       @default(1)
+  sourceTemplateId String?
+  createdById      String?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([organizationId])
+}
+
+model WebsiteTemplateQuota {
+  id             String   @id @default(cuid())
+  organizationId String   @unique
+  quotaLimit     Int      @default(5)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}

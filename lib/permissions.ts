@@ -72,6 +72,10 @@ export const PERMISSIONS = {
   ATTENDANCE_VIEW: 'ATTENDANCE_VIEW',
   ATTENDANCE_CHECKIN: 'ATTENDANCE_CHECKIN',
   ATTENDANCE_MANAGE: 'ATTENDANCE_MANAGE',
+  // --- Website Builder ---
+  WEBSITE_VIEW: 'WEBSITE_VIEW',
+  WEBSITE_MANAGE: 'WEBSITE_MANAGE',
+  WEBSITE_PUBLISH: 'WEBSITE_PUBLISH',
   // --- platform (Admin WOORK, Fase 1 RBAC) ---
   // Hanya dipakai lewat requirePlatformPermission; TIDAK masuk ROLE_PERMISSIONS
   // agar tidak pernah tersinkron ke role tenant oleh sync-rbac.
@@ -161,6 +165,10 @@ export const PERMISSION_CATALOG: PermissionDef[] = [
   { key: 'ATTENDANCE_VIEW', module: 'Attendance', description: 'Melihat riwayat absensi sendiri & jadwal kerja' },
   { key: 'ATTENDANCE_CHECKIN', module: 'Attendance', description: 'Check in / check out (website & WhatsApp)' },
   { key: 'ATTENDANCE_MANAGE', module: 'Attendance', description: 'Mengelola absensi semua karyawan, lokasi, shift, jadwal, koreksi & lembur' },
+  // --- Website Builder ---
+  { key: 'WEBSITE_VIEW', module: 'Website', description: 'Melihat Website Builder & situs kantor' },
+  { key: 'WEBSITE_MANAGE', module: 'Website', description: 'Membuat & mengedit halaman website kantor' },
+  { key: 'WEBSITE_PUBLISH', module: 'Website', description: 'Menerbitkan perubahan website kantor' },
   // --- platform (Admin WOORK) ---
   { key: 'PLATFORM_TENANTS_VIEW', module: 'Platform', description: 'Melihat daftar & statistik tenant' },
   { key: 'PLATFORM_TENANTS_MANAGE', module: 'Platform', description: 'Membuat / mengedit / menonaktifkan tenant' },
@@ -178,6 +186,12 @@ export const PERMISSION_CATALOG: PermissionDef[] = [
   { key: 'PLATFORM_TICKETS_MANAGE', module: 'Platform', description: 'Membalas tiket & mengubah status, prioritas, dan penugasan' },
 ];
 
+/**
+ * Aturan Website Builder (keputusan user 2026-12-01): editor (pemegang
+ * WEBSITE_MANAGE) JUGA boleh publish — WEBSITE_PUBLISH diberikan ke role
+ * yang sama dengan WEBSITE_MANAGE, bukan hanya OWNER/ADMIN. Bila suatu
+ * role kelak diberi WEBSITE_MANAGE, berikan juga WEBSITE_PUBLISH.
+ */
 /** Role sistem bawaan per kantor (dibuat otomatis via seedOrgDefaults). */
 export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
   OWNER: [
@@ -192,6 +206,7 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'CALENDAR_VIEW', 'CALENDAR_CREATE', 'CALENDAR_MANAGE',
     'DAILY_VIEW', 'DAILY_MANAGE',
     'ATTENDANCE_VIEW', 'ATTENDANCE_CHECKIN', 'ATTENDANCE_MANAGE',
+    'WEBSITE_VIEW', 'WEBSITE_MANAGE', 'WEBSITE_PUBLISH',
     'USERS_VIEW', 'USERS_CREATE', 'USERS_UPDATE', 'USERS_DEACTIVATE', 'USERS_ASSIGN_ROLE', 'USERS_DELETE',
     'ROLES_VIEW', 'ROLES_CREATE', 'ROLES_UPDATE', 'ROLES_DELETE', 'PERMISSIONS_MANAGE',
     'DEPARTMENTS_VIEW', 'DEPARTMENTS_MANAGE',
@@ -208,6 +223,7 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'CALENDAR_VIEW', 'CALENDAR_CREATE', 'CALENDAR_MANAGE',
     'DAILY_VIEW', 'DAILY_MANAGE',
     'ATTENDANCE_VIEW', 'ATTENDANCE_CHECKIN', 'ATTENDANCE_MANAGE',
+    'WEBSITE_VIEW', 'WEBSITE_MANAGE', 'WEBSITE_PUBLISH',
     'USERS_VIEW', 'USERS_CREATE', 'USERS_UPDATE', 'USERS_DEACTIVATE', 'USERS_ASSIGN_ROLE', 'USERS_DELETE',
     'ROLES_VIEW', 'ROLES_CREATE', 'ROLES_UPDATE', 'ROLES_DELETE', 'PERMISSIONS_MANAGE',
     'DEPARTMENTS_VIEW', 'DEPARTMENTS_MANAGE',

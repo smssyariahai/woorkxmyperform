@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { requirePermission } from '@/lib/auth-helpers';
-import { prisma } from '@/lib/db';
+import { legacyPrisma } from '@/lib/db';
+import { getTenantClientForCode, runWithTenant } from '@/lib/tenant/resolver';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { writeFile, mkdir, unlink } from 'fs/promises';
@@ -13,6 +14,42 @@ export const dynamic = 'force-dynamic';
 const MAX_BYTES = 2 * 1024 * 1024; // 2MB
 const ALLOWED_MIME = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 const ALLOWED_EXT = ['.png', '.jpg', '.jpeg', '.webp', '.svg'];
+
+/**
+ * Client pemilik Organization: sesi tenant → client DB tenant itu
+ * (Organization mirror di sana punya logoPath/coverPath); selain itu
+ * tetap legacy. `any` disengaja — legacy PrismaClient dan tenant client
+ * punya delegate yang sama bentuknya tapi tipenya beda (pola yang sama
+ * seperti `client: any` di lib/office-lookup.ts).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function resolveOrgClient(ctx: { tenantCode?: string }): Promise<any> {
+  if (ctx.tenantCode) return getTenantClientForCode(ctx.tenantCode);
+  return legacyPrisma;
+}
+
+/**
+ * Audit ke DB yang benar: audit() memakai proxy `prisma` yang merutekan
+ * lewat tenant context — bungkus dengan runWithTenant agar baris
+ * AuditLog tercatat di DB tenant, bukan legacy (pola yang sama dipakai
+ * requirePermission untuk audit di assertPermission).
+ */
+async function auditBranding(
+  ctx: { tenantCode?: string; organizationId: string; userId: string },
+  req: NextRequest,
+  description: string,
+): Promise<void> {
+  const entry = {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: 'UPDATE_OFFICE_BRANDING',
+    module: 'OFFICES',
+    description,
+    ipAddress: getClientIp(req),
+  };
+  if (ctx.tenantCode) await runWithTenant(ctx.tenantCode, () => audit(entry));
+  else await audit(entry);
+}
 
 async function saveImage(file: File, orgId: string, kind: 'logo' | 'cover'): Promise<string> {
   if (!ALLOWED_MIME.includes(file.type)) {
@@ -47,7 +84,8 @@ export async function POST(req: NextRequest) {
       return apiErr('Tidak ada file gambar yang diunggah.', 422);
     }
 
-    const org = await prisma.organization.findUnique({
+    const client = await resolveOrgClient(ctx);
+    const org = await client.organization.findUnique({
       where: { id: ctx.organizationId },
       select: { id: true, logoPath: true, coverPath: true },
     });
@@ -71,15 +109,18 @@ export async function POST(req: NextRequest) {
       data.coverPath = stored;
     }
 
-    await prisma.organization.update({ where: { id: org.id }, data });
-    await audit({
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: 'UPDATE_OFFICE_BRANDING',
-      module: 'OFFICES',
-      description: `Memperbarui identitas visual kantor (${Object.keys(data).join(', ')})`,
-      ipAddress: getClientIp(req),
-    });
+    // File ada tapi kosong (size 0) → tidak ada yang disimpan; jangan
+    // lanjut ke update dengan data kosong (Prisma menolak data: {}).
+    if (Object.keys(data).length === 0) {
+      return apiErr('File gambar kosong atau tidak valid.', 422);
+    }
+
+    await client.organization.update({ where: { id: org.id }, data });
+    await auditBranding(
+      ctx,
+      req,
+      `Memperbarui identitas visual kantor (${Object.keys(data).join(', ')})`,
+    );
     return apiOk({ ...data });
   } catch (e: any) {
     // requirePermission melempar 403 sendiri; error lain jadi 400
@@ -91,28 +132,28 @@ export async function POST(req: NextRequest) {
 /** Hapus logo / cover. Body: { kind: 'logo' | 'cover' } */
 export async function DELETE(req: NextRequest) {
   const ctx = await requirePermission('SETTINGS_MANAGE', req);
-  const body = await req.json().catch(() => ({}));
-  const kind = body?.kind === 'cover' ? 'cover' : 'logo';
-  const field = kind === 'cover' ? 'coverPath' : 'logoPath';
+  try {
+    const body = await req.json().catch(() => ({}));
+    const kind = body?.kind === 'cover' ? 'cover' : 'logo';
+    const field = kind === 'cover' ? 'coverPath' : 'logoPath';
 
-  const org = await prisma.organization.findUnique({
-    where: { id: ctx.organizationId },
-    select: { id: true, logoPath: true, coverPath: true },
-  });
-  if (!org) return apiErr('Kantor tidak ditemukan.', 404);
+    const client = await resolveOrgClient(ctx);
+    const org = await client.organization.findUnique({
+      where: { id: ctx.organizationId },
+      select: { id: true, logoPath: true, coverPath: true },
+    });
+    if (!org) return apiErr('Kantor tidak ditemukan.', 404);
 
-  const old = org[field];
-  if (old) {
-    await unlink(join(process.cwd(), 'uploads', 'offices', old)).catch(() => {});
+    const old = org[field];
+    if (old) {
+      await unlink(join(process.cwd(), 'uploads', 'offices', old)).catch(() => {});
+    }
+    await client.organization.update({ where: { id: org.id }, data: { [field]: null } });
+    await auditBranding(ctx, req, `Menghapus ${kind} kantor`);
+    return apiOk({ removed: kind });
+  } catch (e: any) {
+    // requirePermission melempar 403 sendiri (di luar try); error lain jadi 400
+    if (e.message === 'FORBIDDEN') throw e;
+    return apiErr(e.message || 'Gagal menghapus gambar.', 400);
   }
-  await prisma.organization.update({ where: { id: org.id }, data: { [field]: null } });
-  await audit({
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: 'UPDATE_OFFICE_BRANDING',
-    module: 'OFFICES',
-    description: `Menghapus ${kind} kantor`,
-    ipAddress: getClientIp(req),
-  });
-  return apiOk({ removed: kind });
 }

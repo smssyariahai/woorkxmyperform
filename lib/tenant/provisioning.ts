@@ -62,7 +62,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 const TRIAL_DAYS = 14;
 // 121 tenant models + the Prisma migrations table.
-export const EXPECTED_TABLE_COUNT = 128; // Fase 5a: 122 + 6 model Residence
+export const EXPECTED_TABLE_COUNT = 136; // Fase 5a: 122 + 6 model Residence; Website Builder 2.0 Fase 1: + 8 model Website
 const REQUIRED_TABLES = ['Role', 'Membership', 'Permission', 'Channel', 'LeadStage', 'DealStage', 'Subscription', 'Organization', 'User'];
 
 function log(code: string, message: string): void {

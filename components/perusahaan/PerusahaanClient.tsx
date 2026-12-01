@@ -82,14 +82,12 @@ export interface ProfileData {
 }
 
 /** Helper fetch API WOORK (respons dibungkus { success, data }). */
-export async function apiJson<T>(input: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(input, init);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok || body.success === false) {
-    throw new Error(body.message || `Gagal memuat data (${r.status}).`);
-  }
-  return (body.data ?? body) as T;
-}
+// apiJson kanonis tinggal di lib/api-client.ts (LANGKAH 8 Fase 1) —
+// di-import + di-re-export dari sini supaya import lama (MasterAccountTab,
+// CompanyInfoTab, DocumentUploadCard) tetap berfungsi DAN pemakaian lokal
+// di file ini tetap jalan (re-export saja tidak membawa nama ke scope lokal).
+import { apiJson } from '@/lib/api-client';
+export { apiJson };
 
 const TABS = [
   { key: 'master', label: 'Akun Master' },

@@ -1,4 +1,6 @@
-import { prisma } from '@/lib/db';
+import { legacyPrisma } from '@/lib/db';
+import { masterPrisma } from '@/lib/tenant/master';
+import { getTenantClientForCode } from '@/lib/tenant/resolver';
 import { getAuthContext } from '@/lib/auth-helpers';
 import { readFile } from 'fs/promises';
 import { join, extname } from 'path';
@@ -19,6 +21,12 @@ const MIME: Record<string, string> = {
  * di kantor itu (atau Administrator Pusat). Berbeda dengan rute publik
  * /api/o/[subdomain]/logo: rute ini tidak butuh subdomain, jadi kantor yang
  * belum punya subdomain (mis. WOORK.ID) tetap bisa menampilkan logonya.
+ *
+ * Tenant-aware: sesi tenant (ctx.tenantCode) membaca Membership +
+ * Organization mirror di DB tenant — logo yang diunggah lewat
+ * /api/admin/office/branding tersimpan di sana, bukan di legacy.
+ * Fallback: Administrator Pusat yang meminta orgId sebuah tenant (id =
+ * Tenant.id master) tetap mendapat logo dari DB tenant itu.
  */
 export async function GET(req: Request) {
   const ctx = await getAuthContext();
@@ -29,17 +37,44 @@ export async function GET(req: Request) {
   if (!orgId) {
     return new Response('Not found', { status: 404 });
   }
-  const membership = await prisma.membership.findFirst({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client: any = ctx.tenantCode
+    ? await getTenantClientForCode(ctx.tenantCode).catch(() => null)
+    : legacyPrisma;
+  if (!client) {
+    return new Response('Not found', { status: 404 });
+  }
+  const membership = await client.membership.findFirst({
     where: { userId: ctx.userId, organizationId: orgId, status: 'ACTIVE' },
     select: { id: true },
   });
   if (!membership && !ctx.isSuperAdmin) {
     return new Response('Not found', { status: 404 });
   }
-  const org = await prisma.organization.findUnique({
+  let org = await client.organization.findUnique({
     where: { id: orgId },
     select: { logoPath: true },
   });
+  // orgId milik tenant tapi sesi legacy (mis. Administrator Pusat):
+  // logo tersimpan di DB tenant, bukan legacy.
+  if (!org?.logoPath && !ctx.tenantCode) {
+    try {
+      const tenant = await masterPrisma.tenant.findUnique({
+        where: { id: orgId },
+        select: { tenantCode: true, tenantStatus: true },
+      });
+      if (tenant?.tenantStatus === 'ACTIVE') {
+        const tenantClient = await getTenantClientForCode(tenant.tenantCode);
+        const tenantOrg = await tenantClient.organization.findUnique({
+          where: { id: orgId },
+          select: { logoPath: true },
+        });
+        if (tenantOrg?.logoPath) org = tenantOrg;
+      }
+    } catch {
+      // Tetap 404 di bawah.
+    }
+  }
   if (!org?.logoPath) {
     return new Response('Not found', { status: 404 });
   }

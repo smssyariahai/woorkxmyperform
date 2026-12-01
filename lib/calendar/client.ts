@@ -110,15 +110,9 @@ export interface OrgMember {
 // ---------------------------------------------------------------------------
 // Fetch (unwrap { success, data })
 // ---------------------------------------------------------------------------
-
-export async function apiJson<T>(input: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(input, init);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok || body.success === false) {
-    throw new Error(body.message || `Gagal memuat data (${r.status}).`);
-  }
-  return (body.data ?? body) as T;
-}
+// apiJson kanonis tinggal di lib/api-client.ts (LANGKAH 8 Fase 1) —
+// di-re-export dari sini supaya import lama tetap berfungsi.
+export { apiJson } from '../api-client';
 
 // ---------------------------------------------------------------------------
 // Tanggal — zona Asia/Jakarta (UTC+7 tetap, tanpa DST)

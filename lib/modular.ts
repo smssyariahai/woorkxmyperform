@@ -10,7 +10,7 @@
 
 import { PERMISSION_CATALOG } from './permissions';
 
-export type ModularKey = 'dashboard' | 'chat' | 'hris' | 'audit' | 'setting' | 'pusat' | 'islami' | 'emas' | 'pengumuman' | 'tal' | 'koperasi' | 'tiket' | 'kantor' | 'esign' | 'earsip' | 'meet' | 'perusahaan' | 'kalender' | 'daily' | 'absensi';
+export type ModularKey = 'dashboard' | 'chat' | 'hris' | 'audit' | 'setting' | 'pusat' | 'islami' | 'emas' | 'pengumuman' | 'tal' | 'koperasi' | 'tiket' | 'kantor' | 'esign' | 'earsip' | 'meet' | 'perusahaan' | 'kalender' | 'daily' | 'absensi' | 'website';
 
 export type ModuleAccessLevel = 'READ' | 'WRITE' | 'NONE';
 
@@ -247,6 +247,23 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
     pages: [{ href: '/absensi', label: 'Attendance', perms: ['ATTENDANCE_VIEW'], legacyKey: 'absensi' }],
   },
   {
+    key: 'website',
+    group: 'utama',
+    label: 'Website Builder',
+    billable: false,
+    defaultMonthlyPerUser: 0,
+    // Website Builder 2.0 (Fase 1, 2026-12-01): editor visual Puck +
+    // Tiptap untuk situs publik kantor /o/<slug>. Selalu aktif
+    // (non-billable, pola Tiket/Kantor) — modul berbayarnya baru di
+    // katalog paket Fase 3–4 (template sistem), bukan modul ini.
+    // Sub-route /website/* dikenali guard lewat prefix '/website'.
+    pages: [
+      { href: '/website', label: 'Website Builder', perms: ['WEBSITE_VIEW'] },
+      { href: '/website/editor', label: 'Editor Website', perms: ['WEBSITE_MANAGE'] },
+      { href: '/website/preview', label: 'Pratinjau Website', perms: ['WEBSITE_VIEW'] },
+    ],
+  },
+  {
     key: 'chat',
     group: 'utama',
     label: 'Chat',
@@ -408,6 +425,10 @@ export const MODULAR_TO_LEGACY: Record<ModularKey, string[]> = {
   kalender: ['kalender'],
   daily: ['daily'],
   absensi: ['absensi'],
+  // 'website' belum punya kunci legacy — entri kosong agar Record
+  // ModularKey tetap lengkap. Definisi modul + halaman dibuat Fase 1
+  // Website Builder 2.0 (2026-12-01) di MODULAR_MODULES.
+  website: [],
 };
 
 /** Modul katalog permission (PERMISSION_CATALOG.module) -> modul baru. */
