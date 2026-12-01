@@ -938,6 +938,23 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
   const [followId, setFollowId] = useState<string | null>(null)
   const [highlightFloor, setHighlightFloor] = useState<Floor | null>(null)
   const [uiHidden, setUiHidden] = useState(false)
+  // Menu hamburger (2026-12-01): semua tombol kontrol kanan atas digabung
+  // jadi satu tombol ☰; "👁 UI" diganti "Auto hide" dengan toggle on/off.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [menuOpen])
+  const menuSwitch = (on: boolean) => (
+    <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${on ? 'bg-[#d9534f]' : 'bg-white/25'}`} aria-hidden="true">
+      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${on ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+    </span>
+  )
   const agentRoots = useRef(new Map<string, THREE.Object3D>())
   const stopFollow = useCallback(() => { setFollowId(null) }, [])
   /** Pindah ke satu lantai dengan glide halus (SPEC §10: kamera berpindah
@@ -1341,6 +1358,7 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
     if (!highUi) return
     if (Date.now() - start.time < 300 && moved < 12) showControls()
   }} onKeyDown={(event) => {
+    if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); return }
     if (event.key === 'Escape' && uiHidden) { setUiHidden(false); return }
     // Panah = geser kamera manual -> keluar dari Follow Agent.
     if (event.key.startsWith('Arrow')) { stopFollow(); return }
@@ -1404,40 +1422,45 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
         <b className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-white/40 font-mono text-[10px] font-semibold md:h-5 md:w-5 md:text-[11px]">▦</b><span>Semua Lantai</span><small className="hidden justify-self-end rounded-full bg-white/20 px-1.5 py-0 font-mono text-[10px] font-semibold text-white md:inline-block">{stations.length}</small>
       </button>
     </div>
-    <div className={`absolute bottom-2.5 right-2.5 z-[2] flex flex-wrap justify-end gap-1 transition-opacity duration-300 md:bottom-auto md:top-2.5 md:max-w-[calc(100%-150px)] ${overlayVisibility}`} {...overlayHover}>
-      <button type="button" className={sleep ? 'rounded-md border border-[#f4efe6] bg-[#d9534f] px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px]' : 'rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90'} aria-pressed={sleep} onClick={() => onToggleSleep?.(!sleep)} title="Send every idle agent to rest in their mess beds (Fase 5b — dulu Creative Lounge lantai 3)">💤 Tidur</button>
-      <button type="button" className={panMode ? 'rounded-md border border-[#f4efe6] bg-[#d9534f] px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px]' : 'rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90'} aria-pressed={panMode} onClick={() => setPanMode((value) => !value)} title="Drag moves the view instead of rotating it">✥ Geser</button>
-      <button type="button" className="rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90" onClick={() => { setLiftRide(null); setGlide(null); stopFollow(); if (demo) { setDemo(false); setDemoRoom(null) } setBuilding('office'); setFloor(1); view.current?.reset() }} title="Hentikan Demo Mode (bila aktif) dan kembali ke tampilan awal (Office lantai 1)">↺ Reset view</button>
-      <button type="button" className="rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90" onClick={toggleTheme} title={theme === 'dark' ? 'Ganti ke tema siang' : 'Ganti ke tema malam'}>{theme === 'dark' ? '☀️ Siang' : '🌙 Malam'}</button>
-      <button type="button" className={isFullscreen ? 'rounded-md border border-[#f4efe6] bg-[#d9534f] px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px]' : 'rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90'} aria-pressed={isFullscreen} onClick={toggleFullscreen} title={isFullscreen ? 'Keluar dari layar penuh (Esc)' : 'Tampilkan kantor dalam layar penuh'}>⛶ Fullscreen</button>
-      <button type="button" className={demo ? 'rounded-md border border-[#f4efe6] bg-[#d9534f] px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px]' : 'rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90'} aria-pressed={demo} onClick={toggleDemo} title={demo ? 'Hentikan tur kamera otomatis' : 'Jalankan tur kamera otomatis keliling 22 ruangan kantor, mess & taman'}>🎬 Demo</button>
-      {/* Focus Department (Fase 5a): kamera fokus ke klaster/ruangan divisi
-          — atau klik totem nama divisi langsung di scene lantai 2. */}
-      <select aria-label="Fokus divisi" className="rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90" value="" onChange={(event) => { const name = event.target.value; if (name) focusDivision(name); event.target.value = '' }} title="Fokus kamera ke klaster/ruangan sebuah divisi">
-        <option value="">🎯 Fokus divisi…</option>
-        {divisionOptions.l1.length > 0 && <optgroup label="Lantai 1 — Bisnis & Operasional">{divisionOptions.l1.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>}
-        <optgroup label="Lantai 2 — Teknologi & Produk">{divisionOptions.l2.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>
-        <optgroup label="Lantai 3 — Eksekutif & Manajemen">{divisionOptions.l3.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>
-      </select>
-      {/* Follow Agent (Fase 5a): kamera mengikuti agent yang dipilih saat ia
-          berjalan. Berhenti bila user menyeret / zoom / panah / ganti lantai
-          / Reset / pilih "—" di sini. */}
-      <select aria-label="Ikuti agent" className="rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90" value={followId ?? ''} onChange={(event) => { const id = event.target.value; if (id) startFollow(id); else stopFollow() }} title="Kamera mengikuti agent yang dipilih saat ia berjalan">
-        <option value="">👣 Ikuti agent…</option>
-        {[...stations].sort((a, b) => a.name.localeCompare(b.name)).map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}
-      </select>
-      {/* Hide UI (Fase 5a): sembunyikan SEMUA overlay sekaligus secara
-          manual; hanya tombol "Tampilkan UI" yang tersisa ( + Esc ).
-          BUKAN "High UI" — High UI adalah mode auto-hide Wave 16 (SPEC
-          §21: High UI / Auto-hide UI, tombol 👁 UI di samping ini):
-          kontrol sembunyi OTOMATIS setelah 3 dtk tanpa aktivitas pointer.
-          Koreksi tafsir Fase 5a di Fase 7b. */}
-      <button type="button" className="rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90" onClick={() => setUiHidden(true)} title="Sembunyikan semua tombol overlay sementara (tampilan bersih) — kembalikan lewat tombol Tampilkan UI atau Esc">🙈 Sembunyikan UI</button>
-      <button type="button" className={highUi ? 'rounded-md border border-[#f4efe6] bg-[#d9534f] px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px]' : 'rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90'} aria-pressed={highUi} onClick={() => setHighUi(!highUi)} title={highUi ? 'Tampilkan tombol kontrol seperti biasa' : 'Sembunyikan tombol kontrol otomatis setelah 3 detik tanpa aktivitas pointer (High UI Mode)'}>👁 UI</button>
-      {/* Performance Settings (Fase 7b, SPEC §27.14): kualitas grafis —
-          'Ringan' mematikan bayangan + turunkan resolusi render (dpr 1)
-          supaya scene tetap ringan di HP lama. Per browser (localStorage). */}
-      <button type="button" className={quality === 'rendah' ? 'rounded-md border border-[#f4efe6] bg-[#d9534f] px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px]' : 'rounded-md border border-white/20 bg-black/70 px-1.5 py-0.5 min-h-7 text-[9px] text-[#f4efe6] md:px-2.5 md:py-1 md:min-h-8 md:text-[11px] hover:bg-black/90'} aria-pressed={quality === 'rendah'} onClick={() => setQuality(quality === 'rendah' ? 'tinggi' : 'rendah')} title={quality === 'rendah' ? 'Kualitas grafis rendah aktif (tanpa bayangan, resolusi render 1x) — ketuk untuk kembali ke kualitas tinggi' : 'Kualitas grafis tinggi (bayangan aktif, resolusi render hingga 2x) — ketuk untuk mode ringan di HP lama'}>⚡ {quality === 'rendah' ? 'Ringan' : 'Kualitas'}</button>
+    {/* Menu hamburger (2026-12-01): semua tombol kontrol kanan atas digabung
+        jadi satu tombol garis tiga di kanan atas; klik membuka panel pilihan.
+        "👁 UI" diganti "Auto hide" dengan toggle on/off di kanan baris. */}
+    <div className={`absolute bottom-2.5 right-2.5 z-[2] transition-opacity duration-300 md:bottom-auto md:top-2.5 ${overlayVisibility}`} {...overlayHover}>
+      <div className="relative" ref={menuRef}>
+        <button type="button" className={menuOpen ? 'rounded-md border border-[#f4efe6] bg-[#d9534f] px-2.5 py-1 min-h-8 text-[13px] font-semibold text-[#f4efe6]' : 'rounded-md border border-white/20 bg-black/70 px-2.5 py-1 min-h-8 text-[13px] font-semibold text-[#f4efe6] hover:bg-black/90'} aria-expanded={menuOpen} aria-label="Menu kontrol kantor" onClick={() => setMenuOpen((v) => !v)} title="Menu kontrol kantor">☰ Menu</button>
+        {menuOpen && (
+          <div className="absolute bottom-full right-0 mb-2 max-h-[70vh] w-[264px] max-w-[calc(100vw-20px)] overflow-y-auto rounded-xl border border-white/20 bg-black/90 p-1.5 shadow-pop md:bottom-auto md:top-full md:mb-0 md:mt-2" role="menu" aria-label="Pilihan kontrol kantor">
+            <p className="px-2.5 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-widest text-white/50">Tampilan</p>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" aria-pressed={sleep} onClick={() => onToggleSleep?.(!sleep)} title="Send every idle agent to rest in their mess beds (Fase 5b — dulu Creative Lounge lantai 3)"><span className="flex-1">💤 Tidur</span>{menuSwitch(sleep)}</button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" aria-pressed={panMode} onClick={() => setPanMode((value) => !value)} title="Drag moves the view instead of rotating it"><span className="flex-1">✥ Geser</span>{menuSwitch(panMode)}</button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" onClick={() => { setLiftRide(null); setGlide(null); stopFollow(); if (demo) { setDemo(false); setDemoRoom(null) } setBuilding('office'); setFloor(1); view.current?.reset(); setMenuOpen(false) }} title="Hentikan Demo Mode (bila aktif) dan kembali ke tampilan awal (Office lantai 1)"><span className="flex-1">↺ Reset view</span></button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" aria-pressed={theme === 'dark'} onClick={toggleTheme} title={theme === 'dark' ? 'Ganti ke tema siang' : 'Ganti ke tema malam'}><span className="flex-1">{theme === 'dark' ? '☀️ Siang' : '🌙 Malam'}</span>{menuSwitch(theme === 'dark')}</button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" aria-pressed={isFullscreen} onClick={toggleFullscreen} title={isFullscreen ? 'Keluar dari layar penuh (Esc)' : 'Tampilkan kantor dalam layar penuh'}><span className="flex-1">⛶ Fullscreen</span>{menuSwitch(isFullscreen)}</button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" aria-pressed={demo} onClick={toggleDemo} title={demo ? 'Hentikan tur kamera otomatis' : 'Jalankan tur kamera otomatis keliling 22 ruangan kantor, mess & taman'}><span className="flex-1">🎬 Demo</span>{menuSwitch(demo)}</button>
+            <p className="px-2.5 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-widest text-white/50">Kamera</p>
+            <div className="px-1 py-1">
+              <label className="block px-1.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/50">Fokus divisi</label>
+              <select aria-label="Fokus divisi" className="w-full rounded-md border border-white/20 bg-black/70 px-2 py-1.5 text-[12px] text-[#f4efe6]" value="" onChange={(event) => { const name = event.target.value; if (name) focusDivision(name); event.target.value = ''; setMenuOpen(false) }} title="Fokus kamera ke klaster/ruangan sebuah divisi">
+                <option value="">🎯 Pilih divisi…</option>
+                {divisionOptions.l1.length > 0 && <optgroup label="Lantai 1 — Bisnis & Operasional">{divisionOptions.l1.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>}
+                <optgroup label="Lantai 2 — Teknologi & Produk">{divisionOptions.l2.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>
+                <optgroup label="Lantai 3 — Eksekutif & Manajemen">{divisionOptions.l3.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>
+              </select>
+            </div>
+            <div className="px-1 py-1">
+              <label className="block px-1.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/50">Ikuti agent</label>
+              <select aria-label="Ikuti agent" className="w-full rounded-md border border-white/20 bg-black/70 px-2 py-1.5 text-[12px] text-[#f4efe6]" value={followId ?? ''} onChange={(event) => { const id = event.target.value; if (id) startFollow(id); else stopFollow(); setMenuOpen(false) }} title="Kamera mengikuti agent yang dipilih saat ia berjalan">
+                <option value="">👣 Pilih agent…</option>
+                {[...stations].sort((a, b) => a.name.localeCompare(b.name)).map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}
+              </select>
+            </div>
+            <p className="px-2.5 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-widest text-white/50">Antarmuka</p>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" onClick={() => { setUiHidden(true); setMenuOpen(false) }} title="Sembunyikan semua tombol overlay sementara (tampilan bersih) — kembalikan lewat tombol Tampilkan UI atau Esc"><span className="flex-1">🙈 Sembunyikan UI</span></button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" aria-pressed={highUi} onClick={() => setHighUi(!highUi)} title={highUi ? 'Tampilkan tombol kontrol seperti biasa' : 'Sembunyikan tombol kontrol otomatis setelah 3 detik tanpa aktivitas pointer (Auto hide)'}><span className="flex-1">👁 Auto hide</span>{menuSwitch(highUi)}</button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] text-[#f4efe6] hover:bg-white/10" aria-pressed={quality === 'rendah'} onClick={() => setQuality(quality === 'rendah' ? 'tinggi' : 'rendah')} title={quality === 'rendah' ? 'Kualitas grafis rendah aktif (tanpa bayangan, resolusi render 1x) — ketuk untuk kembali ke kualitas tinggi' : 'Kualitas grafis tinggi (bayangan aktif, resolusi render hingga 2x) — ketuk untuk mode ringan di HP lama'}><span className="flex-1">⚡ {quality === 'rendah' ? 'Ringan' : 'Kualitas'}</span>{menuSwitch(quality === 'rendah')}</button>
+          </div>
+        )}
+      </div>
     </div>
     {demo && <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[2] rounded-full border border-[#f4efe6] bg-[#d9534f] px-2 py-0.5 text-[9px] font-semibold text-[#f4efe6] md:px-2.5 md:py-1 md:text-[11px]" role="status">🎬 DEMO MODE ACTIVE{demoRoom ? ` — ${demoRoom.label}` : ''}</div>}
     {followId && <button type="button" className={`absolute left-1/2 top-2.5 z-[2] -translate-x-1/2 whitespace-nowrap rounded-full border border-[#f4efe6] bg-[#d9534f] px-2.5 py-1 text-[10px] font-semibold text-[#f4efe6] transition-opacity duration-300 md:text-[11px] ${overlayVisibility}`} onClick={stopFollow} title="Berhenti mengikuti agent">👣 Mengikuti {stations.find((s) => s.id === followId)?.name ?? 'agent'} — ketuk untuk berhenti</button>}
