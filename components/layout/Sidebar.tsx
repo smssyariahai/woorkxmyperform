@@ -94,7 +94,6 @@ const ICONS: Record<string, any> = {
   '/admin-kantor': LayoutDashboard,
   '/admin-kantor/users': Users,
   '/admin-kantor/roles': KeyRound,
-  '/admin-kantor/office': Settings,
   '/admin-kantor/catalog': Bot,
   '/settings': Settings,
   '/settings/profile': User,

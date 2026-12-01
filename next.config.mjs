@@ -21,6 +21,13 @@ const nextConfig = {
         destination: '/jobs/:path*',
         permanent: true,
       },
+      // Halaman Pengaturan Kantor dihapus 2026-12-01 (isinya pindah ke
+      // Website Builder); redirect menjaga bookmark/riwayat lama.
+      {
+        source: '/admin-kantor/office',
+        destination: '/website',
+        permanent: true,
+      },
     ];
   },
 };
