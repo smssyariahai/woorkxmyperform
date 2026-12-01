@@ -545,10 +545,9 @@ export function PackagePricingClient() {
             value={row.monthlyPrice !== null ? String(row.monthlyPrice) : ''}
             disabled={deleted}
             ariaLabel="Harga bulanan (Rp)"
-            className="w-28"
+            className="w-24"
             onCommit={(t) => saveCell(kind, row, 'monthlyPrice', t)}
           />
-          <span className="shrink-0 text-[12px] text-muted">/ bln</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-7 shrink-0 text-[12px] text-muted">Thn</span>
@@ -557,10 +556,9 @@ export function PackagePricingClient() {
             value={row.yearlyPrice !== null ? String(row.yearlyPrice) : ''}
             disabled={deleted}
             ariaLabel="Harga tahunan (Rp)"
-            className="w-28"
+            className="w-24"
             onCommit={(t) => saveCell(kind, row, 'yearlyPrice', t)}
           />
-          <span className="shrink-0 text-[12px] text-muted">/ thn</span>
         </div>
         {isTier && (
           <label className="flex items-center gap-1.5 text-[12px] text-ink">
@@ -585,7 +583,7 @@ export function PackagePricingClient() {
   ];
 
   return (
-    <div className="max-w-[960px] mx-auto space-y-5">
+    <div className="max-w-[1200px] mx-auto space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Paket &amp; Harga</h1>
         <p className="text-sm text-muted">
@@ -626,16 +624,16 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Tier Pengguna</h2>
             <button onClick={() => openAdd('user')} className="btn-primary !py-2 text-[13px]">+ Tambah Tier</button>
           </div>
-          <table className="w-full min-w-[980px] text-left text-[13px]">
+          <table className="w-full min-w-[820px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
-                <th className="px-4 py-3 font-semibold">Nama</th>
-                <th className="px-4 py-3 font-semibold">Maks Pengguna</th>
-                <th className="px-4 py-3 font-semibold">Harga</th>
-                <th className="px-4 py-3 font-semibold">Min. Storage</th>
-                <th className="px-4 py-3 font-semibold">Urutan</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold text-right">Aksi</th>
+                <th className="px-3 py-3 font-semibold">Nama</th>
+                <th className="px-3 py-3 font-semibold">Maks Pengguna</th>
+                <th className="px-3 py-3 font-semibold">Harga</th>
+                <th className="px-3 py-3 font-semibold">Min. Storage</th>
+                <th className="px-3 py-3 font-semibold">Urutan</th>
+                <th className="px-3 py-3 font-semibold">Status</th>
+                <th className="px-3 py-3 font-semibold text-right sticky right-0 bg-white dark:bg-slate-900 z-10">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -643,16 +641,16 @@ export function PackagePricingClient() {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <CellInput
                         value={row.name}
                         disabled={deleted}
                         ariaLabel="Nama tier"
-                        className="min-w-[170px] font-medium"
+                        className="min-w-[130px] font-medium"
                         onCommit={(t) => saveCell('user', row, 'name', t)}
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-1.5">
                         <CellInput
                           type="number"
@@ -660,38 +658,38 @@ export function PackagePricingClient() {
                           disabled={deleted}
                           placeholder="Tanpa batas"
                           ariaLabel="Maks pengguna"
-                          className="w-24"
+                          className="w-20"
                           onCommit={(t) => saveCell('user', row, 'maxUsers', t)}
                         />
                         <span className="shrink-0 text-[12px] text-muted">pengguna</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3">{priceCell('user', row)}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">{priceCell('user', row)}</td>
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-1.5">
                         <CellInput
                           type="number"
                           value={String(row.minStorageGb)}
                           disabled={deleted}
                           ariaLabel="Storage minimum (GB)"
-                          className="w-20"
+                          className="w-16"
                           onCommit={(t) => saveCell('user', row, 'minStorageGb', t)}
                         />
                         <span className="shrink-0 text-[12px] text-muted">GB</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <CellInput
                         type="number"
                         value={String(row.sortOrder)}
                         disabled={deleted}
                         ariaLabel="Urutan tampil"
-                        className="w-16"
+                        className="w-14"
                         onCommit={(t) => saveCell('user', row, 'sortOrder', t)}
                       />
                     </td>
-                    <td className="px-4 py-3">{statusBadge(row.status)}</td>
-                    <td className="px-4 py-3">{rowActions('user', row)}</td>
+                    <td className="px-3 py-3">{statusBadge(row.status)}</td>
+                    <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('user', row)}</td>
                   </tr>
                 );
               })}
@@ -709,15 +707,15 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Tier Storage</h2>
             <button onClick={() => openAdd('storage')} className="btn-primary !py-2 text-[13px]">+ Tambah Tier</button>
           </div>
-          <table className="w-full min-w-[860px] text-left text-[13px]">
+          <table className="w-full min-w-[780px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
-                <th className="px-4 py-3 font-semibold">Nama</th>
-                <th className="px-4 py-3 font-semibold">Kapasitas</th>
-                <th className="px-4 py-3 font-semibold">Harga</th>
-                <th className="px-4 py-3 font-semibold">Urutan</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold text-right">Aksi</th>
+                <th className="px-3 py-3 font-semibold">Nama</th>
+                <th className="px-3 py-3 font-semibold">Kapasitas</th>
+                <th className="px-3 py-3 font-semibold">Harga</th>
+                <th className="px-3 py-3 font-semibold">Urutan</th>
+                <th className="px-3 py-3 font-semibold">Status</th>
+                <th className="px-3 py-3 font-semibold text-right sticky right-0 bg-white dark:bg-slate-900 z-10">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -725,16 +723,16 @@ export function PackagePricingClient() {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <CellInput
                         value={row.name}
                         disabled={deleted}
                         ariaLabel="Nama tier"
-                        className="min-w-[150px] font-medium"
+                        className="min-w-[130px] font-medium"
                         onCommit={(t) => saveCell('storage', row, 'name', t)}
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-1.5">
                         <CellInput
                           type="number"
@@ -742,25 +740,25 @@ export function PackagePricingClient() {
                           disabled={deleted}
                           placeholder="Di atas 2 TB"
                           ariaLabel="Kapasitas (GB)"
-                          className="w-24"
+                          className="w-20"
                           onCommit={(t) => saveCell('storage', row, 'capacityGb', t)}
                         />
                         <span className="shrink-0 text-[12px] text-muted">GB</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3">{priceCell('storage', row)}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">{priceCell('storage', row)}</td>
+                    <td className="px-3 py-3">
                       <CellInput
                         type="number"
                         value={String(row.sortOrder)}
                         disabled={deleted}
                         ariaLabel="Urutan tampil"
-                        className="w-16"
+                        className="w-14"
                         onCommit={(t) => saveCell('storage', row, 'sortOrder', t)}
                       />
                     </td>
-                    <td className="px-4 py-3">{statusBadge(row.status)}</td>
-                    <td className="px-4 py-3">{rowActions('storage', row)}</td>
+                    <td className="px-3 py-3">{statusBadge(row.status)}</td>
+                    <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('storage', row)}</td>
                   </tr>
                 );
               })}
@@ -778,15 +776,15 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Modul Berbayar</h2>
             <button onClick={() => openAdd('module')} className="btn-primary !py-2 text-[13px]">+ Tambah Modul</button>
           </div>
-          <table className="w-full min-w-[860px] text-left text-[13px]">
+          <table className="w-full min-w-[780px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
-                <th className="px-4 py-3 font-semibold">Modul</th>
-                <th className="px-4 py-3 font-semibold">Kunci</th>
-                <th className="px-4 py-3 font-semibold">Harga</th>
-                <th className="px-4 py-3 font-semibold">Urutan</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold text-right">Aksi</th>
+                <th className="px-3 py-3 font-semibold">Modul</th>
+                <th className="px-3 py-3 font-semibold">Kunci</th>
+                <th className="px-3 py-3 font-semibold">Harga</th>
+                <th className="px-3 py-3 font-semibold">Urutan</th>
+                <th className="px-3 py-3 font-semibold">Status</th>
+                <th className="px-3 py-3 font-semibold text-right sticky right-0 bg-white dark:bg-slate-900 z-10">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -794,29 +792,29 @@ export function PackagePricingClient() {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <CellInput
                         value={row.name}
                         disabled={deleted}
                         ariaLabel="Nama modul"
-                        className="min-w-[150px] font-medium"
+                        className="min-w-[130px] font-medium"
                         onCommit={(t) => saveCell('module', row, 'name', t)}
                       />
                     </td>
-                    <td className="px-4 py-3 text-muted">{row.moduleKey}</td>
-                    <td className="px-4 py-3">{priceCell('module', row)}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3 text-muted">{row.moduleKey}</td>
+                    <td className="px-3 py-3">{priceCell('module', row)}</td>
+                    <td className="px-3 py-3">
                       <CellInput
                         type="number"
                         value={String(row.sortOrder)}
                         disabled={deleted}
                         ariaLabel="Urutan tampil"
-                        className="w-16"
+                        className="w-14"
                         onCommit={(t) => saveCell('module', row, 'sortOrder', t)}
                       />
                     </td>
-                    <td className="px-4 py-3">{statusBadge(row.status)}</td>
-                    <td className="px-4 py-3">{rowActions('module', row)}</td>
+                    <td className="px-3 py-3">{statusBadge(row.status)}</td>
+                    <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('module', row)}</td>
                   </tr>
                 );
               })}
@@ -825,7 +823,7 @@ export function PackagePricingClient() {
               )}
             </tbody>
           </table>
-          <p className="px-4 py-3 text-[12.5px] text-muted border-t border-line">
+          <p className="px-3 py-3 text-[12.5px] text-muted border-t border-line">
             Harga modul flat per tenant per bulan, bukan per pengguna. Modul inti
             (Dashboard, Manajemen User, Pengumuman, Kalender Kerja, Kalkulator,
             Setting) selalu termasuk tanpa biaya tambahan.
