@@ -163,7 +163,7 @@ export function EsignList() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <EsignClient onEvent={() => refetch()} />
 
       {/* Header */}

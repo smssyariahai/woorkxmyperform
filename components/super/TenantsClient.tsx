@@ -440,7 +440,7 @@ function TenantsClientInner() {
   }
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">List Tenant</h1>
@@ -662,7 +662,7 @@ export function TenantsClient() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-[1400px] mx-auto space-y-5">
+        <div className="space-y-5">
           <Card><p className="text-sm text-muted text-center py-8">Memuat daftar tenant…</p></Card>
         </div>
       }

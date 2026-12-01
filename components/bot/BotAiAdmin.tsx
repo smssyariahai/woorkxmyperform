@@ -130,11 +130,11 @@ export function BotAiAdmin() {
     } catch (e: any) { toast.error(e.message || 'Gagal.'); }
   }
 
-  if (loading) return <div className="p-6 max-w-[1100px] mx-auto"><Skeleton className="h-40" /></div>;
+  if (loading) return <div className="p-6"><Skeleton className="h-40" /></div>;
   if (!cfg) return <div className="p-6 text-sm text-muted">Gagal memuat.</div>;
 
   return (
-    <div className="max-w-[1100px] mx-auto space-y-5">
+    <div className="space-y-5">
       {stats && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="!p-5">

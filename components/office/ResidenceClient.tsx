@@ -78,7 +78,7 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
 
   if (!loaded) {
     return (
-      <div className="max-w-[1200px] mx-auto space-y-5">
+      <div className="space-y-5">
         <p className="text-sm text-muted">Memuat mess…</p>
       </div>
     );
@@ -86,7 +86,7 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
 
   if (!canView) {
     return (
-      <div className="max-w-[1200px] mx-auto space-y-5">
+      <div className="space-y-5">
         <Card><p className="text-sm text-muted text-center py-8">Anda tidak memiliki akses ke manajemen mess.</p></Card>
       </div>
     );
@@ -278,7 +278,7 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
   }
 
   return (
-    <div className="max-w-[1200px] mx-auto space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Staff Residence Management</h1>

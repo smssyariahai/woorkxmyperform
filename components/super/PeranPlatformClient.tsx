@@ -60,7 +60,7 @@ export function PeranPlatformClient() {
   );
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Peran Platform</h1>
         <p className="text-sm text-muted">

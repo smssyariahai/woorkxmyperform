@@ -92,11 +92,11 @@ export function BotAiOwner() {
     } catch (e: any) { toast.error(e.message || 'Gagal.'); }
   }
 
-  if (loading) return <div className="p-6 max-w-[1100px] mx-auto"><Skeleton className="h-40" /></div>;
+  if (loading) return <div className="p-6"><Skeleton className="h-40" /></div>;
   if (!data) return <div className="p-6 text-sm text-muted">Gagal memuat.</div>;
 
   return (
-    <div className="max-w-[1100px] mx-auto space-y-5">
+    <div className="space-y-5">
       {!data.globalEnabled && (
         <Card className="!border-amber-300 !bg-amber-50 dark:!bg-amber-900/20">
           <p className="flex items-center gap-2 text-[13.5px] font-medium text-amber-800 dark:text-amber-200">

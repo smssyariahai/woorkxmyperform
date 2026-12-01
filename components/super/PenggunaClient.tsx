@@ -216,7 +216,7 @@ export function PenggunaClient() {
   }
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Pengguna</h1>

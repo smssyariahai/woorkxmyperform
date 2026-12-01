@@ -121,7 +121,7 @@ export function RolesClient({ perms }: { perms: string[] }) {
   const editor = creating || editing;
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Role & Permission</h1>

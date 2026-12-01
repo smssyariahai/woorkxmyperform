@@ -67,7 +67,7 @@ export function EsignActivity() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="flex items-center gap-2 text-xl font-bold text-ink">
           <History className="h-5 w-5 text-brand-700" /> Riwayat Aktivitas E-Sign

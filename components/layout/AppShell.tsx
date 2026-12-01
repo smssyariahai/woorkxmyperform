@@ -219,7 +219,7 @@ export function AppShell({
           collapsed={collapsed}
           onToggleCollapse={toggleCollapse}
         />
-        <main className="flex-1 overflow-auto"><div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">{children}</div></main>
+        <main className="flex-1 overflow-auto"><div className="w-full px-4 py-6">{children}</div></main>
       </div>
     </div>
   );

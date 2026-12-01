@@ -146,7 +146,7 @@ export function HrClient() {
   ] as const;
 
   return (
-    <div className="w-full min-w-0 max-w-[1400px] mx-auto space-y-4 sm:space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white">
           <Briefcase className="h-5 w-5" />

@@ -1021,7 +1021,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
 
   if (loading) {
     return (
-      <div className="max-w-[1400px] mx-auto space-y-5">
+      <div className="space-y-5">
         <Card><p className="text-sm text-muted text-center py-8">Memuat detail tenant…</p></Card>
       </div>
     );
@@ -1029,7 +1029,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
 
   if (error || !data) {
     return (
-      <div className="max-w-[1400px] mx-auto space-y-5">
+      <div className="space-y-5">
         <Link href="/admin/tenants" className="inline-flex items-center gap-1 text-[13px] font-medium text-brand hover:underline">
           <ArrowLeft className="h-4 w-4" /> Kembali ke daftar tenant
         </Link>
@@ -1051,7 +1051,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
   const jobs: any[] = data.jobs || [];
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5">
+    <div className="space-y-5">
       <Link href="/admin/tenants" className="inline-flex items-center gap-1 text-[13px] font-medium text-brand hover:underline">
         <ArrowLeft className="h-4 w-4" /> Kembali ke daftar tenant
       </Link>

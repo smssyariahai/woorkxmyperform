@@ -26,7 +26,7 @@ export function OfficeDashboard() {
   ];
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Dashboard Kantor</h1>
         <p className="text-sm text-muted">Kelola pengguna, role, divisi, dan pengaturan kantor Anda.</p>

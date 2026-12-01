@@ -168,7 +168,7 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
   }
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Pengguna</h1>

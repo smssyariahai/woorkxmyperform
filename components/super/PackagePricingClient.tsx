@@ -583,7 +583,7 @@ export function PackagePricingClient() {
   ];
 
   return (
-    <div className="max-w-[1200px] mx-auto space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Paket &amp; Harga</h1>
         <p className="text-sm text-muted">

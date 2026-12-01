@@ -51,7 +51,7 @@ export function AttendanceClient({
   const tabs = ALL_TABS.filter((t) => !t.manageOnly || canManage);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-3 pb-10 pt-4 sm:px-4">
+    <div className="w-full px-3 pb-10 pt-4 sm:px-4">
       <header>
         <h1 className="text-[22px] font-bold leading-tight text-ink">Attendance</h1>
         <p className="mt-1 text-[13px] text-muted">

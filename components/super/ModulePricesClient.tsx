@@ -59,7 +59,7 @@ export function ModulePricesClient() {
   }
 
   return (
-    <div className="max-w-[720px] mx-auto space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Harga Modul</h1>
         <p className="text-sm text-muted">

@@ -163,7 +163,7 @@ export function HrDetailClient({ id }: { id: string }) {
 
   if (loading) {
     return (
-      <div className="w-full min-w-0 max-w-[1400px] mx-auto space-y-4">
+      <div className="w-full min-w-0 space-y-4">
         <Skeleton className="h-10 w-64" />
         <Card><div className="space-y-3"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-5 w-full" /><Skeleton className="h-5 w-1/2" /></div></Card>
       </div>
@@ -171,7 +171,7 @@ export function HrDetailClient({ id }: { id: string }) {
   }
   if (err || !item) {
     return (
-      <div className="w-full min-w-0 max-w-[1400px] mx-auto space-y-4">
+      <div className="w-full min-w-0 space-y-4">
         <Link href="/hr/detail" className="btn-secondary w-fit"><ArrowLeft className="h-4 w-4" /> Kembali ke daftar</Link>
         <Card><ErrorState message={err || 'Karyawan tidak ditemukan.'} onRetry={load} /></Card>
       </div>
@@ -184,7 +184,7 @@ export function HrDetailClient({ id }: { id: string }) {
   const initials = e.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
-    <div className="w-full min-w-0 max-w-[1400px] mx-auto space-y-4 sm:space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/hr/detail" className="btn-secondary !px-2.5"><ArrowLeft className="h-4 w-4" /></Link>
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand text-white text-[15px] font-bold">

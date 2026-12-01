@@ -18,7 +18,7 @@ export default async function SubscriptionMonitoringPage() {
     if (!pp.has('PLATFORM_BILLING_VIEW') && !pp.has('PLATFORM_BILLING_MANAGE')) redirect('/dashboard');
   }
   return (
-    <div className="mx-auto max-w-[1200px] space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Pemantauan Langganan</h1>
         <p className="text-sm text-muted">
