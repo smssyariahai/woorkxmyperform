@@ -72,9 +72,9 @@ export function isSubscriptionActive(sub: SubscriptionInfo | null): boolean {
   return effectiveSubscriptionStatus(sub) === 'ACTIVE';
 }
 
-/** Modul non-billable (Dashboard, Setting, Administrator Pusat, Pengumuman, Tiket, E-Sign, E-Arsip, WOORK MEET, Manajemen Perusahaan, Work Calendar, Daily Workspace, Attendance) selalu aktif. Modul berbayar Bab 9 diatur cabang di bawah. */
+/** Modul non-billable (Dashboard, Setting, Administrator Pusat, Pengumuman, Tiket, E-Sign, E-Arsip, WOORK MEET, Manajemen Perusahaan, Work Calendar, Daily Workspace, Attendance, Website Builder) selalu aktif. Modul berbayar Bab 9 diatur cabang di bawah. */
 export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: ModularKey): boolean {
-  if (moduleKey === 'dashboard' || moduleKey === 'setting' || moduleKey === 'pusat' || moduleKey === 'pengumuman' || moduleKey === 'tiket' || moduleKey === 'esign' || moduleKey === 'earsip' || moduleKey === 'meet' || moduleKey === 'perusahaan' || moduleKey === 'kalender' || moduleKey === 'daily' || moduleKey === 'absensi') return true;
+  if (moduleKey === 'dashboard' || moduleKey === 'setting' || moduleKey === 'pusat' || moduleKey === 'pengumuman' || moduleKey === 'tiket' || moduleKey === 'esign' || moduleKey === 'earsip' || moduleKey === 'meet' || moduleKey === 'perusahaan' || moduleKey === 'kalender' || moduleKey === 'daily' || moduleKey === 'absensi' || moduleKey === 'website') return true;
   if ((PAID_MODULE_KEYS as readonly string[]).includes(moduleKey)) {
     // Fase 7 (Bab 8): paket menegakkan modul berbayar. Tanpa baris
     // Subscription = data lama (grandfathering, semua aktif). Tetapi
@@ -94,7 +94,7 @@ export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: Modu
 
 /** Daftar modul yang aktif untuk kantor (dipakai Sidebar + form). */
 export function activeModulesOf(sub: SubscriptionInfo | null): ModularKey[] {
-  const all: ModularKey[] = ['dashboard', 'tal', 'koperasi', 'emas', 'islami', 'pengumuman', 'tiket', 'kantor', 'chat', 'hris', 'esign', 'earsip', 'meet', 'perusahaan', 'kalender', 'daily', 'absensi', 'audit', 'setting', 'pusat'];
+  const all: ModularKey[] = ['dashboard', 'tal', 'koperasi', 'emas', 'islami', 'pengumuman', 'tiket', 'kantor', 'chat', 'hris', 'esign', 'earsip', 'meet', 'perusahaan', 'kalender', 'daily', 'absensi', 'audit', 'setting', 'pusat', 'website'];
   return all.filter((k) => isModuleSubscribed(sub, k));
 }
 
