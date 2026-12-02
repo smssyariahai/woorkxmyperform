@@ -7,6 +7,8 @@ import { Input, Field } from '@/components/ui/input';
 import { Logo } from '@/components/ui/primitives';
 import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 import { useAuthConfig } from '@/components/auth/useAuthConfig';
+import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
+import { useMasterData } from '@/lib/perusahaan/master-data';
 import { apiJson } from '@/lib/calendar/client';
 import { formatIDR } from '@/lib/modular';
 
@@ -115,7 +117,49 @@ export interface RegistrationFormProps {
   onSuccess?: (data: RegistrationFormSuccess) => void;
 }
 
-const LEGAL_ENTITY_TYPES = ['PT', 'CV', 'Koperasi', 'Yayasan', 'Firma', 'Perseorangan', 'Lainnya'];
+// Fase 1 Company Management 2.1: pendaftaran memakai 24 bentuk badan usaha
+// (ENTITY_FORMS) yang sama dengan /perusahaan + OfficeWizard. Nilai yang
+// DISIMPAN tetap 7 nilai legacy (lib/tenant/legal-entity.ts) karena
+// normalizeLegalEntityType, gerbang dokumen Koperasi, dan provisioning hanya
+// mengenal ketujuh nilai itu — pemetaan di bawah ini cermin
+// ENTITY_FORM_TO_LEGAL_ENTITY di components/super/OfficeWizard.tsx.
+const ENTITY_FORM_TO_LEGAL: Record<string, string> = {
+  PT: 'PT',
+  PT_PERORANGAN: 'Perseorangan',
+  PJP: 'Lainnya',
+  CV: 'CV',
+  YAYASAN: 'Yayasan',
+  KOPERASI: 'Koperasi',
+  FIRMA: 'Firma',
+  BMT: 'Lainnya',
+  BPR: 'Lainnya',
+  BPRS: 'Lainnya',
+  BANK: 'Lainnya',
+  BUP: 'Lainnya',
+  // Bentuk baru (24 nilai, Fase 1): belum ada padanan legacy → 'Lainnya'.
+  BANK_UMUM_SYARIAH: 'Lainnya',
+  DANA_PENSIUN: 'Lainnya',
+  BUMN: 'Lainnya',
+  BUMD: 'Lainnya',
+  BUMDES: 'Lainnya',
+  BADAN_LAYANAN_UMUM: 'Lainnya',
+  PEMERINTAH_DAERAH: 'Lainnya',
+  ORMAS_LSM: 'Lainnya',
+  BENTUK_USAHA_TETAP: 'Lainnya',
+  KEMENTERIAN: 'Lainnya',
+  LEMBAGA_PEMERINTAHAN: 'Lainnya',
+  PERGURUAN_TINGGI: 'Lainnya',
+};
+// Balik untuk mode resubmit ('Lainnya' legacy tidak bisa dipetakan unik →
+// pengguna memilih ulang bentuknya; legalEntityType awal tetap 'Lainnya').
+const LEGAL_TO_ENTITY_FORM: Record<string, string> = {
+  PT: 'PT',
+  CV: 'CV',
+  Koperasi: 'KOPERASI',
+  Yayasan: 'YAYASAN',
+  Firma: 'FIRMA',
+  Perseorangan: 'PT_PERORANGAN',
+};
 const IDENTITY_DOC_TYPES = [
   { value: 'NIB', label: 'NIB (Nomor Induk Berusaha)' },
   { value: 'AKTA', label: 'Akta Pendirian' },
@@ -216,7 +260,22 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   /* ---- Langkah 1 ---- */
   const [companyName, setCompanyName] = useState(initialData?.companyName ?? '');
   const [legalEntityType, setLegalEntityType] = useState(initialData?.legalEntityType ?? 'PT');
+  // Bentuk badan usaha 24 nilai (Fase 1); legalEntityType di atas adalah
+  // nilai legacy yang disimpan (dipetakan dari pilihan ini).
+  const [entityForm, setEntityForm] = useState(
+    LEGAL_TO_ENTITY_FORM[initialData?.legalEntityType ?? 'PT'] ?? '',
+  );
   const [businessField, setBusinessField] = useState(initialData?.businessField ?? '');
+  // Master data via API publik (fallback konstanta bila endpoint belum ada).
+  const industryData = useMasterData('industries');
+  const entityData = useMasterData('entity-types');
+  // businessField menyimpan TEKS LABEL industri (bukan code) agar tampilan
+  // admin/verifikasi tidak berubah — opsi memakai label sebagai value.
+  const industryLabelOptions = useMemo(
+    () => industryData.options.map((o) => ({ ...o, value: o.label })),
+    [industryData.options],
+  );
+  const businessFieldKnown = industryLabelOptions.some((o) => o.value === businessField);
   const [companyAddress, setCompanyAddress] = useState(initialData?.companyAddress ?? '');
   const [city, setCity] = useState(initialData?.city ?? '');
   const [companyPhone, setCompanyPhone] = useState((initialData?.companyPhone ?? '').replace(/\D/g, ''));
@@ -546,15 +605,39 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               <Input placeholder="PT Maju Bersama" autoComplete="organization" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
             </Field>
             <Field label="Bentuk badan usaha" error={fieldErrors.legalEntityType}>
-              <select className="input" value={legalEntityType} onChange={(e) => setLegalEntityType(e.target.value)}>
-                {LEGAL_ENTITY_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
+              <SmartAutocomplete
+                options={entityData.options}
+                value={entityForm}
+                onChange={(v) => {
+                  setEntityForm(v);
+                  if (v) setLegalEntityType(ENTITY_FORM_TO_LEGAL[v] ?? 'Lainnya');
+                }}
+                placeholder="— Pilih bentuk badan usaha —"
+                searchPlaceholder="Ketik untuk mencari bentuk badan usaha…"
+                loading={entityData.loading}
+                error={entityData.error}
+                onRetry={entityData.retry}
+                aria-label="Bentuk badan usaha"
+              />
             </Field>
           </div>
           <Field label="Bidang usaha" error={fieldErrors.businessField}>
-            <Input placeholder="Contoh: Perdagangan, Koperasi Simpan Pinjam, Jasa" value={businessField} onChange={(e) => setBusinessField(e.target.value)} />
+            <SmartAutocomplete
+              options={industryLabelOptions}
+              value={businessFieldKnown ? businessField : businessField ? CUSTOM_OPTION_VALUE : ''}
+              customValue={businessField}
+              onChange={(v, prefill) => {
+                if (v === CUSTOM_OPTION_VALUE) setBusinessField(prefill ?? businessField);
+                else setBusinessField(v);
+              }}
+              placeholder="Contoh: Perdagangan, Koperasi Simpan Pinjam, Jasa"
+              searchPlaceholder="Ketik untuk mencari bidang usaha…"
+              allowCustom
+              loading={industryData.loading}
+              error={industryData.error}
+              onRetry={industryData.retry}
+              aria-label="Bidang usaha"
+            />
           </Field>
           <Field label="Alamat perusahaan" error={fieldErrors.companyAddress}>
             <textarea className="input min-h-[56px] resize-y" placeholder="Jalan, nomor, kelurahan, kecamatan" value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} />

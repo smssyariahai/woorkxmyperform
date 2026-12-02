@@ -27,6 +27,7 @@ export interface OrganizationProfile {
   businessType: string | null;
   entityForm: string | null;
   industry: string | null;
+  customIndustryName: string | null;
   country: string | null;
   province: string | null;
   city: string | null;

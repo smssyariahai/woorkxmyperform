@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Field, Input, PasswordInput } from '@/components/ui/input';
+import { SmartAutocomplete } from '@/components/ui/SmartAutocomplete';
 import { POSITIONS, POSITION_OTHER, isValidPhone } from '@/lib/perusahaan/constants';
+import { positionOptionsFromConstants } from '@/lib/perusahaan/master-data';
 import { apiJson, type MasterAccount } from './PerusahaanClient';
 
 function initialPosition(jobTitle: string | null): { position: string; custom: string } {
@@ -25,6 +27,7 @@ export function MasterAccountTab({
   onSaved: () => void;
 }) {
   const init = initialPosition(masterAccount?.jobTitle ?? null);
+  const positionOptions = useMemo(() => positionOptionsFromConstants(), []);
   const [name, setName] = useState(masterAccount?.name ?? '');
   const [position, setPosition] = useState(init.position);
   const [customPosition, setCustomPosition] = useState(init.custom);
@@ -147,19 +150,15 @@ export function MasterAccountTab({
         </Field>
 
         <Field label="Posisi Jabatan *">
-          <select
-            className="input"
+          <SmartAutocomplete
+            options={positionOptions}
             value={position}
-            onChange={(e) => setPosition(e.target.value)}
+            onChange={(v) => setPosition(v)}
+            placeholder="— Pilih posisi jabatan —"
+            searchPlaceholder="Ketik untuk mencari jabatan…"
             disabled={!canManage}
-          >
-            <option value="">— Pilih posisi jabatan —</option>
-            {POSITIONS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+            aria-label="Posisi jabatan"
+          />
         </Field>
 
         {position === POSITION_OTHER && (

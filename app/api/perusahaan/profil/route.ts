@@ -29,7 +29,16 @@ const profileSchema = z
       errorMap: () => ({ message: 'Jenis usaha wajib dipilih.' }),
     }),
     entityForm: z.string().trim().nullable().optional(),
-    industry: z.string().refine((v) => INDUSTRY_KEYS.includes(v), 'Industri wajib dipilih.'),
+    industry: z
+      .string()
+      .refine(
+        (v) => INDUSTRY_KEYS.includes(v) || v === 'LAINNYA',
+        'Industri wajib dipilih.',
+      ),
+    // Fase 1 Company Management 2.1: industri custom per-tenant — code
+    // LAINNYA hanya sah bila customIndustryName terisi; selain itu
+    // customIndustryName diabaikan (disimpan null).
+    customIndustryName: z.string().trim().max(200).nullable().optional(),
     email: z
       .string()
       .trim()
@@ -61,6 +70,13 @@ const profileSchema = z
         });
       }
     }
+    if (data.industry === 'LAINNYA' && !data.customIndustryName) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['customIndustryName'],
+        message: 'Nama industri wajib diisi bila memilih Lainnya.',
+      });
+    }
   });
 
 function mapProfile(org: NonNullable<Awaited<ReturnType<typeof getOrgProfile>>>) {
@@ -74,6 +90,7 @@ function mapProfile(org: NonNullable<Awaited<ReturnType<typeof getOrgProfile>>>)
       businessType: org.businessType,
       entityForm: org.entityForm,
       industry: org.industry,
+      customIndustryName: org.customIndustryName ?? null,
       country: org.country,
       province: org.province,
       city: org.city,
@@ -161,6 +178,7 @@ export async function PUT(req: Request) {
         // masuk daftar wajib).
         entityForm: isBadanUsaha ? d.entityForm! : null,
         industry: d.industry,
+        customIndustryName: d.industry === 'LAINNYA' ? d.customIndustryName || null : null,
         email: d.email || null,
         address: d.address || null,
         country: d.country || 'Indonesia',

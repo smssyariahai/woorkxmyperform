@@ -75,17 +75,19 @@ import { cn } from '@/lib/utils';
 import { formatIDR } from '@/lib/modular';
 import {
   BUSINESS_TYPE_LABEL,
-  ENTITY_FORMS,
   ENTITY_FORM_LABEL,
-  INDUSTRIES,
   INDUSTRY_LABEL,
-  POSITIONS,
   POSITION_OTHER,
   docTypesFor,
   formatBytes,
   type DocTypeDef,
 } from '@/lib/perusahaan/constants';
 import { compressImage } from '@/lib/perusahaan/compress';
+import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
+import {
+  useMasterData,
+  positionOptionsFromConstants,
+} from '@/lib/perusahaan/master-data';
 import { RegionPicker, type RegionValue } from '@/components/perusahaan/RegionPicker';
 import { MapPicker } from '@/components/perusahaan/MapPicker';
 
@@ -106,6 +108,16 @@ export const ENTITY_FORM_TO_LEGAL_ENTITY: Record<string, string> = {
   BPRS: 'Lainnya',
   BANK: 'Lainnya',
   BUP: 'Lainnya',
+  // Bentuk baru (24 nilai, Fase 1): belum ada padanan legacy → 'Lainnya'.
+  BANK_UMUM_SYARIAH: 'Lainnya',
+  DANA_PENSIUN: 'Lainnya',
+  BUMN: 'Lainnya',
+  BUMD: 'Lainnya',
+  BUMDES: 'Lainnya',
+  BADAN_LAYANAN_UMUM: 'Lainnya',
+  PEMERINTAH_DAERAH: 'Lainnya',
+  ORMAS_LSM: 'Lainnya',
+  BENTUK_USAHA_TETAP: 'Lainnya',
   KEMENTERIAN: 'Lainnya',
   LEMBAGA_PEMERINTAHAN: 'Lainnya',
   PERGURUAN_TINGGI: 'Lainnya',
@@ -225,8 +237,12 @@ export function OfficeWizard() {
   const [businessType, setBusinessType] = useState('');
   const [entityForm, setEntityForm] = useState('');
   const [industry, setIndustry] = useState('');
-  const [industryQuery, setIndustryQuery] = useState('');
-  const [industryOpen, setIndustryOpen] = useState(false);
+  // Industri custom (Fase 1): industry = 'LAINNYA' + nama ketikan.
+  const [customIndustryName, setCustomIndustryName] = useState('');
+  // Master data via API publik (fallback konstanta bila endpoint belum ada).
+  const industryData = useMasterData('industries');
+  const entityData = useMasterData('entity-types');
+  const positionOptions = useMemo(() => positionOptionsFromConstants(), []);
   const [companyEmail, setCompanyEmail] = useState('');
   const [address, setAddress] = useState('');
   const [nib, setNib] = useState('');
@@ -337,10 +353,6 @@ export function OfficeWizard() {
      berlangganan (berbayar, wajib ≥1 modul). */
   const trialEnabled = catalog?.settings.trialEnabled ?? true;
 
-  const filteredIndustries = INDUSTRIES.filter((i) =>
-    i.label.toLowerCase().includes(industryQuery.trim().toLowerCase()),
-  ).slice(0, 10);
-
   const totalDocFiles = useMemo(
     () => Object.values(docFiles).reduce((n, list) => n + list.length, 0),
     [docFiles],
@@ -394,6 +406,7 @@ export function OfficeWizard() {
     if (businessType !== 'UMKM' && businessType !== 'BADAN_USAHA') e.businessType = 'Jenis usaha wajib dipilih.';
     if (businessType === 'BADAN_USAHA' && !entityForm) e.entityForm = 'Bentuk badan usaha wajib dipilih untuk jenis usaha Badan Usaha.';
     if (!industry) e.industry = 'Industri wajib dipilih.';
+    if (industry === 'LAINNYA' && customIndustryName.trim().length < 2) e.industry = 'Nama industri wajib diisi bila memilih Lainnya.';
     if (companyEmail.trim() && !EMAIL_RE.test(companyEmail.trim())) e.companyEmail = 'Format email perusahaan tidak valid.';
     if (region.postalCode && !/^[0-9]{3,10}$/.test(region.postalCode)) e.postalCode = 'Kode pos hanya boleh berisi angka.';
     const digits = (v: string) => v.replace(/[^0-9]/g, '');
@@ -571,7 +584,13 @@ export function OfficeWizard() {
           businessType,
           entityForm: businessType === 'BADAN_USAHA' ? entityForm : null,
           industry,
-          businessField: industry ? INDUSTRY_LABEL[industry] ?? industry : '',
+          customIndustryName: industry === 'LAINNYA' ? customIndustryName.trim() || null : null,
+          businessField:
+            industry === 'LAINNYA'
+              ? customIndustryName.trim()
+              : industry
+                ? INDUSTRY_LABEL[industry] ?? industry
+                : '',
           picPosition,
           picPhone: picPhone.trim(),
           companyPhone: companyPhone.trim(),
@@ -802,12 +821,14 @@ export function OfficeWizard() {
               <Input value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Nama lengkap akun master" maxLength={200} />
             </Field>
             <Field label="Posisi Jabatan *" error={fieldErrors.position}>
-              <select className="input" value={position} onChange={(e) => setPosition(e.target.value)}>
-                <option value="">— Pilih posisi jabatan —</option>
-                {POSITIONS.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
+              <SmartAutocomplete
+                options={positionOptions}
+                value={position}
+                onChange={(v) => setPosition(v)}
+                placeholder="— Pilih posisi jabatan —"
+                searchPlaceholder="Ketik untuk mencari jabatan…"
+                aria-label="Posisi jabatan"
+              />
             </Field>
             {position === POSITION_OTHER && (
               <Field label="Nama Jabatan *" error={fieldErrors.customPosition}>
@@ -868,12 +889,17 @@ export function OfficeWizard() {
 
             {businessType === 'BADAN_USAHA' && (
               <Field label="Bentuk Badan Usaha *" error={fieldErrors.entityForm}>
-                <select className="input" value={entityForm} onChange={(e) => setEntityForm(e.target.value)}>
-                  <option value="">— Pilih bentuk badan usaha —</option>
-                  {ENTITY_FORMS.map((f) => (
-                    <option key={f} value={f}>{ENTITY_FORM_LABEL[f]}</option>
-                  ))}
-                </select>
+                <SmartAutocomplete
+                  options={entityData.options}
+                  value={entityForm}
+                  onChange={(v) => setEntityForm(v)}
+                  placeholder="— Pilih bentuk badan usaha —"
+                  searchPlaceholder="Ketik untuk mencari bentuk badan usaha…"
+                  loading={entityData.loading}
+                  error={entityData.error}
+                  onRetry={entityData.retry}
+                  aria-label="Bentuk badan usaha"
+                />
                 {legalEntityType && (
                   <p className="mt-1 text-[12px] text-muted">
                     Disimpan sebagai bentuk badan usaha pendaftaran: <b className="text-ink">{legalEntityType}</b>.
@@ -888,46 +914,42 @@ export function OfficeWizard() {
             )}
 
             <Field label="Industri *" error={fieldErrors.industry}>
-              <div className="relative">
-                <Input
-                  value={industryQuery}
-                  onChange={(e) => {
-                    setIndustryQuery(e.target.value);
-                    setIndustryOpen(true);
-                    if (!e.target.value) setIndustry('');
-                  }}
-                  onFocus={() => setIndustryOpen(true)}
-                  onBlur={() => {
-                    setTimeout(() => {
-                      setIndustryOpen(false);
-                      setIndustryQuery(industry ? INDUSTRY_LABEL[industry] ?? '' : '');
-                    }, 150);
-                  }}
-                  placeholder="Ketik untuk mencari industri…"
-                />
-                {industryOpen && industryQuery.trim() && (
-                  <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-card border border-line bg-white shadow-soft dark:bg-slate-900">
-                    {filteredIndustries.length === 0 && (
-                      <p className="px-3 py-2 text-sm text-muted">Tidak ada industri yang cocok.</p>
-                    )}
-                    {filteredIndustries.map((i) => (
-                      <button
-                        key={i.key}
-                        type="button"
-                        onMouseDown={() => {
-                          setIndustry(i.key);
-                          setIndustryQuery(i.label);
-                          setIndustryOpen(false);
-                        }}
-                        className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-slate-50 dark:hover:bg-slate-800"
-                      >
-                        {i.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <SmartAutocomplete
+                options={industryData.options}
+                value={industry === 'LAINNYA' ? CUSTOM_OPTION_VALUE : industry}
+                customValue={customIndustryName}
+                onChange={(v, prefill) => {
+                  if (v === CUSTOM_OPTION_VALUE) {
+                    setIndustry('LAINNYA');
+                    setCustomIndustryName(prefill ?? '');
+                  } else {
+                    setIndustry(v);
+                    setCustomIndustryName('');
+                  }
+                }}
+                placeholder="Ketik untuk mencari industri…"
+                searchPlaceholder="Ketik untuk mencari industri…"
+                allowCustom
+                loading={industryData.loading}
+                error={industryData.error}
+                onRetry={industryData.retry}
+                aria-label="Industri"
+              />
             </Field>
+
+            {industry === 'LAINNYA' && (
+              <Field label="Nama Industri (Lainnya) *" error={fieldErrors.industry}>
+                <Input
+                  value={customIndustryName}
+                  onChange={(e) => setCustomIndustryName(e.target.value)}
+                  placeholder="Tulis nama industri"
+                  maxLength={200}
+                />
+                <p className="mt-1 text-[12px] text-muted">
+                  Disimpan khusus untuk perusahaan ini (tidak masuk daftar industri global).
+                </p>
+              </Field>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Email Perusahaan" optional>
@@ -1201,7 +1223,7 @@ export function OfficeWizard() {
               <ReviewRow label="Jenis usaha" value={businessType ? BUSINESS_TYPE_LABEL[businessType as 'UMKM' | 'BADAN_USAHA'] : '—'} />
               <ReviewRow label="Bentuk badan usaha" value={businessType === 'BADAN_USAHA' ? (ENTITY_FORM_LABEL[entityForm as keyof typeof ENTITY_FORM_LABEL] ?? '—') : '—'} />
               <ReviewRow label="Bentuk badan usaha (pendaftaran)" value={legalEntityType || '—'} />
-              <ReviewRow label="Industri" value={industry ? INDUSTRY_LABEL[industry] ?? industry : '—'} />
+              <ReviewRow label="Industri" value={industry ? (industry === 'LAINNYA' ? customIndustryName || 'Lainnya' : INDUSTRY_LABEL[industry] ?? industry) : '—'} />
               <ReviewRow label="Email perusahaan" value={companyEmail || '—'} />
               <ReviewRow label="NIB" value={nib || '—'} />
               <ReviewRow label="Alamat" value={address || '—'} />

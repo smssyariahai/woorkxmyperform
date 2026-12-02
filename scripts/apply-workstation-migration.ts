@@ -21,6 +21,7 @@ import {
   runPsql,
   tenantConnectionString,
 } from '../lib/tenant/tenant-db';
+import { EXPECTED_TABLE_COUNT } from '../lib/tenant/provisioning';
 
 const MIGRATION = '20261202090000_workstation_assignments';
 
@@ -76,15 +77,18 @@ async function main(): Promise<void> {
         where: { tenantId: t.id },
         data: { migrationVersion: MIGRATION },
       });
-      // Harapan jumlah tabel SETELAH migrasi ini saja: 137 (136 + 1 model
-      // AgentWorkstationAssignment). JANGAN pakai EXPECTED_TABLE_COUNT
-      // (140 — sudah termasuk 3 model Fase 2 yang belum diterapkan di PC
-      // saat script ini jalan; membandingkan dengan 140 akan selalu
-      // MISMATCH dan exit 1 padahal migrasi berhasil).
-      const EXPECTED_AFTER_THIS_MIGRATION = 137;
-      const countOk = tableCount === EXPECTED_AFTER_THIS_MIGRATION;
+      // Harapan jumlah tabel SETELAH deploy: `migrate deploy` menerapkan
+      // SEMUA migrasi yang belum tercatat (bukan hanya migrasi script
+      // ini) — jadi bila repo sudah berisi migrasi yang lebih baru
+      // (mis. daily-routine Fase 2), hitungannya ikut migrasi terbaru
+      // itu. Bandingkan dengan EXPECTED_TABLE_COUNT (saat ini 140),
+      // bukan 137: 137 hanya benar bila migrasi workstation adalah yang
+      // terbaru di repo (terbukti di PC 2026-12-02: deploy menerapkan
+      // workstation + daily-routine sekaligus → 140 tabel, dan "harap
+      // 137" salah lapor MISMATCH padahal migrasi berhasil).
+      const countOk = tableCount === EXPECTED_TABLE_COUNT;
       console.log(
-        `[apply-migration] ${code}: ${applied}, tabel=${tableCount} (harap ${EXPECTED_AFTER_THIS_MIGRATION}) ${countOk ? 'OK' : 'MISMATCH'}, registry=${MIGRATION}`,
+        `[apply-migration] ${code}: ${applied}, tabel=${tableCount} (harap ${EXPECTED_TABLE_COUNT}) ${countOk ? 'OK' : 'MISMATCH'}, registry=${MIGRATION}`,
       );
       if (!countOk) failed++;
       else ok++;

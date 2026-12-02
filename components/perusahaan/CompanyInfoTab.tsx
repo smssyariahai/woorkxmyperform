@@ -3,14 +3,12 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Field, Input } from '@/components/ui/input';
+import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import {
   BUSINESS_TYPE_LABEL,
-  ENTITY_FORMS,
-  ENTITY_FORM_LABEL,
-  INDUSTRIES,
-  INDUSTRY_LABEL,
   isValidPhone,
 } from '@/lib/perusahaan/constants';
+import { useMasterData } from '@/lib/perusahaan/master-data';
 import { compressImage } from '@/lib/perusahaan/compress';
 import { apiJson, type OrganizationProfile, type TaxData } from './PerusahaanClient';
 import { RegionPicker } from './RegionPicker';
@@ -35,10 +33,13 @@ export function CompanyInfoTab({
   const [businessType, setBusinessType] = useState(organization.businessType ?? '');
   const [entityForm, setEntityForm] = useState(organization.entityForm ?? '');
   const [industry, setIndustry] = useState(organization.industry ?? '');
-  const [industryQuery, setIndustryQuery] = useState(
-    organization.industry ? INDUSTRY_LABEL[organization.industry] ?? '' : ''
+  // Industri custom per-tenant (Fase 1): industry = 'LAINNYA' + nama ketikan.
+  const [customIndustryName, setCustomIndustryName] = useState(
+    organization.customIndustryName ?? '',
   );
-  const [industryOpen, setIndustryOpen] = useState(false);
+  // Master data via API publik (fallback konstanta bila endpoint belum ada).
+  const industryData = useMasterData('industries');
+  const entityData = useMasterData('entity-types');
   const [email, setEmail] = useState(organization.email ?? '');
   const [address, setAddress] = useState(organization.address ?? '');
   const [region, setRegion] = useState({
@@ -64,19 +65,13 @@ export function CompanyInfoTab({
   const [taxIdNumber, setTaxIdNumber] = useState(tax?.taxIdNumber ?? '');
   const [savingTax, setSavingTax] = useState(false);
 
-  const filteredIndustries = INDUSTRIES.filter((i) =>
-    i.label.toLowerCase().includes(industryQuery.trim().toLowerCase())
-  ).slice(0, 10);
-
   function resetCompany() {
     setName(organization.name ?? '');
     setPhone(organization.phone ?? '');
     setBusinessType(organization.businessType ?? '');
     setEntityForm(organization.entityForm ?? '');
     setIndustry(organization.industry ?? '');
-    setIndustryQuery(
-      organization.industry ? INDUSTRY_LABEL[organization.industry] ?? '' : ''
-    );
+    setCustomIndustryName(organization.customIndustryName ?? '');
     setEmail(organization.email ?? '');
     setAddress(organization.address ?? '');
     setRegion({
@@ -108,6 +103,8 @@ export function CompanyInfoTab({
     if (businessType === 'BADAN_USAHA' && !entityForm)
       return 'Bentuk badan usaha wajib dipilih untuk jenis usaha Badan Usaha.';
     if (!industry) return 'Industri wajib dipilih.';
+    if (industry === 'LAINNYA' && customIndustryName.trim().length < 2)
+      return 'Nama industri wajib diisi bila memilih Lainnya.';
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
       return 'Format email perusahaan tidak valid.';
     if (region.postalCode && !/^[0-9]{3,10}$/.test(region.postalCode))
@@ -122,6 +119,8 @@ export function CompanyInfoTab({
       businessType,
       entityForm: businessType === 'BADAN_USAHA' ? entityForm || null : null,
       industry,
+      customIndustryName:
+        industry === 'LAINNYA' ? customIndustryName.trim() || null : null,
       email: email.trim() || null,
       address: address.trim() || null,
       country: region.country || 'Indonesia',
@@ -311,64 +310,63 @@ export function CompanyInfoTab({
 
         {businessType === 'BADAN_USAHA' && (
           <Field label="Bentuk Badan Usaha *">
-            <select
-              className="input"
+            <SmartAutocomplete
+              options={entityData.options}
               value={entityForm}
-              onChange={(e) => setEntityForm(e.target.value)}
+              onChange={(v) => setEntityForm(v)}
+              placeholder="— Pilih bentuk badan usaha —"
+              searchPlaceholder="Ketik untuk mencari bentuk badan usaha…"
+              loading={entityData.loading}
+              error={entityData.error}
+              onRetry={entityData.retry}
               disabled={!canManage}
-            >
-              <option value="">— Pilih bentuk badan usaha —</option>
-              {ENTITY_FORMS.map((f) => (
-                <option key={f} value={f}>
-                  {ENTITY_FORM_LABEL[f]}
-                </option>
-              ))}
-            </select>
+              aria-label="Bentuk badan usaha"
+            />
           </Field>
         )}
 
         <Field label="Industri *">
-          <div className="relative">
-            <Input
-              value={industryQuery}
-              onChange={(e) => {
-                setIndustryQuery(e.target.value);
-                setIndustryOpen(true);
-                if (!e.target.value) setIndustry('');
-              }}
-              onFocus={() => setIndustryOpen(true)}
-              onBlur={() => {
-                setTimeout(() => {
-                  setIndustryOpen(false);
-                  setIndustryQuery(industry ? INDUSTRY_LABEL[industry] ?? '' : '');
-                }, 150);
-              }}
-              placeholder="Ketik untuk mencari industri…"
-              disabled={!canManage}
-            />
-            {industryOpen && industryQuery.trim() && (
-              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-card border border-line bg-white dark:bg-slate-900 shadow-soft">
-                {filteredIndustries.length === 0 && (
-                  <p className="px-3 py-2 text-sm text-muted">Tidak ada industri yang cocok.</p>
-                )}
-                {filteredIndustries.map((i) => (
-                  <button
-                    key={i.key}
-                    type="button"
-                    onMouseDown={() => {
-                      setIndustry(i.key);
-                      setIndustryQuery(i.label);
-                      setIndustryOpen(false);
-                    }}
-                    className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-slate-50 dark:hover:bg-slate-800"
-                  >
-                    {i.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <SmartAutocomplete
+            options={industryData.options}
+            value={industry === 'LAINNYA' ? CUSTOM_OPTION_VALUE : industry}
+            customValue={customIndustryName}
+            onChange={(v, prefill) => {
+              if (v === CUSTOM_OPTION_VALUE) {
+                setIndustry('LAINNYA');
+                setCustomIndustryName(prefill ?? '');
+              } else {
+                setIndustry(v);
+                setCustomIndustryName('');
+              }
+            }}
+            placeholder="Ketik untuk mencari industri…"
+            searchPlaceholder="Ketik untuk mencari industri…"
+            allowCustom
+            loading={industryData.loading}
+            error={industryData.error}
+            onRetry={industryData.retry}
+            disabled={!canManage}
+            aria-label="Industri"
+          />
+          <p className="mt-1 text-[12px] text-muted">
+            Coba ketik alias, mis. “KSPPS” untuk Koperasi Simpan Pinjam Syariah.
+          </p>
         </Field>
+
+        {industry === 'LAINNYA' && (
+          <Field label="Nama Industri (Lainnya) *">
+            <Input
+              value={customIndustryName}
+              onChange={(e) => setCustomIndustryName(e.target.value)}
+              placeholder="Tulis nama industri"
+              disabled={!canManage}
+              maxLength={200}
+            />
+            <p className="mt-1 text-[12px] text-muted">
+              Disimpan khusus untuk perusahaan ini (tidak masuk daftar industri global).
+            </p>
+          </Field>
+        )}
 
         <Field label="Email Perusahaan" optional>
           <Input

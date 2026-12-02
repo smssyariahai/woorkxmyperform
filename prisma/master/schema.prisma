@@ -597,3 +597,57 @@ model WebsiteTemplate {
   updatedAt       DateTime @updatedAt
 }
 
+// ---------------------------------------------------------------------------
+// Company Management 2.1 — Fase 1: master data industri, jenis usaha &
+// bentuk badan usaha. Pola tabel mengikuti skema master existing: nama
+// model PascalCase = nama tabel fisik (TIDAK ada @@map di skema ini), jadi
+// tabel fisiknya MasterIndustry / MasterBusinessType /
+// MasterBusinessEntityType (bukan master_industries dst. seperti §45 spec).
+// Data diisi seed idempotent scripts/seed-company-master-data.ts; TIDAK ada
+// endpoint tulis di Fase 1 (CRUD admin = Fase 8).
+// ---------------------------------------------------------------------------
+
+model MasterIndustry {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  slug           String   @unique
+  description    String?
+  category       String?
+  searchKeywords String[] @default([])
+  aliases        String[] @default([])
+  sortOrder      Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([sortOrder])
+}
+
+model MasterBusinessType {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([sortOrder])
+}
+
+model MasterBusinessEntityType {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([sortOrder])
+}
+

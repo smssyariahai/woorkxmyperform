@@ -290,6 +290,9 @@ export async function POST(req: Request) {
           entityForm: str(body?.entityForm, 40),
           industry: str(body?.industry, 60),
           industryLabel: str(body?.businessField, 200),
+          // Fase 1 Company Management 2.1: nama industri custom bila
+          // industry = 'LAINNYA' (per-tenant, tidak masuk master global).
+          customIndustryName: str(body?.customIndustryName, 200),
           companyEmail: str(body?.companyEmail, 200),
           addressRaw: str(body?.addressRaw, 500),
           country: str(body?.country, 100),

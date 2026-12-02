@@ -13,6 +13,10 @@ model Organization {
   slug               String           @unique
   logo               String?
   industry           String?
+  // Fase 1 Company Management 2.1: nama industri custom per-tenant bila
+  // industry = 'LAINNYA' (cermin skema tenant — proxy `prisma` bertipe
+  // client utama, jadi field ini harus ada di kedua skema).
+  customIndustryName String?
   teamSize           String?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt

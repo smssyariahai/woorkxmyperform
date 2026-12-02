@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Field, Input } from '@/components/ui/input';
+import { SmartAutocomplete } from '@/components/ui/SmartAutocomplete';
+import type { SmartOption } from '@/lib/perusahaan/autocomplete';
 import {
   getDistricts,
   getProvinces,
@@ -202,21 +204,31 @@ export function RegionPicker({
 
   const manual = !isIndonesia || fetchFailed;
 
+  // Opsi Combobox dari daftar wilayah yang sudah dimuat (filter lokal —
+  // tidak ada request tambahan per keystroke).
+  const toOptions = (list: RegionItem[]): SmartOption[] =>
+    list.map((x) => ({ id: x.id, label: x.name, value: x.id }));
+  const countryOptions = useMemo<SmartOption[]>(
+    () => COUNTRIES.map((c) => ({ id: c, label: c, value: c })),
+    [],
+  );
+  const provinceOptions = useMemo(() => toOptions(provinces), [provinces]);
+  const regencyOptions = useMemo(() => toOptions(regencies), [regencies]);
+  const districtOptions = useMemo(() => toOptions(districts), [districts]);
+  const villageOptions = useMemo(() => toOptions(villages), [villages]);
+
   return (
     <div className="space-y-4">
       <Field label="Negara">
-        <select
-          className="input"
+        <SmartAutocomplete
+          options={countryOptions}
           value={value.country || 'Indonesia'}
-          onChange={(e) => onChange({ country: e.target.value })}
+          onChange={(v) => onChange({ country: v })}
+          placeholder="— Pilih negara —"
+          searchPlaceholder="Ketik untuk mencari negara…"
           disabled={disabled}
-        >
-          {COUNTRIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          aria-label="Negara"
+        />
       </Field>
 
       {manual ? (
@@ -265,84 +277,70 @@ export function RegionPicker({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Provinsi">
-            <select
-              className="input"
+            <SmartAutocomplete
+              options={provinceOptions}
               value={provinceId}
-              onChange={(e) => onProvinceChange(e.target.value)}
+              onChange={(v) => void onProvinceChange(v)}
+              placeholder={loadingLevel === 'provinsi' ? 'Memuat provinsi…' : '— Pilih Provinsi —'}
+              searchPlaceholder="Ketik untuk mencari provinsi…"
+              loading={loadingLevel === 'provinsi'}
               disabled={disabled || loadingLevel === 'provinsi'}
-            >
-              <option value="">
-                {loadingLevel === 'provinsi' ? 'Memuat provinsi…' : '— Pilih Provinsi —'}
-              </option>
-              {provinces.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              aria-label="Provinsi"
+            />
           </Field>
           <Field label="Kota / Kabupaten">
-            <select
-              className="input"
+            <SmartAutocomplete
+              options={regencyOptions}
               value={regencyId}
-              onChange={(e) => onRegencyChange(e.target.value)}
-              disabled={disabled || !provinceId || loadingLevel === 'kota'}
-            >
-              <option value="">
-                {loadingLevel === 'kota'
+              onChange={(v) => void onRegencyChange(v)}
+              placeholder={
+                loadingLevel === 'kota'
                   ? 'Memuat kota…'
                   : provinceId
                     ? '— Pilih Kota / Kabupaten —'
-                    : 'Pilih provinsi dulu'}
-              </option>
-              {regencies.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+                    : 'Pilih provinsi dulu'
+              }
+              searchPlaceholder="Ketik untuk mencari kota / kabupaten…"
+              loading={loadingLevel === 'kota'}
+              disabled={disabled || !provinceId || loadingLevel === 'kota'}
+              aria-label="Kota / Kabupaten"
+            />
           </Field>
           <Field label="Kecamatan">
-            <select
-              className="input"
+            <SmartAutocomplete
+              options={districtOptions}
               value={districtId}
-              onChange={(e) => onDistrictChange(e.target.value)}
-              disabled={disabled || !regencyId || loadingLevel === 'kecamatan'}
-            >
-              <option value="">
-                {loadingLevel === 'kecamatan'
+              onChange={(v) => void onDistrictChange(v)}
+              placeholder={
+                loadingLevel === 'kecamatan'
                   ? 'Memuat kecamatan…'
                   : regencyId
                     ? '— Pilih Kecamatan —'
-                    : 'Pilih kota dulu'}
-              </option>
-              {districts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+                    : 'Pilih kota dulu'
+              }
+              searchPlaceholder="Ketik untuk mencari kecamatan…"
+              loading={loadingLevel === 'kecamatan'}
+              disabled={disabled || !regencyId || loadingLevel === 'kecamatan'}
+              aria-label="Kecamatan"
+            />
           </Field>
           <Field label="Kelurahan / Desa">
-            <select
-              className="input"
+            <SmartAutocomplete
+              options={villageOptions}
               value={villages.find((v) => v.name === value.village)?.id ?? ''}
-              onChange={(e) => onVillageChange(e.target.value)}
-              disabled={disabled || !districtId || loadingLevel === 'kelurahan'}
-            >
-              <option value="">
-                {loadingLevel === 'kelurahan'
+              onChange={(v) => onVillageChange(v)}
+              placeholder={
+                loadingLevel === 'kelurahan'
                   ? 'Memuat kelurahan…'
                   : districtId
                     ? '— Pilih Kelurahan / Desa —'
-                    : 'Pilih kecamatan dulu'}
-              </option>
-              {villages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+                    : 'Pilih kecamatan dulu'
+              }
+              searchPlaceholder="Ketik untuk mencari kelurahan / desa…"
+              loading={loadingLevel === 'kelurahan'}
+              disabled={disabled || !districtId || loadingLevel === 'kelurahan'}
+              aria-label="Kelurahan / Desa"
+            />
           </Field>
         </div>
       )}
