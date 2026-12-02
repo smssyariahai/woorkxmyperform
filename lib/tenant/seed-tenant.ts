@@ -126,6 +126,88 @@ export interface TenantMirrorAdmin {
   name: string;
 }
 
+/**
+ * Profil perusahaan dari wizard (Jalur A) / pendaftaran — ditulis ke
+ * Organization mirror saat provisioning (Fase 2 Company Management 2.1,
+ * perbaikan keterbatasan Fase 1 (b): customIndustryName dari wizard
+ * sebelumnya hanya masuk wizardProfile JSON, tidak pernah sampai ke
+ * Organization). Semua field opsional; hanya kunci yang terisi yang
+ * ditulis. customIndustryName hanya berlaku bila industry = 'LAINNYA'
+ * (aturan yang sama dengan PUT /api/perusahaan/profil).
+ */
+export interface CompanyProfileSeed {
+  businessType?: string | null;
+  entityForm?: string | null;
+  industry?: string | null;
+  customIndustryName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  country?: string | null;
+  province?: string | null;
+  city?: string | null;
+  district?: string | null;
+  village?: string | null;
+  postalCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+/** Tulis CompanyProfileSeed ke Organization mirror (upsert-safe). */
+export async function applyCompanyProfileSeed(
+  client: PrismaClient,
+  organizationId: string,
+  profile: CompanyProfileSeed,
+): Promise<void> {
+  const str = (v: string | null | undefined): string | null =>
+    typeof v === 'string' && v.trim() ? v.trim() : null;
+  const data: {
+    businessType?: string;
+    entityForm?: string;
+    industry?: string;
+    customIndustryName?: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    country?: string;
+    province?: string;
+    city?: string;
+    district?: string;
+    village?: string;
+    postalCode?: string;
+    latitude?: number;
+    longitude?: number;
+  } = {};
+  const setStr = (key: keyof typeof data, v: string | null | undefined) => {
+    const s = str(v);
+    if (s !== null) (data as Record<string, string>)[key] = s;
+  };
+  setStr('businessType', profile.businessType);
+  setStr('entityForm', profile.entityForm);
+  setStr('industry', profile.industry);
+  // customIndustryName hanya bila industry LAINNYA (seperti profil API).
+  if (str(profile.industry) === 'LAINNYA') {
+    setStr('customIndustryName', profile.customIndustryName);
+  }
+  setStr('phone', profile.phone);
+  setStr('email', profile.email);
+  setStr('address', profile.address);
+  setStr('country', profile.country);
+  setStr('province', profile.province);
+  setStr('city', profile.city);
+  setStr('district', profile.district);
+  setStr('village', profile.village);
+  setStr('postalCode', profile.postalCode);
+  if (typeof profile.latitude === 'number' && Number.isFinite(profile.latitude)) {
+    data.latitude = profile.latitude;
+  }
+  if (typeof profile.longitude === 'number' && Number.isFinite(profile.longitude)) {
+    data.longitude = profile.longitude;
+  }
+  if (Object.keys(data).length === 0) return;
+  await client.organization.update({ where: { id: organizationId }, data });
+}
+
 export async function seedTenantMirrors(
   client: PrismaClient,
   tenant: TenantMirrorInput,

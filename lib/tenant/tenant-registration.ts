@@ -10,21 +10,21 @@ import { mkdir, rm, writeFile } from 'fs/promises';
 import { basename, join } from 'path';
 import { masterPrisma } from '@/lib/tenant/master';
 import {
+  isCooperativeEntity,
+  normalizeLegalEntityType,
+} from '@/lib/tenant/legal-entity';
+import {
   computeBasePrice,
   getBillingSettings,
   validatePackageSelection,
 } from '@/lib/pricing-catalog';
 import { verifyTurnstile } from '@/lib/system-settings';
 
-export const LEGAL_ENTITY_TYPES = [
-  'PT',
-  'CV',
-  'Koperasi',
-  'Yayasan',
-  'Firma',
-  'Perseorangan',
-  'Lainnya',
-] as const;
+// Fase 2 Company Management 2.1 (Q8): 24 kode bentuk badan usaha disimpan
+// apa adanya (LEGAL_ENTITY_TYPES kini = 24 kode, lihat
+// lib/tenant/legal-entity.ts). Alias legacy lama ('Koperasi' dsb.)
+// dinormalisasi saat validasi, jadi gerbang dokumen Koperasi memeriksa
+// kode 'KOPERASI' (bukan label lama 'Koperasi').
 
 export const MAX_REGISTRATION_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -281,14 +281,13 @@ export async function validateRegistrationFields(
   input: CreateRegistrationInput,
 ): Promise<ValidatedRegistrationFields> {
   const companyName = requiredString(input.companyName, 'Nama perusahaan', 200);
-  const legalEntityType = requiredString(
-    input.legalEntityType,
-    'Bentuk badan usaha',
-    50,
+  // Fase 2 (Q8): 24 kode disimpan apa adanya; nilai legacy lama
+  // ('Koperasi' dsb.) dinormalisasi ke kode setaranya di sini, sebelum
+  // disimpan ke TenantRegistration.
+  const legalEntityType = normalizeLegalEntityType(
+    requiredString(input.legalEntityType, 'Bentuk badan usaha', 50),
   );
-  if (
-    !(LEGAL_ENTITY_TYPES as readonly string[]).includes(legalEntityType)
-  ) {
+  if (!legalEntityType) {
     throw new RegistrationError('Bentuk badan usaha tidak valid.');
   }
   const businessField = requiredString(input.businessField, 'Bidang usaha', 100);
@@ -603,7 +602,7 @@ export async function validateRegistrationDocs(
     'koperasi',
     'COOPERATIVE',
     fields.cooperativeDocType ?? null,
-    fields.legalEntityType === 'Koperasi',
+    isCooperativeEntity(fields.legalEntityType),
   );
   if (coop) docs.push(coop);
   const supporting = Array.isArray(files.supportingDocs)

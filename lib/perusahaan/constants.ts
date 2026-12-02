@@ -389,6 +389,22 @@ export const DOC_EXT: Record<DocCategory, string[]> = {
   PDF: ['.pdf'],
 };
 
+/** Label industri dari code (fallback: code apa adanya; 'LAINNYA' + nama custom). */
+export function industryLabelFor(
+  code: string | null | undefined,
+  customName?: string | null,
+): string | null {
+  if (!code) return null;
+  if (code === 'LAINNYA') return customName?.trim() ? `${customName.trim()} (Lainnya)` : 'Lainnya';
+  return INDUSTRIES.find((i) => i.key === code)?.label ?? code;
+}
+
+/** Label bentuk badan usaha dari code (fallback: code apa adanya). */
+export function entityFormLabelFor(code: string | null | undefined): string | null {
+  if (!code) return null;
+  return ENTITY_FORM_LABEL[code as EntityForm] ?? code;
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '-';
   if (bytes < 1024) return `${bytes} B`;

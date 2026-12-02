@@ -1,10 +1,45 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+// Halaman Manajemen Perusahaan — parent (Fase 2 Company Management 2.1).
+//
+// Q4: tombol Simpan/Draft/Batal dikelola DI SINI (parent), bukan di dalam
+// komponen tab — tab (MasterAccountTab, CompanyInfoTab) adalah controlled
+// form (value + onChange + slot `actions`) sehingga bisa dipakai ulang
+// wizard publik 5 tab (Fase 6). Dokumen sudah controlled sejak awal.
+//
+// Header profil lengkap (data nyata dari GET /api/perusahaan/profil;
+// field yang belum ada datanya menampilkan "data belum tersedia" —
+// TIDAK ada angka/label palsu).
+
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { MasterAccountTab } from './MasterAccountTab';
-import { CompanyInfoTab } from './CompanyInfoTab';
+import {
+  ChangePasswordCard,
+  MasterAccountTab,
+  masterAccountFromAccount,
+  masterAccountPayload,
+  validateMasterAccount,
+  type MasterAccountValue,
+} from './MasterAccountTab';
+import {
+  CompanyInfoTab,
+  companyInfoFromOrganization,
+  companyInfoPayload,
+  companyTaxFromTax,
+  companyTaxPayload,
+  validateCompanyInfo,
+  validateCompanyTax,
+  type CompanyInfoValue,
+  type CompanyTaxValue,
+} from './CompanyInfoTab';
 import { DocumentsTab } from './DocumentsTab';
+import { PackageTab } from './PackageTab';
+import { ReviewTab } from './ReviewTab';
+import {
+  BUSINESS_TYPE_LABEL,
+  entityFormLabelFor,
+  industryLabelFor,
+} from '@/lib/perusahaan/constants';
 
 // ---------------------------------------------------------------------------
 // Tipe data (sesuai respons GET /api/perusahaan/profil)
@@ -39,6 +74,8 @@ export interface OrganizationProfile {
   logoPath: string | null;
   profileStatus: string;
   profileCompletedAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface TaxData {
@@ -47,6 +84,7 @@ export interface TaxData {
   taxDate: string | null;
   taxpayerName: string | null;
   isTaxpayer: boolean;
+  /** Baca saja (kompatibilitas) — tidak lagi ditulis (Q1). */
   taxIdNumber: string | null;
 }
 
@@ -74,12 +112,37 @@ export interface Completeness {
   totalDocs: number;
 }
 
+export interface TenantInfo {
+  tenantCode: string;
+  tenantStatus: string;
+  createdAt: string;
+}
+
+export interface SubscriptionInfo {
+  lifecycleStatus: string;
+  billingCycle: string | null;
+  userTierName: string | null;
+  storageTierName: string | null;
+  moduleNames: string[];
+  userQuota: number | null;
+  trialEndsAt: string | null;
+  currentPeriodEndsAt: string | null;
+}
+
+export interface VerificationInfo {
+  status: string;
+  decidedAt: string | null;
+}
+
 export interface ProfileData {
   organization: OrganizationProfile;
   masterAccount: MasterAccount | null;
   tax: TaxData | null;
   documents: CompanyDoc[];
   completeness: Completeness;
+  tenant: TenantInfo | null;
+  subscription: SubscriptionInfo | null;
+  verification: VerificationInfo | null;
 }
 
 /** Helper fetch API WOORK (respons dibungkus { success, data }). */
@@ -94,20 +157,63 @@ const TABS = [
   { key: 'master', label: 'Akun Master' },
   { key: 'perusahaan', label: 'Informasi Perusahaan' },
   { key: 'dokumen', label: 'Dokumen Perusahaan' },
+  { key: 'paket', label: 'Paket' },
+  { key: 'review', label: 'Review' },
 ] as const;
 
 type TabKey = (typeof TABS)[number]['key'];
+
+const TENANT_STATUS_LABEL: Record<string, string> = {
+  ACTIVE: 'Aktif',
+  SUSPENDED: 'Ditangguhkan',
+  PENDING_PROVISIONING: 'Menunggu Provisioning',
+  DEACTIVATED: 'Nonaktif',
+  DELETED: 'Dihapus',
+  FAILED: 'Gagal',
+};
+
+const VERIFICATION_LABEL: Record<string, string> = {
+  PENDING_VERIFICATION: 'Menunggu verifikasi Master',
+  NEEDS_REVISION: 'Perlu revisi',
+  APPROVED: 'Disetujui',
+  REJECTED: 'Ditolak',
+};
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return 'data belum tersedia';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'data belum tersedia';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
 
 export function PerusahaanClient({ canManage }: { canManage: boolean }) {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabKey>('master');
 
+  // ---- State form (controlled, dimiliki parent — Q4) ----
+  const [masterValue, setMasterValue] = useState<MasterAccountValue | null>(null);
+  const [companyValue, setCompanyValue] = useState<CompanyInfoValue | null>(null);
+  const [taxValue, setTaxValue] = useState<CompanyTaxValue | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savingTax, setSavingTax] = useState(false);
+  const [savingMaster, setSavingMaster] = useState(false);
+  // Form diinisialisasi SEKALI per perusahaan (bukan tiap load) supaya
+  // editan yang belum disimpan di satu tab tidak hilang saat tab lain
+  // memuat ulang profil (mis. setelah upload dokumen/logo).
+  const initializedOrgId = useRef<string | null>(null);
+
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
       const data = await apiJson<ProfileData>('/api/perusahaan/profil');
       setProfile(data);
+      if (initializedOrgId.current !== data.organization.id) {
+        initializedOrgId.current = data.organization.id;
+        setMasterValue(masterAccountFromAccount(data.masterAccount));
+        setCompanyValue(companyInfoFromOrganization(data.organization));
+        setTaxValue(companyTaxFromTax(data.tax));
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Gagal memuat profil perusahaan.');
     } finally {
@@ -127,7 +233,7 @@ export function PerusahaanClient({ canManage }: { canManage: boolean }) {
     );
   }
 
-  if (!profile) {
+  if (!profile || !masterValue || !companyValue || !taxValue) {
     return (
       <div className="p-4 sm:p-6">
         <div className="card p-6">
@@ -140,24 +246,191 @@ export function PerusahaanClient({ canManage }: { canManage: boolean }) {
     );
   }
 
+  const org = profile.organization;
   const c = profile.completeness;
   const isComplete = c.status === 'LENGKAP';
+  const logoUrl = org.logoPath ? `/api/office/logo?orgId=${org.id}` : null;
+  const packageLabel =
+    profile.subscription?.userTierName || profile.subscription?.storageTierName
+      ? [profile.subscription.userTierName, profile.subscription.storageTierName]
+          .filter(Boolean)
+          .join(' + ')
+      : 'data belum tersedia';
+
+  // ---- Simpan (dikelola parent) ----
+  async function saveMaster() {
+    if (!masterValue) return;
+    const err = validateMasterAccount(masterValue);
+    if (err) {
+      toast.error(err);
+      return;
+    }
+    setSavingMaster(true);
+    try {
+      await apiJson('/api/perusahaan/akun-master', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(masterAccountPayload(masterValue)),
+      });
+      toast.success('Akun Master berhasil disimpan.');
+      await load(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Gagal menyimpan Akun Master.');
+    } finally {
+      setSavingMaster(false);
+    }
+  }
+
+  async function saveCompany(validate: boolean) {
+    if (!companyValue) return;
+    if (validate) {
+      const err = validateCompanyInfo(companyValue);
+      if (err) {
+        toast.error(err);
+        return;
+      }
+    }
+    setSaving(true);
+    try {
+      await apiJson('/api/perusahaan/profil', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(companyInfoPayload(companyValue)),
+      });
+      toast.success(
+        validate ? 'Informasi perusahaan berhasil disimpan.' : 'Draft berhasil disimpan.',
+      );
+      await load(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Gagal menyimpan informasi perusahaan.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveTax() {
+    if (!taxValue) return;
+    const err = validateCompanyTax(taxValue);
+    if (err) {
+      toast.error(err);
+      return;
+    }
+    setSavingTax(true);
+    try {
+      await apiJson('/api/perusahaan/pajak', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(companyTaxPayload(taxValue)),
+      });
+      toast.success('Informasi pajak berhasil disimpan.');
+      await load(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Gagal menyimpan informasi pajak.');
+    } finally {
+      setSavingTax(false);
+    }
+  }
+
+  const resetMaster = () => {
+    if (profile) setMasterValue(masterAccountFromAccount(profile.masterAccount));
+  };
+  const resetCompany = () => {
+    if (profile) setCompanyValue(companyInfoFromOrganization(profile.organization));
+  };
+  const resetTax = () => {
+    if (profile) setTaxValue(companyTaxFromTax(profile.tax));
+  };
 
   return (
     <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
-      {/* Header + kelengkapan */}
+      {/* Header profil lengkap — data nyata; yang belum ada datanya
+          menampilkan "data belum tersedia" (bukan angka/label palsu). */}
       <div className="card p-4 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-ink">Manajemen Perusahaan</h1>
-            <p className="mt-1 text-sm text-muted">
-              Kelola identitas akun, informasi perusahaan, perpajakan, dan dokumen legalitas
-              perusahaan.
-            </p>
+        <div className="flex flex-wrap items-start gap-4">
+          {logoUrl ? (
+            <img
+              src={logoUrl}
+              alt="Logo perusahaan"
+              className="h-16 w-16 shrink-0 rounded-card border border-line bg-white object-contain p-1"
+            />
+          ) : (
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-card border border-dashed border-line text-[11px] text-muted">
+              Belum ada logo
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="truncate text-xl font-bold text-ink">{org.name || '—'}</h1>
+                <p className="mt-0.5 text-sm text-muted">
+                  Company ID: <span className="font-medium text-ink">{org.id}</span>
+                  {' · '}
+                  Tenant ID:{' '}
+                  <span className="font-medium text-ink">
+                    {profile.tenant?.tenantCode ?? 'data belum tersedia'}
+                  </span>
+                </p>
+              </div>
+              <span className={isComplete ? 'badge-green' : 'badge-amber'}>
+                {isComplete ? 'Lengkap' : 'Belum Lengkap'}
+              </span>
+            </div>
+            <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
+              <div className="flex justify-between gap-3 sm:block">
+                <dt className="text-muted">Jenis usaha</dt>
+                <dd className="font-medium text-ink">
+                  {org.businessType
+                    ? (BUSINESS_TYPE_LABEL[org.businessType as keyof typeof BUSINESS_TYPE_LABEL] ??
+                      org.businessType)
+                    : 'data belum tersedia'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 sm:block">
+                <dt className="text-muted">Bentuk badan usaha</dt>
+                <dd className="font-medium text-ink">
+                  {entityFormLabelFor(org.entityForm) ?? 'data belum tersedia'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 sm:block">
+                <dt className="text-muted">Industri</dt>
+                <dd className="font-medium text-ink">
+                  {industryLabelFor(org.industry, org.customIndustryName) ?? 'data belum tersedia'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 sm:block">
+                <dt className="text-muted">Paket</dt>
+                <dd className="font-medium text-ink">{packageLabel}</dd>
+              </div>
+              <div className="flex justify-between gap-3 sm:block">
+                <dt className="text-muted">Status tenant</dt>
+                <dd className="font-medium text-ink">
+                  {profile.tenant
+                    ? (TENANT_STATUS_LABEL[profile.tenant.tenantStatus] ??
+                      profile.tenant.tenantStatus)
+                    : 'data belum tersedia'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 sm:block">
+                <dt className="text-muted">Status verifikasi</dt>
+                <dd className="font-medium text-ink">
+                  {profile.verification
+                    ? (VERIFICATION_LABEL[profile.verification.status] ??
+                      profile.verification.status)
+                    : 'data belum tersedia'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 sm:block">
+                <dt className="text-muted">Tanggal registrasi</dt>
+                <dd className="font-medium text-ink">
+                  {formatDateTime(profile.tenant?.createdAt ?? null)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 sm:block">
+                <dt className="text-muted">Terakhir diperbarui</dt>
+                <dd className="font-medium text-ink">{formatDateTime(org.updatedAt)}</dd>
+              </div>
+            </dl>
           </div>
-          <span className={isComplete ? 'badge-green' : 'badge-amber'}>
-            {isComplete ? 'Lengkap' : 'Belum Lengkap'}
-          </span>
         </div>
         <div className="mt-4">
           <div className="flex items-center justify-between text-[13px] text-muted">
@@ -211,18 +484,89 @@ export function PerusahaanClient({ canManage }: { canManage: boolean }) {
       )}
 
       {tab === 'master' && (
-        <MasterAccountTab
-          masterAccount={profile.masterAccount}
-          canManage={canManage}
-          onSaved={() => load(true)}
-        />
+        <div className="space-y-4 sm:space-y-6">
+          <MasterAccountTab
+            masterAccount={profile.masterAccount}
+            value={masterValue}
+            onChange={setMasterValue}
+            canManage={canManage}
+            actions={
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={saveMaster}
+                  disabled={!canManage || savingMaster}
+                >
+                  {savingMaster ? 'Menyimpan…' : 'Simpan Perubahan'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={resetMaster}
+                  disabled={!canManage}
+                >
+                  Batal
+                </button>
+              </div>
+            }
+          />
+          <ChangePasswordCard />
+        </div>
       )}
       {tab === 'perusahaan' && (
         <CompanyInfoTab
           organization={profile.organization}
           tax={profile.tax}
+          value={companyValue}
+          onChange={setCompanyValue}
+          taxValue={taxValue}
+          onTaxChange={setTaxValue}
           canManage={canManage}
-          onSaved={() => load(true)}
+          onLogoChanged={() => load(true)}
+          companyActions={
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => void saveCompany(true)}
+                disabled={!canManage || saving}
+              >
+                {saving ? 'Menyimpan…' : 'Simpan Perubahan'}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => void saveCompany(false)}
+                disabled={!canManage || saving}
+              >
+                Simpan Draft
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={resetCompany}
+                disabled={!canManage}
+              >
+                Batal
+              </button>
+            </div>
+          }
+          taxActions={
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => void saveTax()}
+                disabled={!canManage || savingTax}
+              >
+                {savingTax ? 'Menyimpan…' : 'Simpan Pajak'}
+              </button>
+              <button type="button" className="btn-ghost" onClick={resetTax} disabled={!canManage}>
+                Batal
+              </button>
+            </div>
+          }
         />
       )}
       {tab === 'dokumen' && (
@@ -233,6 +577,8 @@ export function PerusahaanClient({ canManage }: { canManage: boolean }) {
           onChanged={() => load(true)}
         />
       )}
+      {tab === 'paket' && <PackageTab subscription={profile.subscription} />}
+      {tab === 'review' && <ReviewTab profile={profile} onNavigate={setTab} />}
     </div>
   );
 }

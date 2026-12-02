@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
+import { ENTITY_FORM_LABEL, ENTITY_FORMS } from '@/lib/perusahaan/constants';
 
 /* ------------------------------------------------------------------ */
 /* Phase 2 (Master Admin / Tenant / Sidebar) — List Tenant.            */
@@ -23,8 +24,17 @@ import { cn } from '@/lib/utils';
 /* — client WAJIB membaca data.items, bukan array polos.               */
 /* ------------------------------------------------------------------ */
 
-/** 7 nilai bentuk badan usaha dari pendaftaran (lib/tenant/tenant-registration.ts). */
-const LEGAL_ENTITY_TYPES = ['PT', 'CV', 'Koperasi', 'Yayasan', 'Firma', 'Perseorangan', 'Lainnya'] as const;
+/** Bentuk badan usaha untuk filter (Fase 2 Company Management 2.1, Q8):
+ *  24 kode + 2 nilai legacy lama ('Perseorangan', 'Lainnya') agar baris
+ *  lama tetap bisa difilter. */
+const LEGAL_ENTITY_TYPES: { value: string; label: string }[] = [
+  ...ENTITY_FORMS.map((code) => ({
+    value: code,
+    label: ENTITY_FORM_LABEL[code as keyof typeof ENTITY_FORM_LABEL] ?? code,
+  })),
+  { value: 'Perseorangan', label: 'Perseorangan (lama)' },
+  { value: 'Lainnya', label: 'Lainnya (lama)' },
+];
 
 /** Status tenant yang benar-benar dipakai codebase. 'Tidak Aktif' BUKAN */
 /* satu nilai enum — summary mendefinisikannya sebagai tenantStatus !=   */
@@ -491,8 +501,8 @@ function TenantsClientInner() {
           </select>
           <select value={filters.legalEntityType} onChange={(e) => changeFilter({ legalEntityType: e.target.value })} className={selectCls} aria-label="Filter bentuk badan usaha">
             <option value="">Semua Bentuk Badan Usaha</option>
-            {LEGAL_ENTITY_TYPES.map((v) => (
-              <option key={v} value={v}>{v}</option>
+            {LEGAL_ENTITY_TYPES.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
           <select value={filters.userTierId} onChange={(e) => changeFilter({ userTierId: e.target.value })} className={selectCls} aria-label="Filter tier pengguna" title="Paket: tier pengguna (dari katalog)">
@@ -588,7 +598,7 @@ function TenantsClientInner() {
                       <Link href={`/admin/tenants/${t.id}`} className="block font-bold text-ink hover:text-brand">{t.companyName}</Link>
                       <span className="text-[12px] text-muted">{t.companySlug}</span>
                       {t.businessType && (
-                        <span className="block text-[12px] text-muted">{t.businessType === 'UMKM' ? 'UMKM' : 'Badan Usaha'}{t.legalEntityType ? ` · ${t.legalEntityType}` : ''}</span>
+                        <span className="block text-[12px] text-muted">{t.businessType === 'UMKM' ? 'UMKM' : 'Badan Usaha'}{t.legalEntityType ? ` · ${ENTITY_FORM_LABEL[t.legalEntityType as keyof typeof ENTITY_FORM_LABEL] ?? t.legalEntityType}` : ''}</span>
                       )}
                     </td>
                     <td className="px-4 py-3"><code className="text-[12px] bg-canvas px-1.5 py-0.5 rounded">{t.tenantCode}</code></td>

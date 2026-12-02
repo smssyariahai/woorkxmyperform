@@ -9,6 +9,7 @@ import {
   getProvinces,
   getRegencies,
   getVillages,
+  isRegionSnapshotFallback,
   type RegionItem,
 } from '@/lib/perusahaan/regions';
 
@@ -97,6 +98,9 @@ export function RegionPicker({
   const [districtId, setDistrictId] = useState('');
   const [loadingLevel, setLoadingLevel] = useState<string | null>(null);
   const [fetchFailed, setFetchFailed] = useState(false);
+  // Fase 2 (Q12): true bila provinsi/kabupaten dimuat dari snapshot statis
+  // karena API emsifa tidak dapat dijangkau.
+  const [snapshotUsed, setSnapshotUsed] = useState(false);
   const initDone = useRef(false);
 
   // Muat provinsi + selesaikan rantai ID dari nama yang sudah tersimpan.
@@ -110,6 +114,7 @@ export function RegionPicker({
         const provs = await getProvinces();
         if (cancelled) return;
         setProvinces(provs);
+        if (isRegionSnapshotFallback()) setSnapshotUsed(true);
         const prov = findByName(provs, value.province);
         if (!prov) return;
         setProvinceId(prov.id);
@@ -156,6 +161,7 @@ export function RegionPicker({
     try {
       setLoadingLevel('kota');
       setRegencies(await getRegencies(id));
+      if (isRegionSnapshotFallback()) setSnapshotUsed(true);
     } catch {
       setFetchFailed(true);
     } finally {
@@ -219,6 +225,13 @@ export function RegionPicker({
 
   return (
     <div className="space-y-4">
+      {snapshotUsed && (
+        <p className="text-[12px] text-amber-700 dark:text-amber-300">
+          Layanan wilayah tidak dapat dijangkau — provinsi dan kota/kabupaten ditampilkan dari
+          data tersimpan (snapshot 2026-12-02). Kecamatan dan kelurahan tetap membutuhkan
+          koneksi, atau isi secara manual bila gagal dimuat.
+        </p>
+      )}
       <Field label="Negara">
         <SmartAutocomplete
           options={countryOptions}

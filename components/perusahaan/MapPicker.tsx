@@ -4,7 +4,12 @@
 // Nominatim. Leaflet dimuat dinamis di dalam useEffect (butuh window),
 // jadi aman untuk SSR. Marker memakai divIcon (tanpa URL gambar) supaya
 // tidak ada masalah icon default Leaflet di Next.js.
-// Lokasi pengguna TIDAK pernah diambil otomatis.
+// Lokasi pengguna TIDAK pernah diambil otomatis — hanya bila pengguna
+// menekan tombol "Lokasi saya" (opt-in geolocation, Fase 2 Q3).
+// Reverse geocode via Nominatim (kebijakan pemakaian: maks 1 req/detik)
+// dipanggil langsung dengan throttle + debounce; alamat hasil reverse
+// hanya ditampilkan + diteruskan ke parent lewat onPlaceFound (parent
+// yang memutuskan mengisi alamat atau tidak).
 
 import { useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
@@ -25,11 +30,14 @@ export function MapPicker({
   latitude,
   longitude,
   onChange,
+  onPlaceFound,
   disabled,
 }: {
   latitude: number | null;
   longitude: number | null;
   onChange: (lat: number, lng: number) => void;
+  /** Dipanggil bila reverse geocode berhasil (alamat hasil Nominatim). */
+  onPlaceFound?: (displayName: string) => void;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -37,10 +45,21 @@ export function MapPicker({
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
+  const [placeName, setPlaceName] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState('');
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<unknown>(null);
   const markerRef = useRef<unknown>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Reverse geocode: debounce 800ms + throttle min 1000ms antar request
+  // (kebijakan Nominatim: maks 1 req/detik).
+  const reverseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastReverseAt = useRef(0);
+  const placeFoundRef = useRef(onPlaceFound);
+  placeFoundRef.current = onPlaceFound;
+  const geoSupported =
+    typeof navigator !== 'undefined' && !!navigator.geolocation;
 
   const current =
     latitude != null && longitude != null ? { lat: latitude, lng: longitude } : null;
@@ -72,10 +91,12 @@ export function MapPicker({
       marker.on('dragend', () => {
         const ll = marker.getLatLng();
         setDraft({ lat: ll.lat, lng: ll.lng });
+        scheduleReverse(ll.lat, ll.lng);
       });
       map.on('click', (e: { latlng: { lat: number; lng: number } }) => {
         marker.setLatLng(e.latlng);
         setDraft({ lat: e.latlng.lat, lng: e.latlng.lng });
+        scheduleReverse(e.latlng.lat, e.latlng.lng);
       });
       mapRef.current = map;
       markerRef.current = marker;
@@ -118,11 +139,73 @@ export function MapPicker({
       map?.setView?.([pos.lat, pos.lng], 16);
       marker?.setLatLng?.([pos.lat, pos.lng]);
       setDraft(pos);
+      scheduleReverse(pos.lat, pos.lng);
     } catch {
       setSearchError('Pencarian alamat gagal. Periksa koneksi lalu coba lagi.');
     } finally {
       setSearching(false);
     }
+  }
+
+  /** Reverse geocode (Nominatim): debounce + throttle 1 req/detik. */
+  function scheduleReverse(lat: number, lng: number) {
+    if (reverseTimer.current) clearTimeout(reverseTimer.current);
+    const run = async () => {
+      const wait = 1000 - (Date.now() - lastReverseAt.current);
+      if (wait > 0) {
+        reverseTimer.current = setTimeout(() => void run(), wait);
+        return;
+      }
+      lastReverseAt.current = Date.now();
+      try {
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+          { headers: { Accept: 'application/json' } },
+        );
+        if (!r.ok) return;
+        const j = (await r.json()) as { display_name?: string };
+        if (j.display_name) {
+          setPlaceName(j.display_name);
+          placeFoundRef.current?.(j.display_name);
+        }
+      } catch {
+        // Reverse geocode gagal = alamat tidak ditampilkan; koordinat
+        // tetap sah dipakai.
+      }
+    };
+    reverseTimer.current = setTimeout(() => void run(), 800);
+  }
+
+  /** Tombol "Lokasi saya" — opt-in geolocation, TIDAK otomatis. */
+  function useMyLocation() {
+    if (!geoSupported || locating) return;
+    setLocating(true);
+    setLocateError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const map = mapRef.current as {
+          setView?: (c: [number, number], z: number) => void;
+        } | null;
+        const marker = markerRef.current as {
+          setLatLng?: (c: [number, number]) => void;
+        } | null;
+        map?.setView?.([p.lat, p.lng], 16);
+        marker?.setLatLng?.([p.lat, p.lng]);
+        setDraft(p);
+        scheduleReverse(p.lat, p.lng);
+      },
+      (err) => {
+        setLocating(false);
+        setLocateError(
+          err.code === 1
+            ? 'Akses lokasi ditolak — izinkan akses lokasi di browser, atau pilih manual di peta.'
+            : 'Lokasi saat ini tidak dapat diambil. Pilih manual di peta.',
+        );
+      },
+      { timeout: 10000, maximumAge: 60000 },
+    );
   }
 
   function onQueryChange(v: string) {
@@ -201,6 +284,12 @@ export function MapPicker({
           {draft ? `${draft.lat.toFixed(6)}, ${draft.lng.toFixed(6)}` : '—'}
         </span>
       </p>
+      {placeName && (
+        <p className="text-[12px] text-muted">
+          Alamat hasil peta: <span className="font-medium text-ink">{placeName}</span>
+        </p>
+      )}
+      {locateError && <p className="text-[12px] text-danger">{locateError}</p>}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -210,12 +299,24 @@ export function MapPicker({
         >
           Gunakan Lokasi Ini
         </button>
+        {geoSupported && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={useMyLocation}
+            disabled={disabled || locating}
+            title="Gunakan lokasi perangkat saat ini (meminta izin browser)"
+          >
+            {locating ? 'Mencari lokasi…' : 'Lokasi saya'}
+          </button>
+        )}
         <button
           type="button"
           className="btn-secondary"
           onClick={() => {
             setOpen(false);
             setDraft(current);
+            setPlaceName('');
           }}
         >
           Batal

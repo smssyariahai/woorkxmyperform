@@ -30,7 +30,13 @@ import {
   runTenantMigrateDeploy,
   tenantConnectionString,
 } from './tenant-db';
-import { expectedPermissionCount, seedTenantDb, seedTenantMirrors } from './seed-tenant';
+import {
+  applyCompanyProfileSeed,
+  expectedPermissionCount,
+  seedTenantDb,
+  seedTenantMirrors,
+  type CompanyProfileSeed,
+} from './seed-tenant';
 import { invalidateTenantClient } from './resolver';
 import { hashPassword } from '../password';
 import {
@@ -45,9 +51,16 @@ export interface ProvisionInput {
   adminName: string;
   adminEmail: string;
   adminPassword: string;
-  /** Opsional — bentuk badan usaha (7 nilai pendaftaran). Bila tidak
+  /** Opsional — bentuk badan usaha (24 kode Fase 2, Q8). Bila tidak
    *  diberikan, Tenant lahir dengan legalEntityType/businessType NULL. */
   legalEntityType?: string;
+  /**
+   * Opsional — profil perusahaan dari wizard (Fase 2 Company Management
+   * 2.1): ditulis ke Organization mirror saat SEEDING (termasuk
+   * customIndustryName bila industry = 'LAINNYA'). Tanpa ini, profil
+   * hanya ada di wizardProfile JSON dan Organization lahir kosong.
+   */
+  companyProfile?: CompanyProfileSeed;
 }
 
 export interface ProvisionResult {
@@ -156,6 +169,9 @@ export async function createTenantRecord(input: ProvisionInput): Promise<TenantR
         adminName: input.adminName.trim(),
         adminEmail,
         adminPasswordHash,
+        // Fase 2: profil wizard ikut tersimpan agar retryProvisioning
+        // bisa menulisnya kembali ke Organization (lihat SEEDING).
+        companyProfile: input.companyProfile ?? null,
       }),
     },
   });
@@ -175,6 +191,8 @@ interface StepContext {
   adminEmail: string;
   adminName: string;
   adminPasswordHash?: string;
+  /** Profil perusahaan wizard (Fase 2) — ditulis ke Organization di SEEDING. */
+  companyProfile?: CompanyProfileSeed;
 }
 
 export async function runProvisioningSteps(
@@ -312,6 +330,13 @@ export async function runProvisioningSteps(
     });
     // Mirror Organization + User admin ke tenant DB (Lapisan E).
     await seedTenantMirrors(client, tenant, platformUser);
+    // Fase 2 Company Management 2.1: tulis profil perusahaan wizard ke
+    // Organization mirror (termasuk customIndustryName bila LAINNYA) —
+    // sebelumnya nilai ini hanya ada di wizardProfile JSON dan Organization
+    // lahir kosong.
+    if (ctx.companyProfile) {
+      await applyCompanyProfileSeed(client, tenant.id, ctx.companyProfile);
+    }
     const ownerMembership = await client.membership.upsert({
       where: { userId_organizationId: { userId: platformUser.id, organizationId: tenant.id } },
       update: {},
@@ -470,6 +495,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     adminEmail: input.adminEmail.trim().toLowerCase(),
     adminName: input.adminName.trim(),
     adminPasswordHash,
+    companyProfile: input.companyProfile,
   });
 }
 
@@ -490,6 +516,7 @@ export async function retryProvisioning(tenantId: string): Promise<ProvisionResu
     adminName: string;
     adminEmail: string;
     adminPasswordHash?: string;
+    companyProfile?: CompanyProfileSeed | null;
   };
   const job = await masterPrisma.provisioningJob.create({
     data: {
@@ -512,5 +539,6 @@ export async function retryProvisioning(tenantId: string): Promise<ProvisionResu
     adminEmail: prevInput.adminEmail,
     adminName: prevInput.adminName,
     adminPasswordHash: prevInput.adminPasswordHash,
+    companyProfile: prevInput.companyProfile ?? undefined,
   });
 }

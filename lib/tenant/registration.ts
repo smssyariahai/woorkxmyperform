@@ -34,6 +34,7 @@ import type { ProvisioningJob, Tenant } from '@prisma/master-client';
 import { masterPrisma } from './master';
 import { generateTenantCode } from './tenant-code';
 import { runProvisioningSteps } from './provisioning';
+import type { CompanyProfileSeed } from './seed-tenant';
 import { hashPassword } from '../password';
 import { slugify } from '../utils';
 import {
@@ -66,14 +67,21 @@ export interface RegisterCompanyInput {
    */
   startChoice?: 'TRIAL' | 'PAID';
   /**
-   * Bentuk badan usaha (7 nilai pendaftaran: PT/CV/Koperasi/Yayasan/
-   * Firma/Perseorangan/Lainnya). Disalin ke Tenant.legalEntityType +
+   * Bentuk badan usaha (24 kode Fase 2, Q8: PT/CV/KOPERASI/dst. + legacy
+   * 'Perseorangan'/'Lainnya'). Disalin ke Tenant.legalEntityType +
    * businessType turunan. Opsional — Jalur A (wizard) belum mengirimnya,
    * sehingga tenant Jalur A lahir dengan keduanya NULL sampai Phase 3
-   * menambahkan field jenis usaha ke wizard. Nilai di luar 7 yang dikenal
+   * menambahkan field jenis usaha ke wizard. Nilai di luar yang dikenal
    * diabaikan (tidak ditebak).
    */
   legalEntityType?: string;
+  /**
+   * Profil perusahaan dari wizard Jalur A (Fase 2 Company Management
+   * 2.1): ditulis ke Organization mirror saat provisioning (SEEDING).
+   * Opsional — Jalur B tidak membawanya (tidak ada custom industry di
+   * pendaftaran Jalur B).
+   */
+  companyProfile?: CompanyProfileSeed;
 }
 
 export interface RegisterCompanyResult {
@@ -217,12 +225,15 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
           // companyName, slug, adminName, adminEmail, adminPasswordHash.
           // Bila tidak ada password (OAuth), adminPasswordHash: undefined
           // dihilangkan oleh JSON.stringify — itu disengaja.
+          // Fase 2: companyProfile ikut tersimpan agar retry bisa menulis
+          // profil wizard ke Organization (lihat provisioning SEEDING).
           inputJson: JSON.stringify({
             companyName,
             slug,
             adminName,
             adminEmail,
             adminPasswordHash,
+            companyProfile: input.companyProfile ?? null,
           }),
         },
       });
@@ -293,7 +304,12 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
   // kemudian lewat reset password). Komentar lama yang menyebut seeding
   // gagal untuk OAuth sudah tidak berlaku.
   setImmediate(() => {
-    runProvisioningSteps(tenant, job, { adminEmail, adminName, adminPasswordHash }).catch((e) =>
+    runProvisioningSteps(tenant, job, {
+      adminEmail,
+      adminName,
+      adminPasswordHash,
+      companyProfile: input.companyProfile,
+    }).catch((e) =>
       console.error(`[registration ${tenantCode}] provisioning gagal (lihat job):`, String(e?.message ?? e)),
     );
   });

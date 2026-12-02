@@ -32,11 +32,12 @@ model Tenant {
   legacyOrganizationId String? @unique
   // Phase 2 (Master Admin / Tenant / Sidebar): jenis usaha, disalin dari
   // TenantRegistration saat approve (Jalur B) atau diisi saat pembuatan
-  // tenant. legalEntityType = 7 nilai pendaftaran (PT/CV/Koperasi/
-  // Yayasan/Firma/Perseorangan/Lainnya); businessType = turunan
-  // 'UMKM' | 'BADAN_USAHA' ('Perseorangan' -> UMKM, sisanya BADAN_USAHA).
-  // NULL = belum diketahui (mis. tenant Jalur A — wizard belum mengirim
-  // jenis usaha; diisi backfill / Phase 3).
+  // tenant. legalEntityType = 24 kode bentuk badan usaha (Fase 2 Company
+  // Management 2.1, Q8) + nilai legacy lama ('Perseorangan'/'Lainnya');
+  // businessType = turunan 'UMKM' | 'BADAN_USAHA' ('Perseorangan' ->
+  // UMKM, sisanya BADAN_USAHA). NULL = belum diketahui (mis. tenant
+  // Jalur A — wizard belum mengirim jenis usaha; diisi backfill /
+  // Phase 3).
   legalEntityType String?
   businessType    String?
   createdAt      DateTime @default(now())

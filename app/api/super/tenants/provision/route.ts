@@ -23,13 +23,80 @@ export async function POST(req: Request) {
       adminName: String(body?.adminName ?? '').trim(),
       adminEmail: String(body?.adminEmail ?? '').trim(),
       adminPassword: String(body?.adminPassword ?? ''),
-      // Phase 2: jenis usaha opsional (nilai di luar 7 yang dikenal -> null).
+      // Phase 2: jenis usaha opsional (nilai di luar yang dikenal -> null).
       legalEntityType:
         normalizeLegalEntityType(
           typeof body?.legalEntityType === 'string'
             ? body.legalEntityType
             : null,
         ) ?? undefined,
+      // Fase 2 Company Management 2.1: profil perusahaan opsional —
+      // ditulis ke Organization mirror saat SEEDING.
+      companyProfile:
+        body?.companyProfile && typeof body.companyProfile === 'object'
+          ? {
+              businessType:
+                typeof body.companyProfile.businessType === 'string'
+                  ? body.companyProfile.businessType
+                  : null,
+              entityForm:
+                typeof body.companyProfile.entityForm === 'string'
+                  ? body.companyProfile.entityForm
+                  : null,
+              industry:
+                typeof body.companyProfile.industry === 'string'
+                  ? body.companyProfile.industry
+                  : null,
+              customIndustryName:
+                typeof body.companyProfile.customIndustryName === 'string'
+                  ? body.companyProfile.customIndustryName
+                  : null,
+              phone:
+                typeof body.companyProfile.phone === 'string'
+                  ? body.companyProfile.phone
+                  : null,
+              email:
+                typeof body.companyProfile.email === 'string'
+                  ? body.companyProfile.email
+                  : null,
+              address:
+                typeof body.companyProfile.address === 'string'
+                  ? body.companyProfile.address
+                  : null,
+              country:
+                typeof body.companyProfile.country === 'string'
+                  ? body.companyProfile.country
+                  : null,
+              province:
+                typeof body.companyProfile.province === 'string'
+                  ? body.companyProfile.province
+                  : null,
+              city:
+                typeof body.companyProfile.city === 'string'
+                  ? body.companyProfile.city
+                  : null,
+              district:
+                typeof body.companyProfile.district === 'string'
+                  ? body.companyProfile.district
+                  : null,
+              village:
+                typeof body.companyProfile.village === 'string'
+                  ? body.companyProfile.village
+                  : null,
+              postalCode:
+                typeof body.companyProfile.postalCode === 'string'
+                  ? body.companyProfile.postalCode
+                  : null,
+              latitude:
+                typeof body.companyProfile.latitude === 'number'
+                  ? body.companyProfile.latitude
+                  : null,
+              longitude:
+                typeof body.companyProfile.longitude === 'number'
+                  ? body.companyProfile.longitude
+                  : null,
+            }
+          : undefined,
     };
     if (!input.companyName || !input.slug || !input.adminName || !input.adminEmail || !input.adminPassword) {
       return apiErr('companyName, slug, adminName, adminEmail, dan adminPassword wajib diisi.', 400);
@@ -49,6 +116,7 @@ export async function POST(req: Request) {
         adminEmail: input.adminEmail.toLowerCase(),
         adminName: input.adminName,
         adminPasswordHash,
+        companyProfile: input.companyProfile,
       }).catch(() => {
         // Gagal sudah dicatat di job + audit log oleh runProvisioningSteps.
       });

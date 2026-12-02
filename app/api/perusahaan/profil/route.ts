@@ -4,6 +4,7 @@
 // Otorisasi: orgId selalu dari sesi (requirePermission), bukan dari request.
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
+import { masterPrisma } from '@/lib/tenant/master';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -15,16 +16,21 @@ import {
 } from '@/lib/perusahaan/constants';
 import { computeCompleteness } from '@/lib/perusahaan/completeness';
 import { getOrgOwner, getOrgProfile } from '@/lib/perusahaan/server';
+import { getCatalogForRegistration } from '@/lib/pricing-catalog';
 
 export const dynamic = 'force-dynamic';
 
 const profileSchema = z
   .object({
     name: z.string().trim().min(2, 'Nama perusahaan minimal 2 karakter.').max(200),
+    // Fase 2 Company Management 2.1: telepon perusahaan OPSIONAL (spec) —
+    // kosong/null sah; bila diisi harus nomor yang valid.
     phone: z
       .string()
       .trim()
-      .refine((v) => isValidPhone(v), 'Nomor telepon perusahaan tidak valid.'),
+      .nullable()
+      .optional()
+      .refine((v) => !v || isValidPhone(v), 'Nomor telepon perusahaan tidak valid.'),
     businessType: z.enum(BUSINESS_TYPES as unknown as [string, ...string[]], {
       errorMap: () => ({ message: 'Jenis usaha wajib dipilih.' }),
     }),
@@ -102,6 +108,8 @@ function mapProfile(org: NonNullable<Awaited<ReturnType<typeof getOrgProfile>>>)
       logoPath: org.logoPath,
       profileStatus: org.profileStatus,
       profileCompletedAt: org.profileCompletedAt ? org.profileCompletedAt.toISOString() : null,
+      createdAt: org.createdAt ? org.createdAt.toISOString() : null,
+      updatedAt: org.updatedAt ? org.updatedAt.toISOString() : null,
     },
     tax: org.companyTax
       ? {
@@ -135,6 +143,7 @@ export async function GET(req: Request) {
     if (!org) return apiErr('Perusahaan tidak ditemukan.', 404);
     const owner = await getOrgOwner(ctx.organizationId);
     const completeness = computeCompleteness(org, org.companyTax, org.companyDocuments);
+    const meta = await getTenantMeta(ctx.organizationId);
     return apiOk({
       ...mapProfile(org),
       masterAccount: owner
@@ -147,10 +156,97 @@ export async function GET(req: Request) {
           }
         : null,
       completeness,
+      tenant: meta.tenant,
+      subscription: meta.subscription,
+      verification: meta.verification,
     });
   } catch (e: unknown) {
     if (e instanceof Response) return e;
     return apiErr('Gagal memuat profil perusahaan.', 500);
+  }
+}
+
+/**
+ * Data header/paket dari master DB (Fase 2): Tenant (kode + status +
+ * tgl dibuat), Subscription (tier + modul + siklus + masa berlaku),
+ * dan status verifikasi pendaftaran terakhir. Semua opsional — bila
+ * master tidak bisa dibaca, profil tetap dimuat dengan nilai null
+ * (client menampilkan "data belum tersedia").
+ */
+async function getTenantMeta(tenantId: string) {
+  try {
+    const [tenant, subscription, registration] = await Promise.all([
+      masterPrisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { tenantCode: true, tenantStatus: true, createdAt: true },
+      }),
+      masterPrisma.subscription.findUnique({
+        where: { tenantId },
+        select: {
+          lifecycleStatus: true,
+          billingCycle: true,
+          userTierId: true,
+          storageTierId: true,
+          moduleKeys: true,
+          userQuota: true,
+          trialEndsAt: true,
+          currentPeriodEndsAt: true,
+        },
+      }),
+      masterPrisma.tenantRegistration.findFirst({
+        where: { tenantId },
+        orderBy: { createdAt: 'desc' },
+        select: { status: true, decidedAt: true },
+      }),
+    ]);
+    let userTierName: string | null = null;
+    let storageTierName: string | null = null;
+    let moduleNames: string[] = [];
+    if (subscription) {
+      const catalog = await getCatalogForRegistration();
+      userTierName =
+        catalog.userTiers.find((t) => t.id === subscription.userTierId)?.name ?? null;
+      storageTierName =
+        catalog.storageTiers.find((t) => t.id === subscription.storageTierId)?.name ?? null;
+      moduleNames = (subscription.moduleKeys ?? []).map(
+        (k) => catalog.modules.find((m) => m.moduleKey === k)?.name ?? k,
+      );
+    }
+    return {
+      tenant: tenant
+        ? {
+            tenantCode: tenant.tenantCode,
+            tenantStatus: tenant.tenantStatus,
+            createdAt: tenant.createdAt.toISOString(),
+          }
+        : null,
+      subscription: subscription
+        ? {
+            lifecycleStatus: subscription.lifecycleStatus,
+            billingCycle: subscription.billingCycle,
+            userTierName,
+            storageTierName,
+            moduleNames,
+            userQuota: subscription.userQuota,
+            trialEndsAt: subscription.trialEndsAt
+              ? subscription.trialEndsAt.toISOString()
+              : null,
+            currentPeriodEndsAt: subscription.currentPeriodEndsAt
+              ? subscription.currentPeriodEndsAt.toISOString()
+              : null,
+          }
+        : null,
+      verification: registration
+        ? {
+            status: registration.status,
+            decidedAt: registration.decidedAt
+              ? registration.decidedAt.toISOString()
+              : null,
+          }
+        : null,
+    };
+  } catch {
+    return { tenant: null, subscription: null, verification: null };
   }
 }
 
@@ -171,7 +267,7 @@ export async function PUT(req: Request) {
       where: { id: ctx.organizationId },
       data: {
         name: d.name,
-        phone: d.phone,
+        phone: d.phone || null,
         businessType: d.businessType,
         // Bila jenis usaha berubah ke UMKM, bentuk badan usaha dikosongkan
         // (dokumen yang sudah diunggah TIDAK dihapus — hanya tidak lagi

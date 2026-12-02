@@ -1,6 +1,12 @@
 // PUT /api/perusahaan/pajak — simpan informasi pajak (upsert CompanyTax).
 // Semua field opsional — tidak memblokir penyimpanan bila kosong.
-// Sinkronisasi NPWP 16 digit <-> Nomor Identifikasi Wajib Pajak.
+//
+// Fase 2 Company Management 2.1 (Q1): `npwp16` adalah SATU-SATUNYA kolom
+// kanonis nomor 16 digit. `taxIdNumber` TIDAK LAGI DITULIS di sini
+// (sinkronisasi dua arah lama dihapus) — kolomnya tetap ada di skema dan
+// tetap dibaca/dikembalikan untuk kompatibilitas, tapi nilai baru hanya
+// masuk ke `npwp16`. `taxDate` = tanggal terdaftar sebagai Pengusaha
+// Kena Pajak (PKP).
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
@@ -36,16 +42,13 @@ const taxSchema = z.object({
       if (!v) return true;
       const d = new Date(v);
       return !Number.isNaN(d.getTime());
-    }, 'Tanggal kena pajak tidak valid.'),
+    }, 'Tanggal terdaftar sebagai PKP tidak valid.'),
   taxpayerName: z.string().trim().max(200).nullable().optional(),
   isTaxpayer: z.boolean().optional(),
-  taxIdNumber: z
-    .string()
-    .trim()
-    .nullable()
-    .optional()
-    .refine((v) => digitsOnly(v), 'Nomor Identifikasi Wajib Pajak hanya boleh berisi angka.')
-    .refine((v) => !v || v.length <= 16, 'Nomor Identifikasi Wajib Pajak maksimal 16 angka.'),
+  // Q1: taxIdNumber sengaja TIDAK ada di skema validasi ini (bukan skema
+  // Prisma — kolom CompanyTax.taxIdNumber tetap ada di DB untuk baca
+  // kompatibilitas). Nilai yang dikirim client (bila ada) diabaikan zod
+  // (unknown key) dan tidak pernah ditulis.
 });
 
 export async function PUT(req: Request) {
@@ -60,30 +63,24 @@ export async function PUT(req: Request) {
     }
     const d = parsed.data;
 
-    // Sinkronisasi dua arah NPWP 16 digit <-> Nomor Identifikasi Wajib Pajak.
-    let npwp16 = d.npwp16 || null;
-    let taxIdNumber = d.taxIdNumber || null;
-    if (npwp16 && !taxIdNumber) taxIdNumber = npwp16;
-    if (taxIdNumber && !npwp16) npwp16 = taxIdNumber;
-
+    // Q1: hanya npwp16 yang ditulis. taxIdNumber lama di DB dibiarkan
+    // apa adanya (baca saja) — tidak ditimpa, tidak disinkronkan.
     const tax = await prisma.companyTax.upsert({
       where: { organizationId: ctx.organizationId },
       create: {
         organizationId: ctx.organizationId,
         npwp15: d.npwp15 || null,
-        npwp16,
+        npwp16: d.npwp16 || null,
         taxDate: d.taxDate ? new Date(d.taxDate) : null,
         taxpayerName: d.taxpayerName || null,
         isTaxpayer: d.isTaxpayer ?? false,
-        taxIdNumber,
       },
       update: {
         npwp15: d.npwp15 || null,
-        npwp16,
+        npwp16: d.npwp16 || null,
         taxDate: d.taxDate ? new Date(d.taxDate) : null,
         taxpayerName: d.taxpayerName || null,
         isTaxpayer: d.isTaxpayer ?? false,
-        taxIdNumber,
       },
     });
 

@@ -1,6 +1,21 @@
 'use client';
 
-import { useRef, useState } from 'react';
+// Tab Informasi Perusahaan — CONTROLLED (Fase 2 Company Management 2.1,
+// Q4): komponen ini HANYA merender field + memanggil onChange; tombol
+// Simpan/Draft/Batal dikelola parent (PerusahaanClient) dan diteruskan
+// lewat props companyActions / taxActions — supaya komponen yang sama
+// bisa dipakai ulang wizard publik 5 tab (Fase 6) dengan tombolnya
+// sendiri. Upload logo adalah aksi langsung (bukan Simpan): pilih file
+// (klik / drag-drop) -> crop di LogoCropperModal -> kompresi otomatis
+// bila >2 MB -> POST branding -> onLogoChanged (parent memuat ulang).
+//
+// Perubahan Fase 2 di file ini:
+// - Telepon perusahaan OPSIONAL (validasi hanya bila diisi).
+// - Pajak Q1: taxIdNumber TIDAK LAGI DITULIS (field dihapus; nilai lama
+//   hanya dibaca dan ditampilkan sebagai catatan); taxDate = "Tanggal
+//   terdaftar sebagai Pengusaha Kena Pajak (PKP)".
+
+import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Field, Input } from '@/components/ui/input';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
@@ -10,210 +25,203 @@ import {
 } from '@/lib/perusahaan/constants';
 import { useMasterData } from '@/lib/perusahaan/master-data';
 import { compressImage } from '@/lib/perusahaan/compress';
-import { apiJson, type OrganizationProfile, type TaxData } from './PerusahaanClient';
-import { RegionPicker } from './RegionPicker';
+import type { OrganizationProfile, TaxData } from './PerusahaanClient';
+import { RegionPicker, type RegionValue } from './RegionPicker';
 import { MapPicker } from './MapPicker';
+import { LogoCropperModal } from './LogoCropperModal';
 
 const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+/** Nilai form Informasi Perusahaan (controlled). */
+export interface CompanyInfoValue {
+  name: string;
+  phone: string;
+  businessType: string;
+  entityForm: string;
+  industry: string;
+  customIndustryName: string;
+  email: string;
+  address: string;
+  region: RegionValue;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+/** Nilai form Informasi Pajak (controlled). */
+export interface CompanyTaxValue {
+  npwp15: string;
+  npwp16: string;
+  taxDate: string;
+  taxpayerName: string;
+  isTaxpayer: boolean;
+}
+
+export function companyInfoFromOrganization(org: OrganizationProfile): CompanyInfoValue {
+  return {
+    name: org.name ?? '',
+    phone: org.phone ?? '',
+    businessType: org.businessType ?? '',
+    entityForm: org.entityForm ?? '',
+    industry: org.industry ?? '',
+    customIndustryName: org.customIndustryName ?? '',
+    email: org.email ?? '',
+    address: org.address ?? '',
+    region: {
+      country: org.country || 'Indonesia',
+      province: org.province ?? '',
+      city: org.city ?? '',
+      district: org.district ?? '',
+      village: org.village ?? '',
+      postalCode: org.postalCode ?? '',
+    },
+    latitude: org.latitude ?? null,
+    longitude: org.longitude ?? null,
+  };
+}
+
+export function companyTaxFromTax(tax: TaxData | null): CompanyTaxValue {
+  return {
+    npwp15: tax?.npwp15 ?? '',
+    npwp16: tax?.npwp16 ?? '',
+    taxDate: tax?.taxDate ?? '',
+    taxpayerName: tax?.taxpayerName ?? '',
+    isTaxpayer: tax?.isTaxpayer ?? false,
+  };
+}
+
+/** Validasi client (cermin server di app/api/perusahaan/profil/route.ts). */
+export function validateCompanyInfo(v: CompanyInfoValue): string | null {
+  if (!v.name.trim() || v.name.trim().length < 2) return 'Nama perusahaan minimal 2 karakter.';
+  // Telepon opsional: hanya divalidasi bila diisi.
+  if (v.phone.trim() && !isValidPhone(v.phone)) return 'Nomor telepon perusahaan tidak valid.';
+  if (v.businessType !== 'UMKM' && v.businessType !== 'BADAN_USAHA')
+    return 'Jenis usaha wajib dipilih.';
+  if (v.businessType === 'BADAN_USAHA' && !v.entityForm)
+    return 'Bentuk badan usaha wajib dipilih untuk jenis usaha Badan Usaha.';
+  if (!v.industry) return 'Industri wajib dipilih.';
+  if (v.industry === 'LAINNYA' && v.customIndustryName.trim().length < 2)
+    return 'Nama industri wajib diisi bila memilih Lainnya.';
+  if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim()))
+    return 'Format email perusahaan tidak valid.';
+  if (v.region.postalCode && !/^[0-9]{3,10}$/.test(v.region.postalCode))
+    return 'Kode pos hanya boleh berisi angka.';
+  return null;
+}
+
+export function companyInfoPayload(v: CompanyInfoValue) {
+  return {
+    name: v.name.trim(),
+    phone: v.phone.trim() || null,
+    businessType: v.businessType,
+    entityForm: v.businessType === 'BADAN_USAHA' ? v.entityForm || null : null,
+    industry: v.industry,
+    customIndustryName:
+      v.industry === 'LAINNYA' ? v.customIndustryName.trim() || null : null,
+    email: v.email.trim() || null,
+    address: v.address.trim() || null,
+    country: v.region.country || 'Indonesia',
+    province: v.region.province.trim() || null,
+    city: v.region.city.trim() || null,
+    district: v.region.district.trim() || null,
+    village: v.region.village.trim() || null,
+    postalCode: v.region.postalCode.trim() || null,
+    latitude: v.latitude,
+    longitude: v.longitude,
+  };
+}
+
+export function validateCompanyTax(v: CompanyTaxValue): string | null {
+  const digits = (s: string) => s.replace(/[^0-9]/g, '');
+  if (digits(v.npwp15).length > 15) return 'NPWP 15 digit maksimal 15 angka.';
+  if (digits(v.npwp16).length > 16) return 'NPWP 16 digit maksimal 16 angka.';
+  if (v.taxDate && Number.isNaN(new Date(v.taxDate).getTime()))
+    return 'Tanggal terdaftar sebagai PKP tidak valid.';
+  return null;
+}
+
+export function companyTaxPayload(v: CompanyTaxValue) {
+  const digits = (s: string) => s.replace(/[^0-9]/g, '');
+  return {
+    npwp15: digits(v.npwp15) || null,
+    npwp16: digits(v.npwp16) || null,
+    taxDate: v.taxDate || null,
+    taxpayerName: v.taxpayerName.trim() || null,
+    isTaxpayer: v.isTaxpayer,
+    // Q1: taxIdNumber sengaja TIDAK dikirim — server tidak lagi menulisnya.
+  };
+}
 
 export function CompanyInfoTab({
   organization,
   tax,
+  value,
+  onChange,
+  taxValue,
+  onTaxChange,
   canManage,
-  onSaved,
+  companyActions,
+  taxActions,
+  onLogoChanged,
 }: {
   organization: OrganizationProfile;
   tax: TaxData | null;
+  value: CompanyInfoValue;
+  onChange: (v: CompanyInfoValue) => void;
+  taxValue: CompanyTaxValue;
+  onTaxChange: (v: CompanyTaxValue) => void;
   canManage: boolean;
-  onSaved: () => void;
+  /** Tombol aksi seksi perusahaan (dikelola parent). */
+  companyActions?: ReactNode;
+  /** Tombol aksi seksi pajak (dikelola parent). */
+  taxActions?: ReactNode;
+  /** Dipanggil setelah logo berhasil diunggah/dihapus. */
+  onLogoChanged: () => void;
 }) {
-  // ---- Informasi Umum ----
-  const [name, setName] = useState(organization.name ?? '');
-  const [phone, setPhone] = useState(organization.phone ?? '');
-  const [businessType, setBusinessType] = useState(organization.businessType ?? '');
-  const [entityForm, setEntityForm] = useState(organization.entityForm ?? '');
-  const [industry, setIndustry] = useState(organization.industry ?? '');
-  // Industri custom per-tenant (Fase 1): industry = 'LAINNYA' + nama ketikan.
-  const [customIndustryName, setCustomIndustryName] = useState(
-    organization.customIndustryName ?? '',
-  );
   // Master data via API publik (fallback konstanta bila endpoint belum ada).
   const industryData = useMasterData('industries');
   const entityData = useMasterData('entity-types');
-  const [email, setEmail] = useState(organization.email ?? '');
-  const [address, setAddress] = useState(organization.address ?? '');
-  const [region, setRegion] = useState({
-    country: organization.country || 'Indonesia',
-    province: organization.province ?? '',
-    city: organization.city ?? '',
-    district: organization.district ?? '',
-    village: organization.village ?? '',
-    postalCode: organization.postalCode ?? '',
-  });
-  const [latitude, setLatitude] = useState<number | null>(organization.latitude ?? null);
-  const [longitude, setLongitude] = useState<number | null>(organization.longitude ?? null);
-  const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [dragOverLogo, setDragOverLogo] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
-  // ---- Informasi Pajak ----
-  const [npwp15, setNpwp15] = useState(tax?.npwp15 ?? '');
-  const [npwp16, setNpwp16] = useState(tax?.npwp16 ?? '');
-  const [taxDate, setTaxDate] = useState(tax?.taxDate ?? '');
-  const [taxpayerName, setTaxpayerName] = useState(tax?.taxpayerName ?? '');
-  const [isTaxpayer, setIsTaxpayer] = useState(tax?.isTaxpayer ?? false);
-  const [taxIdNumber, setTaxIdNumber] = useState(tax?.taxIdNumber ?? '');
-  const [savingTax, setSavingTax] = useState(false);
+  const patch = (p: Partial<CompanyInfoValue>) => onChange({ ...value, ...p });
+  const patchTax = (p: Partial<CompanyTaxValue>) => onTaxChange({ ...taxValue, ...p });
 
-  function resetCompany() {
-    setName(organization.name ?? '');
-    setPhone(organization.phone ?? '');
-    setBusinessType(organization.businessType ?? '');
-    setEntityForm(organization.entityForm ?? '');
-    setIndustry(organization.industry ?? '');
-    setCustomIndustryName(organization.customIndustryName ?? '');
-    setEmail(organization.email ?? '');
-    setAddress(organization.address ?? '');
-    setRegion({
-      country: organization.country || 'Indonesia',
-      province: organization.province ?? '',
-      city: organization.city ?? '',
-      district: organization.district ?? '',
-      village: organization.village ?? '',
-      postalCode: organization.postalCode ?? '',
-    });
-    setLatitude(organization.latitude ?? null);
-    setLongitude(organization.longitude ?? null);
-  }
-
-  function resetTax() {
-    setNpwp15(tax?.npwp15 ?? '');
-    setNpwp16(tax?.npwp16 ?? '');
-    setTaxDate(tax?.taxDate ?? '');
-    setTaxpayerName(tax?.taxpayerName ?? '');
-    setIsTaxpayer(tax?.isTaxpayer ?? false);
-    setTaxIdNumber(tax?.taxIdNumber ?? '');
-  }
-
-  function validateCompany(): string | null {
-    if (!name.trim() || name.trim().length < 2) return 'Nama perusahaan minimal 2 karakter.';
-    if (!isValidPhone(phone)) return 'Nomor telepon perusahaan tidak valid.';
-    if (businessType !== 'UMKM' && businessType !== 'BADAN_USAHA')
-      return 'Jenis usaha wajib dipilih.';
-    if (businessType === 'BADAN_USAHA' && !entityForm)
-      return 'Bentuk badan usaha wajib dipilih untuk jenis usaha Badan Usaha.';
-    if (!industry) return 'Industri wajib dipilih.';
-    if (industry === 'LAINNYA' && customIndustryName.trim().length < 2)
-      return 'Nama industri wajib diisi bila memilih Lainnya.';
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
-      return 'Format email perusahaan tidak valid.';
-    if (region.postalCode && !/^[0-9]{3,10}$/.test(region.postalCode))
-      return 'Kode pos hanya boleh berisi angka.';
-    return null;
-  }
-
-  function companyPayload() {
-    return {
-      name: name.trim(),
-      phone: phone.trim(),
-      businessType,
-      entityForm: businessType === 'BADAN_USAHA' ? entityForm || null : null,
-      industry,
-      customIndustryName:
-        industry === 'LAINNYA' ? customIndustryName.trim() || null : null,
-      email: email.trim() || null,
-      address: address.trim() || null,
-      country: region.country || 'Indonesia',
-      province: region.province.trim() || null,
-      city: region.city.trim() || null,
-      district: region.district.trim() || null,
-      village: region.village.trim() || null,
-      postalCode: region.postalCode.trim() || null,
-      latitude,
-      longitude,
-    };
-  }
-
-  async function saveCompany(validate: boolean) {
-    if (validate) {
-      const err = validateCompany();
-      if (err) {
-        toast.error(err);
-        return;
-      }
-    }
-    setSaving(true);
-    try {
-      await apiJson('/api/perusahaan/profil', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(companyPayload()),
-      });
-      toast.success(validate ? 'Informasi perusahaan berhasil disimpan.' : 'Draft berhasil disimpan.');
-      onSaved();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Gagal menyimpan informasi perusahaan.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function saveTax() {
-    const digits = (v: string) => v.replace(/[^0-9]/g, '');
-    const n15 = digits(npwp15);
-    const n16 = digits(npwp16);
-    const tid = digits(taxIdNumber);
-    if (n15.length > 15) return toast.error('NPWP 15 digit maksimal 15 angka.');
-    if (n16.length > 16) return toast.error('NPWP 16 digit maksimal 16 angka.');
-    if (tid.length > 16) return toast.error('Nomor Identifikasi Wajib Pajak maksimal 16 angka.');
-    if (taxDate && Number.isNaN(new Date(taxDate).getTime()))
-      return toast.error('Tanggal kena pajak tidak valid.');
-    setSavingTax(true);
-    try {
-      await apiJson('/api/perusahaan/pajak', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          npwp15: n15 || null,
-          npwp16: n16 || null,
-          taxDate: taxDate || null,
-          taxpayerName: taxpayerName.trim() || null,
-          isTaxpayer,
-          taxIdNumber: tid || null,
-        }),
-      });
-      toast.success('Informasi pajak berhasil disimpan.');
-      onSaved();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Gagal menyimpan informasi pajak.');
-    } finally {
-      setSavingTax(false);
-    }
-  }
-
-  async function uploadLogo(file: File) {
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+  function pickLogoFile(file: File | undefined | null) {
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) {
       toast.error('Logo hanya menerima PNG, JPG, JPEG, atau WebP.');
       return;
     }
+    // Buka cropper dulu; upload terjadi setelah pengguna menekan
+    // "Gunakan Logo Ini" di modal.
+    setCropFile(file);
+  }
+
+  async function uploadLogo(blob: Blob, fileName: string) {
+    setCropFile(null);
     setUploadingLogo(true);
     try {
-      let blob: Blob = file;
-      if (file.size > LOGO_MAX_BYTES) {
-        const res = await compressImage(file, LOGO_MAX_BYTES);
+      let upload: Blob = blob;
+      if (blob.size > LOGO_MAX_BYTES) {
+        const asFile =
+          blob instanceof File ? blob : new File([blob], fileName, { type: blob.type });
+        const res = await compressImage(asFile, LOGO_MAX_BYTES);
         if (res.overLimit) {
           toast.error('Logo masih melebihi 2 MB setelah kompresi. Gunakan gambar yang lebih kecil.');
           return;
         }
-        blob = res.blob;
+        upload = res.blob;
       }
       const fd = new FormData();
-      fd.append('logo', blob, file.name);
+      fd.append('logo', upload, fileName);
       const r = await fetch('/api/admin/office/branding', { method: 'POST', body: fd });
       const j = await r.json();
       if (!j.success) throw new Error(j.message || 'Gagal mengunggah logo.');
       toast.success('Logo perusahaan diperbarui.');
-      onSaved();
+      onLogoChanged();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Gagal mengunggah logo.');
     } finally {
@@ -232,15 +240,26 @@ export function CompanyInfoTab({
       const j = await r.json();
       if (!j.success) throw new Error(j.message || 'Gagal menghapus logo.');
       toast.success('Logo dihapus.');
-      onSaved();
+      onLogoChanged();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Gagal menghapus logo.');
     }
   }
 
+  /** Alamat hasil reverse geocode: isi bila alamat masih kosong. */
+  function handlePlaceFound(displayName: string) {
+    if (!value.address.trim()) patch({ address: displayName });
+  }
+
   const logoUrl = organization.logoPath
     ? `/api/office/logo?orgId=${organization.id}`
     : null;
+  // Q1: nilai taxIdNumber lama (bila ada dan berbeda dari npwp16) hanya
+  // ditampilkan sebagai catatan — tidak bisa diubah, tidak ditulis ulang.
+  const legacyTaxId =
+    tax?.taxIdNumber && tax.taxIdNumber !== taxValue.npwp16
+      ? tax.taxIdNumber
+      : null;
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -256,21 +275,24 @@ export function CompanyInfoTab({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nama Perusahaan / Usaha *">
             <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={value.name}
+              onChange={(e) => patch({ name: e.target.value })}
               placeholder="Nama perusahaan"
               disabled={!canManage}
               maxLength={200}
             />
           </Field>
-          <Field label="Nomor Telepon Perusahaan *">
+          <Field label="Nomor Telepon Perusahaan" optional>
             <Input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              value={value.phone}
+              onChange={(e) => patch({ phone: e.target.value })}
               placeholder="+6221xxxxxxx"
               disabled={!canManage}
               inputMode="tel"
             />
+            <p className="mt-1 text-[12px] text-muted">
+              Opsional — boleh dikosongkan.
+            </p>
           </Field>
         </div>
 
@@ -280,11 +302,11 @@ export function CompanyInfoTab({
               <button
                 key={t}
                 type="button"
-                onClick={() => setBusinessType(t)}
+                onClick={() => patch({ businessType: t })}
                 disabled={!canManage}
-                aria-pressed={businessType === t}
+                aria-pressed={value.businessType === t}
                 className={`rounded-card border p-4 text-left transition-colors ${
-                  businessType === t
+                  value.businessType === t
                     ? 'border-brand bg-brand-50 dark:bg-brand-900/20'
                     : 'border-line bg-white dark:bg-slate-900 hover:border-brand/50'
                 }`}
@@ -300,7 +322,7 @@ export function CompanyInfoTab({
               </button>
             ))}
           </div>
-          {organization.businessType && businessType !== organization.businessType && (
+          {organization.businessType && value.businessType !== organization.businessType && (
             <p className="mt-1 text-[12px] text-amber-700 dark:text-amber-300">
               Jenis usaha berubah — dokumen yang sudah diunggah tidak dihapus, hanya disesuaikan
               daftar wajibnya.
@@ -308,12 +330,12 @@ export function CompanyInfoTab({
           )}
         </Field>
 
-        {businessType === 'BADAN_USAHA' && (
+        {value.businessType === 'BADAN_USAHA' && (
           <Field label="Bentuk Badan Usaha *">
             <SmartAutocomplete
               options={entityData.options}
-              value={entityForm}
-              onChange={(v) => setEntityForm(v)}
+              value={value.entityForm}
+              onChange={(v) => patch({ entityForm: v })}
               placeholder="— Pilih bentuk badan usaha —"
               searchPlaceholder="Ketik untuk mencari bentuk badan usaha…"
               loading={entityData.loading}
@@ -328,15 +350,13 @@ export function CompanyInfoTab({
         <Field label="Industri *">
           <SmartAutocomplete
             options={industryData.options}
-            value={industry === 'LAINNYA' ? CUSTOM_OPTION_VALUE : industry}
-            customValue={customIndustryName}
+            value={value.industry === 'LAINNYA' ? CUSTOM_OPTION_VALUE : value.industry}
+            customValue={value.customIndustryName}
             onChange={(v, prefill) => {
               if (v === CUSTOM_OPTION_VALUE) {
-                setIndustry('LAINNYA');
-                setCustomIndustryName(prefill ?? '');
+                patch({ industry: 'LAINNYA', customIndustryName: prefill ?? '' });
               } else {
-                setIndustry(v);
-                setCustomIndustryName('');
+                patch({ industry: v, customIndustryName: '' });
               }
             }}
             placeholder="Ketik untuk mencari industri…"
@@ -353,11 +373,11 @@ export function CompanyInfoTab({
           </p>
         </Field>
 
-        {industry === 'LAINNYA' && (
+        {value.industry === 'LAINNYA' && (
           <Field label="Nama Industri (Lainnya) *">
             <Input
-              value={customIndustryName}
-              onChange={(e) => setCustomIndustryName(e.target.value)}
+              value={value.customIndustryName}
+              onChange={(e) => patch({ customIndustryName: e.target.value })}
               placeholder="Tulis nama industri"
               disabled={!canManage}
               maxLength={200}
@@ -370,8 +390,8 @@ export function CompanyInfoTab({
 
         <Field label="Email Perusahaan" optional>
           <Input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            value={value.email}
+            onChange={(e) => patch({ email: e.target.value })}
             placeholder="info@perusahaan.com"
             disabled={!canManage}
             inputMode="email"
@@ -384,8 +404,8 @@ export function CompanyInfoTab({
         <Field label="Alamat Lengkap" optional>
           <textarea
             className="input min-h-[72px] resize-y"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
+            value={value.address}
+            onChange={(e) => patch({ address: e.target.value })}
             placeholder="Nama jalan, nomor gedung/bangunan, blok/nomor unit, RT/RW"
             disabled={!canManage}
             maxLength={500}
@@ -393,28 +413,46 @@ export function CompanyInfoTab({
         </Field>
 
         <RegionPicker
-          value={region}
-          onChange={(patch) => setRegion((v) => ({ ...v, ...patch }))}
+          value={value.region}
+          onChange={(p) => patch({ region: { ...value.region, ...p } })}
           disabled={!canManage}
         />
 
         <Field label="Lokasi Kantor Pusat" optional>
           <MapPicker
-            latitude={latitude}
-            longitude={longitude}
-            onChange={(lat, lng) => {
-              setLatitude(lat);
-              setLongitude(lng);
-            }}
+            latitude={value.latitude}
+            longitude={value.longitude}
+            onChange={(lat, lng) => patch({ latitude: lat, longitude: lng })}
+            onPlaceFound={handlePlaceFound}
             disabled={!canManage}
           />
           <p className="mt-1 text-[12px] text-muted">
-            Lokasi tidak diambil otomatis — pilih sendiri titik kantor pusat di peta.
+            Pilih sendiri titik kantor pusat di peta, atau pakai tombol “Lokasi saya” di dalam
+            peta (meminta izin lokasi browser). Bila alamat masih kosong, alamat hasil peta
+            akan mengisinya.
           </p>
         </Field>
 
         <Field label="Logo Perusahaan" optional>
-          <div className="flex flex-wrap items-center gap-3">
+          <div
+            className={`flex flex-wrap items-center gap-3 rounded-input border p-3 transition-colors ${
+              dragOverLogo
+                ? 'border-brand bg-brand-50 dark:bg-brand-900/20'
+                : 'border-dashed border-line'
+            }`}
+            onDragOver={(e) => {
+              if (!canManage) return;
+              e.preventDefault();
+              setDragOverLogo(true);
+            }}
+            onDragLeave={() => setDragOverLogo(false)}
+            onDrop={(e) => {
+              if (!canManage) return;
+              e.preventDefault();
+              setDragOverLogo(false);
+              pickLogoFile(e.dataTransfer.files?.[0]);
+            }}
+          >
             {logoUrl ? (
               <img
                 src={logoUrl}
@@ -433,8 +471,7 @@ export function CompanyInfoTab({
                 accept="image/png,image/jpeg,image/webp"
                 className="hidden"
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void uploadLogo(f);
+                  pickLogoFile(e.target.files?.[0]);
                   e.target.value = '';
                 }}
               />
@@ -457,33 +494,17 @@ export function CompanyInfoTab({
                 </button>
               )}
             </div>
+            <p className="w-full text-[12px] text-muted">
+              Seret gambar ke sini atau klik Upload — lalu atur potongan logo (1:1) sebelum
+              disimpan.
+            </p>
           </div>
           <p className="mt-1 text-[12px] text-muted">
             PNG, JPG, JPEG, atau WebP. Maksimal 2 MB — gambar besar dikompres otomatis.
           </p>
         </Field>
 
-        <div className="flex flex-wrap gap-2 pt-1">
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => void saveCompany(true)}
-            disabled={!canManage || saving}
-          >
-            {saving ? 'Menyimpan…' : 'Simpan Perubahan'}
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => void saveCompany(false)}
-            disabled={!canManage || saving}
-          >
-            Simpan Draft
-          </button>
-          <button type="button" className="btn-ghost" onClick={resetCompany} disabled={!canManage}>
-            Batal
-          </button>
-        </div>
+        {companyActions}
       </div>
 
       {/* ============ Informasi Pajak ============ */}
@@ -498,8 +519,10 @@ export function CompanyInfoTab({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="NPWP 15 Digit (Format Lama)" optional>
             <Input
-              value={npwp15}
-              onChange={(e) => setNpwp15(e.target.value.replace(/[^0-9]/g, '').slice(0, 15))}
+              value={taxValue.npwp15}
+              onChange={(e) =>
+                patchTax({ npwp15: e.target.value.replace(/[^0-9]/g, '').slice(0, 15) })
+              }
               placeholder="15 digit angka"
               disabled={!canManage}
               inputMode="numeric"
@@ -508,26 +531,34 @@ export function CompanyInfoTab({
           </Field>
           <Field label="NPWP 16 Digit (Format Baru)" optional>
             <Input
-              value={npwp16}
-              onChange={(e) => setNpwp16(e.target.value.replace(/[^0-9]/g, '').slice(0, 16))}
+              value={taxValue.npwp16}
+              onChange={(e) =>
+                patchTax({ npwp16: e.target.value.replace(/[^0-9]/g, '').slice(0, 16) })
+              }
               placeholder="16 digit angka"
               disabled={!canManage}
               inputMode="numeric"
               maxLength={16}
             />
+            <p className="mt-1 text-[12px] text-muted">
+              Nomor 16 digit kanonis — satu-satunya nomor pajak yang disimpan.
+            </p>
           </Field>
-          <Field label="Tanggal Kena Pajak Perusahaan" optional>
+          <Field label="Tanggal terdaftar sebagai Pengusaha Kena Pajak (PKP)" optional>
             <Input
               type="date"
-              value={taxDate}
-              onChange={(e) => setTaxDate(e.target.value)}
+              value={taxValue.taxDate}
+              onChange={(e) => patchTax({ taxDate: e.target.value })}
               disabled={!canManage}
             />
+            <p className="mt-1 text-[12px] text-muted">
+              Tanggal perusahaan terdaftar sebagai Pengusaha Kena Pajak (PKP).
+            </p>
           </Field>
           <Field label="Nama Wajib Pajak" optional>
             <Input
-              value={taxpayerName}
-              onChange={(e) => setTaxpayerName(e.target.value)}
+              value={taxValue.taxpayerName}
+              onChange={(e) => patchTax({ taxpayerName: e.target.value })}
               placeholder="Nama sesuai dokumen perpajakan"
               disabled={!canManage}
               maxLength={200}
@@ -540,51 +571,41 @@ export function CompanyInfoTab({
             <button
               type="button"
               role="switch"
-              aria-checked={isTaxpayer}
-              onClick={() => setIsTaxpayer((v) => !v)}
+              aria-checked={taxValue.isTaxpayer}
+              onClick={() => patchTax({ isTaxpayer: !taxValue.isTaxpayer })}
               disabled={!canManage}
               className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                isTaxpayer ? 'bg-brand' : 'bg-slate-300 dark:bg-slate-600'
+                taxValue.isTaxpayer ? 'bg-brand' : 'bg-slate-300 dark:bg-slate-600'
               }`}
             >
               <span
                 className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                  isTaxpayer ? 'left-[22px]' : 'left-0.5'
+                  taxValue.isTaxpayer ? 'left-[22px]' : 'left-0.5'
                 }`}
               />
             </button>
-            <span className="text-sm text-ink">{isTaxpayer ? 'Ya' : 'Tidak'}</span>
+            <span className="text-sm text-ink">{taxValue.isTaxpayer ? 'Ya' : 'Tidak'}</span>
           </div>
         </Field>
 
-        <Field label="Nomor Identifikasi Wajib Pajak (NPWP) 16 Digit" optional>
-          <Input
-            value={taxIdNumber}
-            onChange={(e) => setTaxIdNumber(e.target.value.replace(/[^0-9]/g, '').slice(0, 16))}
-            placeholder="16 digit angka"
-            disabled={!canManage}
-            inputMode="numeric"
-            maxLength={16}
-          />
-          <p className="mt-1 text-[12px] text-muted">
-            Bila sama dengan NPWP 16 digit, cukup isi salah satunya — sistem menyinkronkannya.
+        {legacyTaxId && (
+          <p className="rounded-input border border-line bg-canvas px-3 py-2 text-[12px] text-muted">
+            Catatan: tersimpan nomor identifikasi pajak lama “{legacyTaxId}” yang berbeda dari
+            NPWP 16 digit di atas. Nomor lama ini tidak lagi dipakai atau ditulis ulang —
+            yang berlaku adalah NPWP 16 digit.
           </p>
-        </Field>
+        )}
 
-        <div className="flex flex-wrap gap-2 pt-1">
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => void saveTax()}
-            disabled={!canManage || savingTax}
-          >
-            {savingTax ? 'Menyimpan…' : 'Simpan Pajak'}
-          </button>
-          <button type="button" className="btn-ghost" onClick={resetTax} disabled={!canManage}>
-            Batal
-          </button>
-        </div>
+        {taxActions}
       </div>
+
+      {cropFile && (
+        <LogoCropperModal
+          file={cropFile}
+          onSave={(blob, name) => void uploadLogo(blob, name)}
+          onClose={() => setCropFile(null)}
+        />
+      )}
     </div>
   );
 }

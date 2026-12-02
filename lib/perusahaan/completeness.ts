@@ -49,7 +49,8 @@ export function computeCompleteness(
   };
 
   check('Nama Perusahaan', !!org.name && org.name.trim().length >= 2);
-  check('Nomor Telepon Perusahaan', !!org.phone && org.phone.trim().length > 0);
+  // Fase 2 Company Management 2.1: nomor telepon perusahaan OPSIONAL
+  // (spec) — tidak lagi dihitung sebagai syarat kelengkapan.
   check('Jenis Usaha', !!org.businessType);
   if (org.businessType === 'BADAN_USAHA') {
     check('Bentuk Badan Usaha', !!org.entityForm);

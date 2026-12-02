@@ -159,6 +159,35 @@ export async function POST(req: Request) {
       where: { email: adminEmail },
     });
 
+    // Fase 2 Company Management 2.1: profil perusahaan dari wizard
+    // diteruskan ke registerCompany -> provisioning (SEEDING) agar
+    // Organization mirror lahir dengan profil terisi (termasuk
+    // customIndustryName bila industry = 'LAINNYA') — sebelumnya nilai
+    // ini hanya masuk wizardProfile JSON dan Organization lahir kosong.
+    // Objek yang sama dipakai ulang untuk arsip wizardProfile di bawah.
+    const strOrNull = (v: unknown, max = 500): string | null => {
+      if (typeof v !== 'string') return null;
+      const t = v.trim();
+      return t ? t.slice(0, max) : null;
+    };
+    const companyProfile = {
+      businessType: strOrNull(body?.businessType, 20),
+      entityForm: strOrNull(body?.entityForm, 40),
+      industry: strOrNull(body?.industry, 60),
+      customIndustryName: strOrNull(body?.customIndustryName, 200),
+      phone: strOrNull(body?.companyPhone, 30),
+      email: strOrNull(body?.companyEmail, 200),
+      address: strOrNull(body?.addressRaw, 500),
+      country: strOrNull(body?.country, 100),
+      province: strOrNull(body?.province, 200),
+      city: strOrNull(body?.city, 200),
+      district: strOrNull(body?.district, 200),
+      village: strOrNull(body?.village, 200),
+      postalCode: strOrNull(body?.postalCode, 10),
+      latitude: typeof body?.latitude === 'number' ? body.latitude : null,
+      longitude: typeof body?.longitude === 'number' ? body.longitude : null,
+    };
+
     let created: { tenantId: string; tenantCode: string; platformUserId: string };
     try {
       created = await registerCompany({
@@ -180,6 +209,8 @@ export async function POST(req: Request) {
               ? body.legalEntityType
               : null,
           ) ?? undefined,
+        // Fase 2: profil wizard -> Organization mirror saat provisioning.
+        companyProfile,
         ...(existingPlatformUser ? { platformUserId: existingPlatformUser.id } : {}),
       });
     } catch (e: any) {
@@ -286,22 +317,12 @@ export async function POST(req: Request) {
         const rawTax =
           body?.tax && typeof body.tax === 'object' ? body.tax : null;
         const wizardProfile = {
-          businessType: str(body?.businessType, 20),
-          entityForm: str(body?.entityForm, 40),
-          industry: str(body?.industry, 60),
+          // Fase 2: field profil dipakai ulang dari companyProfile yang
+          // sama dengan yang dikirim ke provisioning (satu sumber).
+          ...companyProfile,
           industryLabel: str(body?.businessField, 200),
-          // Fase 1 Company Management 2.1: nama industri custom bila
-          // industry = 'LAINNYA' (per-tenant, tidak masuk master global).
-          customIndustryName: str(body?.customIndustryName, 200),
-          companyEmail: str(body?.companyEmail, 200),
-          addressRaw: str(body?.addressRaw, 500),
-          country: str(body?.country, 100),
-          province: str(body?.province, 200),
-          district: str(body?.district, 200),
-          village: str(body?.village, 200),
-          postalCode: str(body?.postalCode, 10),
-          latitude: typeof body?.latitude === 'number' ? body.latitude : null,
-          longitude: typeof body?.longitude === 'number' ? body.longitude : null,
+          addressRaw: companyProfile.address,
+          companyEmail: companyProfile.email,
           tax: rawTax
             ? {
                 npwp15: digits(rawTax.npwp15, 15),
@@ -309,7 +330,8 @@ export async function POST(req: Request) {
                 taxDate: str(rawTax.taxDate, 10),
                 taxpayerName: str(rawTax.taxpayerName, 200),
                 isTaxpayer: rawTax.isTaxpayer === true,
-                taxIdNumber: digits(rawTax.taxIdNumber, 16),
+                // Fase 2 (Q1): taxIdNumber tidak lagi diarsipkan — npwp16
+                // adalah satu-satunya nomor 16 digit.
               }
             : null,
           // Logo HANYA metadata: file fisik tidak diunggah saat create

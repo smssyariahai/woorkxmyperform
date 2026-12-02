@@ -45,14 +45,12 @@
 // file logo hanya dicatat metadatanya; admin tenant mengunggahnya lewat
 // /perusahaan setelah provisioning selesai.
 //
-// Pemetaan ENTITY_FORMS (15 nilai /perusahaan) -> legalEntityType
-// (7 nilai pendaftaran, lib/tenant/legal-entity.ts):
-//   PT -> PT · PT_PERORANGAN -> Perseorangan · CV -> CV ·
-//   YAYASAN -> Yayasan · KOPERASI -> Koperasi · FIRMA -> Firma ·
-//   PJP, BMT, BPR, BPRS, BANK, BUP, KEMENTERIAN, LEMBAGA_PEMERINTAHAN,
-//   PERGURUAN_TINGGI -> Lainnya (tidak ada padanan 1:1 di kosakata
-//   pendaftaran). UMKM (tanpa bentuk badan usaha) -> Perseorangan,
-//   sesuai turunan deriveBusinessType (Perseorangan -> UMKM).
+// Bentuk badan usaha (Fase 2 Company Management 2.1, Q8): kode 24
+// ENTITY_FORMS dipakai apa adanya sebagai legalEntityType pendaftaran
+// (normalizeLegalEntityType di lib/tenant/legal-entity.ts menerima 24
+// kode). Pemetaan 24 -> 7 nilai legacy DIHAPUS — tidak lagi diperlukan.
+// UMKM (tanpa bentuk badan usaha) -> 'Perseorangan', sesuai turunan
+// deriveBusinessType (Perseorangan -> UMKM).
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -92,36 +90,8 @@ import { RegionPicker, type RegionValue } from '@/components/perusahaan/RegionPi
 import { MapPicker } from '@/components/perusahaan/MapPicker';
 
 /* ------------------------------------------------------------------ */
-/* Pemetaan ENTITY_FORMS -> legalEntityType (lihat header file).       */
+/* Bentuk badan usaha: kode 24 dipakai apa adanya (Fase 2, Q8).        */
 /* ------------------------------------------------------------------ */
-
-export const ENTITY_FORM_TO_LEGAL_ENTITY: Record<string, string> = {
-  PT: 'PT',
-  PT_PERORANGAN: 'Perseorangan',
-  CV: 'CV',
-  YAYASAN: 'Yayasan',
-  KOPERASI: 'Koperasi',
-  FIRMA: 'Firma',
-  PJP: 'Lainnya',
-  BMT: 'Lainnya',
-  BPR: 'Lainnya',
-  BPRS: 'Lainnya',
-  BANK: 'Lainnya',
-  BUP: 'Lainnya',
-  // Bentuk baru (24 nilai, Fase 1): belum ada padanan legacy → 'Lainnya'.
-  BANK_UMUM_SYARIAH: 'Lainnya',
-  DANA_PENSIUN: 'Lainnya',
-  BUMN: 'Lainnya',
-  BUMD: 'Lainnya',
-  BUMDES: 'Lainnya',
-  BADAN_LAYANAN_UMUM: 'Lainnya',
-  PEMERINTAH_DAERAH: 'Lainnya',
-  ORMAS_LSM: 'Lainnya',
-  BENTUK_USAHA_TETAP: 'Lainnya',
-  KEMENTERIAN: 'Lainnya',
-  LEMBAGA_PEMERINTAHAN: 'Lainnya',
-  PERGURUAN_TINGGI: 'Lainnya',
-};
 
 /** Turunkan legalEntityType dari pilihan Tab 2. '' = belum bisa ditentukan. */
 export function legalEntityTypeFor(
@@ -130,7 +100,7 @@ export function legalEntityTypeFor(
 ): string {
   if (businessType === 'UMKM') return 'Perseorangan';
   if (businessType === 'BADAN_USAHA' && entityForm) {
-    return ENTITY_FORM_TO_LEGAL_ENTITY[entityForm] ?? 'Lainnya';
+    return entityForm;
   }
   return '';
 }
@@ -266,7 +236,6 @@ export function OfficeWizard() {
   const [taxDate, setTaxDate] = useState('');
   const [taxpayerName, setTaxpayerName] = useState('');
   const [isTaxpayer, setIsTaxpayer] = useState(false);
-  const [taxIdNumber, setTaxIdNumber] = useState('');
 
   /* ---- Tab 3 — Dokumen Perusahaan (pola DocumentsTab + upload card) ---- */
   const [docFiles, setDocFiles] = useState<Record<string, WizardDocFile[]>>({});
@@ -412,8 +381,7 @@ export function OfficeWizard() {
     const digits = (v: string) => v.replace(/[^0-9]/g, '');
     if (digits(npwp15).length > 15) e.npwp15 = 'NPWP 15 digit maksimal 15 angka.';
     if (digits(npwp16).length > 16) e.npwp16 = 'NPWP 16 digit maksimal 16 angka.';
-    if (digits(taxIdNumber).length > 16) e.taxIdNumber = 'Nomor Identifikasi Wajib Pajak maksimal 16 angka.';
-    if (taxDate && Number.isNaN(new Date(taxDate).getTime())) e.taxDate = 'Tanggal kena pajak tidak valid.';
+    if (taxDate && Number.isNaN(new Date(taxDate).getTime())) e.taxDate = 'Tanggal terdaftar sebagai PKP tidak valid.';
     setFieldErrors(e);
     if (Object.keys(e).length > 0) toast.error('Lengkapi data Informasi Perusahaan terlebih dahulu.');
     return Object.keys(e).length === 0;
@@ -612,7 +580,6 @@ export function OfficeWizard() {
             taxDate: taxDate || null,
             taxpayerName: taxpayerName.trim() || null,
             isTaxpayer,
-            taxIdNumber: digits(taxIdNumber) || null,
           },
           logoMeta: logoFile
             ? { fileName: logoFile.name, size: logoFile.size, mimeType: logoFile.type }
@@ -1043,7 +1010,7 @@ export function OfficeWizard() {
                 <Field label="NPWP 16 Digit (Format Baru)" optional error={fieldErrors.npwp16}>
                   <Input value={npwp16} onChange={(e) => setNpwp16(digitsOnly(e.target.value).slice(0, 16))} placeholder="16 digit angka" inputMode="numeric" maxLength={16} />
                 </Field>
-                <Field label="Tanggal Kena Pajak Perusahaan" optional error={fieldErrors.taxDate}>
+                <Field label="Tanggal terdaftar sebagai Pengusaha Kena Pajak (PKP)" optional error={fieldErrors.taxDate}>
                   <Input type="date" value={taxDate} onChange={(e) => setTaxDate(e.target.value)} />
                 </Field>
                 <Field label="Nama Wajib Pajak" optional>
@@ -1063,9 +1030,6 @@ export function OfficeWizard() {
                   </button>
                   <span className="text-sm text-ink">{isTaxpayer ? 'Ya' : 'Tidak'}</span>
                 </div>
-              </Field>
-              <Field label="Nomor Identifikasi Wajib Pajak (NPWP) 16 Digit" optional error={fieldErrors.taxIdNumber}>
-                <Input value={taxIdNumber} onChange={(e) => setTaxIdNumber(digitsOnly(e.target.value).slice(0, 16))} placeholder="16 digit angka" inputMode="numeric" maxLength={16} />
               </Field>
             </div>
           </>
@@ -1232,7 +1196,7 @@ export function OfficeWizard() {
               <ReviewRow label="Lokasi (lat, lng)" value={latitude !== null && longitude !== null ? `${latitude.toFixed(6)}, ${longitude.toFixed(6)}` : '—'} />
               <ReviewRow label="Logo" value={logoFile ? `${logoFile.name} (${formatBytes(logoFile.size)}) — dicatat, diunggah setelah tenant aktif` : '—'} />
               <ReviewRow label="NPWP 15 / 16 digit" value={`${npwp15 || '—'} / ${npwp16 || '—'}`} />
-              <ReviewRow label="Tanggal kena pajak" value={taxDate || '—'} />
+              <ReviewRow label="Tanggal terdaftar PKP" value={taxDate || '—'} />
               <ReviewRow label="Nama wajib pajak" value={taxpayerName || '—'} />
               <ReviewRow label="Wajib pajak NPWP" value={isTaxpayer ? 'Ya' : 'Tidak'} />
             </ReviewSection>

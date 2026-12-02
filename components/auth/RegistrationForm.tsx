@@ -9,6 +9,7 @@ import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 import { useAuthConfig } from '@/components/auth/useAuthConfig';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import { useMasterData } from '@/lib/perusahaan/master-data';
+import { ENTITY_FORMS } from '@/lib/perusahaan/constants';
 import { apiJson } from '@/lib/calendar/client';
 import { formatIDR } from '@/lib/modular';
 
@@ -117,41 +118,14 @@ export interface RegistrationFormProps {
   onSuccess?: (data: RegistrationFormSuccess) => void;
 }
 
-// Fase 1 Company Management 2.1: pendaftaran memakai 24 bentuk badan usaha
-// (ENTITY_FORMS) yang sama dengan /perusahaan + OfficeWizard. Nilai yang
-// DISIMPAN tetap 7 nilai legacy (lib/tenant/legal-entity.ts) karena
-// normalizeLegalEntityType, gerbang dokumen Koperasi, dan provisioning hanya
-// mengenal ketujuh nilai itu — pemetaan di bawah ini cermin
-// ENTITY_FORM_TO_LEGAL_ENTITY di components/super/OfficeWizard.tsx.
-const ENTITY_FORM_TO_LEGAL: Record<string, string> = {
-  PT: 'PT',
-  PT_PERORANGAN: 'Perseorangan',
-  PJP: 'Lainnya',
-  CV: 'CV',
-  YAYASAN: 'Yayasan',
-  KOPERASI: 'Koperasi',
-  FIRMA: 'Firma',
-  BMT: 'Lainnya',
-  BPR: 'Lainnya',
-  BPRS: 'Lainnya',
-  BANK: 'Lainnya',
-  BUP: 'Lainnya',
-  // Bentuk baru (24 nilai, Fase 1): belum ada padanan legacy → 'Lainnya'.
-  BANK_UMUM_SYARIAH: 'Lainnya',
-  DANA_PENSIUN: 'Lainnya',
-  BUMN: 'Lainnya',
-  BUMD: 'Lainnya',
-  BUMDES: 'Lainnya',
-  BADAN_LAYANAN_UMUM: 'Lainnya',
-  PEMERINTAH_DAERAH: 'Lainnya',
-  ORMAS_LSM: 'Lainnya',
-  BENTUK_USAHA_TETAP: 'Lainnya',
-  KEMENTERIAN: 'Lainnya',
-  LEMBAGA_PEMERINTAHAN: 'Lainnya',
-  PERGURUAN_TINGGI: 'Lainnya',
-};
-// Balik untuk mode resubmit ('Lainnya' legacy tidak bisa dipetakan unik →
-// pengguna memilih ulang bentuknya; legalEntityType awal tetap 'Lainnya').
+// Fase 2 Company Management 2.1 (Q8): pendaftaran memakai 24 kode bentuk
+// badan usaha (ENTITY_FORMS) yang sama dengan /perusahaan + OfficeWizard,
+// dan nilai yang DISIMPAN kini juga kode 24 itu apa adanya
+// (normalizeLegalEntityType di lib/tenant/legal-entity.ts). Pemetaan
+// 24 -> legacy (ENTITY_FORM_TO_LEGAL) DIHAPUS — tidak lagi diperlukan.
+// Yang tersisa hanya pemetaan BALIK untuk mode resubmit: nilai legacy lama
+// ('Koperasi' dsb.) dipetakan ke kode 24 setaranya; 'Lainnya' legacy tidak
+// bisa dipetakan unik -> pengguna memilih ulang bentuknya.
 const LEGAL_TO_ENTITY_FORM: Record<string, string> = {
   PT: 'PT',
   CV: 'CV',
@@ -160,6 +134,13 @@ const LEGAL_TO_ENTITY_FORM: Record<string, string> = {
   Firma: 'FIRMA',
   Perseorangan: 'PT_PERORANGAN',
 };
+
+/** Selesaikan nilai legalEntityType lama/baru menjadi kode 24 ('' bila tak terpeta). */
+function resolveEntityForm(value: string | undefined): string {
+  if (!value) return '';
+  if ((ENTITY_FORMS as readonly string[]).includes(value)) return value;
+  return LEGAL_TO_ENTITY_FORM[value] ?? '';
+}
 const IDENTITY_DOC_TYPES = [
   { value: 'NIB', label: 'NIB (Nomor Induk Berusaha)' },
   { value: 'AKTA', label: 'Akta Pendirian' },
@@ -259,11 +240,15 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
 
   /* ---- Langkah 1 ---- */
   const [companyName, setCompanyName] = useState(initialData?.companyName ?? '');
-  const [legalEntityType, setLegalEntityType] = useState(initialData?.legalEntityType ?? 'PT');
-  // Bentuk badan usaha 24 nilai (Fase 1); legalEntityType di atas adalah
-  // nilai legacy yang disimpan (dipetakan dari pilihan ini).
+  // Bentuk badan usaha = kode 24 (Fase 2, Q8): nilai yang dipilih di
+  // combobox LANGSUNG menjadi legalEntityType yang dikirim ke server
+  // (tanpa pemetaan legacy). Nilai lama dari mode resubmit diselesaikan
+  // dulu ke kode 24 ('' bila tak terpeta -> pilih ulang).
   const [entityForm, setEntityForm] = useState(
-    LEGAL_TO_ENTITY_FORM[initialData?.legalEntityType ?? 'PT'] ?? '',
+    resolveEntityForm(initialData?.legalEntityType ?? 'PT'),
+  );
+  const [legalEntityType, setLegalEntityType] = useState(
+    resolveEntityForm(initialData?.legalEntityType ?? 'PT'),
   );
   const [businessField, setBusinessField] = useState(initialData?.businessField ?? '');
   // Master data via API publik (fallback konstanta bila endpoint belum ada).
@@ -434,7 +419,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
     } else if (npwpStatement.trim().length < 10) {
       e.npwpStatement = 'Pernyataan tidak memiliki NPWP minimal 10 karakter.';
     }
-    if (legalEntityType === 'Koperasi') {
+    if (legalEntityType === 'KOPERASI') {
       if (!cooperativeDoc) e.cooperativeDoc = 'Dokumen koperasi wajib diunggah.';
       else { const m = validFile(cooperativeDoc); if (m) e.cooperativeDoc = m; }
     }
@@ -511,7 +496,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       if (npwpStatus === 'NO_NPWP') fd.append('npwpStatement', npwpStatement.trim());
       fd.append('selfAssessment', JSON.stringify(selfAssessment));
       fd.append('identityDocType', identityDocType);
-      if (legalEntityType === 'Koperasi') fd.append('cooperativeDocType', cooperativeDocType);
+      if (legalEntityType === 'KOPERASI') fd.append('cooperativeDocType', cooperativeDocType);
       if (turnstileToken) fd.append('turnstileToken', turnstileToken);
       if (identityDoc) fd.append('identityDoc', identityDoc);
       if (ktpDoc) fd.append('ktpDoc', ktpDoc);
@@ -610,7 +595,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
                 value={entityForm}
                 onChange={(v) => {
                   setEntityForm(v);
-                  if (v) setLegalEntityType(ENTITY_FORM_TO_LEGAL[v] ?? 'Lainnya');
+                  if (v) setLegalEntityType(v);
                 }}
                 placeholder="— Pilih bentuk badan usaha —"
                 searchPlaceholder="Ketik untuk mencari bentuk badan usaha…"
@@ -978,7 +963,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
             )}
             {npwpDoc && npwpStatus === 'HAS_NPWP' && <p className="mt-1 text-[12px] text-muted">{npwpDoc.name} ({(npwpDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
           </Field>
-          {legalEntityType === 'Koperasi' && (
+          {legalEntityType === 'KOPERASI' && (
             <Field label="Dokumen koperasi" error={fieldErrors.cooperativeDoc}>
               <select className="input" value={cooperativeDocType} onChange={(e) => setCooperativeDocType(e.target.value)}>
                 {COOPERATIVE_DOC_TYPES.map((o) => (
@@ -1080,7 +1065,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
             ) : (
               <ReviewRow label="NPWP perusahaan" value={`Belum memiliki NPWP — ${npwpStatement.trim()}`} />
             )}
-            {legalEntityType === 'Koperasi' && (
+            {legalEntityType === 'KOPERASI' && (
               <ReviewRow label={cooperativeDocTypeLabel(cooperativeDocType)} value={fileLabel(cooperativeDoc)} />
             )}
             <ReviewRow label="Dokumen pendukung" value={supportingDocs.length > 0 ? supportingDocs.map((f) => f.name).join(', ') : '—'} />
