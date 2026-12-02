@@ -66,6 +66,7 @@ export function MasterAccountTab({
   onChange,
   canManage,
   actions,
+  emailField,
 }: {
   masterAccount: MasterAccount | null;
   value: MasterAccountValue;
@@ -73,6 +74,12 @@ export function MasterAccountTab({
   canManage: boolean;
   /** Tombol aksi (dikelola parent). */
   actions?: ReactNode;
+  /**
+   * Fase 6: ganti field email read-only dengan field lain (wizard publik —
+   * email login justru diisi di sini). Tanpa prop ini, perilaku lama
+   * (/perusahaan: email read-only) tetap.
+   */
+  emailField?: ReactNode;
 }) {
   const positionOptions = useMemo(() => positionOptionsFromConstants(), []);
   const patch = (p: Partial<MasterAccountValue>) => onChange({ ...value, ...p });
@@ -121,13 +128,15 @@ export function MasterAccountTab({
           </Field>
         )}
 
-        <Field label="Email">
-          <Input value={masterAccount?.email ?? ''} readOnly disabled />
-          <p className="mt-1 text-[12px] text-muted">
-            Email login — perubahan email mengikuti mekanisme verifikasi email dan tidak dapat
-            diubah dari halaman ini.
-          </p>
-        </Field>
+        {emailField ?? (
+          <Field label="Email">
+            <Input value={masterAccount?.email ?? ''} readOnly disabled />
+            <p className="mt-1 text-[12px] text-muted">
+              Email login — perubahan email mengikuti mekanisme verifikasi email dan tidak dapat
+              diubah dari halaman ini.
+            </p>
+          </Field>
+        )}
 
         <Field label="Nomor HP Project Manager / PIC *">
           <Input

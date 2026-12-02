@@ -494,6 +494,11 @@ model TenantRegistration {
   decidedAt           DateTime?
   decisionReason      String?
   tenantId            String?
+  // Fase 6 (Q9): hash bcrypt kata sandi Akun Master dari wizard publik.
+  // NULL = tanpa kata sandi (jalur OAuth / pendaftaran lama).
+  adminPasswordHash   String?
+  // Fase 6: tiga persetujuan terpisah sebagai JSON (terms, privacy, package, at).
+  consentJson         String   @default("{}")
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -502,6 +507,28 @@ model TenantRegistration {
   @@index([status])
   @@index([picEmail])
   @@index([nib])
+}
+
+// Fase 6 Company Management 2.1 — permintaan ganti paket tenant → Master.
+// Tenant HANYA meminta (status PENDING); perubahan paket tetap dilakukan
+// Master lewat jalur yang sudah ada (change-package + validatePackageSelection).
+model PackageChangeRequest {
+  id                String   @id @default(cuid())
+  tenantId          String
+  requestedByUserId String?
+  userTierId        String
+  storageTierId     String
+  moduleKeys        String[] @default([])
+  billingCycle      String   @default("MONTHLY")
+  note              String?
+  status            String   @default("PENDING") // PENDING | APPLIED | REJECTED
+  decidedByUserId   String?
+  decisionReason    String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([tenantId, status])
+  @@index([status, createdAt])
 }
 
 model TenantRegistrationDocument {

@@ -31,6 +31,9 @@ const PUBLIC_PATHS = [
   '/features',
   '/jobs',
   '/o',
+  '/daftar-perusahaan', // wizard publik pendaftaran perusahaan (Fase 6)
+  '/syarat-ketentuan', // halaman legal publik (Fase 6)
+  '/kebijakan-privasi', // halaman legal publik (Fase 6)
   '/esign/sign', // tautan tanda tangan: dicek kedaluwarsanya sebelum login
   '/meet/guest', // tautan undangan tamu WOORK MEET: dicek tokennya sebelum login
   '/meet/live', // room publik tamu WOORK MEET (?token=): tanpa login, dicek tokennya di halaman

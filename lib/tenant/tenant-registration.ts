@@ -19,6 +19,14 @@ import {
   validatePackageSelection,
 } from '@/lib/pricing-catalog';
 import { verifyTurnstile } from '@/lib/system-settings';
+import { hashPassword } from '@/lib/password';
+
+/** Tiga persetujuan terpisah (Fase 6) — ketiganya wajib true saat kirim. */
+export interface RegistrationConsents {
+  terms?: boolean;
+  privacy?: boolean;
+  package?: boolean;
+}
 
 // Fase 2 Company Management 2.1 (Q8): 24 kode bentuk badan usaha disimpan
 // apa adanya (LEGAL_ENTITY_TYPES kini = 24 kode, lihat
@@ -175,6 +183,11 @@ export interface CreateRegistrationInput {
   identityDocType: 'NIB' | 'AKTA' | 'SK_KEMENKUMHAM';
   cooperativeDocType?: 'SK_KOPERASI' | 'AKTA_KOPERASI' | null;
   turnstileToken?: string | null;
+  /** Fase 6 (Q9): kata sandi Akun Master dari wizard publik. Opsional —
+      pendaftaran lama (/register) tidak mengirimnya (jalur OAuth). */
+  adminPassword?: string | null;
+  /** Fase 6: tiga persetujuan terpisah — ketiganya wajib true. */
+  consents?: RegistrationConsents | null;
 }
 
 export interface RegistrationFiles {
@@ -269,6 +282,10 @@ export interface ValidatedRegistrationFields {
   identityDocType: 'NIB' | 'AKTA' | 'SK_KEMENKUMHAM';
   cooperativeDocType: 'SK_KOPERASI' | 'AKTA_KOPERASI' | null;
   selfAssessmentJson: string;
+  /** Fase 6: hash bcrypt kata sandi (undefined = tidak diberikan). */
+  adminPasswordHash?: string;
+  /** Fase 6: persetujuan terpisah yang sudah divalidasi, sebagai JSON. */
+  consentJson: string;
 }
 
 /**
@@ -442,6 +459,35 @@ export async function validateRegistrationFields(
     heardFromDetail,
   });
 
+  // Fase 6 — persetujuan terpisah (S&K, privasi, paket): ketiganya wajib
+  // dicentang. Cek di validator bersama agar create + resubmit sama-sama
+  // menolak bila ada yang belum disetujui.
+  const c = input.consents;
+  if (!c || c.terms !== true || c.privacy !== true || c.package !== true) {
+    throw new RegistrationError(
+      'Mohon setujui Syarat & Ketentuan, Kebijakan Privasi, dan paket langganan sebelum mengirim pendaftaran.',
+    );
+  }
+  const consentJson = JSON.stringify({
+    terms: true,
+    privacy: true,
+    package: true,
+    at: new Date().toISOString(),
+  });
+
+  // Fase 6 (Q9) — kata sandi Akun Master. Opsional (pendaftaran lama tidak
+  // mengirimnya); bila dikirim, minimal 8 karakter. Hash DI SINI (bcrypt)
+  // agar create + resubmit memakai hash yang sama tanpa duplikasi logika;
+  // plaintext TIDAK PERNAH disimpan.
+  let adminPasswordHash: string | undefined;
+  const pw = input.adminPassword;
+  if (pw !== undefined && pw !== null && pw !== '') {
+    if (typeof pw !== 'string' || pw.length < 8) {
+      throw new RegistrationError('Kata sandi Akun Master minimal 8 karakter.');
+    }
+    adminPasswordHash = await hashPassword(pw);
+  }
+
   return {
     companyName,
     legalEntityType,
@@ -466,6 +512,8 @@ export async function validateRegistrationFields(
     identityDocType: input.identityDocType,
     cooperativeDocType: input.cooperativeDocType ?? null,
     selfAssessmentJson,
+    adminPasswordHash,
+    consentJson,
   };
 }
 
@@ -713,6 +761,8 @@ export async function createTenantRegistration(
     nib,
     npwpStatement,
     selfAssessmentJson,
+    adminPasswordHash,
+    consentJson,
   } = fields;
 
   // --- 3. Turnstile ------------------------------------------------------
@@ -784,6 +834,9 @@ export async function createTenantRegistration(
         npwpStatement,
         status: 'PENDING_VERIFICATION',
         statusToken,
+        // Fase 6: hash kata sandi + persetujuan terpisah (tidak pernah plaintext).
+        adminPasswordHash: adminPasswordHash ?? null,
+        consentJson,
       },
     });
     registrationId = reg.id;
@@ -824,6 +877,9 @@ export interface RegistrationStatus {
   decisionReason: string | null;
   decidedAt: Date | null;
   createdAt: Date;
+  /** Fase 6: true bila pendaftar membuat kata sandi (bisa langsung login
+      setelah disetujui); false = atur kata sandi lewat lupa-password. */
+  hasPassword: boolean;
 }
 
 /**
@@ -845,6 +901,7 @@ export async function getRegistrationStatusByToken(
       decisionReason: true,
       decidedAt: true,
       createdAt: true,
+      adminPasswordHash: true,
     },
   });
   if (!reg) return null;
@@ -859,5 +916,6 @@ export async function getRegistrationStatusByToken(
     decisionReason: reg.decisionReason,
     decidedAt: reg.decidedAt,
     createdAt: reg.createdAt,
+    hasPassword: reg.adminPasswordHash !== null && reg.adminPasswordHash !== undefined,
   };
 }

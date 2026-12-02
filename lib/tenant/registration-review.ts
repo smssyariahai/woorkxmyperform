@@ -2,10 +2,13 @@
 // Jalur B (Fase 3, Bab 7.1). Server-only.
 //
 // Setujui memakai ulang registerCompany (JANGAN ubah isinya): admin pertama
-// = kontak Q4 self assessment, tanpa password (jalur OAuth — admin mengatur
-// password lewat /forgot-password). Email undangan TIDAK bisa dikirim
-// (mailer tak punya pengirim generik — batas yang sama seperti Fase 2);
-// UI menampilkan instruksi ini ke Master setelah persetujuan.
+// = kontak Q4 self assessment. Fase 6 (Q9): bila pendaftaran membawa
+// adminPasswordHash (kata sandi dibuat di wizard publik), hash itu
+// diteruskan ke registerCompany menjadi PlatformUser.passwordHash — admin
+// bisa langsung masuk setelah disetujui. Tanpa hash, tetap jalur OAuth
+// (admin mengatur password lewat /forgot-password). Email undangan TIDAK
+// bisa dikirim (mailer tak punya pengirim generik — batas yang sama seperti
+// Fase 2); UI menampilkan instruksi ini ke Master setelah persetujuan.
 // Subscription bawaan registerCompany (FREE, trial 14 hari, kuota 10)
 // ditimpa sesudahnya dengan paket pendaftaran (satu transaksi master).
 import { rm } from 'fs/promises';
@@ -47,6 +50,12 @@ export interface ApproveRegistrationResult {
    *  (tombol/endpoint subdomain di halaman tenant, atau manual di dashboard
    *  Cloudflare). Tanpa kredensial Cloudflare di server, DNS selalu gagal di sini. */
   dnsWarning?: string;
+  /** true bila kata sandi yang dibuat pendaftar di wizard benar-benar
+   *  dipakai sebagai kata sandi akun admin baru (Fase 6 Q9). false bila
+   *  pendaftaran tanpa password, tenant sudah ada sebelumnya (adopsi), atau
+   *  admin sudah punya akun platform — pada ketiga kasus itu hash TIDAK
+   *  diterapkan ke akun yang sudah ada. */
+  passwordReady: boolean;
 }
 
 function parseSelfAssessment(raw: string): SelfAssessmentInput {
@@ -138,11 +147,19 @@ export async function approveRegistration(
 
   let tenantId = reg.tenantId;
   let tenantCode: string | null = null;
+  // Fase 6 (Q9): kata sandi pendaftaran hanya benar-benar dipakai bila
+  // registerCompany dipanggil untuk akun baru — bukan bila tenant sudah ada
+  // (adopsi orphan) atau admin sudah punya akun platform (hash tidak
+  // diterapkan ke akun yang sudah ada, kata sandi lama tetap).
+  const hadTenant = !!tenantId;
+  const existing = !tenantId
+    ? await masterPrisma.platformUser.findUnique({
+        where: { email: adminEmail },
+        select: { id: true },
+      })
+    : null;
+  const passwordReady = !!reg.adminPasswordHash && !hadTenant && !existing;
   if (!tenantId) {
-    const existing = await masterPrisma.platformUser.findUnique({
-      where: { email: adminEmail },
-      select: { id: true },
-    });
     try {
       const res = await registerCompany({
         companyName: reg.companyName,
@@ -150,6 +167,13 @@ export async function approveRegistration(
         adminEmail: sa.adminEmail,
         // Phase 2: salin jenis usaha pendaftaran ke Tenant baru.
         legalEntityType: reg.legalEntityType,
+        // Fase 6 (Q9): teruskan hash kata sandi pendaftar (bila ada) —
+        // registerCompany memakainya apa adanya (tidak di-hash ulang).
+        // Bila admin sudah punya akun platform (platformUserId), hash
+        // TIDAK diterapkan ke akun yang sudah ada (kata sandi lama tetap).
+        ...(reg.adminPasswordHash
+          ? { adminPasswordHash: reg.adminPasswordHash }
+          : {}),
         ...(existing ? { platformUserId: existing.id } : {}),
       });
       tenantId = res.tenantId;
@@ -294,7 +318,7 @@ export async function approveRegistration(
     console.error('[approveRegistration] pembuatan DNS kantor gagal:', dnsWarning);
   }
 
-  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning };
+  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning, passwordReady };
 }
 
 async function decideRegistration(
@@ -532,6 +556,10 @@ export async function resubmitRegistration(
       decidedByUserId: null,
       decidedAt: null,
       decisionReason: null,
+      // Fase 6: persetujuan terpisah diperbarui; hash kata sandi hanya
+      // diganti bila pendaftar mengisi kata sandi baru (undefined = tetap).
+      consentJson: fields.consentJson,
+      adminPasswordHash: fields.adminPasswordHash,
     },
   });
   const oldDocs = await masterPrisma.tenantRegistrationDocument.findMany({

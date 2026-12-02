@@ -22,7 +22,12 @@ export async function POST(
     const result = await approveRegistration(params.id, ctx.userId);
     return apiOk({
       ...result,
-      invitationNote: `Akun Client Admin ${result.adminEmail} dibuat tanpa password. Email undangan belum bisa dikirim otomatis — minta admin mengatur password lewat /forgot-password.`,
+      // Fase 6 (perbaikan pasca-verifikasi): catatan menyesuaikan fakta —
+      // bila pendaftar membuat password dan password itu benar-benar dipakai,
+      // admin bisa langsung masuk; bila tidak, tetap jalur lupa-password.
+      invitationNote: result.passwordReady
+        ? `Akun Client Admin ${result.adminEmail} dibuat dengan kata sandi yang dibuat saat pendaftaran — admin bisa langsung masuk dengan kata sandi itu (atau atur ulang lewat /forgot-password bila lupa).`
+        : `Akun Client Admin ${result.adminEmail} dibuat tanpa password. Email undangan belum bisa dikirim otomatis — minta admin mengatur password lewat /forgot-password.`,
     });
   } catch (e: any) {
     if (e instanceof Response) return e;

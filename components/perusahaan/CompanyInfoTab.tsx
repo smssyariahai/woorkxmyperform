@@ -164,6 +164,8 @@ export function CompanyInfoTab({
   companyActions,
   taxActions,
   onLogoChanged,
+  hideLogo,
+  hideTax,
 }: {
   organization: OrganizationProfile;
   tax: TaxData | null;
@@ -178,6 +180,18 @@ export function CompanyInfoTab({
   taxActions?: ReactNode;
   /** Dipanggil setelah logo berhasil diunggah/dihapus. */
   onLogoChanged: () => void;
+  /**
+   * Fase 6: sembunyikan seksi logo (wizard publik — belum ada tenant,
+   * endpoint branding butuh sesi kantor; logo diunggah setelah kantor
+   * dibuat, seperti OfficeWizard). Default false (/perusahaan tetap sama).
+   */
+  hideLogo?: boolean;
+  /**
+   * Fase 6: sembunyikan seksi pajak (wizard publik — Jalur B tidak
+   * menyimpan nomor NPWP; pajak dilengkapi di /perusahaan setelah kantor
+   * dibuat). Default false.
+   */
+  hideTax?: boolean;
 }) {
   // Master data via API publik (fallback konstanta bila endpoint belum ada).
   const industryData = useMasterData('industries');
@@ -468,6 +482,7 @@ export function CompanyInfoTab({
           </p>
         </Field>
 
+        {!hideLogo && (
         <Field label="Logo Perusahaan" optional>
           <div
             className={`flex flex-wrap items-center gap-3 rounded-input border p-3 transition-colors ${
@@ -554,11 +569,18 @@ export function CompanyInfoTab({
             </p>
           )}
         </Field>
+        )}
+        {hideLogo && (
+          <p className="text-[12px] text-muted">
+            Logo dapat diunggah setelah kantor dibuat, dari tab Informasi Perusahaan.
+          </p>
+        )}
 
         {companyActions}
       </div>
 
       {/* ============ Informasi Pajak ============ */}
+      {!hideTax && (
       <div className="card p-4 sm:p-6 space-y-4">
         <div>
           <h2 className="text-base font-semibold text-ink">Informasi Pajak</h2>
@@ -649,6 +671,13 @@ export function CompanyInfoTab({
 
         {taxActions}
       </div>
+      )}
+      {hideTax && (
+        <p className="text-[12px] text-muted">
+          Informasi pajak (NPWP dan seterusnya) dilengkapi setelah kantor dibuat, dari
+          tab Informasi Perusahaan.
+        </p>
+      )}
 
       {cropFile && (
         <LogoCropperModal

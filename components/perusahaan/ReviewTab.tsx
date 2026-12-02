@@ -5,6 +5,7 @@
 // ReviewRow dari components/auth/RegistrationForm.tsx dan
 // components/super/OfficeWizard.tsx (judul + tombol Ubah di kanan).
 
+import Link from 'next/link';
 import {
   BUSINESS_TYPE_LABEL,
   docTypesFor,
@@ -165,6 +166,21 @@ export function ReviewTab({
             }
           />
         </ReviewSection>
+      </div>
+
+      {/* Fase 6: langkah berikutnya yang nyata — pembayaran via /langganan
+          (invoice + transfer bank + kode unik). Bukan checkout online. */}
+      <div className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6">
+        <div>
+          <h2 className="text-base font-semibold text-ink">Lanjutkan ke Pembayaran</h2>
+          <p className="mt-0.5 text-sm text-muted">
+            Lihat invoice yang belum dibayar dan bayar dengan transfer bank (total
+            transfer sudah termasuk kode unik) di halaman Langganan.
+          </p>
+        </div>
+        <Link href="/langganan" className="btn-primary !py-2 text-[13px]">
+          Lanjutkan ke Pembayaran
+        </Link>
       </div>
     </div>
   );

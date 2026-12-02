@@ -54,6 +54,12 @@ export interface RegisterCompanyInput {
   /** Bila tidak diberikan (string kosong/undefined) -> jalur OAuth, passwordHash null. */
   adminPassword?: string;
   /**
+   * Fase 6 (Q9): hash bcrypt yang SUDAH jadi (dari TenantRegistration
+   * saat Master menyetujui pendaftaran wizard publik). Dipakai apa adanya
+   * — TIDAK di-hash ulang. Diutamakan atas adminPassword bila keduanya ada.
+   */
+  adminPasswordHash?: string;
+  /**
    * LAPISAN B (Super Admin): bila diberikan, PlatformUser yang sudah ada
    * dipakai sebagai OWNER tenant baru — pembuatan PlatformUser dilewati.
    * Email user itu HARUS sama dengan `adminEmail` (dicek di bawah).
@@ -147,8 +153,14 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
   }
 
   // Hash password DI LUAR transaksi: bcrypt lambat (~ratusan ms) dan tidak
-  // boleh menahan transaksi database terbuka.
-  const adminPasswordHash = hasPassword ? await hashPassword(input.adminPassword!) : undefined;
+  // boleh menahan transaksi database terbuka. Fase 6: bila pemanggil sudah
+  // membawa hash jadi (approve pendaftaran), pakai hash itu apa adanya.
+  const adminPasswordHash =
+    input.adminPasswordHash && input.adminPasswordHash !== ''
+      ? input.adminPasswordHash
+      : hasPassword
+        ? await hashPassword(input.adminPassword!)
+        : undefined;
 
   // --- Tenant code: cek bentrok SEBELUM transaksi -------------------------
   // Alasan: generateTenantCode() sendiri murni (randomBytes, tanpa DB), tapi

@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic';
 
 /** POST /api/super/tenants/[id]/subscription/change-package — ubah paket.
  *  Guard: PLATFORM_TENANTS_MANAGE. Body { userTierId, storageTierId,
- *  moduleKeys }. 400 bila validasi paket gagal, 404 bila tenant tidak ada. */
+ *  moduleKeys, billingCycle? }. Bila billingCycle tidak diisi, siklus lama
+ *  dipertahankan. 400 bila validasi paket gagal, 404 bila tenant tidak ada. */
 export async function POST(
   req: Request,
   { params }: { params: { id: string } },
@@ -24,12 +25,23 @@ export async function POST(
     const moduleKeys = Array.isArray(body?.moduleKeys)
       ? body.moduleKeys.filter((k: unknown) => typeof k === 'string')
       : [];
+    // Fase 6 (perbaikan pasca-verifikasi): siklus tagihan opsional — bila
+    // diisi harus MONTHLY/YEARLY; nilai lain ditolak 400.
+    const billingCycle =
+      body?.billingCycle === 'MONTHLY' || body?.billingCycle === 'YEARLY'
+        ? body.billingCycle
+        : body?.billingCycle === undefined || body?.billingCycle === null
+          ? undefined
+          : null;
+    if (billingCycle === null) {
+      return apiErr('Siklus penagihan hanya boleh MONTHLY atau YEARLY.', 400);
+    }
     if (!userTierId || !storageTierId) {
       return apiErr('Tier pengguna dan tier storage wajib dipilih.', 400);
     }
     const { subscription, packageSyncWarning } = await changePackage(
       params.id,
-      { userTierId, storageTierId, moduleKeys },
+      { userTierId, storageTierId, moduleKeys, billingCycle },
       ctx.userId,
     );
     return apiOk({ subscription: shapeSubscription(subscription), packageSyncWarning });

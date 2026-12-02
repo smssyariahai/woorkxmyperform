@@ -954,6 +954,9 @@ function Footer() {
         { label: 'Pertanyaan Umum', href: '#faq' },
         { label: 'Harga', href: '#harga' },
         { label: 'Daftar', href: '/register' },
+        { label: 'Daftar (wizard 5 langkah)', href: '/daftar-perusahaan' },
+        { label: 'Syarat & Ketentuan', href: '/syarat-ketentuan' },
+        { label: 'Kebijakan Privasi', href: '/kebijakan-privasi' },
       ],
     },
   ];

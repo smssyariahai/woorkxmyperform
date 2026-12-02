@@ -322,7 +322,14 @@ export async function transitionSubscription(
  */
 export async function changePackage(
   tenantId: string,
-  input: { userTierId: string; storageTierId: string; moduleKeys: string[] },
+  input: {
+    userTierId: string;
+    storageTierId: string;
+    moduleKeys: string[];
+    /** Siklus penagihan baru (Fase 6, perbaikan pasca-verifikasi). Bila
+     *  tidak diisi, siklus lama dipertahankan. */
+    billingCycle?: 'MONTHLY' | 'YEARLY';
+  },
   actorId: string,
 ): Promise<{ subscription: Subscription; packageSyncWarning?: string }> {
   const { subscription, tenant } = await loadSubscription(tenantId);
@@ -345,7 +352,9 @@ export async function changePackage(
     }),
     getBillingSettings(),
   ]);
-  const cycle = (subscription.billingCycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY') as BillingCycle;
+  const cycle = (
+    input.billingCycle ?? (subscription.billingCycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY')
+  ) as BillingCycle;
   const price = await computeBasePrice({
     userTier,
     storageTier,
@@ -392,6 +401,7 @@ export async function changePackage(
       userTierId: input.userTierId,
       storageTierId: input.storageTierId,
       moduleKeys: input.moduleKeys,
+      billingCycle: cycle,
       packageSnapshotJson: JSON.stringify(snapshot),
     },
   });
@@ -405,6 +415,7 @@ export async function changePackage(
         userTierId: input.userTierId,
         storageTierId: input.storageTierId,
         moduleKeys: input.moduleKeys,
+        billingCycle: cycle,
         basePrice: price.base,
         usageCheck: 'unavailable',
       }),

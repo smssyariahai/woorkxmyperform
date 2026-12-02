@@ -67,6 +67,12 @@ export async function POST(
         | 'SK_KOPERASI'
         | 'AKTA_KOPERASI'
         | null,
+      // Fase 6: kata sandi baru (opsional) + tiga persetujuan terpisah.
+      adminPassword: str(fd, 'adminPassword'),
+      consents: parseJsonField(
+        str(fd, 'consents'),
+        'Persetujuan',
+      ),
     };
     const fileOf = (key: string): File | null => {
       const v = fd.get(key);

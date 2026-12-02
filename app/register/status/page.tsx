@@ -14,6 +14,8 @@ interface RegistrationStatus {
   decisionReason: string | null;
   decidedAt: string | null;
   createdAt: string;
+  /** Fase 6: pendaftar membuat kata sandi (bisa langsung masuk). */
+  hasPassword?: boolean;
 }
 
 const STATUS_META: Record<string, { label: string; badge: string; title: string; desc: string }> = {
@@ -39,7 +41,7 @@ const STATUS_META: Record<string, { label: string; badge: string; title: string;
     label: 'Disetujui',
     badge: 'bg-emerald-100 text-emerald-800',
     title: 'Pendaftaran Anda disetujui',
-    desc: 'Selamat! Workspace perusahaan Anda sudah dibuat. Undangan Administrator pertama dikirim ke email yang Anda daftarkan — silakan masuk untuk mulai memakai WOORK.',
+    desc: 'Selamat! Workspace perusahaan Anda sudah dibuat. Masuk dengan email dan kata sandi yang Anda buat saat mendaftar — bila Anda tidak membuat kata sandi, atur dulu lewat lupa-password.',
   },
 };
 
@@ -107,6 +109,17 @@ function StatusInner() {
             <div className="rounded-input bg-canvas px-4 py-3 text-[13px]">
               <p className="font-bold text-ink">Catatan Master</p>
               <p className="mt-1 text-muted">{data.decisionReason}</p>
+            </div>
+          )}
+          {(data.status === 'PENDING_VERIFICATION' || data.status === 'APPROVED') && (
+            <div className="rounded-input border border-line bg-canvas px-4 py-3 text-[13px]">
+              <p className="font-bold text-ink">Langkah berikutnya: Pembayaran</p>
+              <p className="mt-1 text-muted">
+                Setelah pendaftaran disetujui, Master menerbitkan invoice untuk paket
+                yang Anda pilih. Bayar dengan transfer bank — total transfer sudah
+                termasuk kode unik. Setelah masuk, tagihan dapat dilihat di menu
+                Langganan.
+              </p>
             </div>
           )}
           <div className="flex flex-col gap-3 pt-2">

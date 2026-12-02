@@ -3,56 +3,37 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Input, Field } from '@/components/ui/input';
+import { Input, Field, PasswordInput } from '@/components/ui/input';
 import { Logo } from '@/components/ui/primitives';
 import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 import { useAuthConfig } from '@/components/auth/useAuthConfig';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import { useMasterData } from '@/lib/perusahaan/master-data';
-import { ENTITY_FORMS, formatBytes } from '@/lib/perusahaan/constants';
-import { compressImageWithProfile } from '@/lib/perusahaan/compress-client';
+import { ENTITY_FORMS } from '@/lib/perusahaan/constants';
 import { apiJson } from '@/lib/calendar/client';
 import { formatIDR } from '@/lib/modular';
+import { computePackageTotal, type PricingCatalog } from '@/lib/pricing-client';
+import {
+  ConsentCheckboxes,
+  allConsentsChecked,
+  EMPTY_CONSENTS,
+  type ConsentsValue,
+} from '@/components/auth/ConsentCheckboxes';
+import { PasswordStrength } from '@/components/auth/PasswordStrength';
+import {
+  cooperativeDocTypeLabel,
+  fileLabel,
+  identityDocTypeLabel,
+  useRegistrationDocuments,
+  RegistrationDocumentsFields,
+  validateRegistrationDocuments,
+  type RegistrationExistingDocument,
+} from '@/components/auth/RegistrationDocumentsFields';
 
-/* ------------------------------------------------------------------ */
-/* Tipe katalog (sesuai GET /api/public/pricing — getCatalogForRegistration) */
-/* ------------------------------------------------------------------ */
-
-interface UserTier {
-  id: string;
-  name: string;
-  maxUsers: number | null;
-  monthlyPrice: number | null;
-  yearlyPrice: number | null;
-  isCustomPrice: boolean;
-  minStorageGb: number;
-  sortOrder: number;
-}
-
-interface StorageTier {
-  id: string;
-  name: string;
-  capacityGb: number | null;
-  monthlyPrice: number | null;
-  yearlyPrice: number | null;
-  isCustomPrice: boolean;
-  sortOrder: number;
-}
-
-interface ModulePriceRow {
-  id: string;
-  moduleKey: string;
-  name: string;
-  monthlyPrice: number;
-  yearlyPrice: number;
-}
-
-interface Catalog {
-  userTiers: UserTier[];
-  storageTiers: StorageTier[];
-  modules: ModulePriceRow[];
-  settings: { ppnRateBps: number; invoiceValidityHours: number; trialEnabled: boolean };
-}
+/* Tipe katalog (sesuai GET /api/public/pricing — getCatalogForRegistration).
+   Satu sumber tipe: lib/pricing-client.ts (dipakai juga PricingCard +
+   wizard publik). */
+type Catalog = PricingCatalog;
 
 /* ------------------------------------------------------------------ */
 /* Props — dipakai /register (mode create) dan /register/resubmit      */
@@ -69,14 +50,6 @@ export interface RegistrationSelfAssessment {
   docVolume?: string;
   heardFrom?: string;
   heardFromDetail?: string;
-}
-
-export interface RegistrationExistingDocument {
-  id: string;
-  docType: string;
-  docSubtype: string | null;
-  fileName: string;
-  fileSize: number;
 }
 
 export interface RegistrationInitialData {
@@ -142,51 +115,22 @@ function resolveEntityForm(value: string | undefined): string {
   if ((ENTITY_FORMS as readonly string[]).includes(value)) return value;
   return LEGAL_TO_ENTITY_FORM[value] ?? '';
 }
-const IDENTITY_DOC_TYPES = [
-  { value: 'NIB', label: 'NIB (Nomor Induk Berusaha)' },
-  { value: 'AKTA', label: 'Akta Pendirian' },
-  { value: 'SK_KEMENKUMHAM', label: 'SK Kemenkumham' },
-];
-const COOPERATIVE_DOC_TYPES = [
-  { value: 'SK_KOPERASI', label: 'SK Pengesahan Koperasi' },
-  { value: 'AKTA_KOPERASI', label: 'Akta Koperasi' },
-];
 const HEARD_FROM_OPTIONS = ['Pencarian Google', 'Media sosial', 'Rekomendasi teman / rekan', 'Iklan', 'Acara / pameran', 'Lainnya'];
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_EXTS = ['.pdf', '.jpg', '.jpeg', '.png'];
 
-const DOC_TYPE_LABELS: Record<string, string> = {
-  COMPANY_IDENTITY: 'Identitas perusahaan',
-  PIC_KTP: 'KTP penanggung jawab',
-  NPWP: 'NPWP',
-  COOPERATIVE: 'Dokumen koperasi',
-  SUPPORTING: 'Dokumen pendukung',
-};
-
-const DIGITIZED_LABELS: Record<string, string> = {
+// Opsi self assessment — diekspor untuk wizard publik (satu sumber label).
+export const DIGITIZED_LABELS: Record<string, string> = {
   ALL: 'Sudah semua',
   PARTIAL: 'Sebagian',
   NONE: 'Belum sama sekali',
 };
 
-const VOLUME_LABELS: Record<string, string> = {
+export const VOLUME_LABELS: Record<string, string> = {
   LOW: 'Sedikit',
   MEDIUM: 'Sedang',
   HIGH: 'Banyak',
 };
 
-function fileLabel(f: File | null): string {
-  if (!f) return 'Belum diunggah';
-  return `${f.name} (${(f.size / 1024 / 1024).toFixed(2)} MB)`;
-}
-
-function identityDocTypeLabel(v: string): string {
-  return IDENTITY_DOC_TYPES.find((o) => o.value === v)?.label ?? v;
-}
-
-function cooperativeDocTypeLabel(v: string): string {
-  return COOPERATIVE_DOC_TYPES.find((o) => o.value === v)?.label ?? v;
-}
+export { HEARD_FROM_OPTIONS };
 
 function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
@@ -211,17 +155,6 @@ function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () 
   );
 }
 
-function fileExt(name: string): string {
-  const i = name.lastIndexOf('.');
-  return i >= 0 ? name.slice(i).toLowerCase() : '';
-}
-
-function validFile(f: File): string | null {
-  if (f.size > MAX_FILE_BYTES) return `Ukuran file ${f.name} melebihi 10 MB.`;
-  if (!ALLOWED_EXTS.includes(fileExt(f.name))) return `File ${f.name} harus berformat PDF, JPG, atau PNG.`;
-  return null;
-}
-
 const STEPS = ['Perusahaan & Paket', 'Self Assessment', 'Dokumen', 'Review'];
 
 export function RegistrationForm({ mode, initialData, registrationId, statusToken, onSuccess }: RegistrationFormProps) {
@@ -235,7 +168,8 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [agreed, setAgreed] = useState(false);
+  // Fase 6: tiga persetujuan terpisah (menggantikan 1 checkbox umum).
+  const [consents, setConsents] = useState<ConsentsValue>(EMPTY_CONSENTS);
 
   const sa = initialData?.selfAssessment;
 
@@ -291,134 +225,21 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   const [docVolume, setDocVolume] = useState(sa?.docVolume ?? '');
   const [heardFrom, setHeardFrom] = useState(sa?.heardFrom ?? '');
   const [heardFromDetail, setHeardFromDetail] = useState(sa?.heardFromDetail ?? '');
+  // Fase 6 (Q9): kata sandi Akun Master — OPSIONAL di /register (bila
+  // diisi, admin pertama bisa langsung masuk setelah disetujui; bila
+  // kosong, tetap jalur OAuth/lupa-password seperti sebelumnya).
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminPasswordConfirm, setAdminPasswordConfirm] = useState('');
 
   /* ---- Langkah 3 ---- */
-  const [identityDocType, setIdentityDocType] = useState(initialData?.identityDocType ?? 'NIB');
-  const [identityDoc, setIdentityDoc] = useState<File | null>(null);
-  const [ktpDoc, setKtpDoc] = useState<File | null>(null);
-  const [npwpStatus, setNpwpStatus] = useState<'HAS_NPWP' | 'NO_NPWP'>(initialData?.npwpStatus ?? 'HAS_NPWP');
-  const [npwpDoc, setNpwpDoc] = useState<File | null>(null);
-  const [npwpStatement, setNpwpStatement] = useState(initialData?.npwpStatement ?? '');
-  const [cooperativeDocType, setCooperativeDocType] = useState(initialData?.cooperativeDocType ?? 'SK_KOPERASI');
-  const [cooperativeDoc, setCooperativeDoc] = useState<File | null>(null);
-  const [supportingDocs, setSupportingDocs] = useState<File[]>([]);
-  /**
-   * Fase 3 — kompresi gambar Jalur B (profil IDENTITY, target ~1,5 MB).
-   * PDF dilewatkan apa adanya; gambar dikompres saat dipilih. Selama ada
-   * kompresi berjalan, tombol Lanjut/Kirim dinonaktifkan agar file yang
-   * dikirim tidak tertukar dengan file sebelum kompresi selesai.
-   */
-  const [processingFiles, setProcessingFiles] = useState(0);
-  const [fileNotes, setFileNotes] = useState<Record<string, string>>({});
-
-  function setFileNote(key: string, note: string) {
-    setFileNotes((cur) => ({ ...cur, [key]: note }));
-  }
-
-  function clearFieldError(key: string) {
-    setFieldErrors((cur) => {
-      if (!(key in cur)) return cur;
-      const next = { ...cur };
-      delete next[key];
-      return next;
-    });
-  }
-
-  /** Pilih satu file dokumen Jalur B (gambar -> kompresi profil IDENTITY). */
-  async function pickRegFile(
-    key: string,
-    file: File | null,
-    setFile: (f: File | null) => void,
-  ) {
-    if (!file) {
-      setFile(null);
-      setFileNote(key, '');
-      return;
-    }
-    clearFieldError(key);
-    // PDF (dan non-gambar lain) dilewatkan apa adanya — kompresi hanya
-    // untuk gambar; validasi ukuran/ekstensi tetap jalan di validasi langkah.
-    if (!file.type.startsWith('image/')) {
-      setFile(file);
-      setFileNote(key, '');
-      return;
-    }
-    setProcessingFiles((n) => n + 1);
-    setFileNote(key, 'Mengompres… 0%');
-    try {
-      const res = await compressImageWithProfile(file, 'IDENTITY', {
-        maxBytes: MAX_FILE_BYTES,
-        onProgress: (p) => setFileNote(key, `Mengompres… ${p}%`),
-      });
-      if (res.inputTooLarge) {
-        // Di atas 20 MB: biarkan file asli; validasi langkah menolak (>10 MB).
-        setFile(file);
-        setFileNote(key, '');
-        return;
-      }
-      setFile(res.file);
-      setFileNote(
-        key,
-        res.wasCompressed
-          ? `Dikompres: ${formatBytes(res.originalSize)} → ${formatBytes(res.compressedSize)} (hemat ${res.savingsPercent}%)`
-          : '',
-      );
-    } catch (e) {
-      // Magic bytes tidak cocok (bukan JPG/PNG/WebP asli) -> tolak file.
-      setFile(null);
-      setFileNote(key, '');
-      setFieldErrors((cur) => ({
-        ...cur,
-        [key]: e instanceof Error ? e.message : 'File gambar tidak valid.',
-      }));
-    } finally {
-      setProcessingFiles((n) => Math.max(0, n - 1));
-    }
-  }
-
-  /** Pilih dokumen pendukung (maks 3) — gambar dikompres, PDF dilewatkan. */
-  async function pickSupportingFiles(files: File[]) {
-    clearFieldError('supportingDocs');
-    const images = files.filter((f) => f.type.startsWith('image/'));
-    if (images.length === 0) {
-      setSupportingDocs(files);
-      setFileNote('supportingDocs', '');
-      return;
-    }
-    setProcessingFiles((n) => n + 1);
-    setFileNote('supportingDocs', `Mengompres ${images.length} gambar…`);
-    try {
-      let saved = 0;
-      let origTotal = 0;
-      const out = await Promise.all(
-        files.map(async (f) => {
-          if (!f.type.startsWith('image/')) return f;
-          const res = await compressImageWithProfile(f, 'IDENTITY', {
-            maxBytes: MAX_FILE_BYTES,
-          });
-          origTotal += res.originalSize;
-          saved += res.originalSize - res.compressedSize;
-          return res.file;
-        }),
-      );
-      setSupportingDocs(out);
-      setFileNote(
-        'supportingDocs',
-        saved > 0
-          ? `Dikompres: ${formatBytes(origTotal)} → ${formatBytes(origTotal - saved)} (hemat ${Math.round((saved / origTotal) * 100)}%)`
-          : '',
-      );
-    } catch (e) {
-      setSupportingDocs(files);
-      setFileNote('supportingDocs', '');
-      setFieldErrors((cur) => ({
-        ...cur,
-        supportingDocs: e instanceof Error ? e.message : 'File gambar tidak valid.',
-      }));
-    } finally {
-      setProcessingFiles((n) => Math.max(0, n - 1));
-    }
-  }
+  // Bidang dokumen hidup di komponen bersama (dipakai juga wizard publik).
+  const docs = useRegistrationDocuments({
+    identityDocType: initialData?.identityDocType ?? 'NIB',
+    npwpStatus: initialData?.npwpStatus ?? 'HAS_NPWP',
+    npwpStatement: initialData?.npwpStatement ?? '',
+    cooperativeDocType: initialData?.cooperativeDocType ?? 'SK_KOPERASI',
+  });
+  const processingFiles = docs.processingFiles;
 
   useEffect(() => {
     apiJson<Catalog>('/api/public/pricing')
@@ -453,35 +274,18 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
     }));
   }, [catalog, selectedUserTier]);
 
-  /* Ringkasan harga live (dasar + PPN + total) per siklus yang dipilih. */
+  /* Ringkasan harga live (dasar + PPN + total) per siklus yang dipilih.
+     Satu sumber hitung: lib/pricing-client.ts (dipakai juga PricingCard +
+     wizard publik). */
   const priceSummary = useMemo(() => {
     if (!catalog) return null;
-    const priceOf = (row: { monthlyPrice: number | null; yearlyPrice: number | null }) =>
-      billingCycle === 'YEARLY' ? row.yearlyPrice : row.monthlyPrice;
-    const items: { label: string; amount: number | null }[] = [];
-    let base = 0;
-    let custom = false;
-    if (selectedUserTier) {
-      const a = priceOf(selectedUserTier);
-      items.push({ label: selectedUserTier.name, amount: a });
-      if (a === null) custom = true; else base += a;
-    }
-    if (selectedStorageTier) {
-      const a = priceOf(selectedStorageTier);
-      items.push({ label: selectedStorageTier.name, amount: a });
-      if (a === null) custom = true; else base += a;
-    }
-    for (const key of moduleKeys) {
-      const m = catalog.modules.find((x) => x.moduleKey === key);
-      if (m) {
-        const a = priceOf(m);
-        items.push({ label: m.name, amount: a });
-        if (a !== null) base += a;
-      }
-    }
-    const ppn = Math.round((base * (catalog.settings.ppnRateBps ?? 1100)) / 10000);
-    return { items, base, ppn, total: base + ppn, custom };
-  }, [catalog, selectedUserTier, selectedStorageTier, moduleKeys, billingCycle]);
+    return computePackageTotal(catalog, {
+      userTierId,
+      storageTierId,
+      moduleKeys,
+      billingCycle,
+    });
+  }, [catalog, userTierId, storageTierId, moduleKeys, billingCycle]);
 
   function toggle(list: string[], key: string, set: (v: string[]) => void) {
     set(list.includes(key) ? list.filter((x) => x !== key) : [...list, key]);
@@ -518,6 +322,12 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
     if (!adminName.trim()) e.adminName = 'Nama calon Administrator wajib diisi.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim())) e.adminEmail = 'Email calon Administrator tidak valid.';
     if (!adminPhone.trim()) e.adminPhone = 'Telepon calon Administrator wajib diisi.';
+    // Fase 6 (Q9): kata sandi opsional — bila salah satu diisi, keduanya
+    // wajib cocok dan minimal 8 karakter.
+    if (adminPassword || adminPasswordConfirm) {
+      if (adminPassword.length < 8) e.adminPassword = 'Kata sandi minimal 8 karakter.';
+      else if (adminPassword !== adminPasswordConfirm) e.adminPasswordConfirm = 'Konfirmasi kata sandi tidak cocok.';
+    }
     if (!wantsBranding) e.wantsBranding = 'Pilih Ya atau Tidak.';
     if (!docVolume) e.docVolume = 'Pilih perkiraan volume dokumen.';
     if (!heardFrom) e.heardFrom = 'Pilih dari mana Anda mengenal WOORK.';
@@ -526,36 +336,16 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   }
 
   function validateStep3(): boolean {
-    const e: Record<string, string> = {};
-    if (!identityDoc) e.identityDoc = 'Dokumen identitas perusahaan wajib diunggah.';
-    else { const m = validFile(identityDoc); if (m) e.identityDoc = m; }
-    if (!ktpDoc) e.ktpDoc = 'KTP penanggung jawab wajib diunggah.';
-    else { const m = validFile(ktpDoc); if (m) e.ktpDoc = m; }
-    if (npwpStatus === 'HAS_NPWP') {
-      if (!npwpDoc) e.npwpDoc = 'NPWP perusahaan wajib diunggah.';
-      else { const m = validFile(npwpDoc); if (m) e.npwpDoc = m; }
-    } else if (npwpStatement.trim().length < 10) {
-      e.npwpStatement = 'Pernyataan tidak memiliki NPWP minimal 10 karakter.';
-    }
-    if (legalEntityType === 'KOPERASI') {
-      if (!cooperativeDoc) e.cooperativeDoc = 'Dokumen koperasi wajib diunggah.';
-      else { const m = validFile(cooperativeDoc); if (m) e.cooperativeDoc = m; }
-    }
-    if (supportingDocs.length > 3) e.supportingDocs = 'Dokumen pendukung maksimal 3 file.';
-    else {
-      for (const f of supportingDocs) {
-        const m = validFile(f);
-        if (m) { e.supportingDocs = m; break; }
-      }
-    }
-    setFieldErrors(e);
-    return Object.keys(e).length === 0;
+    const e = validateRegistrationDocuments(docs, legalEntityType === 'KOPERASI');
+    const merged = { ...e, ...docs.docErrors };
+    setFieldErrors(merged);
+    return Object.keys(merged).length === 0;
   }
 
   function goToStep(n: 1 | 2 | 3 | 4) {
     setStep(n);
     // Isian berubah setelah review → persetujuan harus dicentang ulang.
-    setAgreed(false);
+    setConsents(EMPTY_CONSENTS);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -571,8 +361,8 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   async function onSubmit() {
     setServerError('');
     if (!validateStep3()) return;
-    if (!agreed) {
-      setServerError('Mohon centang persetujuan sebelum mengirim pendaftaran.');
+    if (!allConsentsChecked(consents)) {
+      setServerError('Mohon centang ketiga persetujuan (Syarat & Ketentuan, Kebijakan Privasi, dan paket) sebelum mengirim pendaftaran.');
       return;
     }
     if (turnstileSiteKey && !turnstileToken) {
@@ -610,17 +400,21 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       fd.append('moduleKeys', JSON.stringify(moduleKeys));
       fd.append('billingCycle', billingCycle);
       fd.append('startChoice', startChoice);
-      fd.append('npwpStatus', npwpStatus);
-      if (npwpStatus === 'NO_NPWP') fd.append('npwpStatement', npwpStatement.trim());
+      fd.append('npwpStatus', docs.npwpStatus);
+      if (docs.npwpStatus === 'NO_NPWP') fd.append('npwpStatement', docs.npwpStatement.trim());
       fd.append('selfAssessment', JSON.stringify(selfAssessment));
-      fd.append('identityDocType', identityDocType);
-      if (legalEntityType === 'KOPERASI') fd.append('cooperativeDocType', cooperativeDocType);
+      fd.append('identityDocType', docs.identityDocType);
+      if (legalEntityType === 'KOPERASI') fd.append('cooperativeDocType', docs.cooperativeDocType);
       if (turnstileToken) fd.append('turnstileToken', turnstileToken);
-      if (identityDoc) fd.append('identityDoc', identityDoc);
-      if (ktpDoc) fd.append('ktpDoc', ktpDoc);
-      if (npwpDoc) fd.append('npwpDoc', npwpDoc);
-      if (cooperativeDoc) fd.append('cooperativeDoc', cooperativeDoc);
-      for (const f of supportingDocs) fd.append('supportingDocs', f);
+      // Fase 6: kata sandi Akun Master (opsional — hanya bila diisi) +
+      // tiga persetujuan terpisah (wajib, sudah dicek di atas).
+      if (adminPassword) fd.append('adminPassword', adminPassword);
+      fd.append('consents', JSON.stringify({ terms: true, privacy: true, package: true }));
+      if (docs.identityDoc) fd.append('identityDoc', docs.identityDoc);
+      if (docs.ktpDoc) fd.append('ktpDoc', docs.ktpDoc);
+      if (docs.npwpDoc) fd.append('npwpDoc', docs.npwpDoc);
+      if (docs.cooperativeDoc) fd.append('cooperativeDoc', docs.cooperativeDoc);
+      for (const f of docs.supportingDocs) fd.append('supportingDocs', f);
       if (mode === 'create') {
         const data = await apiJson<{ registrationId: string; statusToken: string; status: string }>(
           '/api/public/registrations',
@@ -947,7 +741,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
           </Field>
           <div className="rounded-input border border-line p-4 space-y-3">
             <p className="text-[14px] font-bold text-ink">4. Siapa yang akan menjadi Administrator perusahaan?</p>
-            <p className="text-[12px] text-muted">Orang ini menerima undangan Administrator pertama bila pendaftaran disetujui.</p>
+            <p className="text-[12px] text-muted">Orang ini menjadi Administrator pertama bila pendaftaran disetujui. Bila kata sandi diisi di bawah, ia bisa langsung masuk dengan email + kata sandi itu; bila dikosongkan, kata sandi diatur lewat lupa-password.</p>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Nama Administrator" error={fieldErrors.adminName}>
                 <Input placeholder="Nama lengkap" value={adminName} onChange={(e) => setAdminName(e.target.value)} />
@@ -959,6 +753,15 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
             <Field label="Telepon Administrator" error={fieldErrors.adminPhone}>
               <Input placeholder="62812xxxxxxx" value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} />
             </Field>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field label="Kata sandi Administrator" optional error={fieldErrors.adminPassword}>
+                <PasswordInput placeholder="Minimal 8 karakter (opsional)" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} autoComplete="new-password" />
+                <PasswordStrength password={adminPassword} />
+              </Field>
+              <Field label="Konfirmasi kata sandi" optional error={fieldErrors.adminPasswordConfirm}>
+                <PasswordInput placeholder="Ulangi kata sandi" value={adminPasswordConfirm} onChange={(e) => setAdminPasswordConfirm(e.target.value)} autoComplete="new-password" />
+              </Field>
+            </div>
           </div>
           <Field label="5. Apakah perusahaan ingin memakai logo dan warna sendiri sejak awal?" error={fieldErrors.wantsBranding}>
             <div className="flex gap-2">
@@ -1010,112 +813,13 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
 
       {/* ======================= LANGKAH 3 ======================= */}
       {step === 3 && (
-        <div className="mt-6 space-y-3">
-          <h2 className="text-[16px] font-bold text-ink">Dokumen Verifikasi</h2>
-          <p className="text-[13px] text-muted">
-            Maksimal 10 MB per file, format PDF, JPG, atau PNG. KTP penanggung jawab hanya dibuka oleh Master Administrator untuk verifikasi.
-          </p>
-          {mode === 'resubmit' && initialData?.documents && initialData.documents.length > 0 && (
-            <div className="rounded-input border border-line px-4 py-3 text-[13px]">
-              <p className="font-bold text-ink">Dokumen sebelumnya (akan diganti)</p>
-              <p className="mt-1 text-muted">Dokumen lama akan diganti dengan unggahan baru di bawah ini — unggah ulang semua dokumen wajib.</p>
-              <ul className="mt-2 space-y-1">
-                {initialData.documents.map((d) => (
-                  <li key={d.id} className="flex justify-between gap-2">
-                    <span className="text-ink">{DOC_TYPE_LABELS[d.docType] ?? d.docType} — {d.fileName}</span>
-                    <span className="shrink-0 text-muted">{(d.fileSize / 1024).toFixed(0)} KB</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <Field label="Dokumen identitas perusahaan" error={fieldErrors.identityDoc}>
-            <select className="input" value={identityDocType} onChange={(e) => setIdentityDocType(e.target.value)}>
-              {IDENTITY_DOC_TYPES.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-            <input
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png"
-              className="input mt-2"
-              onChange={(e) => void pickRegFile('identityDoc', e.target.files?.[0] ?? null, setIdentityDoc)}
-            />
-            {identityDoc && <p className="mt-1 text-[12px] text-muted">{identityDoc.name} ({(identityDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
-            {fileNotes.identityDoc && <p className="mt-1 text-[12px] text-muted">{fileNotes.identityDoc}</p>}
-          </Field>
-          <Field label="KTP penanggung jawab" error={fieldErrors.ktpDoc}>
-            <input
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png"
-              className="input"
-              onChange={(e) => void pickRegFile('ktpDoc', e.target.files?.[0] ?? null, setKtpDoc)}
-            />
-            {ktpDoc && <p className="mt-1 text-[12px] text-muted">{ktpDoc.name} ({(ktpDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
-            {fileNotes.ktpDoc && <p className="mt-1 text-[12px] text-muted">{fileNotes.ktpDoc}</p>}
-          </Field>
-          <Field label="NPWP perusahaan" error={fieldErrors.npwpDoc || fieldErrors.npwpStatement}>
-            <div className="space-y-2">
-              {([
-                { value: 'HAS_NPWP', label: 'Perusahaan memiliki NPWP — unggah file NPWP' },
-                { value: 'NO_NPWP', label: 'Perusahaan belum memiliki NPWP — tulis pernyataan' },
-              ] as const).map((o) => (
-                <label key={o.value} className="flex items-center gap-2.5 text-[13px] text-ink cursor-pointer">
-                  <input type="radio" name="npwpStatus" className="h-4 w-4 accent-[#087BFF]" checked={npwpStatus === o.value} onChange={() => setNpwpStatus(o.value)} />
-                  <span>{o.label}</span>
-                </label>
-              ))}
-            </div>
-            {npwpStatus === 'HAS_NPWP' ? (
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                className="input mt-2"
-                onChange={(e) => void pickRegFile('npwpDoc', e.target.files?.[0] ?? null, setNpwpDoc)}
-              />
-            ) : (
-              <textarea
-                className="input mt-2 min-h-[56px] resize-y"
-                placeholder="Tulis pernyataan bahwa perusahaan belum memiliki NPWP (minimal 10 karakter)"
-                value={npwpStatement}
-                onChange={(e) => setNpwpStatement(e.target.value)}
-              />
-            )}
-            {npwpDoc && npwpStatus === 'HAS_NPWP' && <p className="mt-1 text-[12px] text-muted">{npwpDoc.name} ({(npwpDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
-            {fileNotes.npwpDoc && <p className="mt-1 text-[12px] text-muted">{fileNotes.npwpDoc}</p>}
-          </Field>
-          {legalEntityType === 'KOPERASI' && (
-            <Field label="Dokumen koperasi" error={fieldErrors.cooperativeDoc}>
-              <select className="input" value={cooperativeDocType} onChange={(e) => setCooperativeDocType(e.target.value)}>
-                {COOPERATIVE_DOC_TYPES.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                className="input mt-2"
-                onChange={(e) => void pickRegFile('cooperativeDoc', e.target.files?.[0] ?? null, setCooperativeDoc)}
-              />
-              {cooperativeDoc && <p className="mt-1 text-[12px] text-muted">{cooperativeDoc.name} ({(cooperativeDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
-              {fileNotes.cooperativeDoc && <p className="mt-1 text-[12px] text-muted">{fileNotes.cooperativeDoc}</p>}
-            </Field>
-          )}
-          <Field label="Dokumen pendukung" optional error={fieldErrors.supportingDocs}>
-            <input
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png"
-              multiple
-              className="input"
-              onChange={(e) => void pickSupportingFiles(Array.from(e.target.files ?? []).slice(0, 3))}
-            />
-            <p className="mt-1 text-[12px] text-muted">Opsional, maksimal 3 file — contoh: surat domisili.</p>
-            {supportingDocs.map((f) => (
-              <p key={f.name} className="mt-1 text-[12px] text-muted">{f.name} ({(f.size / 1024 / 1024).toFixed(2)} MB)</p>
-            ))}
-            {fileNotes.supportingDocs && <p className="mt-1 text-[12px] text-muted">{fileNotes.supportingDocs}</p>}
-          </Field>
-        </div>
+        <RegistrationDocumentsFields
+          docs={docs}
+          errors={{ ...fieldErrors, ...docs.docErrors }}
+          isCooperative={legalEntityType === 'KOPERASI'}
+          existingDocuments={initialData?.documents}
+          showResubmitNote={mode === 'resubmit'}
+        />
       )}
 
       {/* ======================= LANGKAH 4 ======================= */}
@@ -1181,31 +885,37 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
             {mode === 'resubmit' && (
               <p className="text-[12px] text-muted">Dokumen lama akan diganti dengan unggahan baru di bawah ini.</p>
             )}
-            <ReviewRow label={identityDocTypeLabel(identityDocType)} value={fileLabel(identityDoc)} />
-            <ReviewRow label="KTP penanggung jawab" value={fileLabel(ktpDoc)} />
-            {npwpStatus === 'HAS_NPWP' ? (
-              <ReviewRow label="NPWP perusahaan" value={fileLabel(npwpDoc)} />
+            <ReviewRow label={identityDocTypeLabel(docs.identityDocType)} value={fileLabel(docs.identityDoc)} />
+            <ReviewRow label="KTP penanggung jawab" value={fileLabel(docs.ktpDoc)} />
+            {docs.npwpStatus === 'HAS_NPWP' ? (
+              <ReviewRow label="NPWP perusahaan" value={fileLabel(docs.npwpDoc)} />
             ) : (
-              <ReviewRow label="NPWP perusahaan" value={`Belum memiliki NPWP — ${npwpStatement.trim()}`} />
+              <ReviewRow label="NPWP perusahaan" value={`Belum memiliki NPWP — ${docs.npwpStatement.trim()}`} />
             )}
             {legalEntityType === 'KOPERASI' && (
-              <ReviewRow label={cooperativeDocTypeLabel(cooperativeDocType)} value={fileLabel(cooperativeDoc)} />
+              <ReviewRow label={cooperativeDocTypeLabel(docs.cooperativeDocType)} value={fileLabel(docs.cooperativeDoc)} />
             )}
-            <ReviewRow label="Dokumen pendukung" value={supportingDocs.length > 0 ? supportingDocs.map((f) => f.name).join(', ') : '—'} />
+            <ReviewRow label="Dokumen pendukung" value={docs.supportingDocs.length > 0 ? docs.supportingDocs.map((f) => f.name).join(', ') : '—'} />
           </ReviewSection>
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-input border border-line bg-canvas px-4 py-3 text-[13px] text-ink">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#087BFF]"
-              checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
-            />
-            <span>
-              <span className="font-semibold">Saya menyetujui pendaftaran ini. </span>
-              Saya menyatakan bahwa seluruh data perusahaan, jawaban self assessment, dan dokumen yang saya isi dan unggah adalah benar dan sesuai keadaan sebenarnya, dan saya memahami pendaftaran ini akan diverifikasi oleh Master Administrator WOORK.
-            </span>
-          </label>
+          {/* Fase 6: tiga persetujuan terpisah (menggantikan 1 checkbox umum). */}
+          <ConsentCheckboxes
+            value={consents}
+            onChange={setConsents}
+            packageSummary={[
+              selectedUserTier?.name,
+              selectedStorageTier?.name,
+              billingCycle === 'YEARLY' ? 'Tahunan' : 'Bulanan',
+            ].filter(Boolean).join(' + ')}
+          />
+
+          <p className="rounded-input border border-line bg-canvas px-4 py-3 text-[12.5px] text-muted">
+            Langkah berikutnya setelah pendaftaran disetujui Master:{' '}
+            <span className="font-semibold text-ink">pembayaran</span> — invoice
+            diterbitkan untuk paket di atas dan dibayar dengan transfer bank
+            (total transfer sudah termasuk kode unik). Setelah masuk, tagihan
+            dapat dilihat di menu Langganan.
+          </p>
 
           {turnstileSiteKey && (
             <TurnstileWidget
@@ -1229,7 +939,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
             {processingFiles > 0 ? 'Mengompres file…' : step === 3 ? 'Lihat Review' : 'Lanjut'}
           </Button>
         ) : (
-          <Button type="button" loading={submitting} disabled={!agreed || processingFiles > 0} className="flex-1 !py-3" onClick={onSubmit}>
+          <Button type="button" loading={submitting} disabled={!allConsentsChecked(consents) || processingFiles > 0} className="flex-1 !py-3" onClick={onSubmit}>
             {mode === 'resubmit' ? 'Kirim Ulang Pendaftaran' : 'Kirim Pendaftaran'}
           </Button>
         )}

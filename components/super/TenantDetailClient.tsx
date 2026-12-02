@@ -402,6 +402,21 @@ function SubscriptionSection({
   const [pkgUserTier, setPkgUserTier] = useState('');
   const [pkgStorageTier, setPkgStorageTier] = useState('');
   const [pkgModules, setPkgModules] = useState<string[]>([]);
+  // Fase 6 (perbaikan pasca-verifikasi): siklus penagihan di panel Ubah
+  // Paket — diisi dari langganan saat ini atau dari permintaan tenant.
+  const [pkgBillingCycle, setPkgBillingCycle] = useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
+  // Fase 6: permintaan ganti paket dari tenant (tenant hanya meminta;
+  // Master menerapkan lewat panel Ubah Paket yang sudah ada).
+  const [pkgRequests, setPkgRequests] = useState<any[]>([]);
+
+  const loadPkgRequests = useCallback(async () => {
+    try {
+      const rows = await apiJson<any[]>(`/api/super/tenants/${tenantId}/package-change-requests`);
+      setPkgRequests(rows);
+    } catch {
+      setPkgRequests([]);
+    }
+  }, [tenantId]);
 
   const loadSub = useCallback(async () => {
     try {
@@ -417,7 +432,57 @@ function SubscriptionSection({
 
   useEffect(() => {
     loadSub();
-  }, [loadSub]);
+    loadPkgRequests();
+  }, [loadSub, loadPkgRequests]);
+
+  /** Isi formulir Ubah Paket dari permintaan tenant (lalu Master simpan). */
+  async function fillPackageFromRequest(r: any) {
+    openPanel('package');
+    setPkgUserTier(r.userTierId ?? '');
+    setPkgStorageTier(r.storageTierId ?? '');
+    setPkgModules(Array.isArray(r.moduleKeys) ? [...r.moduleKeys] : []);
+    setPkgBillingCycle(r.billingCycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY');
+    if (!catalog) {
+      setCatalogLoading(true);
+      try {
+        const c = await apiJson<any>('/api/super/pricing/catalog');
+        setCatalog(c);
+      } catch (e: any) {
+        toast.error(e.message || 'Gagal memuat katalog paket.');
+      } finally {
+        setCatalogLoading(false);
+      }
+    }
+  }
+
+  async function resolvePkgRequest(r: any, status: 'APPLIED' | 'REJECTED') {
+    let reasonText = 'Diterapkan lewat Ubah Paket.';
+    if (status === 'REJECTED') {
+      const input = prompt('Alasan penolakan permintaan ganti paket (opsional):');
+      if (input === null) return;
+      reasonText = input;
+    }
+    setBusy(`pkgreq-${r.id}`);
+    try {
+      const res = await fetch(`/api/super/package-change-requests/${r.id}/resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, reason: reasonText }),
+      });
+      const j = await res.json();
+      if (!j.success) throw new Error(j.message || 'Aksi gagal.');
+      toast.success(status === 'APPLIED' ? 'Permintaan ditandai sudah diterapkan.' : 'Permintaan ditolak.');
+      await loadPkgRequests();
+    } catch (e: any) {
+      toast.error(e.message || 'Aksi gagal.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  function pkgTierName(list: any[] | undefined, id: string): string {
+    return list?.find((t: any) => t.id === id)?.name ?? id;
+  }
 
   function openPanel(p: SubPanel) {
     setPanel(p);
@@ -463,6 +528,7 @@ function SubscriptionSection({
     setPkgUserTier(s?.userTierId ?? '');
     setPkgStorageTier(s?.storageTierId ?? '');
     setPkgModules(Array.isArray(s?.moduleKeys) ? [...s.moduleKeys] : []);
+    setPkgBillingCycle(s?.billingCycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY');
     if (!catalog) {
       setCatalogLoading(true);
       try {
@@ -487,9 +553,10 @@ function SubscriptionSection({
     }
     await postSub(
       `/api/super/tenants/${tenantId}/subscription/change-package`,
-      { userTierId: pkgUserTier, storageTierId: pkgStorageTier, moduleKeys: pkgModules },
+      { userTierId: pkgUserTier, storageTierId: pkgStorageTier, moduleKeys: pkgModules, billingCycle: pkgBillingCycle },
       `Paket langganan "${companyName}" diubah.`,
     );
+    await loadPkgRequests();
   }
 
   async function saveExtend() {
@@ -619,6 +686,60 @@ function SubscriptionSection({
             />
           </div>
 
+          {/* Fase 6: permintaan ganti paket dari tenant. Master menerapkan
+              lewat panel Ubah Paket yang sudah ada (isi otomatis dari
+              permintaan), lalu menandai permintaan selesai/ditolak. */}
+          {pkgRequests.filter((r: any) => r.status === 'PENDING').length > 0 && (
+            <div className="mt-4 border border-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded-btn p-4 space-y-2">
+              <h3 className="text-[13.5px] font-bold text-ink">Permintaan Ganti Paket dari Tenant</h3>
+              {pkgRequests
+                .filter((r: any) => r.status === 'PENDING')
+                .map((r: any) => (
+                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                    <span className="text-ink">
+                      {new Date(r.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {' — '}
+                      {pkgTierName(catalog?.userTiers, r.userTierId)}
+                      {' + '}
+                      {pkgTierName(catalog?.storageTiers, r.storageTierId)}
+                      {Array.isArray(r.moduleKeys) && r.moduleKeys.length > 0
+                        ? ` · ${r.moduleKeys.length} modul`
+                        : ''}
+                      {r.billingCycle === 'YEARLY' ? ' · Tahunan' : ' · Bulanan'}
+                      {r.note ? ` — “${r.note}”` : ''}
+                    </span>
+                    <span className="flex gap-2">
+                      <button
+                        onClick={() => void fillPackageFromRequest(r)}
+                        disabled={busy !== ''}
+                        className="btn-secondary !py-1.5 !px-3 text-[12.5px] disabled:opacity-50"
+                      >
+                        Isi ke Formulir
+                      </button>
+                      <button
+                        onClick={() => void resolvePkgRequest(r, 'APPLIED')}
+                        disabled={busy !== ''}
+                        className="btn-primary !py-1.5 !px-3 text-[12.5px] disabled:opacity-50"
+                      >
+                        Tandai Selesai
+                      </button>
+                      <button
+                        onClick={() => void resolvePkgRequest(r, 'REJECTED')}
+                        disabled={busy !== ''}
+                        className="btn-ghost !py-1.5 !px-3 text-[12.5px] text-danger disabled:opacity-50"
+                      >
+                        Tolak
+                      </button>
+                    </span>
+                  </div>
+                ))}
+              <p className="text-[12px] text-muted">
+                “Isi ke Formulir” menyalin pilihan tenant ke panel Ubah Paket di bawah —
+                perubahan tetap tersimpan lewat tombol Simpan Paket (validasi server sama).
+              </p>
+            </div>
+          )}
+
           {panel === 'package' && (
             <div className="mt-4 border border-line rounded-btn p-4 space-y-3">
               <h3 className="text-[13.5px] font-bold text-ink">Ubah Paket</h3>
@@ -650,6 +771,17 @@ function SubscriptionSection({
                           {t.monthlyPrice != null ? ` — ${formatIDR(t.monthlyPrice)}/bln` : ''}
                         </option>
                       ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">Siklus Penagihan</label>
+                    <select
+                      className="input"
+                      value={pkgBillingCycle}
+                      onChange={(e) => setPkgBillingCycle(e.target.value === 'YEARLY' ? 'YEARLY' : 'MONTHLY')}
+                    >
+                      <option value="MONTHLY">Bulanan</option>
+                      <option value="YEARLY">Tahunan</option>
                     </select>
                   </div>
                   <div>
