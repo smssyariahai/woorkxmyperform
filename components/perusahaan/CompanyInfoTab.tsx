@@ -7,7 +7,7 @@
 // bisa dipakai ulang wizard publik 5 tab (Fase 6) dengan tombolnya
 // sendiri. Upload logo adalah aksi langsung (bukan Simpan): pilih file
 // (klik / drag-drop) -> crop di LogoCropperModal -> kompresi otomatis
-// bila >2 MB -> POST branding -> onLogoChanged (parent memuat ulang).
+// profil D (Fase 3) -> POST branding -> onLogoChanged (parent memuat ulang).
 //
 // Perubahan Fase 2 di file ini:
 // - Telepon perusahaan OPSIONAL (validasi hanya bila diisi).
@@ -21,10 +21,11 @@ import { Field, Input } from '@/components/ui/input';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import {
   BUSINESS_TYPE_LABEL,
+  formatBytes,
   isValidPhone,
 } from '@/lib/perusahaan/constants';
 import { useMasterData } from '@/lib/perusahaan/master-data';
-import { compressImage } from '@/lib/perusahaan/compress';
+import { compressLogo, type CompressResult } from '@/lib/perusahaan/compress-client';
 import type { OrganizationProfile, TaxData } from './PerusahaanClient';
 import { RegionPicker, type RegionValue } from './RegionPicker';
 import { MapPicker } from './MapPicker';
@@ -184,6 +185,14 @@ export function CompanyInfoTab({
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [dragOverLogo, setDragOverLogo] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
+  /** Progress kompresi logo (string kosong = tidak mengompres). */
+  const [logoProgress, setLogoProgress] = useState('');
+  /** Laporan ukuran live dari kompresi logo terakhir. */
+  const [logoCompress, setLogoCompress] = useState<Pick<
+    CompressResult,
+    'originalSize' | 'compressedSize' | 'savingsPercent'
+  > | null>(null);
+  const logoAbortRef = useRef<AbortController | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
   const patch = (p: Partial<CompanyInfoValue>) => onChange({ ...value, ...p });
@@ -203,18 +212,43 @@ export function CompanyInfoTab({
   async function uploadLogo(blob: Blob, fileName: string) {
     setCropFile(null);
     setUploadingLogo(true);
+    setLogoCompress(null);
     try {
-      let upload: Blob = blob;
-      if (blob.size > LOGO_MAX_BYTES) {
-        const asFile =
-          blob instanceof File ? blob : new File([blob], fileName, { type: blob.type });
-        const res = await compressImage(asFile, LOGO_MAX_BYTES);
-        if (res.overLimit) {
-          toast.error('Logo masih melebihi 2 MB setelah kompresi. Gunakan gambar yang lebih kecil.');
-          return;
-        }
-        upload = res.blob;
+      const asFile =
+        blob instanceof File ? blob : new File([blob], fileName, { type: blob.type });
+      // Fase 3: kompresi logo profil D (sisi maks 512px, target ~1 MB) —
+      // tetap jalan SETELAH crop (LogoCropperModal). Bila hasil kompresi
+      // lebih besar dari aslinya, file asli yang dipakai.
+      setLogoProgress('Mengompres logo… 0%');
+      const ctrl = new AbortController();
+      logoAbortRef.current = ctrl;
+      const res = await compressLogo(asFile, {
+        maxBytes: LOGO_MAX_BYTES,
+        signal: ctrl.signal,
+        onProgress: (p) => setLogoProgress(`Mengompres logo… ${p}%`),
+      });
+      logoAbortRef.current = null;
+      setLogoProgress('');
+      if (res.cancelled) {
+        toast.info('Kompresi logo dibatalkan.');
+        return;
       }
+      if (res.inputTooLarge) {
+        toast.error('Logo melebihi batas input 10 MB. Gunakan gambar yang lebih kecil.');
+        return;
+      }
+      if (res.overLimit) {
+        toast.error('Logo masih melebihi 2 MB setelah kompresi. Gunakan gambar yang lebih kecil.');
+        return;
+      }
+      if (res.wasCompressed) {
+        setLogoCompress({
+          originalSize: res.originalSize,
+          compressedSize: res.compressedSize,
+          savingsPercent: res.savingsPercent,
+        });
+      }
+      const upload: Blob = res.blob;
       const fd = new FormData();
       fd.append('logo', upload, fileName);
       const r = await fetch('/api/admin/office/branding', { method: 'POST', body: fd });
@@ -226,6 +260,7 @@ export function CompanyInfoTab({
       toast.error(e instanceof Error ? e.message : 'Gagal mengunggah logo.');
     } finally {
       setUploadingLogo(false);
+      setLogoProgress('');
     }
   }
 
@@ -481,8 +516,17 @@ export function CompanyInfoTab({
                 onClick={() => logoInputRef.current?.click()}
                 disabled={!canManage || uploadingLogo}
               >
-                {uploadingLogo ? 'Mengunggah…' : logoUrl ? 'Ganti Logo' : 'Upload Logo'}
+                {uploadingLogo ? logoProgress || 'Mengunggah…' : logoUrl ? 'Ganti Logo' : 'Upload Logo'}
               </button>
+              {logoProgress && (
+                <button
+                  type="button"
+                  className="btn-ghost !py-2 !px-3 text-[13px] text-danger"
+                  onClick={() => logoAbortRef.current?.abort()}
+                >
+                  Batalkan kompresi
+                </button>
+              )}
               {logoUrl && (
                 <button
                   type="button"
@@ -500,8 +544,15 @@ export function CompanyInfoTab({
             </p>
           </div>
           <p className="mt-1 text-[12px] text-muted">
-            PNG, JPG, JPEG, atau WebP. Maksimal 2 MB — gambar besar dikompres otomatis.
+            PNG, JPG, JPEG, atau WebP. Maksimal 2 MB — gambar dikompres otomatis
+            (maks 512 × 512 px, target ~1 MB) setelah dipotong.
           </p>
+          {logoCompress && (
+            <p className="mt-1 text-[12px] text-muted">
+              Logo dikompres: {formatBytes(logoCompress.originalSize)} →{' '}
+              {formatBytes(logoCompress.compressedSize)} (hemat {logoCompress.savingsPercent}%)
+            </p>
+          )}
         </Field>
 
         {companyActions}

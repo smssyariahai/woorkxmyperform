@@ -3,8 +3,8 @@
 // Crop logo perusahaan — cropperjs (pola components/koperasi/
 // SignatureEditorModal.tsx: new Cropper(img, {...}) + destroy saat
 // tutup). Rasio 1:1 (logo persegi), output canvas 512x512.
-// Kompresi otomatis yang sudah ada (lib/perusahaan/compress.ts, maks
-// 2 MB) tetap jalan SETELAH crop, di pemanggil (CompanyInfoTab).
+// Kompresi otomatis profil D (lib/perusahaan/compress-client.ts)
+// tetap jalan SETELAH crop, di pemanggil (CompanyInfoTab).
 
 import { useEffect, useRef, useState } from 'react';
 import Cropper from 'cropperjs';

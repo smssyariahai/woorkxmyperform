@@ -9,7 +9,8 @@ import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 import { useAuthConfig } from '@/components/auth/useAuthConfig';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import { useMasterData } from '@/lib/perusahaan/master-data';
-import { ENTITY_FORMS } from '@/lib/perusahaan/constants';
+import { ENTITY_FORMS, formatBytes } from '@/lib/perusahaan/constants';
+import { compressImageWithProfile } from '@/lib/perusahaan/compress-client';
 import { apiJson } from '@/lib/calendar/client';
 import { formatIDR } from '@/lib/modular';
 
@@ -301,6 +302,123 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   const [cooperativeDocType, setCooperativeDocType] = useState(initialData?.cooperativeDocType ?? 'SK_KOPERASI');
   const [cooperativeDoc, setCooperativeDoc] = useState<File | null>(null);
   const [supportingDocs, setSupportingDocs] = useState<File[]>([]);
+  /**
+   * Fase 3 — kompresi gambar Jalur B (profil IDENTITY, target ~1,5 MB).
+   * PDF dilewatkan apa adanya; gambar dikompres saat dipilih. Selama ada
+   * kompresi berjalan, tombol Lanjut/Kirim dinonaktifkan agar file yang
+   * dikirim tidak tertukar dengan file sebelum kompresi selesai.
+   */
+  const [processingFiles, setProcessingFiles] = useState(0);
+  const [fileNotes, setFileNotes] = useState<Record<string, string>>({});
+
+  function setFileNote(key: string, note: string) {
+    setFileNotes((cur) => ({ ...cur, [key]: note }));
+  }
+
+  function clearFieldError(key: string) {
+    setFieldErrors((cur) => {
+      if (!(key in cur)) return cur;
+      const next = { ...cur };
+      delete next[key];
+      return next;
+    });
+  }
+
+  /** Pilih satu file dokumen Jalur B (gambar -> kompresi profil IDENTITY). */
+  async function pickRegFile(
+    key: string,
+    file: File | null,
+    setFile: (f: File | null) => void,
+  ) {
+    if (!file) {
+      setFile(null);
+      setFileNote(key, '');
+      return;
+    }
+    clearFieldError(key);
+    // PDF (dan non-gambar lain) dilewatkan apa adanya — kompresi hanya
+    // untuk gambar; validasi ukuran/ekstensi tetap jalan di validasi langkah.
+    if (!file.type.startsWith('image/')) {
+      setFile(file);
+      setFileNote(key, '');
+      return;
+    }
+    setProcessingFiles((n) => n + 1);
+    setFileNote(key, 'Mengompres… 0%');
+    try {
+      const res = await compressImageWithProfile(file, 'IDENTITY', {
+        maxBytes: MAX_FILE_BYTES,
+        onProgress: (p) => setFileNote(key, `Mengompres… ${p}%`),
+      });
+      if (res.inputTooLarge) {
+        // Di atas 20 MB: biarkan file asli; validasi langkah menolak (>10 MB).
+        setFile(file);
+        setFileNote(key, '');
+        return;
+      }
+      setFile(res.file);
+      setFileNote(
+        key,
+        res.wasCompressed
+          ? `Dikompres: ${formatBytes(res.originalSize)} → ${formatBytes(res.compressedSize)} (hemat ${res.savingsPercent}%)`
+          : '',
+      );
+    } catch (e) {
+      // Magic bytes tidak cocok (bukan JPG/PNG/WebP asli) -> tolak file.
+      setFile(null);
+      setFileNote(key, '');
+      setFieldErrors((cur) => ({
+        ...cur,
+        [key]: e instanceof Error ? e.message : 'File gambar tidak valid.',
+      }));
+    } finally {
+      setProcessingFiles((n) => Math.max(0, n - 1));
+    }
+  }
+
+  /** Pilih dokumen pendukung (maks 3) — gambar dikompres, PDF dilewatkan. */
+  async function pickSupportingFiles(files: File[]) {
+    clearFieldError('supportingDocs');
+    const images = files.filter((f) => f.type.startsWith('image/'));
+    if (images.length === 0) {
+      setSupportingDocs(files);
+      setFileNote('supportingDocs', '');
+      return;
+    }
+    setProcessingFiles((n) => n + 1);
+    setFileNote('supportingDocs', `Mengompres ${images.length} gambar…`);
+    try {
+      let saved = 0;
+      let origTotal = 0;
+      const out = await Promise.all(
+        files.map(async (f) => {
+          if (!f.type.startsWith('image/')) return f;
+          const res = await compressImageWithProfile(f, 'IDENTITY', {
+            maxBytes: MAX_FILE_BYTES,
+          });
+          origTotal += res.originalSize;
+          saved += res.originalSize - res.compressedSize;
+          return res.file;
+        }),
+      );
+      setSupportingDocs(out);
+      setFileNote(
+        'supportingDocs',
+        saved > 0
+          ? `Dikompres: ${formatBytes(origTotal)} → ${formatBytes(origTotal - saved)} (hemat ${Math.round((saved / origTotal) * 100)}%)`
+          : '',
+      );
+    } catch (e) {
+      setSupportingDocs(files);
+      setFileNote('supportingDocs', '');
+      setFieldErrors((cur) => ({
+        ...cur,
+        supportingDocs: e instanceof Error ? e.message : 'File gambar tidak valid.',
+      }));
+    } finally {
+      setProcessingFiles((n) => Math.max(0, n - 1));
+    }
+  }
 
   useEffect(() => {
     apiJson<Catalog>('/api/public/pricing')
@@ -921,18 +1039,20 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               type="file"
               accept=".pdf,.jpg,.jpeg,.png"
               className="input mt-2"
-              onChange={(e) => setIdentityDoc(e.target.files?.[0] ?? null)}
+              onChange={(e) => void pickRegFile('identityDoc', e.target.files?.[0] ?? null, setIdentityDoc)}
             />
             {identityDoc && <p className="mt-1 text-[12px] text-muted">{identityDoc.name} ({(identityDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
+            {fileNotes.identityDoc && <p className="mt-1 text-[12px] text-muted">{fileNotes.identityDoc}</p>}
           </Field>
           <Field label="KTP penanggung jawab" error={fieldErrors.ktpDoc}>
             <input
               type="file"
               accept=".pdf,.jpg,.jpeg,.png"
               className="input"
-              onChange={(e) => setKtpDoc(e.target.files?.[0] ?? null)}
+              onChange={(e) => void pickRegFile('ktpDoc', e.target.files?.[0] ?? null, setKtpDoc)}
             />
             {ktpDoc && <p className="mt-1 text-[12px] text-muted">{ktpDoc.name} ({(ktpDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
+            {fileNotes.ktpDoc && <p className="mt-1 text-[12px] text-muted">{fileNotes.ktpDoc}</p>}
           </Field>
           <Field label="NPWP perusahaan" error={fieldErrors.npwpDoc || fieldErrors.npwpStatement}>
             <div className="space-y-2">
@@ -951,7 +1071,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
                 className="input mt-2"
-                onChange={(e) => setNpwpDoc(e.target.files?.[0] ?? null)}
+                onChange={(e) => void pickRegFile('npwpDoc', e.target.files?.[0] ?? null, setNpwpDoc)}
               />
             ) : (
               <textarea
@@ -962,6 +1082,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               />
             )}
             {npwpDoc && npwpStatus === 'HAS_NPWP' && <p className="mt-1 text-[12px] text-muted">{npwpDoc.name} ({(npwpDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
+            {fileNotes.npwpDoc && <p className="mt-1 text-[12px] text-muted">{fileNotes.npwpDoc}</p>}
           </Field>
           {legalEntityType === 'KOPERASI' && (
             <Field label="Dokumen koperasi" error={fieldErrors.cooperativeDoc}>
@@ -974,9 +1095,10 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
                 className="input mt-2"
-                onChange={(e) => setCooperativeDoc(e.target.files?.[0] ?? null)}
+                onChange={(e) => void pickRegFile('cooperativeDoc', e.target.files?.[0] ?? null, setCooperativeDoc)}
               />
               {cooperativeDoc && <p className="mt-1 text-[12px] text-muted">{cooperativeDoc.name} ({(cooperativeDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
+              {fileNotes.cooperativeDoc && <p className="mt-1 text-[12px] text-muted">{fileNotes.cooperativeDoc}</p>}
             </Field>
           )}
           <Field label="Dokumen pendukung" optional error={fieldErrors.supportingDocs}>
@@ -985,12 +1107,13 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               accept=".pdf,.jpg,.jpeg,.png"
               multiple
               className="input"
-              onChange={(e) => setSupportingDocs(Array.from(e.target.files ?? []).slice(0, 3))}
+              onChange={(e) => void pickSupportingFiles(Array.from(e.target.files ?? []).slice(0, 3))}
             />
             <p className="mt-1 text-[12px] text-muted">Opsional, maksimal 3 file — contoh: surat domisili.</p>
             {supportingDocs.map((f) => (
               <p key={f.name} className="mt-1 text-[12px] text-muted">{f.name} ({(f.size / 1024 / 1024).toFixed(2)} MB)</p>
             ))}
+            {fileNotes.supportingDocs && <p className="mt-1 text-[12px] text-muted">{fileNotes.supportingDocs}</p>}
           </Field>
         </div>
       )}
@@ -1102,11 +1225,11 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
           </Button>
         )}
         {step < 4 ? (
-          <Button type="button" className="flex-1 !py-3" onClick={nextStep}>
-            {step === 3 ? 'Lihat Review' : 'Lanjut'}
+          <Button type="button" className="flex-1 !py-3" onClick={nextStep} disabled={processingFiles > 0}>
+            {processingFiles > 0 ? 'Mengompres file…' : step === 3 ? 'Lihat Review' : 'Lanjut'}
           </Button>
         ) : (
-          <Button type="button" loading={submitting} disabled={!agreed} className="flex-1 !py-3" onClick={onSubmit}>
+          <Button type="button" loading={submitting} disabled={!agreed || processingFiles > 0} className="flex-1 !py-3" onClick={onSubmit}>
             {mode === 'resubmit' ? 'Kirim Ulang Pendaftaran' : 'Kirim Pendaftaran'}
           </Button>
         )}

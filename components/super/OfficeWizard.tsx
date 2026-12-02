@@ -23,7 +23,8 @@
 //     docTypesFor, formatBytes, isValidPhone.
 //   - components/perusahaan/RegionPicker + MapPicker (controlled, bisa
 //     dipakai langsung di wizard).
-//   - lib/perusahaan/compress.ts: compressImage (logo + foto dokumen).
+//   - lib/perusahaan/compress-client.ts: compressImageForDocType /
+//     compressLogo (logo + foto dokumen, profil A-D, Fase 3).
 // MasterAccountTab / CompanyInfoTab / DocumentsTab sendiri TIDAK dipakai
 // langsung — ketiganya terikat mode edit (PUT /api/perusahaan/* + tombol
 // Simpan sendiri); field + validasinya ditiru di sini sebagai controlled
@@ -80,7 +81,12 @@ import {
   formatBytes,
   type DocTypeDef,
 } from '@/lib/perusahaan/constants';
-import { compressImage } from '@/lib/perusahaan/compress';
+import {
+  COMPRESSION_PROFILES,
+  compressImageForDocType,
+  compressLogo,
+  profileForDocType,
+} from '@/lib/perusahaan/compress-client';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import {
   useMasterData,
@@ -122,6 +128,8 @@ interface WizardDocFile {
   file: File;
   label: string;
   originalSize: number;
+  /** % penghematan kompresi (0 bila tidak dikompres). */
+  savingsPercent?: number;
 }
 
 interface PendingDocMeta {
@@ -229,6 +237,8 @@ export function OfficeWizard() {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  /** Laporan ukuran live logo: ukuran awal -> akhir + % hemat. */
+  const [logoCompressNote, setLogoCompressNote] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   // Pajak (pola CompanyInfoTab — semua opsional).
   const [npwp15, setNpwp15] = useState('');
@@ -240,6 +250,9 @@ export function OfficeWizard() {
   /* ---- Tab 3 — Dokumen Perusahaan (pola DocumentsTab + upload card) ---- */
   const [docFiles, setDocFiles] = useState<Record<string, WizardDocFile[]>>({});
   const [docLabels, setDocLabels] = useState<Record<string, string>>({});
+  /** Progress kompresi dokumen yang sedang berjalan (null = tidak ada). */
+  const [compressNote, setCompressNote] = useState<string | null>(null);
+  const compressAbortRef = useRef<AbortController | null>(null);
 
   /* ---- Tahap 4 — Paket Langganan (dipertahankan dari wizard lama) ---- */
   const [userTierId, setUserTierId] = useState('');
@@ -421,28 +434,51 @@ export function OfficeWizard() {
       return;
     }
     setUploadingLogo(true);
+    setLogoCompressNote(null);
     try {
-      let blob: Blob = f;
-      if (f.size > LOGO_MAX_BYTES) {
-        const res = await compressImage(f, LOGO_MAX_BYTES);
-        if (res.overLimit) {
-          toast.error('Logo masih melebihi 2 MB setelah kompresi. Gunakan gambar yang lebih kecil.');
-          return;
-        }
-        blob = res.blob;
+      // Fase 3: kompresi logo profil D (sisi maks 512px, target ~1 MB,
+      // tipe asli dipertahankan) — progress nyata + bisa dibatalkan.
+      setCompressNote('Mengompres logo… 0%');
+      const ctrl = new AbortController();
+      compressAbortRef.current = ctrl;
+      const res = await compressLogo(f, {
+        maxBytes: LOGO_MAX_BYTES,
+        signal: ctrl.signal,
+        onProgress: (p) => setCompressNote(`Mengompres logo… ${p}%`),
+      });
+      compressAbortRef.current = null;
+      setCompressNote(null);
+      if (res.cancelled) {
+        toast.info('Kompresi logo dibatalkan.');
+        return;
       }
+      if (res.inputTooLarge) {
+        toast.error('Logo melebihi batas input 10 MB. Gunakan gambar yang lebih kecil.');
+        return;
+      }
+      if (res.overLimit) {
+        toast.error('Logo masih melebihi 2 MB setelah kompresi. Gunakan gambar yang lebih kecil.');
+        return;
+      }
+      let blob: Blob = res.blob;
       let name = f.name;
       if (blob.type === 'image/jpeg' && !/\.jpe?g$/i.test(name)) {
         name = name.replace(/\.[^.]+$/, '') + '.jpg';
       }
       const stored = new File([blob], name, { type: blob.type });
+      if (res.wasCompressed) {
+        setLogoCompressNote(
+          `Logo dikompres: ${formatBytes(res.originalSize)} → ${formatBytes(res.compressedSize)} (hemat ${res.savingsPercent}%)`,
+        );
+      }
       if (logoPreview) URL.revokeObjectURL(logoPreview);
       setLogoFile(stored);
       setLogoPreview(URL.createObjectURL(stored));
-    } catch {
-      toast.error('Gagal memproses logo.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Gagal memproses logo.');
     } finally {
       setUploadingLogo(false);
+      setCompressNote(null);
     }
   }
 
@@ -450,6 +486,7 @@ export function OfficeWizard() {
     if (logoPreview) URL.revokeObjectURL(logoPreview);
     setLogoFile(null);
     setLogoPreview(null);
+    setLogoCompressNote(null);
   }
 
   /** Ganti jenis usaha: dokumen yang sudah dipilih tidak lagi berlaku
@@ -488,14 +525,39 @@ export function OfficeWizard() {
     }
     let fileToStore = f;
     const originalSize = f.size;
+    let savingsPercent = 0;
     if (isFoto) {
-      const res = await compressImage(f, def.maxBytes);
+      // Fase 3: kompresi client-side via browser-image-compression
+      // (profil per docType, Web Worker + EXIF + progress + cancel).
+      // Target efektif = min(target profil, batas dokumen server).
+      setCompressNote(`Mengompres ${def.label}… 0%`);
+      const ctrl = new AbortController();
+      compressAbortRef.current = ctrl;
+      const res = await compressImageForDocType(f, def.key, {
+        maxBytes: def.maxBytes,
+        signal: ctrl.signal,
+        onProgress: (p) => setCompressNote(`Mengompres ${def.label}… ${p}%`),
+      });
+      compressAbortRef.current = null;
+      setCompressNote(null);
+      if (res.cancelled) {
+        toast.info('Kompresi dibatalkan.');
+        return;
+      }
+      if (res.inputTooLarge) {
+        const profile = COMPRESSION_PROFILES[profileForDocType(def.key)];
+        toast.error(
+          `Foto melebihi batas input ${formatBytes(profile.maxInputBytes)} untuk ${profile.label.toLowerCase()}. Gunakan foto yang lebih kecil.`,
+        );
+        return;
+      }
       if (res.overLimit) {
         toast.error(
           `Foto masih melebihi ${formatBytes(def.maxBytes)} setelah kompresi. Gunakan foto yang lebih kecil.`,
         );
         return;
       }
+      savingsPercent = res.savingsPercent;
       let name = f.name;
       if (res.blob.type === 'image/jpeg' && !/\.jpe?g$/i.test(name)) {
         name = name.replace(/\.[^.]+$/, '') + '.jpg';
@@ -505,7 +567,12 @@ export function OfficeWizard() {
       toast.error(`Ukuran file melebihi ${formatBytes(def.maxBytes)}.`);
       return;
     }
-    const entry: WizardDocFile = { file: fileToStore, label: label.trim(), originalSize };
+    const entry: WizardDocFile = {
+      file: fileToStore,
+      label: label.trim(),
+      originalSize,
+      savingsPercent,
+    };
     setDocFiles((cur) => {
       const list = cur[def.key] ?? [];
       const next = def.multiple ? [...list, entry] : [entry];
@@ -992,9 +1059,25 @@ export function OfficeWizard() {
                 </div>
               </div>
               <p className="mt-1 text-[12px] text-muted">
-                PNG, JPG, JPEG, atau WebP. Maksimal 2 MB — gambar besar dikompres otomatis.
+                PNG, JPG, JPEG, atau WebP. Maksimal 2 MB — gambar dikompres otomatis
+                (maks 512 × 512 px, target ~1 MB).
                 Logo baru dicatat dan diunggah setelah tenant aktif (lihat catatan di Review).
               </p>
+              {compressNote && (
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                  <span>{compressNote}</span>
+                  <button
+                    type="button"
+                    className="font-semibold text-danger hover:underline"
+                    onClick={() => compressAbortRef.current?.abort()}
+                  >
+                    Batalkan
+                  </button>
+                </p>
+              )}
+              {logoCompressNote && (
+                <p className="mt-1 text-[12px] text-muted">{logoCompressNote}</p>
+              )}
             </Field>
 
             {/* Informasi Pajak (pola CompanyInfoTab — semua opsional) */}
@@ -1049,6 +1132,18 @@ export function OfficeWizard() {
                 Dokumen diunggah setelah kantor dibuat, ke arsip pendaftaran tenant baru.
                 Foto hanya menerima JPG/PNG (bukan WebP) mengikuti validasi server.
               </p>
+              {compressNote && (
+                <p className="mt-2 flex flex-wrap items-center gap-2 rounded-input border border-line bg-canvas px-3 py-2 text-[13px] text-muted">
+                  <span>{compressNote}</span>
+                  <button
+                    type="button"
+                    className="font-semibold text-danger hover:underline"
+                    onClick={() => compressAbortRef.current?.abort()}
+                  >
+                    Batalkan
+                  </button>
+                </p>
+              )}
             </div>
             {!businessType && (
               <p className="rounded-input border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
@@ -1194,7 +1289,7 @@ export function OfficeWizard() {
               <ReviewRow label="Wilayah" value={[region.province, region.city, region.district, region.village].filter(Boolean).join(', ') || '—'} />
               <ReviewRow label="Kode pos" value={region.postalCode || '—'} />
               <ReviewRow label="Lokasi (lat, lng)" value={latitude !== null && longitude !== null ? `${latitude.toFixed(6)}, ${longitude.toFixed(6)}` : '—'} />
-              <ReviewRow label="Logo" value={logoFile ? `${logoFile.name} (${formatBytes(logoFile.size)}) — dicatat, diunggah setelah tenant aktif` : '—'} />
+              <ReviewRow label="Logo" value={logoFile ? `${logoFile.name} (${formatBytes(logoFile.size)})${logoCompressNote ? ` — ${logoCompressNote}` : ''} — dicatat, diunggah setelah tenant aktif` : '—'} />
               <ReviewRow label="NPWP 15 / 16 digit" value={`${npwp15 || '—'} / ${npwp16 || '—'}`} />
               <ReviewRow label="Tanggal terdaftar PKP" value={taxDate || '—'} />
               <ReviewRow label="Nama wajib pajak" value={taxpayerName || '—'} />
@@ -1209,7 +1304,7 @@ export function OfficeWizard() {
                   <ReviewRow
                     key={def.key}
                     label={`${def.label}${def.required ? ' (wajib)' : ''}`}
-                    value={list.length > 0 ? list.map((d) => `${d.file.name} (${formatBytes(d.file.size)})`).join(', ') : 'Belum diunggah'}
+                    value={list.length > 0 ? list.map((d) => `${d.file.name} (${formatBytes(d.originalSize)}${d.file.size < d.originalSize ? ` → ${formatBytes(d.file.size)}` : ''})`).join(', ') : 'Belum diunggah'}
                   />
                 );
               })}
@@ -1334,7 +1429,9 @@ function WizardDocCard({
             <p className="truncate text-[12px] text-muted">
               {d.label ? `${d.label} · ` : ''}
               {formatBytes(d.originalSize)}
-              {d.file.size < d.originalSize ? ` → ${formatBytes(d.file.size)} (dikompres)` : ''}
+              {d.file.size < d.originalSize
+                ? ` → ${formatBytes(d.file.size)} (dikompres${(d.savingsPercent ?? 0) > 0 ? `, hemat ${d.savingsPercent}%` : ''})`
+                : ''}
             </p>
           </div>
           <button

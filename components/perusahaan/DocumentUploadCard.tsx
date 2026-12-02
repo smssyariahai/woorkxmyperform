@@ -3,7 +3,12 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { formatBytes, type DocTypeDef } from '@/lib/perusahaan/constants';
-import { compressImage } from '@/lib/perusahaan/compress';
+import {
+  COMPRESSION_PROFILES,
+  compressImageForDocType,
+  profileForDocType,
+  type CompressResult,
+} from '@/lib/perusahaan/compress-client';
 import { apiJson, type CompanyDoc } from './PerusahaanClient';
 
 const STATUS_BADGE: Record<string, { cls: string; label: string }> = {
@@ -27,7 +32,15 @@ export function DocumentUploadCard({
   const [label, setLabel] = useState('');
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState('');
+  /** Laporan ukuran live dari kompresi terakhir (sebelum upload). */
+  const [lastCompress, setLastCompress] = useState<Pick<
+    CompressResult,
+    'originalSize' | 'compressedSize' | 'savingsPercent'
+  > | null>(null);
+  const compressAbortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const compressing = progress.startsWith('Mengompres');
 
   const accept = def.category === 'PDF' ? 'application/pdf' : 'image/jpeg,image/png,image/webp';
 
@@ -54,18 +67,49 @@ export function DocumentUploadCard({
       return;
     }
     setUploading(true);
+    setLastCompress(null);
     try {
       let blob: Blob = file;
       let originalSize = file.size;
       if (isFoto) {
-        setProgress('Mengompres foto…');
-        const res = await compressImage(file, def.maxBytes);
+        // Fase 3: kompresi client-side via browser-image-compression
+        // (Web Worker + EXIF + progress nyata + cancel). Validasi magic
+        // bytes jalan di dalam layanan; server tetap validasi ulang.
+        setProgress('Mengompres foto… 0%');
+        const ctrl = new AbortController();
+        compressAbortRef.current = ctrl;
+        const res = await compressImageForDocType(file, def.key, {
+          maxBytes: def.maxBytes,
+          signal: ctrl.signal,
+          onProgress: (p) => setProgress(`Mengompres foto… ${p}%`),
+        });
+        compressAbortRef.current = null;
+        if (res.cancelled) {
+          toast.info('Kompresi dibatalkan.');
+          return;
+        }
+        if (res.inputTooLarge) {
+          const profile = COMPRESSION_PROFILES[profileForDocType(def.key)];
+          toast.error(
+            `Foto melebihi batas input ${formatBytes(profile.maxInputBytes)} untuk ${profile.label.toLowerCase()}. Gunakan foto yang lebih kecil.`,
+          );
+          return;
+        }
         originalSize = res.originalSize;
         if (res.overLimit) {
           toast.error(
-            `Foto masih melebihi ${formatBytes(def.maxBytes)} setelah kompresi. Gunakan foto yang lebih kecil.`
+            `Foto masih melebihi ${formatBytes(def.maxBytes)} setelah kompresi. Gunakan foto yang lebih kecil.`,
           );
           return;
+        }
+        if (res.wasCompressed) {
+          setLastCompress({
+            originalSize: res.originalSize,
+            compressedSize: res.compressedSize,
+            savingsPercent: res.savingsPercent,
+          });
+        } else {
+          setLastCompress(null);
         }
         blob = res.blob;
       }
@@ -241,6 +285,22 @@ export function DocumentUploadCard({
                   : 'Ganti Dokumen'
                 : 'Upload Dokumen'}
           </button>
+          {compressing && (
+            <button
+              type="button"
+              className="btn-ghost !py-2 !px-3 text-[13px] text-danger"
+              onClick={() => compressAbortRef.current?.abort()}
+            >
+              Batalkan kompresi
+            </button>
+          )}
+          {lastCompress && (
+            <p className="text-[12px] text-muted">
+              Foto dikompres: {formatBytes(lastCompress.originalSize)} →{' '}
+              {formatBytes(lastCompress.compressedSize)} (hemat{' '}
+              {lastCompress.savingsPercent}%)
+            </p>
+          )}
         </div>
       )}
       {canManage && !def.multiple && hasDoc && (
