@@ -17,22 +17,26 @@ import { useKantorRealtime } from './useKantorRealtime';
 
 const STATE_TONE: Record<KantorStation['state'], 'green' | 'amber' | 'blue' | 'gray'> = {
   Working: 'green',
+  Available: 'green',
   Reviewing: 'blue',
   Collaborating: 'blue',
   Praying: 'green',
   Briefing: 'blue',
   Idle: 'gray',
+  Error: 'amber',
   Offline: 'gray',
   Unknown: 'amber',
 };
 
 const STATE_LABEL: Record<KantorStation['state'], string> = {
   Working: 'Bekerja',
+  Available: 'Standby',
   Reviewing: 'Meninjau',
   Collaborating: 'Berkolaborasi',
   Praying: 'Salat',
   Briefing: 'Briefing',
   Idle: 'Santai',
+  Error: 'Task Error',
   Offline: 'Offline',
   Unknown: 'Tidak diketahui',
 };

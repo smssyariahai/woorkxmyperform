@@ -25,7 +25,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { KantorBriefingState, KantorPrayerState, KantorStation } from '@/lib/kantor/types'
 import type { BriefingContent } from '@/lib/kantor/briefing'
 import type { NextPrayer, PrayerScheduleDay } from '@/lib/kantor/prayer'
-import { ALL_VIEW_MAX_DISTANCE, allFloorsCameraView, campusCameraView, CAMPUS_VIEW_MAX_DISTANCE, clampTarget, createLayout, DEFAULT_QIBLA_BEARING, divisionFocus, FLOOR_HEIGHT, floorCameraView, floorOf, GAME_ROOM, inResidenceXZ, LIFT_CABIN_Z, LIFT_QUEUE_SLOTS, liftEnterLeg, liftExitLeg, musalaSafPositions, placementFor, residenceCameraView, walkPath3, type Building, type Floor, type FloorView, type OfficeLayout, type Placement, type ResidenceFloor, type Vec3 } from './scene/office3d-layout'
+import { ALL_VIEW_MAX_DISTANCE, allFloorsCameraView, campusCameraView, CAMPUS_VIEW_MAX_DISTANCE, clampTarget, createLayout, DEFAULT_QIBLA_BEARING, divisionFocus, FLOOR_HEIGHT, floorCameraView, floorOf, GAME_ROOM, inResidenceXZ, isDeskState, LIFT_CABIN_Z, LIFT_QUEUE_SLOTS, liftEnterLeg, liftExitLeg, musalaSafPositions, placementFor, residenceCameraView, walkPath3, type Building, type Floor, type FloorView, type OfficeLayout, type Placement, type ResidenceFloor, type Vec3 } from './scene/office3d-layout'
 import { liftController } from './scene/lift-controller'
 import { Environment, EMPTY_SCENE_DATA, type KantorSceneData } from './scene/environment'
 import { DemoTour, demoRooms, type CameraView, type DemoPriority, type DemoRoom } from './scene/demo-tour'
@@ -62,17 +62,19 @@ type BadgeTone = 'good' | 'muted' | 'unknown'
 // agent yang sedang bekerja tampil "Bekerja" (hijau, tone good).
 const KANTOR_STATE_LABEL: Record<KantorStation['state'], string> = {
   Idle: 'Idle',
+  Available: 'Standby',
   Working: 'Bekerja',
   Reviewing: 'Meninjau',
   Collaborating: 'Collaborating',
   Praying: 'Salat',
   Briefing: 'Briefing',
+  Error: 'Task Error',
   Offline: 'Offline',
   Unknown: 'Unknown',
 }
 
 function kantorStateBadge(state: KantorStation['state']): { label: string; tone: BadgeTone } {
-  return { label: KANTOR_STATE_LABEL[state], tone: state === 'Offline' ? 'muted' : state === 'Unknown' || state === 'Idle' ? 'unknown' : 'good' }
+  return { label: KANTOR_STATE_LABEL[state], tone: state === 'Offline' ? 'muted' : state === 'Unknown' || state === 'Idle' || state === 'Error' ? 'unknown' : 'good' }
 }
 
 const BADGE_CLASSES: Record<BadgeTone, string> = {
@@ -324,10 +326,83 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
         rightLeg.current.rotation.x = lying ? 0 : seated ? -Math.PI / 2.2 : -swing
       }
     }
+    // --- Varian animasi kerja di meja (Fase 1, gap 1.6; prosedural, mesh
+    // primitif yang sudah ada — tanpa skeletal/glTF baru). Hanya saat sudah
+    // tiba & duduk di meja dalam state kerja/standby. Pemilihan varian
+    // DETERMINISTIK per agent + segmen waktu: panjang segmen 20–40 dtk
+    // (dari hash id), varian = hash(id + ':' + segmen) % 8 — tiap agent
+    // berbeda dan berganti varian tanpa acak tiap frame. Target lengan /
+    // badan di-lerp (faktor 0,12/frame, pola yang sama dengan salat)
+    // supaya transisi antar varian halus, bukan snap. State Error = pose
+    // netral (lengan turun, tidak mengetik). Animasi jalan / salat /
+    // briefing / tidur / lift TIDAK diubah. ---
+    // Rotasi lengan (rotation.x; 0 = menggantung, negatif = terangkat ke
+    // depan; -2,5 ≈ terangkat ke atas) dan condong badan (rotation.x body;
+    // positif = condong ke depan, negatif = bersandar).
+    const workHash = hashName(station.id)
+    const workSegmentLen = 20 + (workHash % 21) // 20..40 detik per segmen
+    const workSegment = Math.floor(time / workSegmentLen)
+    const workVariant = hashName(`${station.id}:${workSegment}`) % 8
+    const deskWorking = arrived && seated && (station.state === 'Working' || station.state === 'Reviewing' || station.state === 'Available')
+    const deskError = arrived && seated && station.state === 'Error'
+    let workLeft = 0
+    let workRight = 0
+    let workTilt = 0
+    let workLift = 0
+    if (deskWorking) {
+      switch (workVariant) {
+        case 0: // typing — kedua tangan di keyboard (yang sudah ada)
+          workLeft = -1.1 + Math.sin(time * 14) * 0.12
+          workRight = -1.1 + Math.cos(time * 14) * 0.12
+          workTilt = 0.05
+          break
+        case 1: // mouse — tangan kanan gerak kecil, kiri istirahat
+          workLeft = -0.2
+          workRight = -0.9 + Math.sin(time * 2) * 0.05
+          workTilt = 0.05
+          break
+        case 2: // reading — badan sedikit bersandar, lengan turun
+          workLeft = -0.1
+          workRight = -0.1
+          workTilt = -0.12
+          break
+        case 3: // writing — tangan kanan gerak melingkar kecil
+          workLeft = -0.3
+          workRight = -1.0 + Math.sin(time * 4) * 0.1
+          workTilt = 0.08
+          break
+        case 4: // thinking — lengan turun, bersandar, anggukan lambat
+          workLeft = 0
+          workRight = 0
+          workTilt = -0.15 + Math.sin(time * 0.5) * 0.05
+          break
+        case 5: // reviewing — condong ke depan sedikit
+          workLeft = -0.9
+          workRight = -0.9
+          workTilt = 0.18
+          break
+        case 6: // stretching — kedua lengan naik sebentar, badan naik, tetap duduk
+          workLeft = -2.5
+          workRight = -2.5
+          workTilt = -0.08
+          workLift = 0.05
+          break
+        default: { // drinking — tangan kanan naik ke wajah berkala
+          const drink = Math.max(0, Math.sin(time * 0.8))
+          workLeft = -0.2
+          workRight = -0.3 - drink * 1.6
+          workTilt = -0.05
+          break
+        }
+      }
+    }
     if (leftArm.current && rightArm.current) {
       if (praying) {
         leftArm.current.rotation.x += (prayerArm - leftArm.current.rotation.x) * 0.15
         rightArm.current.rotation.x += (prayerArm - rightArm.current.rotation.x) * 0.15
+      } else if (deskWorking || deskError) {
+        leftArm.current.rotation.x += (workLeft - leftArm.current.rotation.x) * 0.12
+        rightArm.current.rotation.x += (workRight - rightArm.current.rotation.x) * 0.12
       } else {
         const typing = !walking && (station.state === 'Working' || station.state === 'Reviewing')
         const talking = !walking && (station.state === 'Collaborating' || isPresenter)
@@ -338,11 +413,12 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
     if (body.current) {
       // Lying down: the body tips back so the head rests towards the pillow (local -z).
       // Salat: condong ke depan (ruku/sujud); briefing duduk: anggukan halus.
-      const targetTilt = praying ? prayerTilt : lying ? -Math.PI / 2 : nod
+      // Kerja di meja: condong badan mengikuti varian (workTilt); Error: netral.
+      const targetTilt = praying ? prayerTilt : lying ? -Math.PI / 2 : deskWorking || deskError ? workTilt : nod
       body.current.rotation.x += (targetTilt - body.current.rotation.x) * 0.2
       const talk = (station.state === 'Collaborating' || isPresenter) && !walking ? Math.abs(Math.sin(time * 5)) * 0.03 : 0
       const breathe = station.state === 'Idle' ? Math.sin(time * (lying ? 1.2 : 2)) * 0.015 : 0
-      body.current.position.y = praying ? prayerBodyY : lying ? (placement.height ?? 0.5) + 0.16 + breathe : (onFloor ? -0.5 : seated ? -0.14 : 0) + talk + breathe
+      body.current.position.y = praying ? prayerBodyY : lying ? (placement.height ?? 0.5) + 0.16 + breathe : (onFloor ? -0.5 : seated ? -0.14 + workLift : 0) + talk + breathe
     }
   })
 
@@ -1238,9 +1314,9 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
   // = imam, sesuai penentuan imam backend: defaultImamAgentId atau
   // agent pertama menurut nama).
   const prayerOrder = stations.filter((station) => station.roomPosition === 'musala-saf' || station.state === 'Praying').map((station) => station.id)
-  // Bekerja/meninjau: langsung ke meja komputernya sendiri — tidak pernah
+  // Bekerja/meninjau/standby/error: langsung ke meja komputernya sendiri — tidak pernah
   // mengembara. Begitu kembali Idle, idlePlacement() di atas mengambil alih lagi.
-  const placement = (station: KantorStation) => station.state === 'Working' || station.state === 'Reviewing'
+  const placement = (station: KantorStation) => isDeskState(station.state)
     ? placementFor(station, layout, 0, 0, qiblaBearing)
     : idlePlacement(station)?.placement ?? placementFor(station, layout, Math.max(0, meetingOrder.indexOf(station.id)), Math.max(0, prayerOrder.indexOf(station.id)), qiblaBearing)
   // ── Fase 5a — Focus Department + Follow Agent ──
@@ -1332,15 +1408,29 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
   }).length
   // Meja menyala bila ditempati (Fase 3b, division-aware): id meja dari
   // layout.deskForSeat — meja klaster L2 / ruangan L3 ikut menyala, bukan
-  // hanya meja L1. Agent Working/Reviewing selalu duduk di mejanya sendiri
+  // hanya meja L1. Agent Working/Reviewing/Available/Error selalu duduk di mejanya sendiri
   // (placementFor), walau `room` di snapshot masih 'Lounge'; station
   // Workspace lain di luar meeting-area ikut terhitung; Offline tidak pernah.
   const activeDeskIds = useMemo(() => new Set(
     stations
-      .filter((station) => station.state !== 'Offline' && (station.state === 'Working' || station.state === 'Reviewing' || (station.room === 'Workspace' && station.roomPosition !== 'meeting-area')))
+      .filter((station) => station.state !== 'Offline' && (isDeskState(station.state) || (station.room === 'Workspace' && station.roomPosition !== 'meeting-area')))
       .map((station) => layout.deskForSeat.get(station.seat)?.deskId)
       .filter((id): id is string => typeof id === 'string'),
   ), [stations, layout])
+  // Pemetaan deskId → nama divisi (Fase 1, gap 1.7 — wiring monitor):
+  // dari station yang menduduki meja itu (layout.deskForSeat) +
+  // department.name-nya. Meja tanpa agent TIDAK masuk peta → WorkDesk
+  // memakai keluarga layar default (tanpa divisionName). Dipakai meja L1
+  // di bawah + diteruskan ke Environment (klaster L2 / ruangan L3).
+  const deskDivisionNames = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const station of stations) {
+      const deskId = layout.deskForSeat.get(station.seat)?.deskId
+      const division = station.department?.name
+      if (deskId && division && !map.has(deskId)) map.set(deskId, division)
+    }
+    return map
+  }, [stations, layout])
   // Fullscreen: `h-screen w-screen` dari state (bukan varian Tailwind
   // `fullscreen:` — varian itu tidak ter-generate di build proyek ini).
   return <div className={isFullscreen
@@ -1381,11 +1471,11 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
       <Canvas shadows={quality !== 'rendah'} dpr={quality === 'rendah' ? 1 : [1, 2]} camera={{ position: [-3, 13, 16], fov: 40, near: 0.5, far: 150 }} gl={{ antialias: true }}>
         <Lighting theme={theme}/>
         <LiftUpdater/>
-        <Environment night={theme === 'dark'} layout={layout} floor={floor} scene={sceneData} onLiftRide={rideLift} activeDeskIds={activeDeskIds} highlightFloor={highlightFloor} onFloorClick={goFloor} onFocusDivision={focusDivision} hideResidenceInterior={building === 'office' && !sleep} hideResidenceRoof={sleep}/>
+        <Environment night={theme === 'dark'} layout={layout} floor={floor} scene={sceneData} onLiftRide={rideLift} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} highlightFloor={highlightFloor} onFloorClick={goFloor} onFocusDivision={focusDivision} hideResidenceInterior={building === 'office' && !sleep} hideResidenceRoof={sleep}/>
         {/* Meja kerja lantai 1 — selalu dirender: lantai 1 kini tampil di
             semua mode (aturan tampil 2026-11-23: lantai terpilih + lantai di
             bawahnya), bukan hanya saat floor === 1. */}
-        {layout.desks.map((position, index) => <WorkDesk key={index} position={position} active={activeDeskIds.has(`l1:${index}`)} withChair/>)}
+        {layout.desks.map((position, index) => <WorkDesk key={index} position={position} active={activeDeskIds.has(`l1:${index}`)} divisionName={deskDivisionNames.get(`l1:${index}`)} withChair/>)}
         {stations.map((station) => <Character key={station.id} station={station} placement={placement(station)} layout={layout} floor={floor} onSelect={onSelectAgent} anchor={register(anchors, `agent-${station.id}`)} agentRoots={agentRoots} prayerStartedAt={prayer?.startedAt ?? null}/>)}
         <LabelProjector anchors={anchors} labels={labels}/>
         <Controls key={layout.deskCount} ref={view} panMode={panMode} keyTarget={keyTarget} layout={layout} viewMode={floor} building={building}/>
@@ -1399,9 +1489,16 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
       {stations.map((station) => {
         const badge = kantorStateBadge(station.state)
         const busy = ['Working', 'Reviewing', 'Collaborating'].includes(station.state)
+        // Available = standby tanpa tugas: JANGAN tampilkan teks aktivitas
+        // palsu (bubble hanya bila ada tugas — dan Available tidak punya
+        // tugas). Error = tampilkan judul tugas terakhir bila ada
+        // (activity = label bubble tugas berjalan, recentActivity = jejak
+        // aktivitas terakhir); null bila tidak ada.
+        const errorActivity = station.state === 'Error' ? (station.activity ?? station.recentActivity ?? null) : null
         const idle = idlePlacement(station)
         return <button key={station.id} ref={register(labels, `agent-${station.id}`)} type="button" className={`invisible absolute left-0 top-0 grid cursor-pointer justify-items-center gap-1 whitespace-nowrap border-0 bg-transparent p-0 text-[#eef9ef] will-change-transform focus-visible:outline-2 focus-visible:outline-[#f5bd6d] ${station.state === 'Offline' ? 'opacity-70' : ''}`} onClick={() => onSelectAgent(station)} aria-label={`${station.name}. ${badge.label}.${station.activity ? ` ${station.activity}.` : ''}${idle ? ` ${idle.label}.` : ''} Open station details.`}>
           {busy && station.activity && <span className="kantor-label-extra w-max max-w-[150px] whitespace-normal rounded border-2 border-[#17201e] bg-[#fff7e8] px-1.5 py-0.5 text-center text-[9px] leading-snug text-[#1b2420]">{station.activity}</span>}
+          {errorActivity && <span className="kantor-label-extra w-max max-w-[150px] whitespace-normal rounded border-2 border-[#17201e] bg-[#fff7e8] px-1.5 py-0.5 text-center text-[9px] leading-snug text-[#1b2420]">{errorActivity}</span>}
           {idle && <span className={`kantor-label-extra w-max max-w-[150px] whitespace-normal rounded border-2 border-dashed bg-white/85 px-1.5 py-0.5 text-center text-[9px] italic leading-snug text-slate-600 ${idle.placement.pose === 'lie' ? 'italic' : ''}`}>{idle.placement.pose === 'lie' ? '💤 ' : ''}{idle.label}</span>}
           <span className="flex items-center gap-1"><span className="font-mono text-[10px] tracking-wide [text-shadow:0_1px_1px_rgba(0,0,0,0.8)]">{station.name}</span><span className={`rounded px-1.5 py-0.5 font-mono text-[9px] ${BADGE_CLASSES[badge.tone]}`}>{badge.label}</span></span>
         </button>

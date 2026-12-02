@@ -80,12 +80,40 @@ model Agent {
   residenceAssignments AgentResidenceAssignment[]
   restSchedules        AgentRestSchedule[]
   restSessions         AgentRestSession[]
+  // Fase 1 rutinitas harian: assignment workstation (satu agent ↔ satu meja).
+  workstationAssignments AgentWorkstationAssignment[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
   @@index([organizationId, currentStatus])
   @@index([departmentId])
   @@index([templateSlug])
+}
+
+// Fase 1 rutinitas harian (workstation-first): assignment workstation per
+// agent. `workstationId` = deskId dari layout (`l1:N` / `tech:<divisi>:N` /
+// `exec:<ruangan>:N`); posisi meja TIDAK diduplikat ke DB (deskId kunci ke
+// `deskForSeat` di office3d-layout.ts). Satu agent ↔ satu workstation
+// ditegakkan @@unique(agentId) + @@unique([organizationId, workstationId]).
+model AgentWorkstationAssignment {
+  id             String   @id @default(cuid())
+  organizationId String
+  agentId        String   @unique
+  departmentId   String?
+  building       String   @default("office")
+  floor          Int
+  room           String
+  workstationId  String
+  chairId        String?
+  computerId     String?
+  monitorId      String?
+  assignedAt     DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  agent          Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, workstationId])
+  @@index([organizationId])
+  @@index([departmentId])
 }
 
 model AgentTask {

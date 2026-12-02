@@ -7,11 +7,13 @@
 
 export type KantorStationState =
   | 'Idle'
+  | 'Available'
   | 'Working'
   | 'Reviewing'
   | 'Collaborating'
   | 'Praying'
   | 'Briefing'
+  | 'Error'
   | 'Offline'
   | 'Unknown';
 
@@ -78,6 +80,12 @@ export interface KantorStation {
   department?: { id: string; name: string; floor: number | null; zone: string | null } | null;
   /** Placement idle dari server (hanya bila state Idle). */
   idle?: KantorIdlePlacement | null;
+  /**
+   * Workstation assignment agent (Fase 1 rutinitas harian): deskId dari
+   * layout (`l1:N` / `tech:<divisi>:N` / `exec:<ruangan>:N`), atau null bila
+   * agent belum punya assignment.
+   */
+  workstationId?: string | null;
 }
 
 export interface KantorOfficeSummary {
@@ -85,6 +93,10 @@ export interface KantorOfficeSummary {
   active: number;
   idle: number;
   working: number;
+  /** Agent tanpa tugas di jam kerja, standby di workstation (Fase 1). */
+  available: number;
+  /** Agent dengan currentStatus ERROR (Fase 1). */
+  error: number;
   runningTasks: number;
   pendingApprovals: number;
 }

@@ -74,13 +74,33 @@ function formatTime(iso: string): string {
 
 const STATE_BADGE: Record<KantorStation['state'], string> = {
   Idle: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+  Available: 'bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-200',
   Working: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
   Reviewing: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200',
   Collaborating: 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200',
   Praying: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
   Briefing: 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200',
+  Error: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200',
   Offline: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
   Unknown: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+}
+
+/** Label state berbahasa Indonesia — SAMA dengan KANTOR_STATE_LABEL
+ *  (Office3D.tsx) dan STATE_LABEL (KantorClient.tsx). Panel agent yang
+ *  dipilih sebelumnya menampilkan `state` mentah ('Available'/'Error');
+ *  kini memakai label seragam ('Standby'/'Task Error'). Tone badge di
+ *  atas TIDAK diubah (Available teal, Error merah). */
+const STATE_LABEL: Record<KantorStation['state'], string> = {
+  Idle: 'Idle',
+  Available: 'Standby',
+  Working: 'Bekerja',
+  Reviewing: 'Meninjau',
+  Collaborating: 'Berkolaborasi',
+  Praying: 'Salat',
+  Briefing: 'Briefing',
+  Error: 'Task Error',
+  Offline: 'Offline',
+  Unknown: 'Tidak diketahui',
 }
 
 export default function KantorRoom({
@@ -345,7 +365,7 @@ export default function KantorRoom({
               <button type="button" onClick={() => setSelected(null)} aria-label="Tutup" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-300">✕</button>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-              <span className={`rounded-full px-2 py-0.5 font-medium ${STATE_BADGE[selected.state]}`}>{selected.state}</span>
+              <span className={`rounded-full px-2 py-0.5 font-medium ${STATE_BADGE[selected.state]}`}>{STATE_LABEL[selected.state]}</span>
               <span className="text-slate-500 dark:text-slate-400">{selected.room}{selected.room === 'Workspace' || selected.room === 'Lounge' ? ` · Meja ${selected.seat}` : ''}</span>
             </div>
             {selected.currentTask ? (

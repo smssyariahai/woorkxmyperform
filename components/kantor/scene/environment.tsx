@@ -462,7 +462,7 @@ function GlassZ({ z, fromX, toX, bottom, top }: { z: number; fromX: number; toX:
 }
 
 /** Lantai 2 (Fase 3b): 8 klaster divisi Tech. Balkon DIHAPUS 2026-11-23 (permintaan user) — dinding depan ditutup (rendah + kaca), pelat + perabot balkon tidak dirender; balkon lantai 3 tetap ada. Lift-only sejak 2026-11-23 — semua pindah lantai pakai lift. */
-function UpperFloor({ night, layout, activeDeskIds, onFocusDivision }: { night: boolean; layout: OfficeLayout; activeDeskIds?: Set<string>; onFocusDivision?: (name: string) => void }) {
+function UpperFloor({ night, layout, activeDeskIds, deskDivisionNames, onFocusDivision }: { night: boolean; layout: OfficeLayout; activeDeskIds?: Set<string>; deskDivisionNames?: Map<string, string>; onFocusDivision?: (name: string) => void }) {
   const { minX, maxX, minZ, maxZ } = layout.building
   const wood = useMemo(() => woodFloor([4, 4]), [])
   // Karpet tiap klaster (satu tekstur per warna, dihitung sekali).
@@ -495,7 +495,7 @@ function UpperFloor({ night, layout, activeDeskIds, onFocusDivision }: { night: 
           y relatif 0 karena grup ini sudah di y = FLOOR_HEIGHT. */}
       {layout.techClusters.map((cluster, ci) => <group key={cluster.key}>
         <Floor position={[cluster.rug.center[0], 0.012, cluster.rug.center[2]]} size={cluster.rug.size} map={clusterRugs[ci]} roughness={0.9}/>
-        {cluster.desks.map((d) => <group key={d.id} rotation={[0, d.rotation, 0]} position={[d.desk[0], 0, d.desk[2]]}><WorkDesk position={[0, 0, 0]} active={activeDeskIds?.has(d.id) ?? false}/></group>)}
+        {cluster.desks.map((d) => <group key={d.id} rotation={[0, d.rotation, 0]} position={[d.desk[0], 0, d.desk[2]]}><WorkDesk position={[0, 0, 0]} active={activeDeskIds?.has(d.id) ?? false} divisionName={deskDivisionNames?.get(d.id)}/></group>)}
         <RoomTotem position={[cluster.totem[0], 0, cluster.totem[2]]} text={cluster.short} width={cluster.totemWidth} onClick={onFocusDivision ? () => onFocusDivision(cluster.name) : undefined}/>
       </group>)}
       <OfficeLight position={[doorX, 2.4, 2]} night={night}/>
@@ -514,7 +514,7 @@ function UpperFloor({ night, layout, activeDeskIds, onFocusDivision }: { night: 
  * lantai 3. TANPA atap (terbuka ke langit, konsisten dengan lantai 2).
  * Lift-only sejak 2026-11-23 — semua pindah lantai pakai lift.
  */
-function TopFloor({ night, layout, activeDeskIds }: { night: boolean; layout: OfficeLayout; activeDeskIds?: Set<string> }) {
+function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: boolean; layout: OfficeLayout; activeDeskIds?: Set<string>; deskDivisionNames?: Map<string, string> }) {
   const { minX, maxX, minZ, maxZ } = layout.building
   const wood = useMemo(() => woodFloor([4, 4]), [])
   const loungeRug = useMemo(() => carpet('#8a4b3c', [3, 3]), [])
@@ -599,7 +599,7 @@ function TopFloor({ night, layout, activeDeskIds }: { night: boolean; layout: Of
           kebenaran dengan placement): Command Center menghadap TV barat;
           CEO / Strategy & PM / Legal menghadap +z (kursi di utara meja,
           agent berjalan lurus ke pintu). Meja menyala bila ditempati. */}
-      {layout.execDesks.map((d) => <group key={d.id} rotation={[0, d.rotation, 0]} position={[d.desk[0], 0, d.desk[2]]}><WorkDesk position={[0, 0, 0]} active={activeDeskIds?.has(d.id) ?? false}/></group>)}
+      {layout.execDesks.map((d) => <group key={d.id} rotation={[0, d.rotation, 0]} position={[d.desk[0], 0, d.desk[2]]}><WorkDesk position={[0, 0, 0]} active={activeDeskIds?.has(d.id) ?? false} divisionName={deskDivisionNames?.get(d.id)}/></group>)}
       {/* CEO Office: rak + tanaman + AC (meja dari layout.execDesks di atas) */}
       <Bookshelf position={[ceo.maxX - 0.3, 0, 0.7]}/>
       <Plant position={[cc.maxX + 0.5, 0, 3.7]}/>
@@ -791,23 +791,23 @@ function floorClickHandler(floor: Floor, onFloorClick?: (floor: Floor) => void) 
  * transparan tambahan: gaya dollhouse yang sudah ada (dinding depan
  * rendah + kaca) sudah membuka interior dari kamera.
  */
-export function Environment({ night = false, layout, floor = 1, scene = EMPTY_SCENE_DATA, onLiftRide, activeDeskIds, highlightFloor = null, onFloorClick, onFocusDivision, hideResidenceInterior = false, hideResidenceRoof = false }: { night?: boolean; layout: OfficeLayout; floor?: FloorView; scene?: KantorSceneData; onLiftRide?: () => void; activeDeskIds?: Set<string>; highlightFloor?: Floor | null; onFloorClick?: (floor: Floor) => void; onFocusDivision?: (name: string) => void; hideResidenceInterior?: boolean; hideResidenceRoof?: boolean }) {
+export function Environment({ night = false, layout, floor = 1, scene = EMPTY_SCENE_DATA, onLiftRide, activeDeskIds, deskDivisionNames, highlightFloor = null, onFloorClick, onFocusDivision, hideResidenceInterior = false, hideResidenceRoof = false }: { night?: boolean; layout: OfficeLayout; floor?: FloorView; scene?: KantorSceneData; onLiftRide?: () => void; activeDeskIds?: Set<string>; deskDivisionNames?: Map<string, string>; highlightFloor?: Floor | null; onFloorClick?: (floor: Floor) => void; onFocusDivision?: (name: string) => void; hideResidenceInterior?: boolean; hideResidenceRoof?: boolean }) {
   return <group>
     {floor === 'all' ? <>
       <group onClick={floorClickHandler(1, onFloorClick)}><Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/></group>
-      <group onClick={floorClickHandler(2, onFloorClick)}><UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} onFocusDivision={onFocusDivision}/></group>
-      <group onClick={floorClickHandler(3, onFloorClick)}><TopFloor night={night} layout={layout} activeDeskIds={activeDeskIds}/></group>
+      <group onClick={floorClickHandler(2, onFloorClick)}><UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} onFocusDivision={onFocusDivision}/></group>
+      <group onClick={floorClickHandler(3, onFloorClick)}><TopFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames}/></group>
       <LiftShaft baseY={FLOOR_HEIGHT} onDoorClick={onLiftRide}/>
       <LiftShaft baseY={2 * FLOOR_HEIGHT} cap onDoorClick={onLiftRide}/>
       {highlightFloor !== null && <FloorHighlight layout={layout} floor={highlightFloor}/>}
     </> : floor === 1 ? <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/> : floor === 2 ? <>
       <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/>
-      <UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} onFocusDivision={onFocusDivision}/>
+      <UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} onFocusDivision={onFocusDivision}/>
       <LiftShaft baseY={FLOOR_HEIGHT} onDoorClick={onLiftRide}/>
     </> : <>
       <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/>
-      <UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} onFocusDivision={onFocusDivision}/>
-      <TopFloor night={night} layout={layout} activeDeskIds={activeDeskIds}/>
+      <UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} onFocusDivision={onFocusDivision}/>
+      <TopFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames}/>
       <LiftShaft baseY={FLOOR_HEIGHT} onDoorClick={onLiftRide}/>
       <LiftShaft baseY={2 * FLOOR_HEIGHT} cap onDoorClick={onLiftRide}/>
     </>}

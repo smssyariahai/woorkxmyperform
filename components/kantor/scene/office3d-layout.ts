@@ -213,6 +213,40 @@ export const LIFT_SPEED_MPS = 1.0
 export const LIFT_DOOR_TIME_S = 1.0
 /** Kapasitas lift (lift-only 2026-11-23): satu agent per trip — antre satu-satu. */
 export const LIFT_CAPACITY = 1
+/** Jeda naik (boarding) lift: 0,5 dtk setelah agent terdepan masuk kabin
+ *  sebelum pintu menutup — nilai yang SAMA dengan `BOARD_DWELL_S` privat
+ *  di lift-controller.ts. Disalin ke sini (bukan diimpor) supaya helper
+ *  murni di file ini tidak mengimpor controller — dan supaya tidak ada
+ *  impor sirkular (controller mengimpor file ini). Bila nilai controller
+ *  berubah, samakan konstanta ini. */
+export const LIFT_BOARD_DWELL_S = 0.5
+
+/**
+ * Estimasi durasi perjalanan lift antar lantai (Fase 1 — masukan Fase 4,
+ * penjadwalan rutinitas): waktu tempuh kabin + buka/tutup pintu + jeda
+ * boarding. Rumus:
+ *   |Δlantai| × FLOOR_HEIGHT / LIFT_SPEED_MPS   (naik/turun kabin)
+ *   + 2 × LIFT_DOOR_TIME_S                      (pintu buka di lantai asal
+ *     + pintu tutup di lantai tujuan; tiap sisi 1,0 dtk)
+ *   + LIFT_BOARD_DWELL_S                        (jeda boarding 0,5 dtk)
+ * Murni (tanpa antre FIFO / waktu jalan kaki ke lift — itu urusan Fase 4).
+ * Sama-lantai (Δ = 0) = 2,5 dtk (pintu + boarding saja). Contoh: L1→L3 =
+ * 2 × 2,8 / 1,0 + 2 × 1,0 + 0,5 = 8,1 dtk; L1→L2 = 5,3 dtk.
+ */
+export function estimateTravelSeconds(fromFloor: Floor, toFloor: Floor): number {
+  return (Math.abs(toFloor - fromFloor) * FLOOR_HEIGHT) / LIFT_SPEED_MPS + 2 * LIFT_DOOR_TIME_S + LIFT_BOARD_DWELL_S
+}
+
+/**
+ * State yang duduk di meja sendiri (Fase 1 workstation-first): bekerja,
+ * meninjau, standby tanpa tugas di jam kerja, dan error — semuanya di
+ * kursi meja divisinya, bukan mengembara atau duduk di lounge. Dipakai
+ * deskPlacement + placementFor di file ini, dan scene (Office3D:
+ * placement + activeDeskIds) supaya satu definisi dipakai di semua tempat.
+ */
+export function isDeskState(state: KantorStation['state']): boolean {
+  return state === 'Working' || state === 'Reviewing' || state === 'Available' || state === 'Error'
+}
 
 /** Potongan pelat lantai 2 dan 3 (lift-only 2026-11-23): 3 potong interior
  *  di sekitar lubang shaft lift, lalu balkon (potongan ke-4, TERAKHIR).
@@ -722,30 +756,30 @@ export function musalaSafPositions(layout: OfficeLayout = DEFAULT_LAYOUT, qiblaB
  * Kursi meja sendiri (Fase 3b, division-aware): `layout.deskForSeat` sudah
  * memetakan seat → kursi meja divisinya (klaster L2 / ruangan L3) atau meja
  * L1-nya (agent divisi lantai 1 / tanpa divisi). `seated` mengikuti state:
- * bekerja/meninjau = duduk mengetik; selain itu berdiri di samping kursi.
- * Fallback lama (desks[seat-1]) hanya bila layout tak punya pemetaan
- * (layout dari versi lama / panggilan tanpa station).
+ * bekerja/meninjau/standby/error = duduk di meja; selain itu berdiri di
+ * samping kursi. Fallback lama (desks[seat-1]) hanya bila layout tak punya
+ * pemetaan (layout dari versi lama / panggilan tanpa station).
  */
 function deskPlacement(station: KantorStation, layout: OfficeLayout): Placement {
   const entry = layout.deskForSeat.get(station.seat)
-  if (entry) return { ...entry.placement, seated: station.state === 'Working' || station.state === 'Reviewing' }
+  if (entry) return { ...entry.placement, seated: isDeskState(station.state) }
   const seat = Math.max(station.seat, 1) - 1
   const [x, y, z] = layout.desks[seat % layout.desks.length]
-  return { position: [x, y, z - 0.75], facing: 0, seated: station.state === 'Working' || station.state === 'Reviewing' }
+  return { position: [x, y, z - 0.75], facing: 0, seated: isDeskState(station.state) }
 }
 
 /**
  * Where a station stands: a desk (seat n uses desk n; desks have no names), a place at the
  * meeting table (`meetingIndex` counts the agents already there), or a lounge seat.
- * Bekerja/meninjau SELALU di meja komputernya sendiri — tidak mengembara dan tidak duduk di
+ * Bekerja/meninjau/standby/error SELALU di meja komputernya sendiri — tidak mengembara dan tidak duduk di
  * lounge, walau `room` di snapshot masih 'Lounge' (mis. snapshot basi/campuran).
  */
 export function placementFor(station: KantorStation, layout: OfficeLayout = DEFAULT_LAYOUT, meetingIndex = 0, prayerIndex = 0, qiblaBearingDeg: number = DEFAULT_QIBLA_BEARING): Placement {
   const seat = Math.max(station.seat, 1) - 1
-  // Bekerja/meninjau SELALU di meja komputernya sendiri — didahulukan atas
+  // Bekerja/meninjau/standby/error SELALU di meja komputernya sendiri — didahulukan atas
   // meeting-area, supaya snapshot basi/campuran (state Working tapi
   // roomPosition masih 'meeting-area') tidak menaruh agent di meja rapat.
-  if (station.state === 'Working' || station.state === 'Reviewing') return deskPlacement(station, layout)
+  if (isDeskState(station.state)) return deskPlacement(station, layout)
   // Sesi salat: agent di musala menempati saf (prayerIndex 0 = imam;
   // prayerIndex dihitung Office3D dari urutan station — seat terendah
   // = imam, sesuai penentuan imam backend: defaultImamAgentId atau

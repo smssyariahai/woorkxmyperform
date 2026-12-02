@@ -18,6 +18,7 @@ import {
 } from '@/lib/kantor/types';
 import { createLayout, execRoomForZone, IDLE_STOP_MS, idlePlan } from '@/components/kantor/scene/office3d-layout';
 import { computeSleepers, getRestingAgents } from '@/lib/kantor/rest';
+import { isWorkHours } from '@/lib/kantor/work-hours';
 import { getSceneTheme } from '@/lib/kantor/theme';
 import { getPrayerState } from '@/lib/kantor/prayer-session';
 import { getBriefingState } from '@/lib/kantor/briefing-session';
@@ -49,7 +50,7 @@ export async function GET() {
     const ctx = await requireAuth();
     await requireModule(ctx, 'kantor');
 
-    const [agents, activeTasks, activities, runningTasks, pendingApprovals, prayerState, briefingState, resting] = await Promise.all([
+    const [agents, activeTasks, activities, runningTasks, pendingApprovals, prayerState, briefingState, resting, briefingSettings, prayerSettings, workstationAssignments] = await Promise.all([
       tprisma.agent.findMany({
         where: { organizationId: ctx.organizationId, isEnabled: true },
         orderBy: { name: 'asc' },
@@ -83,6 +84,21 @@ export async function GET() {
       // Sesi istirahat yang sedang berjalan (Fase 5b — pengganti boolean
       // org-wide lib/kantor/sleep.ts): per-agent, dari DB tenant.
       getRestingAgents(tprisma),
+      // Timezone tenant untuk gate jam kerja (Fase 1): BriefingSettings
+      // didahulukan, lalu PrayerTimeSettings, fallback Asia/Jakarta.
+      tprisma.briefingSettings.findFirst({
+        where: { organizationId: ctx.organizationId },
+        select: { timezone: true },
+      }),
+      tprisma.prayerTimeSettings.findFirst({
+        where: { organizationId: ctx.organizationId },
+        select: { timezone: true },
+      }),
+      // Assignment workstation agent (Fase 1): deskId per agent.
+      tprisma.agentWorkstationAssignment.findMany({
+        where: { organizationId: ctx.organizationId },
+        select: { agentId: true, workstationId: true },
+      }),
     ]);
 
     // Tugas aktif terbaru per agent (QUEUED/RUNNING/WAITING_APPROVAL, terbaru dulu).
@@ -95,6 +111,11 @@ export async function GET() {
     for (const a of activities) {
       if (!activityByAgent.has(a.agentId)) activityByAgent.set(a.agentId, a);
     }
+    // Timezone tenant (BriefingSettings > PrayerTimeSettings > Jakarta).
+    const timezone = briefingSettings?.timezone || prayerSettings?.timezone || 'Asia/Jakarta';
+    // Workstation per agent (Fase 1): deskId dari tabel assignment.
+    const workstationByAgent = new Map(workstationAssignments.map((w) => [w.agentId, w.workstationId]));
+    const now = new Date();
 
     const stations: KantorStation[] = agents.map((agent, i) => {
       const task = taskByAgent.get(agent.id) ?? null;
@@ -104,18 +125,31 @@ export async function GET() {
       // WORKING / COMPLETED (sesaat, ~4 detik setelah selesai) jatuh ke Idle
       // dan hampir tidak pernah tertangkap snapshot. QUEUED juga ikut:
       // agent sudah memegang tugas meski eksekusinya baru antre.
+      //
+      // Fase 1 (workstation-first): urutan derivasi —
+      //   (a) currentStatus ERROR → 'Error' (di meja divisinya);
+      //   (b) aturan Working/Reviewing yang sudah ada (tidak diubah);
+      //   (c) tanpa tugas DAN jam kerja → 'Available' (standby di meja
+      //       divisi, pemetaan ruangan SAMA PERSIS seperti Working);
+      //   (d) selain itu → 'Idle' seperti sebelumnya (di luar jam kerja /
+      //       istirahat / aktivitas bebas).
+      // Override salat/briefing di bawah TETAP didahulukan di atas semuanya.
       const agentStatus = agent.currentStatus;
       const state: KantorStation['state'] =
-        agentStatus === 'WAITING_APPROVAL' || task?.status === 'WAITING_APPROVAL'
-          ? 'Reviewing'
-          : agentStatus === 'EXECUTING_TASK' ||
-              agentStatus === 'THINKING' ||
-              agentStatus === 'WORKING' ||
-              agentStatus === 'COMPLETED' ||
-              task?.status === 'RUNNING' ||
-              task?.status === 'QUEUED'
-            ? 'Working'
-            : 'Idle';
+        agentStatus === 'ERROR'
+          ? 'Error'
+          : agentStatus === 'WAITING_APPROVAL' || task?.status === 'WAITING_APPROVAL'
+            ? 'Reviewing'
+            : agentStatus === 'EXECUTING_TASK' ||
+                agentStatus === 'THINKING' ||
+                agentStatus === 'WORKING' ||
+                agentStatus === 'COMPLETED' ||
+                task?.status === 'RUNNING' ||
+                task?.status === 'QUEUED'
+              ? 'Working'
+              : !task && isWorkHours(now, timezone)
+                ? 'Available'
+                : 'Idle';
       const currentTask = task
         ? {
             id: task.id,
@@ -149,6 +183,7 @@ export async function GET() {
         description: agent.description || null,
         systemInstructions: agent.systemInstructions || null,
         department: dept ? { id: dept.id, name: dept.name, floor: dept.floor, zone: dept.zone } : null,
+        workstationId: workstationByAgent.get(agent.id) ?? null,
       };
     });
 
@@ -233,7 +268,7 @@ export async function GET() {
     // tugas dulu, lalu ke mess saat menjadi Idle). State tombol Tidur
     // (`sleep`) = ada sesi MANUAL yang RESTING. Dulu boolean org-wide
     // in-memory (`isSleeping`) yang menaruh SEMUA agent Idle di lounge.
-    const nowMs = Date.now();
+    const nowMs = now.getTime();
     const { sleepers, sleeperBeds, sleep: sleeping } = computeSleepers(stations, resting);
     const layout = createLayout(stations);
     const idleSeats = stations
@@ -263,6 +298,8 @@ export async function GET() {
         active: stations.length,
         idle: stations.filter((s) => s.state === 'Idle').length,
         working: stations.filter((s) => s.state === 'Working').length,
+        available: stations.filter((s) => s.state === 'Available').length,
+        error: stations.filter((s) => s.state === 'Error').length,
         runningTasks,
         pendingApprovals,
       },
