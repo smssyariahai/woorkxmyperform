@@ -26,6 +26,7 @@ async function main(): Promise<void> {
     console.log(`[apply-migration] PERINGATAN: migrasi terbaru bukan ${MIGRATION} — lanjut apa adanya`);
   }
   const tenants = await masterPrisma.tenant.findMany({
+    where: { tenantStatus: 'ACTIVE' },
     include: { registry: true },
     orderBy: { createdAt: 'asc' },
   });
@@ -68,7 +69,14 @@ async function main(): Promise<void> {
       if (!countOk) failed++;
       else ok++;
     } catch (e: any) {
-      console.log(`[apply-migration] ${code}: GAGAL — ${String(e?.message ?? e).slice(0, 300)}`);
+      // JANGAN dipotong 300 karakter seperti sebelumnya: pesan error
+      // migrate deploy yang sebenarnya ada di AKHIR string (setelah
+      // preamble "Applying migration..."), jadi potongan awal justru
+      // menyembunyikan penyebab gagal. Tampilkan penuh (maks 3000
+      // karakter terakhir bila sangat panjang).
+      const msg = String(e?.message ?? e);
+      const shown = msg.length > 3000 ? '…(dipotong) ' + msg.slice(-3000) : msg;
+      console.log(`[apply-migration] ${code}: GAGAL — ${shown}`);
       failed++;
     }
   }
