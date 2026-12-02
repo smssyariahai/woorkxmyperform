@@ -248,6 +248,55 @@ export function isDeskState(state: KantorStation['state']): boolean {
   return state === 'Working' || state === 'Reviewing' || state === 'Available' || state === 'Error'
 }
 
+/**
+ * State rutinitas harian baru (Fase 2 — Daily Routine Engine, KONTRAK
+ * Fase 2). Backend (routine engine + snapshot) menambahkan nilai-nilai
+ * ini ke `KantorStationState` di lib/kantor/types.ts; tipe lokal ini
+ * dipakai scene supaya kode scene tetap typecheck SEBELUM maupun SESUDAH
+ * types.ts diperbarui (union yang sama — tidak ada duplikasi makna).
+ * JANGAN ubah nama state/label di sini tanpa mengubah kontrak.
+ */
+export type RoutineStationState =
+  | 'Restroom'
+  | 'Drinking'
+  | 'Lunch'
+  | 'AfterWork'
+  | 'GoingHome'
+  | 'AtResidence'
+  | 'Resting'
+  | 'Sleeping'
+  | 'WaitingElevator'
+  | 'InElevator'
+  | 'Returning'
+
+/**
+ * State yang keberangkatannya massal (semua agent pindah bersamaan:
+ * briefing, salat, istirahat, pulang, kembali bekerja) — dipakai
+ * staggered departure di Character (Office3D.tsx). Restroom/Drinking
+ * bersifat individual (tidak perlu stagger).
+ */
+export function isMassDepartureState(state: string): boolean {
+  return state === 'Briefing' || state === 'Praying' || state === 'Lunch' || state === 'GoingHome' || state === 'Returning'
+}
+
+/**
+ * Jeda keberangkatan bertahap (Fase 2, gap 4.2 — staggered departure):
+ * variasi 0..maxSeconds detik (kelipatan 0,5 dtk), DETERMINISTIK dari
+ * hash FNV-1a `eventKey:agentId` — agent yang sama pada event yang sama
+ * selalu mendapat jeda yang sama di semua client, tanpa acak tiap frame.
+ * `eventKey` harus stabil selama satu event (mis. `Briefing:2026-12-02T08:00`).
+ */
+export function staggerDelaySeconds(agentId: string, eventKey: string, maxSeconds = 8): number {
+  let hash = 2166136261
+  const key = `${eventKey}:${agentId}`
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  const steps = Math.max(1, Math.round(maxSeconds * 2))
+  return ((hash >>> 0) % (steps + 1)) / 2
+}
+
 /** Potongan pelat lantai 2 dan 3 (lift-only 2026-11-23): 3 potong interior
  *  di sekitar lubang shaft lift, lalu balkon (potongan ke-4, TERAKHIR).
  *  Pelat kini penuh di area bekas jalur lama (potongan ke-3 menutup
@@ -459,6 +508,48 @@ export const restSpot = ([x, , z]: Vec3, label?: string): Placement => upstairs(
  * "di atas kasur", bukan titik tengah geometrinya.
  */
 export const residenceBedSpot = (bed: Vec3, label?: string): Placement => ({ position: [bed[0], FLOOR_HEIGHT, bed[2] + 0.95], facing: 0, seated: false, pose: 'lie', height: 0.5, ...(label ? { label } : {}) })
+
+/**
+ * Spot kamar mandi kantor (Fase 2, roomPosition 'restroom').
+ *
+ * KOREKSI terhadap asumsi tugas: kamar mandi kantor yang ADA di geometri
+ * adalah di LANTAI 3 (`BATHROOM`, dirender TopFloor di environment.tsx —
+ * dinding + BathroomFittings di y = 2 × FLOOR_HEIGHT); lantai 1 TIDAK
+ * punya kamar mandi (yang ada di L1 hanya dapur/pantry + galon). Jadi
+ * 'restroom' memakai kamar mandi L3 yang sudah ada — agent dari lantai
+ * lain sampai ke sana lewat lift (kontrak lift-only), tanpa geometri baru
+ * dan tanpa kasur/perabot baru. Pintu di dinding selatan (z = -2,6,
+ * celah x 8,0–8,9); spot di dalam (x 8,3/8,6) segaris celah pintu supaya
+ * walkPath3 masuk lurus tanpa menembus dinding; menjauhi fittings di
+ * (8,2, -2,6). PRIVACY ZONE: agent hanya BERADA di dalam zona (berdiri,
+ * pose netral) — tidak ada aktivitas eksplisit yang ditampilkan.
+ */
+export function restroomSpots(): Placement[] {
+  const y = 2 * FLOOR_HEIGHT
+  return [
+    { position: [8.3, y, -4.5], facing: Math.PI, seated: false, label: 'In the restroom' },
+    { position: [8.6, y, -4.5], facing: Math.PI, seated: false, label: 'In the restroom' },
+    { position: [8.3, y, -3.5], facing: Math.PI, seated: false, label: 'In the restroom' },
+    { position: [8.6, y, -3.5], facing: Math.PI, seated: false, label: 'In the restroom' },
+  ]
+}
+
+/**
+ * Spot taman antargedung (Fase 2, roomPosition 'garden'): bangku taman di
+ * tepi selatan taman (x tengah bangku = (GAME_ROOM.maxX + RESIDENCE.minX)
+ * / 2 + 1,55, z 1,4 — SAMA dengan RBox bangku di environment.tsx) + 2
+ * titik berdiri di taman. Semua diturunkan dari konstanta gedung/mess,
+ * bukan angka mati. Menghadap utara (Math.PI) ke dalam taman.
+ */
+export function gardenSpots(): Placement[] {
+  const benchX = (GAME_ROOM.maxX + RESIDENCE.minX) / 2 + 1.55
+  return [
+    { position: [benchX - 0.4, 0, 1.4], facing: Math.PI, seated: true, label: 'Relaxing on the garden bench' },
+    { position: [benchX + 0.4, 0, 1.4], facing: Math.PI, seated: true, label: 'Relaxing on the garden bench' },
+    { position: [benchX - 1.3, 0, -1.0], facing: Math.PI, seated: false, label: 'Taking a stroll in the garden' },
+    { position: [benchX + 1.3, 0, -1.0], facing: Math.PI, seated: false, label: 'Taking a stroll in the garden' },
+  ]
+}
 /** A spot given in a stall's own coordinates (as if unrotated), placed in the world. */
 function stallSpot(stall: Vec3, x: number, z: number, facing: number, seated = false): Placement {
   const cos = Math.cos(STALL_ROTATION)
@@ -753,6 +844,26 @@ export function musalaSafPositions(layout: OfficeLayout = DEFAULT_LAYOUT, qiblaB
 }
 
 /**
+ * Posisi tunggu kelompok salat ke-2 (Fase 2, roomPosition 'musala-wait'):
+ * kelompok yang MENUNGGU giliran salat (saf hanya 9 posisi untuk 16
+ * peserta — audit §5.3; kelompok 1 di saf, kelompok 2 menunggu di sini).
+ * 2 spot di jalur dalam musala (MUSALA_LANE_Z, di timur jalur pintu
+ * x -0,6 supaya tidak menghalangi keluar-masuk) + 6 spot di lantai
+ * depan pintu musala (z 0,75, di utara dinding musala, di luar jalur
+ * gang AISLE_Z). Semua menghadap kiblat seperti saf (bukan pose salat —
+ * Character hanya memberi pose salat bila roomPosition 'musala-saf').
+ */
+export function musalaWaitPositions(layout: OfficeLayout = DEFAULT_LAYOUT, qiblaBearingDeg: number = DEFAULT_QIBLA_BEARING): Placement[] {
+  void layout
+  const facing = qiblaFacing(qiblaBearingDeg)
+  return [
+    { position: [-0.2, 0, MUSALA_LANE_Z], facing, seated: false },
+    { position: [0.15, 0, MUSALA_LANE_Z], facing, seated: false },
+    ...[-3.0, -2.45, -1.9, -1.35, -0.25, 0.3].map((x): Placement => ({ position: [x, 0, 0.75], facing, seated: false })),
+  ]
+}
+
+/**
  * Kursi meja sendiri (Fase 3b, division-aware): `layout.deskForSeat` sudah
  * memetakan seat → kursi meja divisinya (klaster L2 / ruangan L3) atau meja
  * L1-nya (agent divisi lantai 1 / tanpa divisi). `seated` mengikuti state:
@@ -769,17 +880,68 @@ function deskPlacement(station: KantorStation, layout: OfficeLayout): Placement 
 }
 
 /**
+ * Spot makan siang (Fase 2, roomPosition 'dining'): 2 kursi ujung meja
+ * makan mess (residence.tsx: ujung barat x minX+2,4 menghadap timur,
+ * ujung timur x minX+4,6 menghadap barat) didahulukan, lalu — bila yang
+ * makan siang lebih dari 2 — kursi lounge, bangku taman (duduk), dan
+ * bangku bakso (semua sudah ada sebagai spot idle). Urutan ini yang
+ * dipakai `spotIndex` (urutan agent yang sama-sama 'dining').
+ */
+export function diningSpots(layout: OfficeLayout = DEFAULT_LAYOUT): Placement[] {
+  const resX = RESIDENCE.minX
+  const lounge = layout.idleStops.find((item) => item.key === 'lounge')?.spots ?? []
+  const bakso = layout.idleStops.find((item) => item.key === 'bakso')?.spots ?? []
+  return [
+    { position: [resX + 2.4, 0, 0.3], facing: Math.PI / 2, seated: true, label: 'Eating at the mess table' },
+    { position: [resX + 4.6, 0, 0.3], facing: -Math.PI / 2, seated: true, label: 'Eating at the mess table' },
+    ...lounge.map((p): Placement => ({ ...p, label: 'Eating in the lounge' })),
+    ...gardenSpots().filter((p) => p.seated).map((p): Placement => ({ ...p, label: 'Eating in the garden' })),
+    ...bakso,
+  ]
+}
+
+/**
  * Where a station stands: a desk (seat n uses desk n; desks have no names), a place at the
  * meeting table (`meetingIndex` counts the agents already there), or a lounge seat.
  * Bekerja/meninjau/standby/error SELALU di meja komputernya sendiri — tidak mengembara dan tidak duduk di
  * lounge, walau `room` di snapshot masih 'Lounge' (mis. snapshot basi/campuran).
+ *
+ * Fase 2 — cabang rutinitas harian (state/room/roomPosition baru dari
+ * KONTRAK Fase 2; `state`/`roomPosition` di-cast ke string supaya
+ * placement tetap typecheck sebelum types.ts backend diperbarui):
+ * - 'musala-wait' → area tunggu kelompok salat ke-2 (musalaWaitPositions)
+ * - 'restroom' → kamar mandi L3 (restroomSpots; privacy zone — hanya berada)
+ * - 'pantry' (Drinking) → dispenser galon L1 (spot idle 'galon' yang ada)
+ * - 'dining' (Lunch) → meja makan mess + overflow lounge/taman/bakso
+ * - 'garden' (Lunch) → bangku/taman antargedung (gardenSpots)
+ * - 'residence-bed' → kasur mess (station.idle server didahulukan —
+ *   pemetaan assignment computeSleepers; fallback deterministik kasur
+ *   residenceBeds()[seat-1]); TIDUR HANYA DI RESIDENCE — tidak ada kasur
+ *   di kantor, tidak ada fallback ke restSpot lounge.
+ * - 'Returning' → kursi meja sendiri, langsung duduk (tiba = kembali bekerja)
+ * `spotIndex` = urutan agent di antara agent yang berbagi roomPosition
+ * yang sama (dihitung Office3D dari urutan snapshot) — supaya tidak ada
+ * dua agent di spot yang sama selagi ada spot kosong.
  */
-export function placementFor(station: KantorStation, layout: OfficeLayout = DEFAULT_LAYOUT, meetingIndex = 0, prayerIndex = 0, qiblaBearingDeg: number = DEFAULT_QIBLA_BEARING): Placement {
+export function placementFor(station: KantorStation, layout: OfficeLayout = DEFAULT_LAYOUT, meetingIndex = 0, prayerIndex = 0, qiblaBearingDeg: number = DEFAULT_QIBLA_BEARING, spotIndex = 0): Placement {
   const seat = Math.max(station.seat, 1) - 1
+  // State/roomPosition baru Fase 2 belum ada di KantorStationState union
+  // (backend menambahkannya paralel) — bandingkan sebagai string.
+  const state = station.state as string
+  const roomPosition = station.roomPosition as string
   // Bekerja/meninjau/standby/error SELALU di meja komputernya sendiri — didahulukan atas
   // meeting-area, supaya snapshot basi/campuran (state Working tapi
   // roomPosition masih 'meeting-area') tidak menaruh agent di meja rapat.
   if (isDeskState(station.state)) return deskPlacement(station, layout)
+  // Kembali bekerja: langsung duduk di kursi meja sendiri (tiba = kembali
+  // bekerja; state segera berganti Available/Working di snapshot berikut).
+  if (state === 'Returning') return { ...deskPlacement(station, layout), seated: true }
+  // Kelompok salat ke-2 (menunggu giliran): area tunggu musala — BUKAN
+  // saf, dan Character TIDAK memberi pose salat di sini (lihat Office3D).
+  if (roomPosition === 'musala-wait') {
+    const wait = musalaWaitPositions(layout, qiblaBearingDeg)
+    return wait[Math.max(0, spotIndex) % wait.length]
+  }
   // Sesi salat: agent di musala menempati saf (prayerIndex 0 = imam;
   // prayerIndex dihitung Office3D dari urutan station — seat terendah
   // = imam, sesuai penentuan imam backend: defaultImamAgentId atau
@@ -787,6 +949,40 @@ export function placementFor(station: KantorStation, layout: OfficeLayout = DEFA
   if (station.state === 'Praying' || station.roomPosition === 'musala-saf') {
     const saf = musalaSafPositions(layout, qiblaBearingDeg)
     return saf[Math.max(0, prayerIndex) % saf.length]
+  }
+  // Ke toilet: kamar mandi L3 (lihat restroomSpots — BUKAN L1).
+  if (roomPosition === 'restroom') {
+    const spots = restroomSpots()
+    return spots[Math.max(0, spotIndex) % spots.length]
+  }
+  // Minum: dispenser galon pantry L1 (spot idle 'galon' yang sudah ada).
+  if (roomPosition === 'pantry') {
+    const galon = layout.idleStops.find((item) => item.key === 'galon')?.spots ?? []
+    if (galon.length > 0) return galon[Math.max(0, spotIndex) % galon.length]
+  }
+  // Makan siang: meja makan mess (+ overflow, lihat diningSpots).
+  if (roomPosition === 'dining') {
+    const spots = diningSpots(layout)
+    return spots[Math.max(0, spotIndex) % spots.length]
+  }
+  // Makan siang / waktu luang di taman antargedung.
+  if (roomPosition === 'garden') {
+    const spots = gardenSpots()
+    return spots[Math.max(0, spotIndex) % spots.length]
+  }
+  // Di mess: kasur (tidur/istirahat/pulang). Placement kasur dari server
+  // (station.idle — assignment computeSleepers) didahulukan; fallback
+  // kasur residenceBeds()[seat-1] supaya tidur TETAP di Residence walau
+  // snapshot belum membawa placement kasur.
+  if (roomPosition === 'residence-bed') {
+    if (station.idle) {
+      return { position: station.idle.position, facing: station.idle.facing, seated: station.idle.seated, label: station.idle.label, pose: station.idle.pose, height: station.idle.height }
+    }
+    const beds = residenceBeds()
+    const bed = beds[seat % beds.length]
+    if (state === 'Sleeping' || state === 'Resting') return residenceBedSpot(bed, 'Sleeping in the mess')
+    if (state === 'AtResidence') return { position: [bed[0], FLOOR_HEIGHT, bed[2] + 0.95], facing: 0, seated: true }
+    return { position: [bed[0], FLOOR_HEIGHT, bed[2] + 0.95], facing: 0, seated: false }
   }
   if (station.roomPosition === 'meeting-area') return meetingSeat(meetingIndex, layout)
   if (station.room === 'Lounge') {

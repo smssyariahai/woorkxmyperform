@@ -6,16 +6,21 @@
 // Dijalankan sekali: npx tsx scripts/apply-workstation-migration.ts
 // Idempotent: migrate deploy hanya menerapkan migrasi yang belum tercatat
 // di _prisma_migrations; registry + grant diulang aman.
+//
+// Perbaikan 2026-12-02 (insiden PC, P3009 + 42501): deploy memakai jalur
+// adaptif (deployTenantMigrationAdaptive) — bila tabel dimiliki admin
+// (DB hasil restore di PC) deploy jalan sebagai admin + grant ke role
+// tenant; bila migrasi tercatat GAGAL, otomatis resolve --rolled-back
+// lalu coba deploy sekali lagi.
 import { masterPrisma } from '../lib/tenant/master';
 import { decryptSecret } from '../lib/tenant/crypto';
 import {
   adminDbUser,
+  deployTenantMigrationAdaptive,
   latestTenantMigrationVersion,
   runPsql,
-  runTenantMigrateDeploy,
   tenantConnectionString,
 } from '../lib/tenant/tenant-db';
-import { EXPECTED_TABLE_COUNT } from '../lib/tenant/provisioning';
 
 const MIGRATION = '20261202090000_workstation_assignments';
 
@@ -48,23 +53,38 @@ async function main(): Promise<void> {
     try {
       const password = decryptSecret(t.registry.secretReference);
       const url = tenantConnectionString(code, password);
-      const out = await runTenantMigrateDeploy(url);
-      const applied = out.includes(MIGRATION) ? 'diterapkan' : 'sudah ada';
+      const { applied: wasApplied, deployUrl } = await deployTenantMigrationAdaptive({
+        code,
+        tenantUrl: url,
+        migration: MIGRATION,
+      });
+      const applied = wasApplied ? 'diterapkan' : 'sudah ada';
       // Hak baca backup (pola provisioning): tabel baru harus bisa dibaca woo.
-      await runPsql(url, `GRANT SELECT ON ALL TABLES IN SCHEMA public TO "${backupReader}"`);
-      await runPsql(url, `GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO "${backupReader}"`);
+      // Pakai deployUrl (pemilik tabel) — di jalur admin, role tenant
+      // tidak bisa GRANT atas tabel milik admin.
+      await runPsql(deployUrl, `GRANT SELECT ON ALL TABLES IN SCHEMA public TO "${backupReader}"`);
+      await runPsql(deployUrl, `GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO "${backupReader}"`);
       const tablesRaw = await runPsql(
-        url,
+        deployUrl,
         `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
       );
       const tableCount = Number(tablesRaw);
+      // Registry = migrasi script ini (bukan `latest`): di PC, migrasi
+      // Fase 2 (20261202110000) belum diterapkan saat script ini jalan,
+      // jadi menulis `latest` akan mengklaim migrasi yang belum ada.
       await masterPrisma.tenantDatabaseRegistry.update({
         where: { tenantId: t.id },
-        data: { migrationVersion: latest },
+        data: { migrationVersion: MIGRATION },
       });
-      const countOk = tableCount === EXPECTED_TABLE_COUNT;
+      // Harapan jumlah tabel SETELAH migrasi ini saja: 137 (136 + 1 model
+      // AgentWorkstationAssignment). JANGAN pakai EXPECTED_TABLE_COUNT
+      // (140 — sudah termasuk 3 model Fase 2 yang belum diterapkan di PC
+      // saat script ini jalan; membandingkan dengan 140 akan selalu
+      // MISMATCH dan exit 1 padahal migrasi berhasil).
+      const EXPECTED_AFTER_THIS_MIGRATION = 137;
+      const countOk = tableCount === EXPECTED_AFTER_THIS_MIGRATION;
       console.log(
-        `[apply-migration] ${code}: ${applied}, tabel=${tableCount} (harap ${EXPECTED_TABLE_COUNT}) ${countOk ? 'OK' : 'MISMATCH'}, registry=${latest}`,
+        `[apply-migration] ${code}: ${applied}, tabel=${tableCount} (harap ${EXPECTED_AFTER_THIS_MIGRATION}) ${countOk ? 'OK' : 'MISMATCH'}, registry=${MIGRATION}`,
       );
       if (!countOk) failed++;
       else ok++;

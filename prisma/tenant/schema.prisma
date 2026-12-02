@@ -82,6 +82,9 @@ model Agent {
   restSessions         AgentRestSession[]
   // Fase 1 rutinitas harian: assignment workstation (satu agent ↔ satu meja).
   workstationAssignments AgentWorkstationAssignment[]
+  // Fase 2 rutinitas harian: state aktivitas berjalan + riwayatnya.
+  activityStates AgentActivityState[]
+  activityLogs   AgentActivityLog[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -114,6 +117,93 @@ model AgentWorkstationAssignment {
   @@unique([organizationId, workstationId])
   @@index([organizationId])
   @@index([departmentId])
+}
+
+// Fase 2 rutinitas harian (daily routine engine): jadwal + perilaku
+// harian agent per kantor (spec §5, sudah dikunci user 2026-12-02).
+// Satu baris per org (seperti PrayerTimeSettings / BriefingSettings);
+// dibuat otomatis dengan nilai default §5 bila belum ada
+// (getRoutineSettings di lib/kantor/routine-engine.ts). Jam "HH:MM"
+// waktu lokal tenant (timezone di bawah).
+model AgentWorkSchedule {
+  id                  String   @id @default(cuid())
+  organizationId      String   @unique
+  // Jadwal: hari kerja 1=Senin..7=Minggu (Json array angka).
+  workDays            Json     @default("[1,2,3,4,5]")
+  workStart           String   @default("08:10")
+  workEnd             String   @default("17:00")
+  breakStart          String   @default("12:00")
+  breakEnd            String   @default("13:00")
+  briefingTime        String   @default("08:00")
+  briefingDurationMin Int      @default(10)
+  sleepTime           String   @default("22:00")
+  wakeTime            String   @default("06:00")
+  timezone            String   @default("Asia/Jakarta")
+  // Perilaku jam kerja.
+  workstationFirst               Boolean @default(true)
+  allowPersonalBreak             Boolean @default(true)
+  allowWaterBreak                Boolean @default(true)
+  allowRandomRecreationWorkHours Boolean @default(false)
+  restroomPerDayMin              Int     @default(1)
+  restroomPerDayMax              Int     @default(3)
+  restroomDurationMin            Int     @default(2)
+  restroomDurationMax            Int     @default(5)
+  waterBreakDurationMin          Int     @default(1)
+  waterBreakDurationMax          Int     @default(3)
+  // Salat: kelompok/giliran SEQUENTIAL (default 2 kelompok x 8 — saf
+  // musala hanya 9 posisi untuk 16 peserta, audit Fase 0 §5.3).
+  // `enabled` salat TIDAK di sini — baca PrayerTimeSettings.isEnabled.
+  prayerGroupCount Int     @default(2)
+  prayerGroupSize  Int     @default(8)
+  fridayPrayer     Boolean @default(false)
+  // Setelah kerja (17:15-22:00).
+  afterWorkResidenceRoutine Boolean @default(true)
+  afterWorkRecreation       Boolean @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+// Fase 2: state aktivitas BERJALAN per agent (satu baris per agent —
+// upsert idempotent oleh routine scheduler tiap menit). `activity` =
+// nilai KantorStationState ('Available' | 'Restroom' | 'Sleeping' | ...).
+// BUKAN sumber kebenaran visual — snapshot tetap menurunkan state dari
+// jadwal + sesi; baris ini jejak + recovery (rehidrasi setelah restart).
+model AgentActivityState {
+  id             String   @id @default(cuid())
+  organizationId String
+  agentId        String   @unique
+  activity       String
+  room           String?
+  roomPosition   String?
+  startedAt      DateTime @default(now())
+  endsAt         DateTime?
+  // 'routine' | 'session' | 'manual' | 'system'
+  source         String   @default("routine")
+  metadata       Json     @default("{}")
+  updatedAt      DateTime @updatedAt
+  agent          Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([organizationId, activity])
+}
+
+// Fase 2: riwayat perubahan aktivitas (ditulis HANYA saat aktivitas
+// berganti — bukan tiap tick scheduler). Dipakai monitoring Fase 5.
+model AgentActivityLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  agentId        String
+  activity       String
+  room           String?
+  roomPosition   String?
+  startedAt      DateTime @default(now())
+  endedAt        DateTime?
+  source         String   @default("routine")
+  metadata       Json     @default("{}")
+  agent          Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, startedAt])
+  @@index([organizationId, startedAt])
 }
 
 model AgentTask {
@@ -2463,6 +2553,9 @@ model BriefingSession {
   status           String    @default("SCHEDULED")
   participantCount Int       @default(0)
   meetingLeaderId  String?
+  // Fase 2: alasan pemilihan leader (resolveLeader di briefing.ts —
+  // 'configured' | 'role' | 'first'); NULL = sesi lama / tanpa leader.
+  leaderReason     String?
   errorMessage     String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt

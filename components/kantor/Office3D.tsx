@@ -25,7 +25,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { KantorBriefingState, KantorPrayerState, KantorStation } from '@/lib/kantor/types'
 import type { BriefingContent } from '@/lib/kantor/briefing'
 import type { NextPrayer, PrayerScheduleDay } from '@/lib/kantor/prayer'
-import { ALL_VIEW_MAX_DISTANCE, allFloorsCameraView, campusCameraView, CAMPUS_VIEW_MAX_DISTANCE, clampTarget, createLayout, DEFAULT_QIBLA_BEARING, divisionFocus, FLOOR_HEIGHT, floorCameraView, floorOf, GAME_ROOM, inResidenceXZ, isDeskState, LIFT_CABIN_Z, LIFT_QUEUE_SLOTS, liftEnterLeg, liftExitLeg, musalaSafPositions, placementFor, residenceCameraView, walkPath3, type Building, type Floor, type FloorView, type OfficeLayout, type Placement, type ResidenceFloor, type Vec3 } from './scene/office3d-layout'
+import { ALL_VIEW_MAX_DISTANCE, allFloorsCameraView, campusCameraView, CAMPUS_VIEW_MAX_DISTANCE, clampTarget, createLayout, DEFAULT_QIBLA_BEARING, divisionFocus, FLOOR_HEIGHT, floorCameraView, floorOf, GAME_ROOM, inResidenceXZ, isDeskState, isMassDepartureState, LIFT_CABIN_Z, LIFT_QUEUE_SLOTS, liftEnterLeg, liftExitLeg, musalaSafPositions, placementFor, residenceCameraView, staggerDelaySeconds, walkPath3, type Building, type Floor, type FloorView, type OfficeLayout, type Placement, type ResidenceFloor, type RoutineStationState, type Vec3 } from './scene/office3d-layout'
 import { liftController } from './scene/lift-controller'
 import { Environment, EMPTY_SCENE_DATA, type KantorSceneData } from './scene/environment'
 import { DemoTour, demoRooms, type CameraView, type DemoPriority, type DemoRoom } from './scene/demo-tour'
@@ -60,7 +60,11 @@ function agentLook(id: string): AgentLook {
 type BadgeTone = 'good' | 'muted' | 'unknown'
 // Label badge berbahasa Indonesia (UI Kantor Virtual berbahasa Indonesia):
 // agent yang sedang bekerja tampil "Bekerja" (hijau, tone good).
-const KANTOR_STATE_LABEL: Record<KantorStation['state'], string> = {
+// Fase 2 — label state rutinitas harian SESUAI KONTRAK Fase 2 (kunci sama
+// persis dengan KantorStationState baru backend + STATE_LABEL di
+// KantorClient/KantorRoom). Record di sini memakai union lama + tipe
+// RoutineStationState supaya typecheck sebelum types.ts diperbarui.
+const KANTOR_STATE_LABEL: Record<KantorStation['state'] | RoutineStationState, string> = {
   Idle: 'Idle',
   Available: 'Standby',
   Working: 'Bekerja',
@@ -71,10 +75,25 @@ const KANTOR_STATE_LABEL: Record<KantorStation['state'], string> = {
   Error: 'Task Error',
   Offline: 'Offline',
   Unknown: 'Unknown',
+  Restroom: 'Ke toilet',
+  Drinking: 'Minum',
+  Lunch: 'Makan siang',
+  AfterWork: 'Waktu luang',
+  GoingHome: 'Pulang',
+  AtResidence: 'Di mess',
+  Resting: 'Istirahat',
+  Sleeping: 'Tidur',
+  WaitingElevator: 'Menunggu lift',
+  InElevator: 'Di lift',
+  Returning: 'Kembali bekerja',
 }
 
 function kantorStateBadge(state: KantorStation['state']): { label: string; tone: BadgeTone } {
-  return { label: KANTOR_STATE_LABEL[state], tone: state === 'Offline' ? 'muted' : state === 'Unknown' || state === 'Idle' || state === 'Error' ? 'unknown' : 'good' }
+  const routine = state as KantorStation['state'] | RoutineStationState
+  const tone: BadgeTone = state === 'Offline' || routine === 'AtResidence' || routine === 'Resting' || routine === 'Sleeping' ? 'muted'
+    : state === 'Unknown' || state === 'Idle' || state === 'Error' || routine === 'Restroom' || routine === 'Drinking' || routine === 'Lunch' || routine === 'AfterWork' || routine === 'GoingHome' ? 'unknown'
+      : 'good'
+  return { label: KANTOR_STATE_LABEL[routine], tone }
 }
 
 const BADGE_CLASSES: Record<BadgeTone, string> = {
@@ -130,23 +149,36 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
    * dan kamera tetap memakai floorOf biasa.
    */
   const liftFloor = (p: Vec3): Floor => (inResidenceXZ(p[0], p[2]) ? 1 : floorOf(p))
-  useEffect(() => {
+  /**
+   * Keberangkatan tertunda (Fase 2, gap 4.2 — staggered departure):
+   * saat perpindahan massal (briefing/salat/istirahat/pulang/kembali),
+   * agent menunggu `at` sebelum berangkat supaya 16 agent tidak
+   * menyerbu antrean lift pada frame yang sama. Diisi useEffect di bawah,
+   * dieksekusi useFrame saat waktunya tiba. Selama menunggu, agent diam
+   * di tempat (path dikosongkan) dan mesin lift dilewati.
+   */
+  const pendingDepart = useRef<{ dest: Vec3; at: number } | null>(null)
+  /** Mulai pergerakan ke `dest`: lift bila beda lantai, jalan biasa bila
+   *  satu lantai — logika yang sama seperti useEffect placement lama,
+   *  diekstrak supaya bisa dipanggil tertunda dari useFrame. */
+  const beginDeparture = (dest: Vec3) => {
     const group = root.current
     if (!group) return
+    pendingDepart.current = null
     const cur: Vec3 = [group.position.x, group.position.y, group.position.z]
     const fromFloor = liftFloor(cur)
-    const toFloor = liftFloor(placement.position)
+    const toFloor = liftFloor(dest)
     // Placement berubah saat riding/boarding/alighting: JANGAN ganggu trip
     // yang sedang berjalan — controller menyelesaikan trip ini dulu, lalu
     // antre lagi ke tujuan baru (requestRide saat riding = retarget).
     if (liftPhase.current === 'riding' || liftPhase.current === 'boarding' || liftPhase.current === 'alighting') {
       liftController.requestRide(station.id, liftToFloor.current, toFloor)
-      pendingFinal.current = placement.position
+      pendingFinal.current = dest
       return
     }
     if (fromFloor !== toFloor) {
       liftToFloor.current = toFloor
-      pendingFinal.current = placement.position
+      pendingFinal.current = dest
       liftController.requestRide(station.id, fromFloor, toFloor)
       liftPhase.current = 'toQueue'
       liftSlot.current = liftController.queuePosition(station.id)
@@ -158,10 +190,30 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
     liftPhase.current = 'idle'
     liftSlot.current = -1
     pendingFinal.current = null
-    walkTo(cur, placement.position)
+    walkTo(cur, dest)
+  }
+  useEffect(() => {
+    const group = root.current
+    if (!group) return
+    // Staggered departure (Fase 2): perpindahan massal ditunda beberapa
+    // detik (hash deterministik per agent + event, bucket per menit) —
+    // DITUNDA SEBELUM requestRide/jalan, supaya agent tidak menahan slot
+    // antrean lift selagi masih duduk di meja. Bila agent sedang di
+    // tengah trip lift / sudah berjalan, jangan tunda (langsung berangkat).
+    const still = liftPhase.current === 'idle' && path.current.length === 0
+    if (still && isMassDepartureState(station.state)) {
+      const bucket = new Date().toISOString().slice(0, 16)
+      const delayMs = staggerDelaySeconds(station.id, `${station.state}:${bucket}`) * 1000
+      if (delayMs > 0) {
+        path.current = []
+        pendingDepart.current = { dest: placement.position, at: Date.now() + delayMs }
+        return
+      }
+    }
+    beginDeparture(placement.position)
     // placement.position is captured through `destination`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [destination])
+  }, [destination, station.state])
   // Fase 5a — Follow Agent: daftarkan grup karakter supaya FollowAgent
   // bisa membaca posisi agent tiap frame (tanpa mengubah jalan agent).
   useEffect(() => {
@@ -175,11 +227,20 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
     const group = root.current
     if (!group) return
     const time = state.clock.elapsedTime
+    // ── Staggered departure (Fase 2): keberangkatan tertunda dieksekusi
+    // saat waktunya tiba; selama menunggu, mesin lift + walker dilewati
+    // (agent diam di tempat — `departing` menahan pose tiba di bawah). ──
+    const pending = pendingDepart.current
+    if (pending && Date.now() >= pending.at) {
+      pendingDepart.current = null
+      beginDeparture(pending.dest)
+    }
+    const departing = pendingDepart.current !== null
     // ── Lift: mesin state antrean (sebelum walker — walker dilewati saat
     // riding karena posisi dikuasai controller). ──
     const here: Vec3 = [group.position.x, group.position.y, group.position.z]
     const floorHere = liftFloor(here)
-    if (liftPhase.current === 'toQueue' || liftPhase.current === 'queue') {
+    if (!departing && (liftPhase.current === 'toQueue' || liftPhase.current === 'queue')) {
       const qp = liftController.queuePosition(station.id)
       if (qp < 0) {
         // Antrean hilang (dibatalkan dari luar) — minta lagi bila masih
@@ -241,7 +302,7 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
       }
     }
     const riding = liftPhase.current === 'riding'
-    const next = riding ? undefined : path.current[0]
+    const next = riding || departing ? undefined : path.current[0]
     let walking = false
     if (next) {
       const toNext = next.clone().sub(group.position)
@@ -257,6 +318,12 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
         }
       }
     }
+    // Tiba = jalan selesai DAN tidak sedang dalam proses lift (agent yang
+    // antre/naik tidak boleh berpose tidur/duduk/salat di tengah jalan)
+    // DAN tidak sedang menunggu giliran berangkat (staggered departure).
+    const arrived = !departing && !walking && path.current.length === 0 && liftPhase.current === 'idle'
+    const routineState = station.state as KantorStation['state'] | RoutineStationState
+    const waitingLift = arrived && routineState === 'WaitingElevator'
     // Aturan tampil agent (diubah 2026-11-23, mengikuti aturan lantai):
     // agent di lantai yang dipilih + semua lantai di bawahnya terlihat;
     // agent di lantai atas disembunyikan. Mode all: semua terlihat.
@@ -267,15 +334,13 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
     // jangkarnya tidak visible.)
     group.visible = floor === 'all' || inResidenceXZ(group.position.x, group.position.z) || floorOf(group.position.y) <= floor
     // Diam di slot antre: menghadap pintu lift (+x). Di luar itu, hadap
-    // placement seperti biasa.
+    // placement seperti biasa. Menunggu lift (state WaitingElevator, tiba
+    // di slot antre lantai yang sama) juga menghadap pintu.
     if (!walking) {
-      const targetFacing = liftPhase.current === 'queue' ? Math.PI / 2 : placement.facing
+      const targetFacing = liftPhase.current === 'queue' || waitingLift ? Math.PI / 2 : placement.facing
       group.rotation.y += Math.atan2(Math.sin(targetFacing - group.rotation.y), Math.cos(targetFacing - group.rotation.y)) * 0.12
     }
     const swing = walking ? Math.sin(time * 10) * 0.6 : 0
-    // Tiba = jalan selesai DAN tidak sedang dalam proses lift (agent yang
-    // antre/naik tidak boleh berpose tidur/duduk/salat di tengah jalan).
-    const arrived = !walking && path.current.length === 0 && liftPhase.current === 'idle'
     const lying = arrived && placement.pose === 'lie'
     const onFloor = arrived && placement.pose === 'floor'
     // In bed (or the hammock) the body lines up with it exactly, not wherever the walk left it.
@@ -289,7 +354,13 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
     // Bila masih berjalan menuju musala, pose jalan biasa. INI SIMULASI
     // VISUAL aktivitas di kantor virtual; BUKAN klaim bahwa karakter AI
     // menjalankan ibadah nyata (tidak ada niat/keyakinan yang disimulasikan).
-    const praying = arrived && station.state === 'Praying'
+    // Kelompok salat ke-2 (roomPosition 'musala-wait') MENUNGGU giliran —
+    // berdiri menunggu, TIDAK berpose salat (pose salat hanya untuk yang
+    // di saf). Pose minum (Drinking, di galon) + makan (Lunch, duduk) =
+    // prosedural dari varian Fase 1 (lengan kanan naik berkala), lerp halus.
+    const praying = arrived && station.state === 'Praying' && (station.roomPosition as string) !== 'musala-wait'
+    const drinking = arrived && routineState === 'Drinking'
+    const eating = arrived && seated && routineState === 'Lunch'
     const prayerOffset = (hashName(station.id) % 5) - 2 // -2..+2 detik
     const prayerElapsed = prayerStartedAt
       ? Math.max(0, (Date.now() - Date.parse(prayerStartedAt)) / 1000 + prayerOffset)
@@ -403,6 +474,17 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
       } else if (deskWorking || deskError) {
         leftArm.current.rotation.x += (workLeft - leftArm.current.rotation.x) * 0.12
         rightArm.current.rotation.x += (workRight - rightArm.current.rotation.x) * 0.12
+      } else if (drinking) {
+        // Minum di galon: tangan kanan naik ke wajah berkala (pola yang
+        // sama dengan varian 'drinking' Fase 1), lerp halus.
+        const drink = Math.max(0, Math.sin(time * 0.8))
+        leftArm.current.rotation.x += (-0.2 - leftArm.current.rotation.x) * 0.12
+        rightArm.current.rotation.x += (-0.3 - drink * 1.6 - rightArm.current.rotation.x) * 0.12
+      } else if (eating) {
+        // Makan siang (duduk): tangan kanan bergerak kecil berulang
+        // (menyuap), tangan kiri diam.
+        leftArm.current.rotation.x += (-0.3 - leftArm.current.rotation.x) * 0.12
+        rightArm.current.rotation.x += (-0.9 + Math.sin(time * 2) * 0.15 - rightArm.current.rotation.x) * 0.12
       } else {
         const typing = !walking && (station.state === 'Working' || station.state === 'Reviewing')
         const talking = !walking && (station.state === 'Collaborating' || isPresenter)
@@ -414,7 +496,7 @@ function Character({ station, placement, layout, floor, onSelect, anchor, agentR
       // Lying down: the body tips back so the head rests towards the pillow (local -z).
       // Salat: condong ke depan (ruku/sujud); briefing duduk: anggukan halus.
       // Kerja di meja: condong badan mengikuti varian (workTilt); Error: netral.
-      const targetTilt = praying ? prayerTilt : lying ? -Math.PI / 2 : deskWorking || deskError ? workTilt : nod
+      const targetTilt = praying ? prayerTilt : lying ? -Math.PI / 2 : deskWorking || deskError ? workTilt : eating ? 0.1 : nod
       body.current.rotation.x += (targetTilt - body.current.rotation.x) * 0.2
       const talk = (station.state === 'Collaborating' || isPresenter) && !walking ? Math.abs(Math.sin(time * 5)) * 0.03 : 0
       const breathe = station.state === 'Idle' ? Math.sin(time * (lying ? 1.2 : 2)) * 0.015 : 0
@@ -1292,7 +1374,15 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
    * (kosmetik, di Character/useFrame).
    */
   const idlePlacement = (station: KantorStation): { placement: Placement; label: string } | undefined => {
-    if (station.state !== 'Idle' || station.room !== 'Lounge') return undefined
+    // Fase 2 — AfterWork memakai titik idlePlan yang sama dengan Idle
+    // (aktivitas bebas: lounge/game/bakso/taman/dll., dari `station.idle`
+    // server). Idle tetap mensyaratkan room Lounge seperti sebelumnya;
+    // AfterWork tidak (room-nya bisa 'Lounge' atau lainnya).
+    // (Cast ke string: 'AfterWork' belum ada di union types.ts — backend
+    // menambahkannya paralel; perbandingan langsung kena narrowing TS2367.)
+    const idleState = station.state as string
+    if (idleState !== 'Idle' && idleState !== 'AfterWork') return undefined
+    if (idleState === 'Idle' && station.room !== 'Lounge') return undefined
     const idle = station.idle
     if (!idle) return undefined
     return {
@@ -1312,13 +1402,30 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
   })()
   // Agents di musala menempati saf sesuai urutan station (seat terendah
   // = imam, sesuai penentuan imam backend: defaultImamAgentId atau
-  // agent pertama menurut nama).
-  const prayerOrder = stations.filter((station) => station.roomPosition === 'musala-saf' || station.state === 'Praying').map((station) => station.id)
+  // agent pertama menurut nama). Fase 2: kelompok tunggu ('musala-wait')
+  // TIDAK masuk urutan saf — mereka memakai spotIndex sendiri (lihat
+  // spotIndexFor) supaya imam/posisi saf tidak bergeser oleh penunggu.
+  const prayerOrder = stations.filter((station) => station.roomPosition === 'musala-saf' || (station.state === 'Praying' && (station.roomPosition as string) !== 'musala-wait')).map((station) => station.id)
+  // Fase 2 — urutan spot untuk roomPosition yang dipakai bersama
+  // (restroom/dining/garden/musala-wait/pantry): urutan agent di snapshot
+  // yang berbagi roomPosition yang sama, supaya placementFor membagi spot
+  // tanpa dua agent menumpuk di spot yang sama selagi ada yang kosong.
+  // Deterministik dari urutan snapshot (nama) — sama di semua client.
+  const SPOT_ROOM_POSITIONS = ['restroom', 'dining', 'garden', 'musala-wait', 'pantry']
+  const spotIndexFor = (station: KantorStation): number => {
+    const key = station.roomPosition as string
+    if (!SPOT_ROOM_POSITIONS.includes(key)) return 0
+    const ids = stations.filter((s) => (s.roomPosition as string) === key).map((s) => s.id)
+    return Math.max(0, ids.indexOf(station.id))
+  }
   // Bekerja/meninjau/standby/error: langsung ke meja komputernya sendiri — tidak pernah
   // mengembara. Begitu kembali Idle, idlePlacement() di atas mengambil alih lagi.
+  // Fase 2: state rutinitas baru juga lewat placementFor (cabang
+  // restroom/dining/garden/musala-wait/pantry/residence-bed/Returning di
+  // sana); AfterWork tanpa `station.idle` jatuh ke placementFor (lounge).
   const placement = (station: KantorStation) => isDeskState(station.state)
     ? placementFor(station, layout, 0, 0, qiblaBearing)
-    : idlePlacement(station)?.placement ?? placementFor(station, layout, Math.max(0, meetingOrder.indexOf(station.id)), Math.max(0, prayerOrder.indexOf(station.id)), qiblaBearing)
+    : idlePlacement(station)?.placement ?? placementFor(station, layout, Math.max(0, meetingOrder.indexOf(station.id)), Math.max(0, prayerOrder.indexOf(station.id)), qiblaBearing, spotIndexFor(station))
   // ── Fase 5a — Focus Department + Follow Agent ──
   /** Fokus ke divisi: klaster/ruangan divisinya (divisionFocus) atau meja
    *  agent pertama divisi itu (divisi lantai 1, tanpa ruangan sendiri);

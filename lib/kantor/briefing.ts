@@ -232,6 +232,28 @@ export async function resolveLeader(
   return { agent: agents[0], method: 'first' };
 }
 
+/**
+ * Alasan pemilihan leader (Fase 2, gap 2.3 — `meetingLeaderId` selama
+ * ini NULL tanpa jejak kenapa). Disimpan ke BriefingSession.leaderReason
+ * saat sesi dibuat, supaya alasan seleksi tercatat di DB.
+ */
+export function leaderReasonText(
+  method: 'configured' | 'role' | 'first' | 'none',
+  agentName: string | null,
+): string | null {
+  switch (method) {
+    case 'configured':
+      return `Dipilih di pengaturan briefing (meetingLeaderId) — ${agentName ?? '-'}.`;
+    case 'role':
+      return `Role mengandung Manager/Manajer/Supervisor/Leader/Koordinator — ${agentName ?? '-'}.`;
+    case 'first':
+      return `Agent aktif pertama (urutan nama) — tidak ada leader terkonfigurasi maupun role pimpinan — ${agentName ?? '-'}.`;
+    case 'none':
+    default:
+      return null;
+  }
+}
+
 export interface BriefingParticipantPlan {
   agentId: string;
   agentName: string;

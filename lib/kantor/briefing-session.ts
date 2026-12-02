@@ -28,14 +28,18 @@
  * - Briefing tidak dimulai bila ada PrayerSession IN_PROGRESS (guard).
  */
 import { prisma } from '@/lib/db';
+import type { Prisma } from '@prisma/client';
 import { audit } from '@/lib/audit';
 import { publishAgentEvent } from '@/lib/agents/events';
+import { getCurrentTenantCode } from '@/lib/tenant/resolver';
 import { markBriefingArrivals } from './session-arrival';
 import type { KantorBriefingState } from '@/lib/kantor/types';
 import {
   deriveBriefingPhase,
   getBriefingSettings,
   getBriefingWindow,
+  leaderReasonText,
+  resolveLeader,
   resolveParticipants,
   type BriefingPhase,
   type BriefingWindow,
@@ -132,7 +136,17 @@ export async function getBriefingState(organizationId: string): Promise<KantorBr
     return toSnapshotState(live, now);
   }
 
-  const settings = await getBriefingSettings(organizationId);
+  // Fase 2 (opt-in, insiden 2026-12-02 09:30): JANGAN auto-buat
+  // BriefingSettings di sini. getBriefingSettings() membuat default 08:00
+  // bila belum ada — pemakaian di jalur baca ini (snapshot office +
+  // scheduler rutinitas Fase 2) sempat membuat 4 tenant yang tidak pernah
+  // mengonfigurasi briefing langsung punya baris isEnabled=true, lalu ikut
+  // briefing otomatis dan dapat FAILED hari itu juga. Bila belum ada baris,
+  // briefing dianggap tidak dikonfigurasi -> state tidak aktif.
+  const settings = await prisma.briefingSettings.findUnique({
+    where: { organizationId },
+  });
+  if (!settings) return inactiveState();
   const today = getBriefingWindow(settings, now);
   const session = await prisma.briefingSession.findFirst({
     where: {
@@ -253,20 +267,30 @@ export async function startBriefingSession(
     settings,
   );
   const leaderName = leader?.agentName ?? null;
+  // Fase 2 (gap 2.3): catat ALASAN pemilihan leader — resolveLeader
+  // deterministik, jadi pemanggilan kedua di sini menghasilkan method
+  // yang sama dengan yang dipakai resolveParticipants di atas.
+  const { method: leaderMethod } = await resolveLeader(organizationId, settings);
+  const leaderReason = leaderReasonText(leaderMethod, leaderName);
 
   let session;
   try {
+    // Fase 2: leaderReason hanya ditulis bila berjalan dalam konteks
+    // tenant (kolom tenant-only — client legacy tidak mengenalnya; org
+    // legacy yang belum bermigrasi akan gagal bila argumen ini dikirim).
+    const sessionData: Record<string, unknown> = {
+      organizationId,
+      scheduledDate: window.scheduledDate,
+      scheduledAt: window.scheduledAt,
+      startedAt: now,
+      status: 'PREPARING',
+      participantCount: participants.length,
+      meetingLeaderId: leader?.agentId ?? null,
+    };
+    if (getCurrentTenantCode()) sessionData.leaderReason = leaderReason;
     session = await prisma.$transaction(async (tx) => {
       const created = await tx.briefingSession.create({
-        data: {
-          organizationId,
-          scheduledDate: window.scheduledDate,
-          scheduledAt: window.scheduledAt,
-          startedAt: now,
-          status: 'PREPARING',
-          participantCount: participants.length,
-          meetingLeaderId: leader?.agentId ?? null,
-        },
+        data: sessionData as unknown as Prisma.BriefingSessionCreateInput,
       });
       const rows = [
         ...participants.map((p) => ({
@@ -527,12 +551,24 @@ export async function syncBriefingState(
  * Tandai briefing hari ini sebagai FAILED (terlewat) TANPA memutar ulang.
  * Dipakai scheduler bila jam sudah lewat startTime+duration+30 mnt dan
  * tidak ada sesi sama sekali. Idempotent (@@unique).
+ *
+ * Fase 2 (opt-in, insiden 2026-12-02): JANGAN tandai FAILED bila pengaturan
+ * briefing baru dibuat SETELAH jam sesi itu lewat (createdAt >
+ * window.endsAt) — tenant belum punya kesempatan mengikuti briefing
+ * tersebut. Kembalikan null bila penandaan dilewati.
  */
 export async function markMissedBriefing(
   organizationId: string,
   window: BriefingWindow,
-): Promise<NonNullable<BriefingSessionRow>> {
+): Promise<NonNullable<BriefingSessionRow> | null> {
   const now = new Date();
+  const settings = await prisma.briefingSettings.findUnique({
+    where: { organizationId },
+    select: { createdAt: true },
+  });
+  if (settings && settings.createdAt.getTime() > window.endsAt.getTime()) {
+    return null;
+  }
   try {
     return await prisma.briefingSession.create({
       data: {

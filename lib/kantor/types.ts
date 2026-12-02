@@ -15,7 +15,25 @@ export type KantorStationState =
   | 'Briefing'
   | 'Error'
   | 'Offline'
-  | 'Unknown';
+  | 'Unknown'
+  // Fase 2 rutinitas harian (kontrak — jangan tambah nama lain):
+  // Restroom/Drinking = istirahat personal terjadwal; Lunch = makan
+  // siang; AfterWork = waktu luang 17:15-22:00; GoingHome = persiapan
+  // pulang 17:00-17:15; AtResidence = di mess (terjaga); Resting =
+  // istirahat siang; Sleeping = tidur 22:00-06:00; WaitingElevator /
+  // InElevator = transit lift (dipakai Fase 3); Returning = kembali
+  // bekerja (perjalanan ke kantor / ke meeting / pulang dari sesi).
+  | 'Restroom'
+  | 'Drinking'
+  | 'Lunch'
+  | 'AfterWork'
+  | 'GoingHome'
+  | 'AtResidence'
+  | 'Resting'
+  | 'Sleeping'
+  | 'WaitingElevator'
+  | 'InElevator'
+  | 'Returning';
 
 export interface KantorStationTask {
   id: string;
@@ -54,12 +72,15 @@ export interface KantorStation {
    * 'Legal' / 'AI Command Center' = ruangan eksekutif lantai 3. Nilai lama
    * TIDAK berubah; agent tanpa divisi tetap 'Workspace' / 'Lounge'.
    */
-  room: 'Workspace' | 'Lounge' | 'Musala' | 'Meeting Room' | 'Tech Cluster' | 'CEO Office' | 'Strategy & PM' | 'Legal' | 'AI Command Center';
+  room: 'Workspace' | 'Lounge' | 'Musala' | 'Meeting Room' | 'Tech Cluster' | 'CEO Office' | 'Strategy & PM' | 'Legal' | 'AI Command Center' | 'Restroom' | 'Garden' | 'Residence';
   /**
    * Posisi di dalam ruangan. Nilai baru Fase 3b: 'tech-desk' (meja klaster
    * lantai 2) dan 'exec-desk' (meja ruangan eksekutif lantai 3).
+   * Nilai baru Fase 2: 'restroom' (toilet), 'dining' (makan di pantry),
+   * 'garden' (makan/istirahat di taman), 'musala-wait' (menunggu giliran
+   * salat di musala), 'residence-bed' (di kasur mess).
    */
-  roomPosition: 'desk' | 'meeting-area' | 'lounge-seat' | 'pantry' | 'game-room' | 'musala-saf' | 'tech-desk' | 'exec-desk';
+  roomPosition: 'desk' | 'meeting-area' | 'lounge-seat' | 'pantry' | 'game-room' | 'musala-saf' | 'tech-desk' | 'exec-desk' | 'restroom' | 'dining' | 'garden' | 'musala-wait' | 'residence-bed';
   /** Nomor meja 1-based, urutan agent di kantor (diurutkan berdasarkan nama). */
   seat: number;
   state: KantorStationState;
@@ -97,6 +118,18 @@ export interface KantorOfficeSummary {
   available: number;
   /** Agent dengan currentStatus ERROR (Fase 1). */
   error: number;
+  /** Agent di toilet — istirahat personal terjadwal (Fase 2). */
+  restroom: number;
+  /** Agent minum — water break terjadwal (Fase 2). */
+  drinking: number;
+  /** Agent makan siang — istirahat 12:00-13:00 (Fase 2). */
+  lunch: number;
+  /** Agent waktu luang setelah kerja 17:15-22:00 (Fase 2). */
+  afterWork: number;
+  /** Agent di mess — terjaga (pagi 06:00-07:30 / jam tidur tanpa sesi) (Fase 2). */
+  atResidence: number;
+  /** Agent tidur di mess 22:00-06:00 (Fase 2). */
+  sleeping: number;
   runningTasks: number;
   pendingApprovals: number;
 }

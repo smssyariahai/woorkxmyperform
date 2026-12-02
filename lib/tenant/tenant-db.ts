@@ -168,14 +168,15 @@ export function latestTenantMigrationVersion(): string {
   return names.length ? names[names.length - 1] : '';
 }
 
-/** Run `prisma migrate deploy` for the tenant schema against a tenant
- *  database. Uses the local Prisma engine mirror (same env as heal.sh).
- *  Timeout 180s. Throws on non-zero exit. */
-export async function runTenantMigrateDeploy(tenantUrl: string): Promise<string> {
+/** Inti menjalankan satu perintah `prisma migrate ...` (deploy / resolve)
+ *  dengan DATABASE_URL yang diberikan. Dipakai bersama oleh
+ *  runTenantMigrateDeploy + runTenantMigrateResolve. Timeout 180s.
+ *  Throws on non-zero exit. */
+async function runPrismaMigrateCommand(url: string, args: string[], label: string): Promise<string> {
   const engines = path.join(REPO_ROOT, 'node_modules', '@prisma', 'engines');
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    DATABASE_URL: tenantUrl,
+    DATABASE_URL: url,
     PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: '1',
     CHECKPOINT_DISABLE: '1',
   };
@@ -198,7 +199,7 @@ export async function runTenantMigrateDeploy(tenantUrl: string): Promise<string>
     const prismaCli = path.join(REPO_ROOT, 'node_modules', 'prisma', 'build', 'index.js');
     const { stdout, stderr } = await execFileAsync(
       process.execPath,
-      [prismaCli, 'migrate', 'deploy', '--schema=prisma/tenant/schema.prisma'],
+      [prismaCli, ...args],
       { cwd: REPO_ROOT, timeout: 180_000, maxBuffer: 10 * 1024 * 1024, env },
     );
     return (stdout + '\n' + stderr).trim();
@@ -206,8 +207,108 @@ export async function runTenantMigrateDeploy(tenantUrl: string): Promise<string>
     // Pakai || (bukan ??): stderr KOSONG ('') harus jatuh ke e.message,
     // kalau tidak pesan error yang tersimpan jadi kosong seperti sebelumnya.
     const out = redactCredentials(String(e?.stdout ?? '') + '\n' + String(e?.stderr || e?.message || e));
-    throw new Error(`prisma migrate deploy failed: ${out.trim()}`);
+    throw new Error(`prisma migrate ${label} failed: ${out.trim()}`);
   }
+}
+
+/** Run `prisma migrate deploy` for the tenant schema against a tenant
+ *  database. Uses the local Prisma engine mirror (same env as heal.sh).
+ *  Timeout 180s. Throws on non-zero exit. */
+export async function runTenantMigrateDeploy(tenantUrl: string): Promise<string> {
+  return runPrismaMigrateCommand(tenantUrl, ['migrate', 'deploy', '--schema=prisma/tenant/schema.prisma'], 'deploy');
+}
+
+/** Tandai satu migrasi yang tercatat GAGAL sebagai sudah di-rollback
+ *  (`prisma migrate resolve --rolled-back`), supaya `migrate deploy`
+ *  berikutnya mau mencoba menerapkannya lagi. Aman: tiap migrasi Prisma
+ *  berjalan dalam satu transaksi, jadi migrasi yang gagal tidak
+ *  meninggalkan objek setengah jadi di database. */
+export async function runTenantMigrateResolve(tenantUrl: string, migration: string): Promise<string> {
+  return runPrismaMigrateCommand(
+    tenantUrl,
+    ['migrate', 'resolve', '--rolled-back', migration, '--schema=prisma/tenant/schema.prisma'],
+    'resolve',
+  );
+}
+
+/**
+ * Deploy satu migrasi tenant dengan jalur adaptif kepemilikan tabel
+ * (insiden PC 2026-12-02 — migrasi Fase 1 gagal 42501 "permission denied
+ * for table Agent" di 7 tenant lama):
+ *
+ * - Bila tabel `Agent` dimiliki role tenant (VM staging + tenant hasil
+ *   provisioning — perilaku normal) → deploy sebagai role tenant, seperti
+ *   selama ini.
+ * - Bila dimiliki admin (`woork` di PC — DB hasil restore, semua tabel
+ *   dimiliki user restore) → deploy sebagai admin, karena role tenant
+ *   tidak punya REFERENCES (untuk FK) maupun ALTER atas tabel milik
+ *   admin. Setelah deploy, beri hak CRUD+REFERENCES atas semua tabel +
+ *   USAGE sequence ke role tenant, supaya runtime aplikasi (yang jalan
+ *   sebagai role tenant) tetap bisa baca/tulis tabel baru; plus default
+ *   privileges agar tabel yang dibuat admin belakangan ikut tercakup.
+ *
+ * Bila deploy gagal P3009 (migrasi tercatat GAGAL di _prisma_migrations),
+ * jalankan `migrate resolve --rolled-back` untuk migrasi target lalu coba
+ * deploy sekali lagi. Mengembalikan URL yang dipakai deploy (pemilik
+ * tabel) + apakah migrasi diterapkan — pemanggil memakai URL itu untuk
+ * langkah lanjutan (grant backup reader, hitung tabel).
+ */
+export async function deployTenantMigrationAdaptive(args: {
+  code: string;
+  tenantUrl: string;
+  migration: string;
+}): Promise<{ applied: boolean; deployUrl: string }> {
+  const adminUrl = adminConnectionStringForDb(args.code);
+  const adminUser = adminDbUser();
+  let deployUrl = args.tenantUrl;
+  let adminPath = false;
+  try {
+    const owner = await runPsql(
+      adminUrl,
+      `SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'Agent'`,
+    );
+    if (owner && owner !== args.code) {
+      deployUrl = adminUrl;
+      adminPath = true;
+      console.log(`[deploy] ${args.code}: tabel dimiliki '${owner}' (bukan role tenant) — deploy sebagai admin`);
+    }
+  } catch {
+    // Bila pengecekan gagal (mis. admin tak bisa konek ke DB tenant),
+    // pakai jalur lama (deploy sebagai role tenant) apa adanya.
+  }
+  let out: string;
+  try {
+    out = await runTenantMigrateDeploy(deployUrl);
+  } catch (e: any) {
+    const msg = String(e?.message ?? e);
+    if (msg.includes('P3009')) {
+      console.log(`[deploy] ${args.code}: P3009 — migrasi tercatat gagal, resolve --rolled-back ${args.migration} lalu coba deploy lagi`);
+      await runTenantMigrateResolve(deployUrl, args.migration);
+      out = await runTenantMigrateDeploy(deployUrl);
+    } else {
+      throw e;
+    }
+  }
+  const applied = out.includes(args.migration);
+  if (adminPath) {
+    // Tabel baru dimiliki admin — beri hak ke role tenant agar runtime
+    // aplikasi (role tenant) tetap bisa baca/tulis, sekarang dan untuk
+    // tabel yang dibuat admin belakangan.
+    await runPsql(
+      adminUrl,
+      `GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public TO "${args.code}"`,
+    );
+    await runPsql(adminUrl, `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "${args.code}"`);
+    await runPsql(
+      adminUrl,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${adminUser}" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES TO "${args.code}"`,
+    );
+    await runPsql(
+      adminUrl,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${adminUser}" IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "${args.code}"`,
+    );
+  }
+  return { applied, deployUrl };
 }
 
 // ---------------------------------------------------------------------------

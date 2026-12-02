@@ -92,8 +92,12 @@ async function processOrg(organizationId: string, now: Date): Promise<string> {
   }
   const missedAt = new Date(window.endsAt.getTime() + 30 * 60 * 1000);
   if (now >= missedAt) {
-    await markMissedBriefing(organizationId, window);
-    return 'terlewat >30 mnt -> ditandai FAILED (tanpa replay)';
+    // Fase 2 (opt-in): markMissedBriefing mengembalikan null bila pengaturan
+    // briefing baru dibuat setelah jam sesi lewat — penandaan FAILED dilewati.
+    const missed = await markMissedBriefing(organizationId, window);
+    return missed
+      ? 'terlewat >30 mnt -> ditandai FAILED (tanpa replay)'
+      : 'terlewat >30 mnt -> dilewati (pengaturan dibuat setelah jam sesi lewat)';
   }
   if (now < window.prepStartAt) {
     return `belum waktunya (persiapan ${window.prepStartAt.toISOString()})`;

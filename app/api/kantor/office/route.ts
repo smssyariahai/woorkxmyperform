@@ -23,6 +23,13 @@ import { getSceneTheme } from '@/lib/kantor/theme';
 import { getPrayerState } from '@/lib/kantor/prayer-session';
 import { getBriefingState } from '@/lib/kantor/briefing-session';
 import { markBriefingArrivals, markPrayerArrivals } from '@/lib/kantor/session-arrival';
+// Fase 2 rutinitas harian: engine jadwal + kelompok salat SEQUENTIAL.
+import { getRoutineSettings, resolveRoutineActivity } from '@/lib/kantor/routine-engine';
+import {
+  assignPrayerGroups,
+  prayerGroupOf,
+  prayerGroupTurnIndex,
+} from '@/lib/kantor/prayer-session';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,7 +57,7 @@ export async function GET() {
     const ctx = await requireAuth();
     await requireModule(ctx, 'kantor');
 
-    const [agents, activeTasks, activities, runningTasks, pendingApprovals, prayerState, briefingState, resting, briefingSettings, prayerSettings, workstationAssignments] = await Promise.all([
+    const [agents, activeTasks, activities, runningTasks, pendingApprovals, prayerState, briefingState, resting, briefingSettings, prayerSettings, workstationAssignments, routineSettings] = await Promise.all([
       tprisma.agent.findMany({
         where: { organizationId: ctx.organizationId, isEnabled: true },
         orderBy: { name: 'asc' },
@@ -92,13 +99,16 @@ export async function GET() {
       }),
       tprisma.prayerTimeSettings.findFirst({
         where: { organizationId: ctx.organizationId },
-        select: { timezone: true },
+        select: { timezone: true, sessionDurationMinutes: true },
       }),
       // Assignment workstation agent (Fase 1): deskId per agent.
       tprisma.agentWorkstationAssignment.findMany({
         where: { organizationId: ctx.organizationId },
         select: { agentId: true, workstationId: true },
       }),
+      // Jadwal + perilaku harian tenant (Fase 2): dibuat default §5 bila
+      // belum ada (pola yang sama dengan getPrayerSettings di atas).
+      getRoutineSettings(tprisma, ctx.organizationId),
     ]);
 
     // Tugas aktif terbaru per agent (QUEUED/RUNNING/WAITING_APPROVAL, terbaru dulu).
@@ -201,9 +211,9 @@ export async function GET() {
       prayerState.active && prayerState.sessionId
         ? prisma.prayerSessionParticipant.findMany({
             where: { sessionId: prayerState.sessionId, status: { not: 'SKIPPED' } },
-            select: { agentId: true },
+            select: { agentId: true, agentName: true },
           })
-        : Promise.resolve([] as { agentId: string }[]),
+        : Promise.resolve([] as { agentId: string; agentName: string | null }[]),
       briefingState.active && briefingState.sessionId && ['PREPARING', 'AGENTS_MOVING', 'GATHERING', 'IN_PROGRESS', 'CLOSING'].includes(briefingState.phase ?? '')
         ? prisma.briefingParticipant.findMany({
             where: { sessionId: briefingState.sessionId, status: { not: 'SKIPPED' } },
@@ -213,13 +223,45 @@ export async function GET() {
     ]);
     const prayerIds = new Set(prayerParts.map((p) => p.agentId));
     const briefingIds = new Set(briefingParts.map((p) => p.agentId));
+    // Fase 2 — kelompok salat SEQUENTIAL (audit §5.3: saf hanya 9 posisi
+    // untuk 16 peserta). Urut nama (deterministik) -> bagi per
+    // groupCount/groupSize dari jadwal rutinitas; giliran berjalan
+    // dihitung dari waktu mulai sesi (durasi dibagi rata per giliran).
+    // Kelompok yang salat: musala-saf; kelompok yang menunggu giliran:
+    // musala-wait; kelompok yang SUDAH selesai gilirannya tidak
+    // di-override (kembali ke state normal lewat routine di bawah).
+    const prayerOrder = [...prayerParts]
+      .sort((a, b) => (a.agentName ?? a.agentId).localeCompare(b.agentName ?? b.agentId))
+      .map((p) => p.agentId);
+    const prayerGroups = assignPrayerGroups(
+      prayerOrder,
+      routineSettings.prayer.groupCount,
+      routineSettings.prayer.groupSize,
+    );
+    const prayerTurn =
+      prayerState.active && prayerState.startedAt
+        ? prayerGroupTurnIndex(
+            new Date(prayerState.startedAt),
+            prayerSettings?.sessionDurationMinutes ?? 10,
+            prayerGroups.length,
+            now,
+          )
+        : 0;
     if (prayerIds.size > 0) {
       for (const station of stations) {
         if (!prayerIds.has(station.id)) continue;
-        station.state = 'Praying';
-        station.room = 'Musala';
-        station.roomPosition = 'musala-saf';
-        station.activity = `Salat ${prayerState.prayerLabel ?? ''}`.trim();
+        const group = prayerGroupOf(station.id, prayerGroups);
+        if (group === prayerTurn) {
+          station.state = 'Praying';
+          station.room = 'Musala';
+          station.roomPosition = 'musala-saf';
+          station.activity = `Salat ${prayerState.prayerLabel ?? ''}`.trim();
+        } else if (group > prayerTurn) {
+          station.state = 'Praying';
+          station.room = 'Musala';
+          station.roomPosition = 'musala-wait';
+          station.activity = 'Menunggu giliran salat';
+        }
       }
     } else if (briefingIds.size > 0) {
       for (const station of stations) {
@@ -229,6 +271,38 @@ export async function GET() {
         station.roomPosition = 'meeting-area';
         station.activity = 'Morning Briefing';
       }
+    }
+
+    // Fase 2 — routine override: agent TANPA tugas (state dasar Available
+    // / Idle) mengikuti jadwal harian tenant. Urutan prioritas dijaga:
+    // override sesi di atas sudah didahulukan (Praying/Briefing tidak
+    // disentuh di sini); agent Working/Reviewing/Error juga tidak
+    // disentuh (tugas menang — lib/kantor/priority.ts). Peserta salat
+    // yang gilirannya SUDAH selesai (state dasarnya kembali Available /
+    // Idle) ikut routine — mereka kembali bekerja, bukan menunggu.
+    // Ruangan: state lokasi-spesifik (Restroom/Lunch/Sleeping/dll.)
+    // memakai ruangan engine; Available/GoingHome/Returning memakai
+    // pemetaan divisi yang sudah dihitung di atas; Returning ke ruang
+    // meeting (kumpul 07:55-08:00) memakai ruangan engine.
+    const LOCATION_STATES = new Set(['Restroom', 'Drinking', 'Lunch', 'Resting', 'AfterWork', 'Sleeping', 'AtResidence']);
+    for (const station of stations) {
+      if (station.state !== 'Available' && station.state !== 'Idle') continue;
+      const resolved = resolveRoutineActivity({
+        now,
+        agentId: station.id,
+        schedule: routineSettings,
+        hasActiveTask: taskByAgent.has(station.id),
+        inPrayerSession: prayerIds.has(station.id),
+        inBriefingSession: briefingIds.has(station.id),
+        hasRestSession: resting.has(station.id),
+      });
+      if (!resolved) continue;
+      if (LOCATION_STATES.has(resolved.state) || (resolved.state === 'Returning' && resolved.room === 'Meeting Room')) {
+        station.room = resolved.room;
+        station.roomPosition = resolved.roomPosition;
+      }
+      station.state = resolved.state;
+      station.activity = resolved.reason;
     }
 
     // Fase 8 (3.0) — catat kedatangan peserta sesi (gap `arrivedAt` NULL
@@ -271,12 +345,16 @@ export async function GET() {
     const nowMs = now.getTime();
     const { sleepers, sleeperBeds, sleep: sleeping } = computeSleepers(stations, resting);
     const layout = createLayout(stations);
+    // Fase 2: AfterWork (17:15-22:00) ikut tur rekreasi idlePlan seperti
+    // Idle dulu — aktivitas bebas setelah kerja memang memakai stop yang
+    // sama (lounge/game/kopi/dll.). Sleeping ikut lewat `sleepers`
+    // (placement kasur dari computeSleepers, bukan stop rekreasi).
     const idleSeats = stations
-      .filter((s) => s.state === 'Idle' && s.room === 'Lounge')
+      .filter((s) => (s.state === 'Idle' || s.state === 'AfterWork') && s.room === 'Lounge')
       .map((s) => s.seat);
     const plan = idlePlan(idleSeats, nowMs, layout, sleepers, sleeperBeds);
     for (const station of stations) {
-      if (station.state !== 'Idle') continue;
+      if (station.state !== 'Idle' && station.state !== 'AfterWork' && station.state !== 'Sleeping') continue;
       const assignment = plan.get(station.seat);
       if (!assignment) continue;
       const idle: KantorIdlePlacement = {
@@ -300,6 +378,12 @@ export async function GET() {
         working: stations.filter((s) => s.state === 'Working').length,
         available: stations.filter((s) => s.state === 'Available').length,
         error: stations.filter((s) => s.state === 'Error').length,
+        restroom: stations.filter((s) => s.state === 'Restroom').length,
+        drinking: stations.filter((s) => s.state === 'Drinking').length,
+        lunch: stations.filter((s) => s.state === 'Lunch').length,
+        afterWork: stations.filter((s) => s.state === 'AfterWork').length,
+        atResidence: stations.filter((s) => s.state === 'AtResidence').length,
+        sleeping: stations.filter((s) => s.state === 'Sleeping').length,
         runningTasks,
         pendingApprovals,
       },

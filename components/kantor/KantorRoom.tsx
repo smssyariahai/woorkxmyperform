@@ -72,7 +72,26 @@ function formatTime(iso: string): string {
   }
 }
 
-const STATE_BADGE: Record<KantorStation['state'], string> = {
+/**
+ * State rutinitas harian baru (Fase 2 — KONTRAK Fase 2). Tipe lokal ini
+ * dipakai supaya map label/badge tetap typecheck SEBELUM maupun SESUDAH
+ * backend menambahkan nilai-nilai ini ke `KantorStationState` di
+ * lib/kantor/types.ts (union yang sama — kunci harus sama persis).
+ */
+type RoutineStationState =
+  | 'Restroom'
+  | 'Drinking'
+  | 'Lunch'
+  | 'AfterWork'
+  | 'GoingHome'
+  | 'AtResidence'
+  | 'Resting'
+  | 'Sleeping'
+  | 'WaitingElevator'
+  | 'InElevator'
+  | 'Returning';
+
+const STATE_BADGE: Record<KantorStation['state'] | RoutineStationState, string> = {
   Idle: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
   Available: 'bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-200',
   Working: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
@@ -83,6 +102,17 @@ const STATE_BADGE: Record<KantorStation['state'], string> = {
   Error: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200',
   Offline: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
   Unknown: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+  Restroom: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+  Drinking: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+  Lunch: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+  AfterWork: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+  GoingHome: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+  AtResidence: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+  Resting: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+  Sleeping: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+  WaitingElevator: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200',
+  InElevator: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200',
+  Returning: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
 }
 
 /** Label state berbahasa Indonesia — SAMA dengan KANTOR_STATE_LABEL
@@ -90,7 +120,7 @@ const STATE_BADGE: Record<KantorStation['state'], string> = {
  *  dipilih sebelumnya menampilkan `state` mentah ('Available'/'Error');
  *  kini memakai label seragam ('Standby'/'Task Error'). Tone badge di
  *  atas TIDAK diubah (Available teal, Error merah). */
-const STATE_LABEL: Record<KantorStation['state'], string> = {
+const STATE_LABEL: Record<KantorStation['state'] | RoutineStationState, string> = {
   Idle: 'Idle',
   Available: 'Standby',
   Working: 'Bekerja',
@@ -101,6 +131,17 @@ const STATE_LABEL: Record<KantorStation['state'], string> = {
   Error: 'Task Error',
   Offline: 'Offline',
   Unknown: 'Tidak diketahui',
+  Restroom: 'Ke toilet',
+  Drinking: 'Minum',
+  Lunch: 'Makan siang',
+  AfterWork: 'Waktu luang',
+  GoingHome: 'Pulang',
+  AtResidence: 'Di mess',
+  Resting: 'Istirahat',
+  Sleeping: 'Tidur',
+  WaitingElevator: 'Menunggu lift',
+  InElevator: 'Di lift',
+  Returning: 'Kembali bekerja',
 }
 
 export default function KantorRoom({

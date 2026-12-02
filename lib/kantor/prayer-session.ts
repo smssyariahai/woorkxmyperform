@@ -184,6 +184,72 @@ export async function getEligibleAgents(organizationId: string): Promise<Eligibi
 }
 
 // ---------------------------------------------------------------------------
+// Kelompok / giliran salat SEQUENTIAL (Fase 2, audit §5.3)
+//
+// Saf musala hanya 9 posisi (1 imam + 4 + 4) untuk 16 peserta —
+// peserta ke-10 s.d. ke-16 menumpuk bila semua salat bersamaan
+// (placementFor memakai modulo). Karena itu peserta dibagi ke
+// kelompok SEQUENTIAL: kelompok 1 salat dulu (musala-saf), kelompok
+// 2 menunggu di musala (musala-wait), lalu kelompok 2 salat.
+// Pembagian MURNI (deterministik dari urutan nama + konfigurasi
+// AgentWorkSchedule) — tanpa state tambahan, tahan restart.
+//
+// CATATAN WUDHU (audit Fase 0 gap 2.4, spec §13 langkah 4): langkah
+// wudhu DILEWATI — tidak ada area wudhu di layout kantor, jadi tidak
+// ada aliran wudhu yang bisa dibangun; peserta langsung ke musala.
+// Shalat Jumat: flag `fridayPrayer` di AgentWorkSchedule (default OFF)
+// — belum ada sesi Jumat khusus; Zuhur hari Jumat tetap sesi biasa.
+// ---------------------------------------------------------------------------
+
+/**
+ * Bagi `agentIdsInOrder` (urut nama) ke kelompok SEQUENTIAL.
+ * Ukuran kelompok = min(groupSize, ceil(n / groupCount)) — seimbang
+ * (16 peserta / 2 kelompok / maks 8 = [8, 8]; 9 peserta = [5, 4],
+ * bukan [8, 1]). Bila peserta <= groupSize, satu kelompok saja
+ * (semua salat bersamaan — tidak ada yang menunggu).
+ */
+export function assignPrayerGroups(
+  agentIdsInOrder: string[],
+  groupCount: number,
+  groupSize: number,
+): string[][] {
+  const n = agentIdsInOrder.length;
+  if (n === 0) return [];
+  const maxSize = Math.max(1, groupSize);
+  const count = Math.max(1, groupCount);
+  if (n <= maxSize) return [agentIdsInOrder];
+  const size = Math.min(maxSize, Math.ceil(n / count));
+  const groups: string[][] = [];
+  for (let i = 0; i < n; i += size) groups.push(agentIdsInOrder.slice(i, i + size));
+  return groups;
+}
+
+/** Indeks kelompok (0-based) tempat `agentId` berada, atau -1. */
+export function prayerGroupOf(agentId: string, groups: string[][]): number {
+  for (let i = 0; i < groups.length; i++) {
+    if (groups[i].includes(agentId)) return i;
+  }
+  return -1;
+}
+
+/**
+ * Giliran yang sedang salat (0-based) dari waktu mulai sesi: durasi
+ * sesi dibagi rata ke jumlah giliran (10 mnt / 2 kelompok = 5 mnt per
+ * giliran). Dijepit ke giliran terakhir bila sudah lewat.
+ */
+export function prayerGroupTurnIndex(
+  startedAt: Date,
+  durationMinutes: number,
+  turnCount: number,
+  now: Date = new Date(),
+): number {
+  if (turnCount <= 1) return 0;
+  const elapsedMs = Math.max(0, now.getTime() - startedAt.getTime());
+  const turnMs = (Math.max(1, durationMinutes) * 60 * 1000) / turnCount;
+  return Math.min(turnCount - 1, Math.floor(elapsedMs / turnMs));
+}
+
+// ---------------------------------------------------------------------------
 // Start / End
 // ---------------------------------------------------------------------------
 

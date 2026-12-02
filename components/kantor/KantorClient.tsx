@@ -15,7 +15,26 @@ import { formatTanggalJam } from '@/lib/pengumuman/client';
 import type { KantorOfficeSnapshot, KantorStation } from '@/lib/kantor/types';
 import { useKantorRealtime } from './useKantorRealtime';
 
-const STATE_TONE: Record<KantorStation['state'], 'green' | 'amber' | 'blue' | 'gray'> = {
+/**
+ * State rutinitas harian baru (Fase 2 — KONTRAK Fase 2). Tipe lokal ini
+ * dipakai supaya map label/tone tetap typecheck SEBELUM maupun SESUDAH
+ * backend menambahkan nilai-nilai ini ke `KantorStationState` di
+ * lib/kantor/types.ts (union yang sama — kunci harus sama persis).
+ */
+type RoutineStationState =
+  | 'Restroom'
+  | 'Drinking'
+  | 'Lunch'
+  | 'AfterWork'
+  | 'GoingHome'
+  | 'AtResidence'
+  | 'Resting'
+  | 'Sleeping'
+  | 'WaitingElevator'
+  | 'InElevator'
+  | 'Returning';
+
+const STATE_TONE: Record<KantorStation['state'] | RoutineStationState, 'green' | 'amber' | 'blue' | 'gray'> = {
   Working: 'green',
   Available: 'green',
   Reviewing: 'blue',
@@ -26,9 +45,20 @@ const STATE_TONE: Record<KantorStation['state'], 'green' | 'amber' | 'blue' | 'g
   Error: 'amber',
   Offline: 'gray',
   Unknown: 'amber',
+  Restroom: 'amber',
+  Drinking: 'amber',
+  Lunch: 'amber',
+  AfterWork: 'gray',
+  GoingHome: 'amber',
+  AtResidence: 'gray',
+  Resting: 'gray',
+  Sleeping: 'gray',
+  WaitingElevator: 'blue',
+  InElevator: 'blue',
+  Returning: 'green',
 };
 
-const STATE_LABEL: Record<KantorStation['state'], string> = {
+const STATE_LABEL: Record<KantorStation['state'] | RoutineStationState, string> = {
   Working: 'Bekerja',
   Available: 'Standby',
   Reviewing: 'Meninjau',
@@ -39,6 +69,17 @@ const STATE_LABEL: Record<KantorStation['state'], string> = {
   Error: 'Task Error',
   Offline: 'Offline',
   Unknown: 'Tidak diketahui',
+  Restroom: 'Ke toilet',
+  Drinking: 'Minum',
+  Lunch: 'Makan siang',
+  AfterWork: 'Waktu luang',
+  GoingHome: 'Pulang',
+  AtResidence: 'Di mess',
+  Resting: 'Istirahat',
+  Sleeping: 'Tidur',
+  WaitingElevator: 'Menunggu lift',
+  InElevator: 'Di lift',
+  Returning: 'Kembali bekerja',
 };
 
 interface KantorTaskItem {

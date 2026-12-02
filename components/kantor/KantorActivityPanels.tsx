@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { X, Play, Eye, Square } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/ActionMenu'
+import { RoutineSettingsPanel } from '@/components/kantor/RoutineSettingsPanel'
 import type { BriefingContent } from '@/lib/kantor/briefing'
 import type { NextPrayer, PrayerScheduleDay } from '@/lib/kantor/prayer'
 
@@ -583,6 +584,9 @@ export function KantorActivityPanels({ open, onClose, canManage = false }: { ope
                   <p className="mt-2 text-sm text-muted">Pengaturan briefing belum termuat.</p>
                 )}
               </section>
+
+              {/* --- Rutinitas & Aktivitas Agent — Fase 2 (OWNER/ADMIN) --- */}
+              <RoutineSettingsPanel />
             </>
           )}
         </div>
