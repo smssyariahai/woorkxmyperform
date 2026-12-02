@@ -6,7 +6,7 @@
 //
 // Idempotent: migrate deploy hanya menerapkan migrasi yang belum tercatat
 // di _prisma_migrations; registry + grant diulang aman.
-// Jumlah tabel TIDAK berubah (hanya tambah kolom) — tetap 140, JANGAN
+// Jumlah tabel TIDAK berubah (hanya tambah kolom) — tetap 142, JANGAN
 // ubah EXPECTED_TABLE_COUNT.
 //
 // Dijalankan sekali di staging (VM ini): npx tsx scripts/apply-custom-industry-migration.ts

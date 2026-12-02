@@ -1,8 +1,16 @@
 'use client';
 
-import { docTypesFor, DOC_TYPES_BADAN_USAHA, DOC_TYPES_UMKM } from '@/lib/perusahaan/constants';
+import { useEffect, useState } from 'react';
+import {
+  docTypesFor,
+  DOC_TYPES_BADAN_USAHA,
+  DOC_TYPES_UMKM,
+  type DocTypeDef,
+} from '@/lib/perusahaan/constants';
 import type { CompanyDoc } from './PerusahaanClient';
 import { DocumentUploadCard } from './DocumentUploadCard';
+import { CompanyVerificationCard } from './CompanyVerificationCard';
+import { apiJson } from './PerusahaanClient';
 
 export function DocumentsTab({
   businessType,
@@ -15,7 +23,29 @@ export function DocumentsTab({
   canManage: boolean;
   onChanged: () => void;
 }) {
-  const defs = docTypesFor(businessType);
+  // Fase 5: daftar syarat dokumen dibaca dari registry DB
+  // (GET /api/perusahaan/document-requirements); konstanta dipakai sebagai
+  // fallback instan + bila API gagal (tabel belum di-seed).
+  const [defs, setDefs] = useState<DocTypeDef[]>(() => docTypesFor(businessType));
+  useEffect(() => {
+    if (!businessType) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await apiJson<{
+          requirements: DocTypeDef[];
+        }>('/api/perusahaan/document-requirements');
+        if (!cancelled && Array.isArray(data.requirements) && data.requirements.length > 0) {
+          setDefs(data.requirements);
+        }
+      } catch {
+        // Fallback konstanta sudah tampil.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [businessType]);
   const byType = new Map<string, CompanyDoc[]>();
   for (const d of documents) {
     const list = byType.get(d.docType) ?? [];
@@ -45,6 +75,8 @@ export function DocumentsTab({
           </p>
         )}
       </div>
+
+      <CompanyVerificationCard canManage={canManage} onChanged={onChanged} />
 
       {defs.map((def) => (
         <DocumentUploadCard

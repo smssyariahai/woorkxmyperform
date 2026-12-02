@@ -2,8 +2,11 @@
 //
 // - Dokumen disimpan di uploads/perusahaan/<organizationId>/<uuid>.<ext>.
 // - Validasi memakai magic bytes (isi file), bukan hanya ekstensi/MIME.
-// - PDF dioptimasi via pdf-lib (re-save); foto dikompres di client, server
-//   hanya memvalidasi ulang ukuran akhir.
+// - PDF dikompres server-side secara async oleh worker Fase 4
+//   (lib/perusahaan/pdf-worker.ts — Ghostscript/qpdf + deteksi
+//   signed/encrypted + validasi); `optimizePdf` (pdf-lib re-save) sudah
+//   TIDAK dipakai jalur ini (deprecated, lihat di bawah). Foto dikompres
+//   di client, server hanya memvalidasi ulang ukuran akhir.
 // - File lama HANYA dihapus setelah penggantinya berhasil disimpan (di route).
 
 import { prisma } from '@/lib/db';
@@ -155,9 +158,48 @@ export async function deletePerusahaanFile(storedPath: string | null | undefined
 }
 
 /**
+ * Arsipkan file lama saat dokumen diunggah ulang (Fase 5): pindahkan ke
+ * uploads/perusahaan/<organizationId>/versions/<docId>-v<version>-<file>
+ * supaya versi sebelumnya TIDAK hilang diam-diam. Mengembalikan path
+ * arsip (relatif) atau null bila file tidak ada / gagal dipindah.
+ * Versi arsip TIDAK dihitung kuota (kuota memakai compressedSize baris
+ * aktif di DB) dan TIDAK dihapus otomatis — pruning manual (Fase 8+).
+ */
+export async function archivePerusahaanFile(
+  storedPath: string | null | undefined,
+  documentId: string,
+  version: number,
+): Promise<string | null> {
+  const full = perusahaanFilePath(storedPath);
+  if (!full || !existsSync(full)) return null;
+  try {
+    const { rename } = await import('fs/promises');
+    const orgId = storedPath!.split('/')[2];
+    const versionsDir = join(PERUSAHAAN_UPLOAD_DIR, orgId, 'versions');
+    await mkdir(versionsDir, { recursive: true });
+    const archivedName = `${documentId}-v${version}-${basename(full)}`;
+    await rename(full, join(versionsDir, archivedName));
+    return `uploads/perusahaan/${orgId}/versions/${archivedName}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Optimasi PDF via pdf-lib (load + save ulang; menghilangkan metadata /
  * objek tak terpakai). Mengembalikan buffer hasil; bila gagal ATAU hasil
  * lebih besar dari aslinya, kembalikan buffer asli.
+ *
+ * @deprecated Fase 4 (Company Management 2.1): JANGAN dipakai untuk
+ * kompresi dokumen perusahaan — pdf-lib re-save TIDAK mengecilkan isi
+ * gambar (mayoritas dokumen perusahaan adalah hasil scan) DAN bisa
+ * merusak tanda tangan digital (tidak ada deteksi signature di sini).
+ * Jalur yang berlaku: enqueue job ke worker baru
+ * (lib/perusahaan/pdf-worker.ts) — Ghostscript/qpdf + deteksi
+ * signed/encrypted + validasi output. Fungsi ini dipertahankan hanya
+ * sebagai utilitas umum; TIDAK ADA lagi pemanggil di jalur dokumen
+ * perusahaan. E-Sign tidak memakai fungsi ini (punya layanan sendiri di
+ * lib/esign) dan tidak disentuh Fase 4.
  */
 export async function optimizePdf(buffer: Buffer): Promise<Buffer> {
   try {

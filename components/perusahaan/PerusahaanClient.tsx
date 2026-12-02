@@ -73,6 +73,9 @@ export interface OrganizationProfile {
   longitude: number | null;
   logoPath: string | null;
   profileStatus: string;
+  /** Fase 5: status verifikasi perusahaan aktif (Q10) — terpisah dari
+      `verification` (status verifikasi pendaftaran). */
+  verificationStatus?: string;
   profileCompletedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -97,6 +100,17 @@ export interface CompanyDoc {
   originalSize: number;
   compressedSize: number;
   status: string;
+  /** Fase 4: status kompresi PDF (NONE | QUEUED | COMPRESSING | COMPLETED | FAILED | SKIPPED_SIGNED). */
+  compressionStatus: string | null;
+  /** Fase 4: metode kompresi (qpdf | ghostscript-ebook | ghostscript-screen | kept-original | skipped-signed). */
+  compressionMethod: string | null;
+  /** Fase 5: metadata lengkap dokumen (boleh null untuk dokumen lama). */
+  documentVersion?: number;
+  checksum?: string | null;
+  securityStatus?: string | null;
+  compressionSavingsPct?: number | null;
+  originalMimeType?: string | null;
+  finalMimeType?: string | null;
   uploadedByName: string;
   uploadedAt: string;
 }

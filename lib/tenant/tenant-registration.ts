@@ -560,6 +560,19 @@ export async function buildPackageSnapshot(
  * Validasi dokumen BERSAMA (isi file, sebelum tulis DB): identitas + KTP
  * selalu wajib; NPWP bila HAS_NPWP; dokumen koperasi bila Koperasi;
  * pendukung 0–3. Mengembalikan dokumen tervalidasi (buffer di memori).
+ *
+ * CATATAN SINKRONISASI REGISTRY (Fase 5 Company Management 2.1): registry
+ * ini SENGAJA TETAP terpisah dari `document_requirements` (DB) — keduanya
+ * mengatur DOKUMEN YANG BERBEDA: registry ini untuk dokumen PENDAFTARAN
+ * (COMPANY_IDENTITY / PIC_KTP / NPWP / COOPERATIVE / SUPPORTING, disimpan
+ * di master TenantRegistrationDocument SEBELUM tenant ada), sedangkan
+ * `document_requirements` untuk dokumen PROFIL perusahaan aktif
+ * (KTP / SK_KEMENKUMHAM / NIB dst., CompanyDocument di DB tenant).
+ * Menyatukan keduanya berarti memaksa satu daftar untuk dua keperluan
+ * yang berbeda (pendaftaran butuh identitas + NIB, profil butuh 4/10
+ * dokumen legalitas) — risikonya lebih besar daripada manfaatnya.
+ * Yang diselaraskan: batas ukuran + validasi magic bytes memakai pola
+ * yang sama (validateRegistrationFile vs validatePerusahaanFile).
  */
 export async function validateRegistrationDocs(
   fields: Pick<

@@ -1,9 +1,11 @@
 // Kelengkapan profil perusahaan — dihitung dari data nyata (org + pajak + dokumen).
 //
 // Status administratif saja: BELUM_LENGKAP / LENGKAP. Workflow verifikasi
-// (MENUNGGU_VERIFIKASI / TERVERIFIKASI / PERLU_PERBAIKAN) belum ada dan
-// sengaja tidak dihitung di sini; kolom Organization.profileStatus
-// disediakan untuk masa depan.
+// perusahaan aktif (Fase 5, lib/perusahaan/company-verification.ts)
+// memakai Organization.verificationStatus yang TERPISAH — fungsi ini
+// TIDAK menulis/membaca status verifikasi, dan JANGAN digabung: upload
+// dokumen yang menghitung ulang kelengkapan tidak boleh menimpa status
+// verifikasi (mis. TERVERIFIKASI) kembali.
 
 import { docTypesFor } from './constants';
 

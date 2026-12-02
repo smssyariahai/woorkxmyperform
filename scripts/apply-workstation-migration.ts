@@ -81,7 +81,7 @@ async function main(): Promise<void> {
       // SEMUA migrasi yang belum tercatat (bukan hanya migrasi script
       // ini) — jadi bila repo sudah berisi migrasi yang lebih baru
       // (mis. daily-routine Fase 2), hitungannya ikut migrasi terbaru
-      // itu. Bandingkan dengan EXPECTED_TABLE_COUNT (saat ini 140),
+      // itu. Bandingkan dengan EXPECTED_TABLE_COUNT (saat ini 142),
       // bukan 137: 137 hanya benar bila migrasi workstation adalah yang
       // terbaru di repo (terbukti di PC 2026-12-02: deploy menerapkan
       // workstation + daily-routine sekaligus → 140 tabel, dan "harap

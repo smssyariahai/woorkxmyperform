@@ -107,6 +107,9 @@ function mapProfile(org: NonNullable<Awaited<ReturnType<typeof getOrgProfile>>>)
       longitude: org.longitude,
       logoPath: org.logoPath,
       profileStatus: org.profileStatus,
+      // Fase 5: status verifikasi perusahaan aktif (Q10) — terpisah dari
+      // `verification` (status verifikasi PENDAFTARAN dari master).
+      verificationStatus: org.verificationStatus,
       profileCompletedAt: org.profileCompletedAt ? org.profileCompletedAt.toISOString() : null,
       createdAt: org.createdAt ? org.createdAt.toISOString() : null,
       updatedAt: org.updatedAt ? org.updatedAt.toISOString() : null,
@@ -130,6 +133,13 @@ function mapProfile(org: NonNullable<Awaited<ReturnType<typeof getOrgProfile>>>)
       originalSize: d.originalSize,
       compressedSize: d.compressedSize,
       status: d.status,
+      // Fase 5: metadata lengkap dokumen.
+      documentVersion: d.documentVersion,
+      checksum: d.checksum,
+      securityStatus: d.securityStatus,
+      compressionSavingsPct: d.compressionSavingsPct,
+      originalMimeType: d.originalMimeType,
+      finalMimeType: d.finalMimeType,
       uploadedByName: d.uploadedBy?.name ?? 'Pengguna',
       uploadedAt: d.uploadedAt.toISOString(),
     })),

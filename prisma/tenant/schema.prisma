@@ -42,6 +42,32 @@ model CompanyDocument {
   verifyNote     String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  // Fase 4 (Company Management 2.1): status kompresi PDF server-side.
+  // compressionMethod: qpdf | ghostscript-ebook | ghostscript-screen |
+  // kept-original | skipped-signed. compressionStatus: NONE | QUEUED |
+  // COMPRESSING | COMPLETED | FAILED | SKIPPED_SIGNED. Metadata lengkap
+  // (checksum, savings, durasi, engine version) tinggal di
+  // DocumentProcessingJob.
+  compressionMethod String?
+  compressionStatus String?
+  // Fase 5 (Company Management 2.1): metadata lengkap dokumen.
+  // checksum: sha256 file AKHIR (setelah kompresi client/PDF worker;
+  // dihitung server saat upload, lalu diperbarui worker PDF bila file
+  // berubah). securityStatus: PENDING | CLEAN | FLAGGED — TANPA scanner
+  // malware, nilai selalu PENDING sampai scanner ditambahkan (Fase 8+).
+  // documentVersion: naik tiap upload ulang (file lama DIARSIPKAN ke
+  // uploads/perusahaan/<orgId>/versions/, bukan dihapus diam-diam).
+  // compressionSavingsPct: % hemat vs originalSize (0 bila tidak dikompres).
+  // originalMimeType: MIME file ASLI sebelum kompresi client (PNG->JPEG
+  // berubah); finalMimeType: MIME file akhir yang tersimpan.
+  checksum              String?
+  securityStatus        String?  @default("PENDING")
+  documentVersion       Int      @default(1)
+  compressionSavingsPct Float?
+  originalMimeType      String?
+  finalMimeType         String?
+  processingJobs DocumentProcessingJob[]
+  reviews        CompanyDocumentReview[]
 
   @@index([organizationId])
   @@index([organizationId, docType])
@@ -2641,6 +2667,12 @@ model Organization {
   longitude          Float?
   profileStatus      String    @default("BELUM_LENGKAP")
   profileCompletedAt DateTime?
+  // Fase 5 (Company Management 2.1): status verifikasi perusahaan AKTIF
+  // (Q10 — tiru antrean Jalur B). BELUM_DIAJUKAN | MENUNGGU_VERIFIKASI |
+  // TERVERIFIKASI | PERLU_PERBAIKAN | DITOLAK. TERPISAH dari profileStatus
+  // (kelengkapan BELUM_LENGKAP/LENGKAP) — computeCompleteness() menulis
+  // profileStatus dan TIDAK BOLEH menimpa status verifikasi ini.
+  verificationStatus String    @default("BELUM_DIAJUKAN")
 
   @@index([slug])
 }
@@ -2881,4 +2913,67 @@ model WebsiteTemplateQuota {
   quotaLimit     Int      @default(5)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// Fase 4 (Company Management 2.1): antrean kompresi PDF server-side.
+// Satu baris = satu upaya kompresi satu dokumen perusahaan. Status:
+// QUEUED | VALIDATING | SCANNING | COMPRESSING | VERIFYING |
+// COMPLETED | FAILED | CANCELLED. Satu job aktif per dokumen ditegakkan
+// juga oleh partial unique index di migrasi
+// 20261202130000_document_processing_jobs (tidak bisa dinyatakan di
+// schema Prisma). Bila CompanyDocument dihapus, documentId jadi NULL
+// (onDelete: SetNull) supaya riwayat job tetap tersimpan.
+model DocumentProcessingJob {
+  id             String   @id @default(cuid())
+  organizationId String
+  documentId     String?
+  fileName       String
+  status         String   @default("QUEUED")
+  engine         String? // qpdf | ghostscript | null (skipped / gagal validasi)
+  profile        String? // /ebook | /screen | null
+  originalSize   Int
+  finalSize      Int?
+  savingsPct     Float?
+  method         String? // qpdf | ghostscript-ebook | ghostscript-screen | kept-original | skipped-signed
+  engineVersion  String? // mis. "qpdf 11.9.0 / gs 10.02.1"
+  durationMs     Int?
+  checksum       String? // sha256 file akhir (atau file asli bila dilewati)
+  errorMessage   String?
+  attempts       Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  document CompanyDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([documentId])
+  @@index([status])
+  @@index([organizationId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Company Management 2.1 — Fase 5: histori review verifikasi perusahaan
+// aktif (Q10 — tiru antrean Jalur B, lib/tenant/registration-review.ts).
+// Satu baris per keputusan/aksi. documentId null = aksi tingkat perusahaan
+// (SUBMIT / RESUBMIT); terisi = keputusan atas satu dokumen.
+// action: SUBMIT | RESUBMIT | APPROVE | REJECT | REQUEST_REVISION | REPLACE
+// (REPLACE = upload ulang dokumen — versi naik, file lama diarsipkan).
+// reviewerId: userId Master yang memutuskan (null untuk SUBMIT/RESUBMIT/
+// REPLACE oleh tenant). Catatan: CompanyDocument.verifiedById/At/Note
+// menyimpan keputusan TERAKHIR; tabel ini menyimpan SELURUH riwayat.
+// ---------------------------------------------------------------------------
+model CompanyDocumentReview {
+  id             String   @id @default(cuid())
+  organizationId String
+  documentId     String?
+  action         String // SUBMIT | RESUBMIT | APPROVE | REJECT | REQUEST_REVISION | REPLACE
+  reviewerId     String?
+  note           String?
+  createdAt      DateTime @default(now())
+
+  document CompanyDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([documentId])
+  @@index([organizationId, createdAt])
 }

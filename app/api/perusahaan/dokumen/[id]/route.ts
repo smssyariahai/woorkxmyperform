@@ -5,6 +5,7 @@ import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { deletePerusahaanFile } from '@/lib/perusahaan/server';
+import { cancelActiveJobsForDocument } from '@/lib/perusahaan/pdf-worker';
 import { findDocType } from '@/lib/perusahaan/constants';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,11 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
 
     await prisma.companyDocument.delete({ where: { id: doc.id } });
     await deletePerusahaanFile(doc.filePath);
+    // Fase 4: batalkan job kompresi yang masih berjalan untuk dokumen ini
+    // (worker yang sedang berjalan akan berhenti di pengecekan status).
+    if (ctx.tenantCode) {
+      await cancelActiveJobsForDocument(ctx.tenantCode, doc.id).catch(() => {});
+    }
 
     const def = findDocType(docOrg?.businessType ?? null, doc.docType);
     await audit({

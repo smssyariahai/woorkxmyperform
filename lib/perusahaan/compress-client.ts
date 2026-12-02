@@ -24,7 +24,7 @@
 //
 // Yang TIDAK dilakukan di sini (tetap di server — jangan dilonggarkan):
 // validasi magic bytes backend, batas per dokumen, dan kompresi PDF
-// server-side (`optimizePdf`, Fase 4).
+// server-side (worker Fase 4: lib/perusahaan/pdf-worker.ts).
 
 import imageCompression from 'browser-image-compression';
 

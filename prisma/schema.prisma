@@ -43,8 +43,12 @@ model Organization {
   postalCode         String?
   latitude           Float?
   longitude          Float?
-  profileStatus      String  @default("BELUM_LENGKAP") // BELUM_LENGKAP | LENGKAP | MENUNGGU_VERIFIKASI | TERVERIFIKASI | PERLU_PERBAIKAN
+  profileStatus      String  @default("BELUM_LENGKAP") // BELUM_LENGKAP | LENGKAP (kelengkapan saja; status verifikasi di verificationStatus)
   profileCompletedAt DateTime?
+  // Fase 5 (Company Management 2.1): status verifikasi perusahaan aktif
+  // (Q10) — cermin skema tenant. BELUM_DIAJUKAN | MENUNGGU_VERIFIKASI |
+  // TERVERIFIKASI | PERLU_PERBAIKAN | DITOLAK.
+  verificationStatus String  @default("BELUM_DIAJUKAN")
   companyTax         CompanyTax?
   companyDocuments   CompanyDocument[]
   calendarEvents     CalendarEvent[]
@@ -175,6 +179,23 @@ model CompanyDocument {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   uploadedBy     User         @relation("CompanyDocumentUploader", fields: [uploadedById], references: [id], onDelete: Cascade)
   verifiedBy     User?        @relation("CompanyDocumentVerifier", fields: [verifiedById], references: [id])
+  // Fase 4 (Company Management 2.1): status kompresi PDF server-side —
+  // cermin skema tenant (prisma/tenant/schema.prisma). Runtime memakai
+  // client tenant; kolom ini di skema legacy hanya agar proxy `prisma`
+  // (yang bertipe client legacy) mengenal field + model job.
+  compressionMethod String?
+  compressionStatus String?
+  // Fase 5 (Company Management 2.1): metadata lengkap dokumen — cermin
+  // skema tenant (checksum, securityStatus PENDING tanpa scanner,
+  // documentVersion, compressionSavingsPct, original/finalMimeType).
+  checksum              String?
+  securityStatus        String?  @default("PENDING")
+  documentVersion       Int      @default(1)
+  compressionSavingsPct Float?
+  originalMimeType      String?
+  finalMimeType         String?
+  processingJobs DocumentProcessingJob[]
+  reviews        CompanyDocumentReview[]
 
   @@index([organizationId])
   @@index([organizationId, docType])
@@ -2959,4 +2980,55 @@ model BriefingParticipant {
 
   @@unique([sessionId, agentId])
   @@index([sessionId])
+}
+
+// Fase 4 (Company Management 2.1): antrean kompresi PDF server-side.
+// Cermin model tenant (prisma/tenant/schema.prisma) — lihat komentar di
+// sana untuk arti field + status. Hanya dipakai lewat proxy `prisma`
+// (tipe client legacy); runtime memakai tabel tenant.
+model DocumentProcessingJob {
+  id             String   @id @default(cuid())
+  organizationId String
+  documentId     String?
+  fileName       String
+  status         String   @default("QUEUED")
+  engine         String?
+  profile        String?
+  originalSize   Int
+  finalSize      Int?
+  savingsPct     Float?
+  method         String?
+  engineVersion  String?
+  durationMs     Int?
+  checksum       String?
+  errorMessage   String?
+  attempts       Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  document CompanyDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([documentId])
+  @@index([status])
+  @@index([organizationId, status])
+}
+
+// Company Management 2.1 — Fase 5: histori review verifikasi perusahaan
+// aktif (Q10). Cermin skema tenant (prisma/tenant/schema.prisma) agar
+// proxy `prisma` mengenal model ini; runtime memakai client tenant.
+model CompanyDocumentReview {
+  id             String   @id @default(cuid())
+  organizationId String
+  documentId     String?
+  action         String // SUBMIT | RESUBMIT | APPROVE | REJECT | REQUEST_REVISION | REPLACE
+  reviewerId     String?
+  note           String?
+  createdAt      DateTime @default(now())
+
+  document CompanyDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([documentId])
+  @@index([organizationId, createdAt])
 }

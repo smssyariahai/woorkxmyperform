@@ -652,3 +652,53 @@ model MasterBusinessEntityType {
   @@index([sortOrder])
 }
 
+// ---------------------------------------------------------------------------
+// Company Management 2.1 — Fase 5: registry syarat dokumen + profil
+// kompresi. Sumber TUNGGAL aturan dokumen perusahaan (menggantikan
+// konstanta DOC_TYPES_* di lib/perusahaan/constants.ts sebagai sumber
+// utama — konstanta tetap sebagai fallback bila tabel kosong/belum
+// di-seed, dan sebagai sumber seed). Pola tabel mengikuti skema master
+// existing: nama model PascalCase = nama tabel fisik (TIDAK ada @@map).
+// Data diisi seed idempotent scripts/seed-document-management.ts.
+// ---------------------------------------------------------------------------
+
+model DocumentRequirement {
+  id              String   @id @default(cuid())
+  businessType    String // UMKM | BADAN_USAHA
+  entityTypeCode  String? // null = berlaku semua bentuk badan; isi kode MasterBusinessEntityType bila syarat spesifik bentuk badan
+  docType         String // mis. KTP, SK_KEMENKUMHAM (unik per businessType + entityTypeCode)
+  label           String
+  description     String?
+  maxBytes        Int
+  required        Boolean  @default(false)
+  multiple        Boolean  @default(false)
+  allowedMime     String[] @default([])
+  sortOrder       Int      @default(0)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([businessType, entityTypeCode, docType])
+  @@index([businessType, isActive])
+  @@index([sortOrder])
+}
+
+model CompressionProfile {
+  id               String   @id @default(cuid())
+  code             String   @unique // mis. IMAGE_IDENTITY, IMAGE_SELFIE, IMAGE_LOCATION, IMAGE_LOGO, PDF_TEXT, PDF_SCAN
+  fileType         String // IMAGE | PDF
+  profile          String // A | B | C | D | PDF_TEXT | PDF_SCAN
+  targetSizeBytes  Int
+  maxInputBytes    Int
+  minQuality       Float?
+  maxDimension     Int?
+  engine           String? // browser-image-compression | qpdf | ghostscript-ebook | ghostscript-screen
+  sortOrder        Int      @default(0)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([fileType, isActive])
+  @@index([sortOrder])
+}
+
