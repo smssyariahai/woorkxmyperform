@@ -1,6 +1,7 @@
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
+import { parseSocialLinksJson } from '@/lib/perusahaan/company-fields';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,6 +61,9 @@ export async function GET(req: Request) {
         select: {
           id: true,
           companyName: true,
+          brandName: true,
+          website: true,
+          socialLinksJson: true,
           legalEntityType: true,
           city: true,
           picName: true,
@@ -100,6 +104,9 @@ export async function GET(req: Request) {
       return {
         id: r.id,
         companyName: r.companyName,
+        brandName: r.brandName,
+        website: r.website,
+        socialLinks: parseSocialLinksJson(r.socialLinksJson),
         legalEntityType: r.legalEntityType,
         city: r.city,
         picName: r.picName,

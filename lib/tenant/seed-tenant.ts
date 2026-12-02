@@ -7,6 +7,7 @@
 // failed provisioning attempt is safe.
 import type { PrismaClient } from '@prisma/tenant-client';
 import { ROLE_PERMISSIONS } from '../permissions';
+import { parseSocialLinksJson } from '../perusahaan/company-fields';
 
 export interface SeedTenantResult {
   roles: number;
@@ -134,6 +135,10 @@ export interface TenantMirrorAdmin {
  * Organization). Semua field opsional; hanya kunci yang terisi yang
  * ditulis. customIndustryName hanya berlaku bila industry = 'LAINNYA'
  * (aturan yang sama dengan PUT /api/perusahaan/profil).
+ * Fase 7 tambahan 2: brandName / website / socialLinks (JSON string —
+ * lihat lib/perusahaan/company-fields.ts) ikut di sini supaya Jalur A
+ * (OfficeWizard) dan Jalur B (approveRegistration) memakai SATU mekanisme
+ * yang sama untuk menulis ketiga field baru ke Organization.
  */
 export interface CompanyProfileSeed {
   businessType?: string | null;
@@ -151,6 +156,10 @@ export interface CompanyProfileSeed {
   postalCode?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  brandName?: string | null;
+  website?: string | null;
+  /** JSON string array [{platform, url}] (sudah ternormalisasi). */
+  socialLinks?: string | null;
 }
 
 /** Tulis CompanyProfileSeed ke Organization mirror (upsert-safe). */
@@ -177,6 +186,9 @@ export async function applyCompanyProfileSeed(
     postalCode?: string;
     latitude?: number;
     longitude?: number;
+    brandName?: string;
+    website?: string;
+    socialLinks?: string;
   } = {};
   const setStr = (key: keyof typeof data, v: string | null | undefined) => {
     const s = str(v);
@@ -198,6 +210,15 @@ export async function applyCompanyProfileSeed(
   setStr('district', profile.district);
   setStr('village', profile.village);
   setStr('postalCode', profile.postalCode);
+  // Fase 7 tambahan 2: brand + website + medsos. socialLinks disimpan
+  // sebagai JSON yang sudah ternormalisasi (parse aman — string rusak
+  // diabaikan, bukan throw, supaya provisioning tidak gagal karenanya).
+  setStr('brandName', profile.brandName);
+  setStr('website', profile.website);
+  if (typeof profile.socialLinks === 'string' && profile.socialLinks.trim()) {
+    const parsed = parseSocialLinksJson(profile.socialLinks);
+    if (parsed.length > 0) data.socialLinks = JSON.stringify(parsed);
+  }
   if (typeof profile.latitude === 'number' && Number.isFinite(profile.latitude)) {
     data.latitude = profile.latitude;
   }

@@ -44,6 +44,10 @@ export async function POST(req: Request) {
       picEmail: str(fd, 'picEmail') ?? '',
       picPhone: str(fd, 'picPhone') ?? '',
       nib: str(fd, 'nib'),
+      // Fase 7 tambahan 2: brand + website + medsos (opsional).
+      brandName: str(fd, 'brandName'),
+      website: str(fd, 'website'),
+      socialLinks: str(fd, 'socialLinks'),
       userTierId: str(fd, 'userTierId') ?? '',
       storageTierId: str(fd, 'storageTierId') ?? '',
       moduleKeys: parseJsonField<string[]>(str(fd, 'moduleKeys'), 'Pilihan modul'),
@@ -71,6 +75,9 @@ export async function POST(req: Request) {
         str(fd, 'consents'),
         'Persetujuan',
       ),
+      // Fase 7: kunci idempotency submit (satu kunci per pengisian form;
+      // bila tidak dikirim, server menurunkannya dari data pendaftaran).
+      idempotencyKey: str(fd, 'idempotencyKey'),
     };
     const fileOf = (key: string): File | null => {
       const v = fd.get(key);
@@ -85,9 +92,9 @@ export async function POST(req: Request) {
         .getAll('supportingDocs')
         .filter((v): v is File => v instanceof File),
     };
-    const { id, statusToken } = await createTenantRegistration(input, files);
+    const { id, statusToken, status, deduped } = await createTenantRegistration(input, files);
     return apiOk(
-      { registrationId: id, statusToken, status: 'PENDING_VERIFICATION' },
+      { registrationId: id, statusToken, status, deduped },
       201,
     );
   } catch (e) {

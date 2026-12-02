@@ -325,6 +325,12 @@ model ProvisioningJob {
   errorMessage String?
   // Provisioning input as a JSON string (e.g. company name, admin user).
   inputJson    String    @default("{}")
+  // Fase 7 (Company Management 2.1): kunci idempotency provisioning —
+  // satu kunci per PERMINTAAN buat tenant. Submit kedua dengan kunci yang
+  // sama mengembalikan job/tenant yang sudah ada (bukan membuat DB kedua).
+  // NULL = dibuat sebelum Fase 7 (tanpa kunci). Unique index Postgres
+  // mengizinkan banyak NULL; balapan ditangkap P2002 lalu dibaca ulang.
+  idempotencyKey String?  @unique
   startedAt    DateTime?
   finishedAt   DateTime?
   createdAt    DateTime  @default(now())
@@ -499,6 +505,20 @@ model TenantRegistration {
   adminPasswordHash   String?
   // Fase 6: tiga persetujuan terpisah sebagai JSON (terms, privacy, package, at).
   consentJson         String   @default("{}")
+  // Fase 7 (Company Management 2.1): kunci idempotency submit pendaftaran.
+  // Dikirim client (satu kunci per pengisian form) atau diturunkan server
+  // dari data pendaftaran bila client tidak mengirim. Submit kedua dengan
+  // kunci yang sama mengembalikan pendaftaran yang sudah ada (bukan membuat
+  // pendaftaran/tenant kedua). NULL = dibuat sebelum Fase 7.
+  idempotencyKey      String?  @unique
+  // Fase 7 tambahan 2: field baru Bagian 2 "Informasi Perusahaan"
+  // (semua opsional) — disalin ke Organization tenant saat approve
+  // (lihat CompanyProfileSeed). socialLinksJson = JSON array
+  // [{platform, url}] (satu kolom supaya "Lainnya" bisa simpan nama
+  // platform bebas + URL).
+  brandName           String?
+  website             String?
+  socialLinksJson     String?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -541,6 +561,11 @@ model TenantRegistrationDocument {
   storedPath     String
   mimeType       String
   fileSize       Int
+  // Fase 7 (Company Management 2.1): id CompanyDocument tenant hasil
+  // linking dokumen pendaftaran saat provisioning (langkah LINKING_DOCS).
+  // NULL = belum dihubungkan. Dipakai agar retry provisioning tidak
+  // menduplikasi dokumen (bersama CompanyDocument.registrationDocumentId).
+  linkedCompanyDocumentId String?
   createdAt      DateTime @default(now())
 
   @@index([registrationId])

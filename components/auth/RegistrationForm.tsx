@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input, Field, PasswordInput } from '@/components/ui/input';
@@ -29,6 +29,16 @@ import {
   validateRegistrationDocuments,
   type RegistrationExistingDocument,
 } from '@/components/auth/RegistrationDocumentsFields';
+import { SocialLinksEditor } from '@/components/perusahaan/SocialLinksEditor';
+import { RegistrationStepper } from '@/components/auth/RegistrationStepper';
+import {
+  MAX_BRAND_NAME_LENGTH,
+  normalizeSocialLinks,
+  normalizeWebsite,
+  parseSocialLinksJson,
+  socialLinksToJson,
+  type SocialLink,
+} from '@/lib/perusahaan/company-fields';
 
 /* Tipe katalog (sesuai GET /api/public/pricing — getCatalogForRegistration).
    Satu sumber tipe: lib/pricing-client.ts (dipakai juga PricingCard +
@@ -54,6 +64,10 @@ export interface RegistrationSelfAssessment {
 
 export interface RegistrationInitialData {
   companyName?: string;
+  // Fase 7 tambahan 2: brand + website + medsos (prefill resubmit).
+  brandName?: string;
+  website?: string;
+  socialLinksJson?: string;
   legalEntityType?: string;
   businessField?: string;
   companyAddress?: string;
@@ -170,11 +184,27 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   const [submitting, setSubmitting] = useState(false);
   // Fase 6: tiga persetujuan terpisah (menggantikan 1 checkbox umum).
   const [consents, setConsents] = useState<ConsentsValue>(EMPTY_CONSENTS);
+  // Fase 7: kunci idempotency submit — dibuat SEKALI saat form mount;
+  // submit ganda (klik ganda) memakai kunci yang sama sehingga server
+  // mengembalikan pendaftaran yang sudah ada, bukan membuat yang kedua.
+  // Form berpindah ke layar sukses setelah submit berhasil, jadi kunci
+  // ini tidak pernah dipakai untuk pendaftaran lain.
+  const idempotencyKeyRef = useRef<string>(
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+  );
 
   const sa = initialData?.selfAssessment;
 
   /* ---- Langkah 1 ---- */
   const [companyName, setCompanyName] = useState(initialData?.companyName ?? '');
+  // Fase 7 tambahan 2: brand + website + medsos (semua opsional).
+  const [brandName, setBrandName] = useState(initialData?.brandName ?? '');
+  const [website, setWebsite] = useState(initialData?.website ?? '');
+  const [socialLinks, setSocialLinks] = useState<SocialLink[]>(() =>
+    parseSocialLinksJson(initialData?.socialLinksJson ?? null),
+  );
   // Bentuk badan usaha = kode 24 (Fase 2, Q8): nilai yang dipilih di
   // combobox LANGSUNG menjadi legalEntityType yang dikirim ke server
   // (tanpa pemetaan legacy). Nilai lama dari mode resubmit diselesaikan
@@ -294,6 +324,19 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   function validateStep1(): boolean {
     const e: Record<string, string> = {};
     if (!companyName.trim()) e.companyName = 'Nama perusahaan wajib diisi.';
+    // Fase 7 tambahan 2: brand + website + medsos opsional — bila diisi
+    // harus valid.
+    if (brandName.trim().length > MAX_BRAND_NAME_LENGTH) e.brandName = 'Nama Brand / Merek Dagang terlalu panjang (maks 200 karakter).';
+    try {
+      normalizeWebsite(website);
+    } catch (err) {
+      e.website = err instanceof Error ? err.message : 'Alamat website tidak valid.';
+    }
+    try {
+      normalizeSocialLinks(socialLinks);
+    } catch (err) {
+      e.socialLinks = err instanceof Error ? err.message : 'Data media sosial tidak valid.';
+    }
     if (!businessField.trim()) e.businessField = 'Bidang usaha wajib diisi.';
     if (!companyAddress.trim()) e.companyAddress = 'Alamat perusahaan wajib diisi.';
     if (!city.trim()) e.city = 'Kota wajib diisi.';
@@ -385,6 +428,12 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       };
       const fd = new FormData();
       fd.append('companyName', companyName.trim());
+      // Fase 7 tambahan 2: brand + website + medsos (opsional).
+      if (brandName.trim()) fd.append('brandName', brandName.trim());
+      const normalizedWebsite = normalizeWebsite(website);
+      if (normalizedWebsite) fd.append('website', normalizedWebsite);
+      const socialJson = socialLinksToJson(socialLinks);
+      if (socialJson) fd.append('socialLinks', socialJson);
       fd.append('legalEntityType', legalEntityType);
       fd.append('businessField', businessField.trim());
       fd.append('companyAddress', companyAddress.trim());
@@ -416,6 +465,9 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       if (docs.cooperativeDoc) fd.append('cooperativeDoc', docs.cooperativeDoc);
       for (const f of docs.supportingDocs) fd.append('supportingDocs', f);
       if (mode === 'create') {
+        // Fase 7: kunci idempotency (hanya create — resubmit memakai
+        // pendaftaran yang sudah ada, bukan membuat yang baru).
+        fd.append('idempotencyKey', idempotencyKeyRef.current);
         const data = await apiJson<{ registrationId: string; statusToken: string; status: string }>(
           '/api/public/registrations',
           { method: 'POST', body: fd },
@@ -458,29 +510,9 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       )}
 
       {/* Indikator langkah */}
-      <ol className="mt-6 flex items-center gap-2">
-        {STEPS.map((label, i) => {
-          const n = i + 1;
-          const active = step === n;
-          const done = step > n;
-          return (
-            <li key={label} className="flex flex-1 items-center gap-2">
-              <span
-                className={
-                  'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ' +
-                  (done ? 'bg-brand text-white' : active ? 'bg-brand text-white' : 'bg-line text-muted')
-                }
-              >
-                {done ? '✓' : n}
-              </span>
-              <span className={'hidden sm:block text-[12px] font-medium ' + (active ? 'text-ink' : 'text-muted')}>
-                {label}
-              </span>
-              {n < 4 && <span className="h-px flex-1 bg-line" />}
-            </li>
-          );
-        })}
-      </ol>
+      <div className="mt-6">
+        <RegistrationStepper steps={STEPS} currentStep={step} />
+      </div>
 
       {catalogError && (
         <div className="mt-6 rounded-input border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-danger" role="alert">
@@ -518,6 +550,16 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               />
             </Field>
           </div>
+          {/* Fase 7 tambahan 2: field baru Bagian 2 — tepat setelah Nama Perusahaan/Usaha. */}
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="Nama Brand / Merek Dagang" optional error={fieldErrors.brandName}>
+              <Input placeholder="Merek dagang perusahaan" value={brandName} onChange={(e) => setBrandName(e.target.value)} maxLength={200} />
+            </Field>
+            <Field label="Website Perusahaan" optional error={fieldErrors.website}>
+              <Input placeholder="https://perusahaan.com" inputMode="url" value={website} onChange={(e) => setWebsite(e.target.value)} maxLength={500} />
+            </Field>
+          </div>
+          <SocialLinksEditor value={socialLinks} onChange={setSocialLinks} error={fieldErrors.socialLinks} />
           <Field label="Bidang usaha" error={fieldErrors.businessField}>
             <SmartAutocomplete
               options={industryLabelOptions}
@@ -830,6 +872,16 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
 
           <ReviewSection title="Perusahaan & Paket" onEdit={() => goToStep(1)}>
             <ReviewRow label="Nama perusahaan" value={companyName} />
+            <ReviewRow label="Nama Brand / Merek Dagang" value={brandName || '—'} />
+            <ReviewRow label="Website Perusahaan" value={website || '—'} />
+            <ReviewRow
+              label="Media sosial"
+              value={
+                socialLinks.length > 0
+                  ? socialLinks.map((s) => `${s.platform}: ${s.url}`).join(' | ')
+                  : '—'
+              }
+            />
             <ReviewRow label="Bentuk badan usaha" value={legalEntityType} />
             <ReviewRow label="Bidang usaha" value={businessField} />
             <ReviewRow label="Alamat perusahaan" value={companyAddress} />

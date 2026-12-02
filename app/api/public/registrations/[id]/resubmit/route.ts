@@ -48,6 +48,10 @@ export async function POST(
       picEmail: str(fd, 'picEmail') ?? '',
       picPhone: str(fd, 'picPhone') ?? '',
       nib: str(fd, 'nib'),
+      // Fase 7 tambahan 2: brand + website + medsos (opsional).
+      brandName: str(fd, 'brandName'),
+      website: str(fd, 'website'),
+      socialLinks: str(fd, 'socialLinks'),
       userTierId: str(fd, 'userTierId') ?? '',
       storageTierId: str(fd, 'storageTierId') ?? '',
       moduleKeys: parseJsonField<string[]>(str(fd, 'moduleKeys'), 'Pilihan modul'),

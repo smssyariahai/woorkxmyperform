@@ -29,6 +29,10 @@ model Organization {
   email              String?
   address            String?
   website            String?
+  // Fase 7 tambahan 2 (paritas tenant): Nama Brand + media sosial
+  // (JSON array [{platform, url}]).
+  brandName          String?
+  socialLinks        String?
   logoPath           String?
   coverPath          String?
   subdomainChangedAt DateTime?
@@ -194,6 +198,8 @@ model CompanyDocument {
   compressionSavingsPct Float?
   originalMimeType      String?
   finalMimeType         String?
+  // Fase 7: cermin skema tenant — id TenantRegistrationDocument asal.
+  registrationDocumentId String? @unique
   processingJobs DocumentProcessingJob[]
   reviews        CompanyDocumentReview[]
 

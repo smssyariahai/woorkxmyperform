@@ -20,6 +20,18 @@ import {
 } from '@/lib/pricing-catalog';
 import { verifyTurnstile } from '@/lib/system-settings';
 import { hashPassword } from '@/lib/password';
+import {
+  deriveRegistrationIdempotencyKey,
+  normalizeIdempotencyKey,
+  randomIdempotencyKey,
+} from '@/lib/tenant/provisioning-idempotency';
+import {
+  MAX_BRAND_NAME_LENGTH,
+  normalizeSocialLinks,
+  normalizeWebsite,
+  socialLinksToJson,
+  type SocialLink,
+} from '@/lib/perusahaan/company-fields';
 
 /** Tiga persetujuan terpisah (Fase 6) — ketiganya wajib true saat kirim. */
 export interface RegistrationConsents {
@@ -172,6 +184,14 @@ export interface CreateRegistrationInput {
   picEmail: string;
   picPhone: string;
   nib?: string | null;
+  /**
+   * Fase 7 tambahan 2: field baru Bagian 2 "Informasi Perusahaan"
+   * (semua opsional). socialLinks dikirim sebagai string JSON array
+   * [{platform, url}] (dari FormData) atau array langsung.
+   */
+  brandName?: string | null;
+  website?: string | null;
+  socialLinks?: string | SocialLink[] | null;
   userTierId: string;
   storageTierId: string;
   moduleKeys: string[];
@@ -188,6 +208,13 @@ export interface CreateRegistrationInput {
   adminPassword?: string | null;
   /** Fase 6: tiga persetujuan terpisah — ketiganya wajib true. */
   consents?: RegistrationConsents | null;
+  /**
+   * Fase 7: kunci idempotency submit pendaftaran (dikirim client — satu
+   * kunci per pengisian form — atau diturunkan server dari data bila
+   * tidak dikirim). Submit kedua dengan kunci yang sama mengembalikan
+   * pendaftaran yang sudah ada.
+   */
+  idempotencyKey?: string | null;
 }
 
 export interface RegistrationFiles {
@@ -272,6 +299,10 @@ export interface ValidatedRegistrationFields {
   picEmail: string;
   picPhone: string;
   nib: string | null;
+  /** Fase 7 tambahan 2: brand + website + medsos (JSON) tervalidasi. */
+  brandName: string | null;
+  website: string | null;
+  socialLinksJson: string | null;
   userTierId: string;
   storageTierId: string;
   moduleKeys: string[];
@@ -346,6 +377,29 @@ export async function validateRegistrationFields(
   const nib = input.nib ? normalizeNib(String(input.nib)) : null;
   if (nib && nib.length > 50) {
     throw new RegistrationError('NIB terlalu panjang.');
+  }
+
+  // Fase 7 tambahan 2: brand + website + medsos — semua opsional,
+  // tapi bila diisi harus valid. Error validasi dipetakan ke pesan
+  // pendaftaran (bukan pesan mentah helper).
+  let brandName: string | null = null;
+  if (typeof input.brandName === 'string' && input.brandName.trim()) {
+    brandName = input.brandName.trim();
+    if (brandName.length > MAX_BRAND_NAME_LENGTH) {
+      throw new RegistrationError('Nama Brand / Merek Dagang terlalu panjang (maks 200 karakter).');
+    }
+  }
+  let website: string | null = null;
+  let socialLinksJson: string | null = null;
+  try {
+    website = normalizeWebsite(
+      typeof input.website === 'string' ? input.website : null,
+    );
+    const links = normalizeSocialLinks(input.socialLinks ?? null);
+    socialLinksJson = socialLinksToJson(links);
+  } catch (e) {
+    if (e instanceof Error) throw new RegistrationError(e.message);
+    throw e;
   }
 
   if (input.billingCycle !== 'MONTHLY' && input.billingCycle !== 'YEARLY') {
@@ -500,6 +554,9 @@ export async function validateRegistrationFields(
     picEmail,
     picPhone,
     nib,
+    brandName,
+    website,
+    socialLinksJson,
     userTierId: input.userTierId,
     storageTierId: input.storageTierId,
     moduleKeys: Array.isArray(input.moduleKeys)
@@ -738,12 +795,19 @@ export function verifyRegistrationToken(
 /**
  * Buat pendaftaran tenant baru (Jalur B). Validasi SEMUA dulu — field,
  * email, paket, Turnstile, hak Trial 1x per NIB, dokumen — baru tulis DB.
- * Mengembalikan { id, statusToken }.
+ * Mengembalikan { id, statusToken, status, deduped }.
+ *
+ * Fase 7 — IDEMPOTENCY: kunci diperiksa tepat setelah validasi field
+ * (SEBELUM Turnstile — token Turnstile sekali pakai, replay tidak boleh
+ * butuh token baru). Submit kedua dengan kunci yang sama mengembalikan
+ * pendaftaran yang sudah ada (deduped: true) tanpa membuat pendaftaran
+ * baru. Bila kunci menunjuk pendaftaran REJECTED, dibuat pendaftaran
+ * baru dengan kunci acak (hak daftar ulang tetap ada).
  */
 export async function createTenantRegistration(
   input: CreateRegistrationInput,
   files: RegistrationFiles,
-): Promise<{ id: string; statusToken: string }> {
+): Promise<{ id: string; statusToken: string; status: string; deduped: boolean }> {
   // --- 1+2. Field + self assessment — validator bersama (dipakai juga
   // kirim ulang Fase 3). ---
   const fields = await validateRegistrationFields(input);
@@ -759,11 +823,54 @@ export async function createTenantRegistration(
     picEmail,
     picPhone,
     nib,
+    brandName,
+    website,
+    socialLinksJson,
     npwpStatement,
     selfAssessmentJson,
     adminPasswordHash,
     consentJson,
   } = fields;
+
+  // --- 1b. Idempotency (Fase 7) — SEBELUM Turnstile / tulis apa pun. ---
+  let clientKey: string | null;
+  try {
+    clientKey = normalizeIdempotencyKey(input.idempotencyKey);
+  } catch {
+    throw new RegistrationError('Kunci idempotency tidak valid.', 400);
+  }
+  let idempotencyKey: string;
+  if (clientKey) {
+    idempotencyKey = clientKey;
+  } else {
+    const sa = JSON.parse(selfAssessmentJson) as SelfAssessmentInput;
+    idempotencyKey = deriveRegistrationIdempotencyKey({
+      companyName,
+      adminEmail: sa.adminEmail,
+      nib,
+      userTierId: fields.userTierId,
+      storageTierId: fields.storageTierId,
+      moduleKeys: fields.moduleKeys,
+      billingCycle: fields.billingCycle,
+      startChoice: fields.startChoice,
+    });
+  }
+  const existingRegistration = await masterPrisma.tenantRegistration.findUnique({
+    where: { idempotencyKey },
+    select: { id: true, status: true, statusToken: true },
+  });
+  if (existingRegistration) {
+    if (existingRegistration.status !== 'REJECTED') {
+      return {
+        id: existingRegistration.id,
+        statusToken: existingRegistration.statusToken,
+        status: existingRegistration.status,
+        deduped: true,
+      };
+    }
+    // Pendaftaran lama ditolak — pendaftaran ulang yang sah: kunci baru.
+    idempotencyKey = randomIdempotencyKey('reg');
+  }
 
   // --- 3. Turnstile ------------------------------------------------------
   const turnstileOk = await verifyTurnstile(input.turnstileToken);
@@ -823,6 +930,10 @@ export async function createTenantRegistration(
         picEmail,
         picPhone,
         nib,
+        // Fase 7 tambahan 2: brand + website + medsos (opsional).
+        brandName,
+        website,
+        socialLinksJson,
         userTierId: input.userTierId,
         storageTierId: input.storageTierId,
         moduleKeys,
@@ -837,6 +948,8 @@ export async function createTenantRegistration(
         // Fase 6: hash kata sandi + persetujuan terpisah (tidak pernah plaintext).
         adminPasswordHash: adminPasswordHash ?? null,
         consentJson,
+        // Fase 7: kunci idempotency submit ini.
+        idempotencyKey,
       },
     });
     registrationId = reg.id;
@@ -853,8 +966,20 @@ export async function createTenantRegistration(
         }),
       },
     });
-    return { id: reg.id, statusToken };
+    return { id: reg.id, statusToken, status: 'PENDING_VERIFICATION', deduped: false };
   } catch (e) {
+    // Fase 7 — backstop balapan: dua submit bersamaan dengan kunci yang
+    // sama, satunya menang insert. Baca ulang dan kembalikan pendaftaran
+    // yang sudah ada (bukan error generik).
+    if ((e as any)?.code === 'P2002') {
+      const raced = await masterPrisma.tenantRegistration.findUnique({
+        where: { idempotencyKey },
+        select: { id: true, status: true, statusToken: true },
+      });
+      if (raced) {
+        return { id: raced.id, statusToken: raced.statusToken, status: raced.status, deduped: true };
+      }
+    }
     // Gagal di tengah jalan: hapus file yang sudah tersimpan + row
     // (best-effort; jangan menutupi error aslinya).
     for (const p of savedPaths) {

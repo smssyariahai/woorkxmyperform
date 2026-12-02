@@ -22,6 +22,10 @@ function normalizeEditData(raw: any): RegistrationInitialData {
     picEmail: raw?.picEmail ?? '',
     picPhone: raw?.picPhone ?? '',
     nib: raw?.nib ?? '',
+    // Fase 7 tambahan 2: brand + website + medsos (prefill resubmit).
+    brandName: raw?.brandName ?? '',
+    website: raw?.website ?? '',
+    socialLinksJson: raw?.socialLinksJson ?? '',
     userTierId: raw?.userTierId ?? '',
     storageTierId: raw?.storageTierId ?? '',
     moduleKeys: Array.isArray(raw?.moduleKeys) ? raw.moduleKeys : [],

@@ -72,6 +72,13 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatIDR } from '@/lib/modular';
+import { SocialLinksEditor } from '@/components/perusahaan/SocialLinksEditor';
+import {
+  normalizeSocialLinks,
+  normalizeWebsite,
+  socialLinksToJson,
+  type SocialLink,
+} from '@/lib/perusahaan/company-fields';
 import {
   BUSINESS_TYPE_LABEL,
   ENTITY_FORM_LABEL,
@@ -211,6 +218,10 @@ export function OfficeWizard() {
 
   /* ---- Tab 2 — Informasi Perusahaan (pola CompanyInfoTab) ---- */
   const [companyName, setCompanyName] = useState('');
+  // Fase 7 tambahan 2: brand + website + medsos (semua opsional).
+  const [brandName, setBrandName] = useState('');
+  const [website, setWebsite] = useState('');
+  const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [companyPhone, setCompanyPhone] = useState('');
   const [businessType, setBusinessType] = useState('');
   const [entityForm, setEntityForm] = useState('');
@@ -390,6 +401,19 @@ export function OfficeWizard() {
     if (!industry) e.industry = 'Industri wajib dipilih.';
     if (industry === 'LAINNYA' && customIndustryName.trim().length < 2) e.industry = 'Nama industri wajib diisi bila memilih Lainnya.';
     if (companyEmail.trim() && !EMAIL_RE.test(companyEmail.trim())) e.companyEmail = 'Format email perusahaan tidak valid.';
+    // Fase 7 tambahan 2: brand + website + medsos opsional — bila diisi
+    // harus valid (website + tiap URL medsos).
+    if (brandName.trim().length > 200) e.brandName = 'Nama Brand / Merek Dagang terlalu panjang (maks 200 karakter).';
+    try {
+      normalizeWebsite(website);
+    } catch (err) {
+      e.website = err instanceof Error ? err.message : 'Alamat website tidak valid.';
+    }
+    try {
+      normalizeSocialLinks(socialLinks);
+    } catch (err) {
+      e.socialLinks = err instanceof Error ? err.message : 'Data media sosial tidak valid.';
+    }
     if (region.postalCode && !/^[0-9]{3,10}$/.test(region.postalCode)) e.postalCode = 'Kode pos hanya boleh berisi angka.';
     const digits = (v: string) => v.replace(/[^0-9]/g, '');
     if (digits(npwp15).length > 15) e.npwp15 = 'NPWP 15 digit maksimal 15 angka.';
@@ -606,6 +630,10 @@ export function OfficeWizard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: companyName.trim(),
+          // Fase 7 tambahan 2: brand + website + medsos (opsional).
+          brandName: brandName.trim() || null,
+          website: normalizeWebsite(website),
+          socialLinks: socialLinksToJson(socialLinks),
           adminName: adminName.trim(),
           adminEmail: adminEmail.trim(),
           adminPassword,
@@ -895,6 +923,17 @@ export function OfficeWizard() {
               </Field>
             </div>
             <p className="-mt-2 text-[12px] text-muted">Subdomain & situs publik dibuat otomatis dari nama perusahaan, mis. <b>sinergi.woork.id</b>.</p>
+
+            {/* Fase 7 tambahan 2: field baru Bagian 2 — tepat setelah Nama Perusahaan/Usaha. */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nama Brand / Merek Dagang" optional error={fieldErrors.brandName}>
+                <Input value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder="Merek dagang perusahaan" maxLength={200} />
+              </Field>
+              <Field label="Website Perusahaan" optional error={fieldErrors.website}>
+                <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://perusahaan.com" inputMode="url" maxLength={500} />
+              </Field>
+            </div>
+            <SocialLinksEditor value={socialLinks} onChange={setSocialLinks} error={fieldErrors.socialLinks} />
 
             <Field label="Jenis Usaha *" error={fieldErrors.businessType}>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1278,6 +1317,16 @@ export function OfficeWizard() {
 
             <ReviewSection title="Informasi Perusahaan" onEdit={() => goToStage(2)}>
               <ReviewRow label="Nama perusahaan" value={companyName} />
+              <ReviewRow label="Nama Brand / Merek Dagang" value={brandName || '—'} />
+              <ReviewRow label="Website Perusahaan" value={website || '—'} />
+              <ReviewRow
+                label="Media sosial"
+                value={
+                  socialLinks.length > 0
+                    ? socialLinks.map((s) => `${s.platform}: ${s.url}`).join(' | ')
+                    : '—'
+                }
+              />
               <ReviewRow label="Telepon perusahaan" value={companyPhone} />
               <ReviewRow label="Jenis usaha" value={businessType ? BUSINESS_TYPE_LABEL[businessType as 'UMKM' | 'BADAN_USAHA'] : '—'} />
               <ReviewRow label="Bentuk badan usaha" value={businessType === 'BADAN_USAHA' ? (ENTITY_FORM_LABEL[entityForm as keyof typeof ENTITY_FORM_LABEL] ?? '—') : '—'} />

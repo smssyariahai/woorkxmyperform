@@ -66,6 +66,12 @@ model CompanyDocument {
   compressionSavingsPct Float?
   originalMimeType      String?
   finalMimeType         String?
+  // Fase 7 (Company Management 2.1): id TenantRegistrationDocument asal
+  // (master) bila dokumen ini berasal dari linking dokumen pendaftaran
+  // saat provisioning. @unique = jangkar idempotency langkah LINKING_DOCS:
+  // retry memakai upsert berdasarkan kolom ini sehingga dokumen yang sama
+  // tidak pernah terduplikasi. NULL = diunggah langsung di /perusahaan.
+  registrationDocumentId String? @unique
   processingJobs DocumentProcessingJob[]
   reviews        CompanyDocumentReview[]
 
@@ -2652,6 +2658,11 @@ model Organization {
   email              String?
   address            String?
   website            String?
+  // Fase 7 tambahan 2: Nama Brand / Merek Dagang + media sosial
+  // (JSON array [{platform, url}] — satu kolom supaya "Lainnya" bisa
+  // simpan nama platform bebas + URL).
+  brandName          String?
+  socialLinks        String?
   logoPath           String?
   coverPath          String?
   subdomainChangedAt DateTime?

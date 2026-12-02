@@ -56,6 +56,10 @@ export interface MasterAccount {
 export interface OrganizationProfile {
   id: string;
   name: string;
+  // Fase 7 tambahan 2: brand + website + medsos (JSON string).
+  brandName: string | null;
+  website: string | null;
+  socialLinks: string | null;
   phone: string | null;
   email: string | null;
   address: string | null;

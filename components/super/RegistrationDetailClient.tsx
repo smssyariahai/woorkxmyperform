@@ -74,9 +74,17 @@ interface RegistrationTenant {
   databaseStatus: string;
 }
 
+interface SocialLinkItem {
+  platform: string;
+  url: string;
+}
+
 interface RegistrationDetail {
   id: string;
   companyName: string;
+  brandName: string | null;
+  website: string | null;
+  socialLinks: SocialLinkItem[];
   legalEntityType: string;
   businessField: string;
   companyAddress: string;
@@ -262,6 +270,16 @@ export function RegistrationDetailClient({ id }: { id: string }) {
 
       <Section title="Perusahaan">
         <Row label="Nama perusahaan" value={data.companyName} />
+        <Row label="Nama Brand / Merek Dagang" value={data.brandName ?? '—'} />
+        <Row label="Website perusahaan" value={data.website ?? '—'} />
+        <Row
+          label="Media sosial"
+          value={
+            (data.socialLinks?.length ?? 0) > 0
+              ? data.socialLinks!.map((s) => `${s.platform}: ${s.url}`).join(', ')
+              : '—'
+          }
+        />
         <Row label="Bentuk badan usaha" value={data.legalEntityType} />
         <Row label="Bidang usaha" value={data.businessField} />
         <Row label="Alamat" value={data.companyAddress} />

@@ -26,6 +26,14 @@ import {
 } from '@/lib/perusahaan/constants';
 import { useMasterData } from '@/lib/perusahaan/master-data';
 import { compressLogo, type CompressResult } from '@/lib/perusahaan/compress-client';
+import { SocialLinksEditor } from '@/components/perusahaan/SocialLinksEditor';
+import {
+  MAX_BRAND_NAME_LENGTH,
+  normalizeSocialLinks,
+  normalizeWebsite,
+  parseSocialLinksJson,
+  type SocialLink,
+} from '@/lib/perusahaan/company-fields';
 import type { OrganizationProfile, TaxData } from './PerusahaanClient';
 import { RegionPicker, type RegionValue } from './RegionPicker';
 import { MapPicker } from './MapPicker';
@@ -37,6 +45,10 @@ const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 /** Nilai form Informasi Perusahaan (controlled). */
 export interface CompanyInfoValue {
   name: string;
+  // Fase 7 tambahan 2: brand + website + medsos (semua opsional).
+  brandName: string;
+  website: string;
+  socialLinks: SocialLink[];
   phone: string;
   businessType: string;
   entityForm: string;
@@ -61,6 +73,9 @@ export interface CompanyTaxValue {
 export function companyInfoFromOrganization(org: OrganizationProfile): CompanyInfoValue {
   return {
     name: org.name ?? '',
+    brandName: org.brandName ?? '',
+    website: org.website ?? '',
+    socialLinks: parseSocialLinksJson(org.socialLinks ?? null),
     phone: org.phone ?? '',
     businessType: org.businessType ?? '',
     entityForm: org.entityForm ?? '',
@@ -94,6 +109,20 @@ export function companyTaxFromTax(tax: TaxData | null): CompanyTaxValue {
 /** Validasi client (cermin server di app/api/perusahaan/profil/route.ts). */
 export function validateCompanyInfo(v: CompanyInfoValue): string | null {
   if (!v.name.trim() || v.name.trim().length < 2) return 'Nama perusahaan minimal 2 karakter.';
+  // Fase 7 tambahan 2: brand + website + medsos opsional — bila diisi
+  // harus valid.
+  if (v.brandName.trim().length > MAX_BRAND_NAME_LENGTH)
+    return 'Nama Brand / Merek Dagang terlalu panjang (maks 200 karakter).';
+  try {
+    normalizeWebsite(v.website);
+  } catch (e) {
+    return e instanceof Error ? e.message : 'Alamat website tidak valid.';
+  }
+  try {
+    normalizeSocialLinks(v.socialLinks);
+  } catch (e) {
+    return e instanceof Error ? e.message : 'Data media sosial tidak valid.';
+  }
   // Telepon opsional: hanya divalidasi bila diisi.
   if (v.phone.trim() && !isValidPhone(v.phone)) return 'Nomor telepon perusahaan tidak valid.';
   if (v.businessType !== 'UMKM' && v.businessType !== 'BADAN_USAHA')
@@ -113,6 +142,13 @@ export function validateCompanyInfo(v: CompanyInfoValue): string | null {
 export function companyInfoPayload(v: CompanyInfoValue) {
   return {
     name: v.name.trim(),
+    // Fase 7 tambahan 2: website dinormalisasi (https:// bila tanpa
+    // skema); medsos diserialisasi ke JSON (null bila kosong).
+    brandName: v.brandName.trim() || null,
+    website: normalizeWebsite(v.website),
+    // Medsos dikirim sebagai array (JSON body) — server memvalidasi +
+    // menyerialisasi ke kolom JSON. Null bila kosong.
+    socialLinks: v.socialLinks.length > 0 ? normalizeSocialLinks(v.socialLinks) : null,
     phone: v.phone.trim() || null,
     businessType: v.businessType,
     entityForm: v.businessType === 'BADAN_USAHA' ? v.entityForm || null : null,
@@ -344,6 +380,37 @@ export function CompanyInfoTab({
             </p>
           </Field>
         </div>
+
+        {/* Fase 7 tambahan 2: field baru Bagian 2 — tepat setelah Nama Perusahaan/Usaha. */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nama Brand / Merek Dagang" optional>
+            <Input
+              value={value.brandName}
+              onChange={(e) => patch({ brandName: e.target.value })}
+              placeholder="Merek dagang perusahaan"
+              disabled={!canManage}
+              maxLength={200}
+            />
+          </Field>
+          <Field label="Website Perusahaan" optional>
+            <Input
+              value={value.website}
+              onChange={(e) => patch({ website: e.target.value })}
+              placeholder="https://perusahaan.com"
+              disabled={!canManage}
+              inputMode="url"
+              maxLength={500}
+            />
+            <p className="mt-1 text-[12px] text-muted">
+              Opsional — boleh dikosongkan. Skema ditambahkan otomatis bila tidak ditulis.
+            </p>
+          </Field>
+        </div>
+        <SocialLinksEditor
+          value={value.socialLinks}
+          onChange={(socialLinks) => patch({ socialLinks })}
+          disabled={!canManage}
+        />
 
         <Field label="Jenis Usaha *">
           <div className="grid gap-3 sm:grid-cols-2">

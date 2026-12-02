@@ -14,6 +14,11 @@ import {
   INDUSTRY_KEYS,
   isValidPhone,
 } from '@/lib/perusahaan/constants';
+import {
+  MAX_BRAND_NAME_LENGTH,
+  normalizeSocialLinks,
+  normalizeWebsite,
+} from '@/lib/perusahaan/company-fields';
 import { computeCompleteness } from '@/lib/perusahaan/completeness';
 import { getOrgOwner, getOrgProfile } from '@/lib/perusahaan/server';
 import { getCatalogForRegistration } from '@/lib/pricing-catalog';
@@ -23,6 +28,49 @@ export const dynamic = 'force-dynamic';
 const profileSchema = z
   .object({
     name: z.string().trim().min(2, 'Nama perusahaan minimal 2 karakter.').max(200),
+    // Fase 7 tambahan 2: brand + website + medsos — semua opsional;
+    // website + tiap URL medsos divalidasi bila diisi.
+    brandName: z.string().trim().max(MAX_BRAND_NAME_LENGTH).nullable().optional(),
+    website: z
+      .string()
+      .trim()
+      .max(500)
+      .nullable()
+      .optional()
+      .refine(
+        (v) => {
+          if (!v) return true;
+          try {
+            normalizeWebsite(v);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        'Alamat website tidak valid. Contoh yang benar: https://perusahaan.com',
+      ),
+    socialLinks: z
+      .array(
+        z.object({
+          platform: z.string().trim().min(1).max(50),
+          url: z.string().trim().max(500),
+        }),
+      )
+      .max(10)
+      .nullable()
+      .optional()
+      .refine(
+        (v) => {
+          if (!v) return true;
+          try {
+            normalizeSocialLinks(v);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        'Daftar media sosial tidak valid — tiap akun wajib punya nama platform dan URL yang benar.',
+      ),
     // Fase 2 Company Management 2.1: telepon perusahaan OPSIONAL (spec) —
     // kosong/null sah; bila diisi harus nomor yang valid.
     phone: z
@@ -90,6 +138,10 @@ function mapProfile(org: NonNullable<Awaited<ReturnType<typeof getOrgProfile>>>)
     organization: {
       id: org.id,
       name: org.name,
+      // Fase 7 tambahan 2: brand + website + medsos.
+      brandName: org.brandName,
+      website: org.website,
+      socialLinks: org.socialLinks,
       phone: org.phone,
       email: org.email,
       address: org.address,
@@ -277,6 +329,13 @@ export async function PUT(req: Request) {
       where: { id: ctx.organizationId },
       data: {
         name: d.name,
+        // Fase 7 tambahan 2: website dinormalisasi (https:// bila tanpa
+        // skema); medsos disimpan sebagai JSON (null bila kosong).
+        brandName: d.brandName?.trim() || null,
+        website: normalizeWebsite(d.website ?? null),
+        socialLinks: d.socialLinks
+          ? JSON.stringify(normalizeSocialLinks(d.socialLinks))
+          : null,
         phone: d.phone || null,
         businessType: d.businessType,
         // Bila jenis usaha berubah ke UMKM, bentuk badan usaha dikosongkan

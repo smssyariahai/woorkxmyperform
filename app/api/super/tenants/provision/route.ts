@@ -8,10 +8,12 @@ export const dynamic = 'force-dynamic';
 /**
  * POST /api/super/tenants/provision — buat tenant baru (database-per-tenant).
  * Body: { companyName, slug, adminName, adminEmail, adminPassword,
- *   legalEntityType? }
+ *   legalEntityType?, idempotencyKey? }
  * Membuat record Tenant + job di master, lalu menjalankan provisioning
  * secara ASYNC (tidak ditunggu) dan mengembalikan 202 segera.
  * Status provisioning bisa dipantau lewat GET /api/super/tenants.
+ * Fase 7: submit kedua dengan idempotencyKey yang sama mengembalikan
+ * job yang sudah ada (deduped: true) tanpa menjalankan ulang provisioning.
  */
 export async function POST(req: Request) {
   try {
@@ -97,6 +99,11 @@ export async function POST(req: Request) {
                   : null,
             }
           : undefined,
+      // Fase 7: kunci idempotency permintaan (opsional — bila tidak
+      // dikirim, diturunkan dari slug + email admin). Submit kedua
+      // dengan kunci yang sama mengembalikan job yang sudah ada.
+      idempotencyKey:
+        typeof body?.idempotencyKey === 'string' ? body.idempotencyKey : undefined,
     };
     if (!input.companyName || !input.slug || !input.adminName || !input.adminEmail || !input.adminPassword) {
       return apiErr('companyName, slug, adminName, adminEmail, dan adminPassword wajib diisi.', 400);
@@ -110,23 +117,29 @@ export async function POST(req: Request) {
     } catch (e: any) {
       return apiErr(e?.message ?? 'Validasi provisioning gagal.', 400);
     }
-    const { tenant, job, adminPasswordHash } = record;
-    setImmediate(() => {
-      runProvisioningSteps(tenant, job, {
-        adminEmail: input.adminEmail.toLowerCase(),
-        adminName: input.adminName,
-        adminPasswordHash,
-        companyProfile: input.companyProfile,
-      }).catch(() => {
-        // Gagal sudah dicatat di job + audit log oleh runProvisioningSteps.
+    const { tenant, job, adminPasswordHash, existing } = record;
+    // Fase 7: bila kunci idempotency sudah ada, job yang sama
+    // dikembalikan TANPA menjalankan ulang provisioning (percobaan
+    // pertama yang memilikinya; ulangi eksplisit via retry bila FAILED).
+    if (!existing) {
+      setImmediate(() => {
+        runProvisioningSteps(tenant, job, {
+          adminEmail: input.adminEmail.toLowerCase(),
+          adminName: input.adminName,
+          adminPasswordHash,
+          companyProfile: input.companyProfile,
+        }).catch(() => {
+          // Gagal sudah dicatat di job + audit log oleh runProvisioningSteps.
+        });
       });
-    });
+    }
     return apiOk(
       {
         tenantId: tenant.id,
         tenantCode: tenant.tenantCode,
         jobId: job.id,
-        status: 'PROVISIONING',
+        status: existing ? job.status : 'PROVISIONING',
+        deduped: existing,
       },
       202,
     );

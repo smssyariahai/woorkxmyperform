@@ -12,7 +12,7 @@
 // Kata sandi Akun Master WAJIB di sini (Q9); hanya hash yang disimpan
 // server. Setelah disetujui, pembayaran = invoice + transfer (lihat
 // kotak "Langkah berikutnya" di Review).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Field, Input, PasswordInput } from '@/components/ui/input';
@@ -60,6 +60,11 @@ import {
 } from '@/components/auth/RegistrationForm';
 import { POSITION_OTHER, industryLabelFor } from '@/lib/perusahaan/constants';
 import { computePackageTotal, type PricingCatalog } from '@/lib/pricing-client';
+import {
+  normalizeWebsite,
+  socialLinksToJson,
+} from '@/lib/perusahaan/company-fields';
+import { RegistrationStepper } from '@/components/auth/RegistrationStepper';
 import type { OrganizationProfile } from '@/components/perusahaan/PerusahaanClient';
 
 const STEPS = ['Akun Master', 'Perusahaan', 'Dokumen', 'Paket', 'Review'];
@@ -68,6 +73,10 @@ const STEPS = ['Akun Master', 'Perusahaan', 'Dokumen', 'Paket', 'Review'];
 const EMPTY_ORG: OrganizationProfile = {
   id: '',
   name: '',
+  // Fase 7 tambahan 2: brand + website + medsos (kosong di wizard baru).
+  brandName: null,
+  website: null,
+  socialLinks: null,
   phone: null,
   email: null,
   address: null,
@@ -146,6 +155,16 @@ export function PublicCompanyWizard({
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [consents, setConsents] = useState<ConsentsValue>(EMPTY_CONSENTS);
+  // Fase 7: kunci idempotency submit — dibuat SEKALI saat wizard mount;
+  // submit ganda (klik ganda) memakai kunci yang sama sehingga server
+  // mengembalikan pendaftaran yang sudah ada, bukan membuat yang kedua.
+  // Wizard berpindah ke layar sukses setelah submit berhasil, jadi kunci
+  // ini tidak pernah dipakai untuk pendaftaran lain.
+  const idempotencyKeyRef = useRef<string>(
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+  );
 
   /* ---- Langkah 1: Akun Master ---- */
   const [master, setMaster] = useState<MasterAccountValue>(() => masterAccountFromAccount(null));
@@ -325,6 +344,12 @@ export function PublicCompanyWizard({
       };
       const fd = new FormData();
       fd.append('companyName', company.name.trim());
+      // Fase 7 tambahan 2: brand + website + medsos (opsional).
+      if (company.brandName.trim()) fd.append('brandName', company.brandName.trim());
+      const normalizedWebsite = normalizeWebsite(company.website);
+      if (normalizedWebsite) fd.append('website', normalizedWebsite);
+      const socialJson = socialLinksToJson(company.socialLinks);
+      if (socialJson) fd.append('socialLinks', socialJson);
       fd.append('legalEntityType', legalEntityType);
       fd.append('businessField', businessField);
       fd.append('companyAddress', company.address.trim());
@@ -360,6 +385,8 @@ export function PublicCompanyWizard({
       if (docs.npwpDoc) fd.append('npwpDoc', docs.npwpDoc);
       if (docs.cooperativeDoc) fd.append('cooperativeDoc', docs.cooperativeDoc);
       for (const f of docs.supportingDocs) fd.append('supportingDocs', f);
+      // Fase 7: kunci idempotency submit (satu kunci per pengisian wizard).
+      fd.append('idempotencyKey', idempotencyKeyRef.current);
       const data = await apiJson<{ registrationId: string; statusToken: string; status: string }>(
         '/api/public/registrations',
         { method: 'POST', body: fd },
@@ -383,35 +410,14 @@ export function PublicCompanyWizard({
       </p>
 
       {/* Indikator langkah */}
-      <ol className="mt-6 flex items-center gap-2">
-        {STEPS.map((label, i) => {
-          const n = i + 1;
-          const reached = n <= maxStep;
-          return (
-            <li key={label} className="flex flex-1 items-center gap-2 last:flex-none">
-              <button
-                type="button"
-                disabled={!reached}
-                onClick={() => reached && goToStep(n)}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
-                  n === step
-                    ? 'bg-brand text-white'
-                    : n < step
-                      ? 'bg-brand/15 text-brand'
-                      : 'bg-slate-200 text-muted dark:bg-slate-700'
-                }`}
-                aria-current={n === step ? 'step' : undefined}
-              >
-                {n}
-              </button>
-              <span className={`hidden text-[12.5px] font-medium sm:block ${n === step ? 'text-ink' : 'text-muted'}`}>
-                {label}
-              </span>
-              {n < STEPS.length && <span className="h-px flex-1 bg-line" />}
-            </li>
-          );
-        })}
-      </ol>
+      <div className="mt-6">
+        <RegistrationStepper
+          steps={STEPS}
+          currentStep={step}
+          onStepClick={(n) => goToStep(n)}
+          maxReachableStep={maxStep}
+        />
+      </div>
 
       {serverError && (
         <p className="mt-4 rounded-input border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-danger">
@@ -668,6 +674,16 @@ export function PublicCompanyWizard({
 
           <ReviewSection title="Informasi Perusahaan" onEdit={() => goToStep(2)}>
             <ReviewRow label="Nama perusahaan" value={company.name} />
+            <ReviewRow label="Nama Brand / Merek Dagang" value={company.brandName || '—'} />
+            <ReviewRow label="Website Perusahaan" value={company.website || '—'} />
+            <ReviewRow
+              label="Media sosial"
+              value={
+                company.socialLinks.length > 0
+                  ? company.socialLinks.map((s) => `${s.platform}: ${s.url}`).join(' | ')
+                  : '—'
+              }
+            />
             <ReviewRow label="Telepon perusahaan" value={company.phone || '—'} />
             <ReviewRow
               label="Jenis usaha"

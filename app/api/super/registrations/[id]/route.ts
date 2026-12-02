@@ -1,6 +1,7 @@
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
+import { parseSocialLinksJson } from '@/lib/perusahaan/company-fields';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,6 +97,9 @@ export async function GET(
     return apiOk({
       id: reg.id,
       companyName: reg.companyName,
+      brandName: reg.brandName,
+      website: reg.website,
+      socialLinks: parseSocialLinksJson(reg.socialLinksJson),
       legalEntityType: reg.legalEntityType,
       businessField: reg.businessField,
       companyAddress: reg.companyAddress,

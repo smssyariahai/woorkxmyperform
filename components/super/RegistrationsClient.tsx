@@ -33,6 +33,9 @@ interface PackageSummary {
 interface RegistrationListItem {
   id: string;
   companyName: string;
+  brandName: string | null;
+  website: string | null;
+  socialLinks: { platform: string; url: string }[];
   legalEntityType: string;
   city: string;
   picName: string;
@@ -178,6 +181,19 @@ export function RegistrationsClient() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-bold text-ink">{it.companyName}</p>
+                      {(it.brandName || it.website || (it.socialLinks?.length ?? 0) > 0) && (
+                        <p className="mt-0.5 text-[13px] text-muted">
+                          {[
+                            it.brandName ? `Brand: ${it.brandName}` : null,
+                            it.website ? `Website: ${it.website}` : null,
+                            (it.socialLinks?.length ?? 0) > 0
+                              ? `Medsos: ${it.socialLinks.map((s) => `${s.platform} (${s.url})`).join(', ')}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
                       <p className="mt-0.5 text-[13px] text-muted">
                         {it.legalEntityType} · {it.city} · PIC {it.picName} ({it.picEmail})
                       </p>

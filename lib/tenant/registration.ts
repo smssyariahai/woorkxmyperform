@@ -41,6 +41,10 @@ import {
   deriveBusinessType,
   normalizeLegalEntityType,
 } from './legal-entity';
+import {
+  deriveProvisioningIdempotencyKey,
+  normalizeIdempotencyKey,
+} from './provisioning-idempotency';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -88,12 +92,45 @@ export interface RegisterCompanyInput {
    * pendaftaran Jalur B).
    */
   companyProfile?: CompanyProfileSeed;
+  /**
+   * Fase 7: kunci idempotency permintaan buat tenant. approveRegistration
+   * meneruskan kunci pendaftaran (TenantRegistration.idempotencyKey);
+   * bila tidak dikirim, diturunkan dari slug + email admin. Submit kedua
+   * dengan kunci yang sama mengembalikan tenant yang sudah ada.
+   */
+  idempotencyKey?: string;
+  /**
+   * Fase 7: id pendaftaran Jalur B asal tenant ini — disimpan di job
+   * inputJson agar langkah LINKING_DOCS provisioning menyalin dokumen
+   * pendaftaran ke CompanyDocument tenant baru.
+   */
+  registrationId?: string;
 }
 
 export interface RegisterCompanyResult {
   tenantId: string;
   tenantCode: string;
   platformUserId: string;
+}
+
+/**
+ * Fase 7: id PlatformUser OWNER sebuah tenant (untuk jalur idempotency —
+ * registerCompany mengembalikan platformUserId tenant yang sudah ada).
+ * Dicari dari TenantMembership OWNER; fallback ke PlatformUser dengan
+ * email admin yang sama.
+ */
+async function resolveOwnerUserId(tenantId: string, adminEmail: string): Promise<string> {
+  const owner = await masterPrisma.tenantMembership.findFirst({
+    where: { tenantId, roleReference: 'OWNER' },
+    select: { userId: true },
+  });
+  if (owner) return owner.userId;
+  const byEmail = await masterPrisma.platformUser.findUnique({
+    where: { email: adminEmail },
+    select: { id: true },
+  });
+  if (byEmail) return byEmail.id;
+  throw new Error('Tenant sudah ada tetapi admin OWNER tidak ditemukan.');
 }
 
 /**
@@ -126,6 +163,26 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
   const hasPassword = input.adminPassword !== undefined && input.adminPassword !== null && input.adminPassword !== '';
   if (hasPassword && input.adminPassword!.length < 8) {
     throw new Error('Password minimal 8 karakter');
+  }
+
+  // Fase 7 — IDEMPOTENCY: kunci diperiksa SEBELUM cek keunikan slug/email
+  // (cek itu akan menolak replay begitu percobaan pertama membuat tenant).
+  // Bila job dengan kunci ini sudah ada, kembalikan tenant yang sudah ada
+  // TANPA membuat tenant kedua dan TANPA memicu ulang provisioning async.
+  const idempotencyKey =
+    normalizeIdempotencyKey(input.idempotencyKey) ??
+    deriveProvisioningIdempotencyKey(slug, adminEmail);
+  const existingJob = await masterPrisma.provisioningJob.findUnique({
+    where: { idempotencyKey },
+    include: { tenant: true },
+  });
+  if (existingJob) {
+    const platformUserId = await resolveOwnerUserId(existingJob.tenant.id, adminEmail);
+    return {
+      tenantId: existingJob.tenant.id,
+      tenantCode: existingJob.tenant.tenantCode,
+      platformUserId,
+    };
   }
 
   // Cek keunikan SEBELUM transaksi agar pesannya ramah. Balapan (race) dua
@@ -232,6 +289,8 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
           status: 'PENDING',
           step: '',
           attempts: 0,
+          // Fase 7: kunci idempotency permintaan ini (arbiter balapan).
+          idempotencyKey,
           // FORMAT YANG SAMA dengan createTenantRecord di provisioning.ts:
           // retryProvisioning membaca inputJson ini dan mengharapkan kunci
           // companyName, slug, adminName, adminEmail, adminPasswordHash.
@@ -239,6 +298,8 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
           // dihilangkan oleh JSON.stringify — itu disengaja.
           // Fase 2: companyProfile ikut tersimpan agar retry bisa menulis
           // profil wizard ke Organization (lihat provisioning SEEDING).
+          // Fase 7: registrationId ikut tersimpan agar retry bisa mengulang
+          // langkah LINKING_DOCS (dokumen pendaftaran -> CompanyDocument).
           inputJson: JSON.stringify({
             companyName,
             slug,
@@ -246,6 +307,7 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
             adminEmail,
             adminPasswordHash,
             companyProfile: input.companyProfile ?? null,
+            registrationId: input.registrationId ?? null,
           }),
         },
       });
@@ -295,8 +357,24 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
   } catch (e: any) {
     // Backstop balapan: unique constraint yang lolos dari cek di atas
     // diterjemahkan kembali ke pesan ramah, bukan error Prisma mentah.
+    // Fase 7: bila yang bentrok adalah kunci idempotency, kembalikan
+    // tenant yang sudah ada (bukan error) — submit kedua dengan kunci
+    // yang sama harus mengembalikan job/tenant yang sudah ada.
     if (e?.code === 'P2002') {
       const target = String((e?.meta as any)?.target ?? '');
+      if (target.includes('idempotencyKey')) {
+        const raced = await masterPrisma.provisioningJob.findUnique({
+          where: { idempotencyKey },
+          include: { tenant: true },
+        });
+        if (raced) {
+          return {
+            tenantId: raced.tenant.id,
+            tenantCode: raced.tenant.tenantCode,
+            platformUserId: await resolveOwnerUserId(raced.tenant.id, adminEmail),
+          };
+        }
+      }
       if (target.includes('companySlug')) throw new Error(`slug sudah dipakai: "${slug}"`);
       if (target.includes('email')) throw new Error(`email sudah terdaftar: "${adminEmail}"`);
       if (target.includes('tenantCode')) throw new Error('Terjadi bentrok kode tenant, silakan coba lagi.');
@@ -321,6 +399,8 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
       adminName,
       adminPasswordHash,
       companyProfile: input.companyProfile,
+      // Fase 7: dokumen pendaftaran dihubungkan di langkah LINKING_DOCS.
+      registrationId: input.registrationId,
     }).catch((e) =>
       console.error(`[registration ${tenantCode}] provisioning gagal (lihat job):`, String(e?.message ?? e)),
     );

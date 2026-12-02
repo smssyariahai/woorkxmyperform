@@ -14,6 +14,11 @@ import { changePackage } from '@/lib/tenant/subscription-lifecycle';
 import { getBillingSettings, validatePackageSelection } from '@/lib/pricing-catalog';
 import { LEGACY_TO_MODULAR, PAID_MODULE_KEYS } from '@/lib/modular';
 import { normalizeLegalEntityType } from '@/lib/tenant/legal-entity';
+import {
+  normalizeSocialLinks,
+  normalizeWebsite,
+  socialLinksToJson,
+} from '@/lib/perusahaan/company-fields';
 
 export const dynamic = 'force-dynamic';
 
@@ -170,6 +175,21 @@ export async function POST(req: Request) {
       const t = v.trim();
       return t ? t.slice(0, max) : null;
     };
+    // Fase 7 tambahan 2: brand + website + medsos (opsional, tapi bila
+    // diisi harus valid — 422 dengan pesan jelas, bukan diam-diam null).
+    let website: string | null = null;
+    let socialLinks: string | null = null;
+    try {
+      website = normalizeWebsite(
+        typeof body?.website === 'string' ? body.website : null,
+      );
+      socialLinks = socialLinksToJson(normalizeSocialLinks(body?.socialLinks ?? null));
+    } catch (e) {
+      return apiErr(
+        e instanceof Error ? e.message : 'Data perusahaan tidak valid.',
+        422,
+      );
+    }
     const companyProfile = {
       businessType: strOrNull(body?.businessType, 20),
       entityForm: strOrNull(body?.entityForm, 40),
@@ -186,6 +206,11 @@ export async function POST(req: Request) {
       postalCode: strOrNull(body?.postalCode, 10),
       latitude: typeof body?.latitude === 'number' ? body.latitude : null,
       longitude: typeof body?.longitude === 'number' ? body.longitude : null,
+      // Fase 7 tambahan 2: brand + website + medsos -> Organization
+      // tenant via registerCompany -> provisioning (SEEDING).
+      brandName: strOrNull(body?.brandName, 200),
+      website,
+      socialLinks,
     };
 
     let created: { tenantId: string; tenantCode: string; platformUserId: string };
@@ -396,6 +421,12 @@ export async function POST(req: Request) {
               typeof body?.nib === 'string' && body.nib.trim()
                 ? body.nib.trim()
                 : null,
+            // Fase 7 tambahan 2: kolom khusus (selain arsip JSON
+            // wizardPhase3 di selfAssessmentJson) — konsisten dengan
+            // baris Jalur B.
+            brandName: companyProfile.brandName,
+            website: companyProfile.website,
+            socialLinksJson: companyProfile.socialLinks,
             userTierId: userTierId || null,
             storageTierId: storageTierId || null,
             moduleKeys: picked,

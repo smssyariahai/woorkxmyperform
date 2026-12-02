@@ -35,6 +35,9 @@ import {
   deriveBusinessType,
   normalizeLegalEntityType,
 } from './legal-entity';
+import { getTenantClientForCode } from './resolver';
+import { linkRegistrationDocumentsToTenant } from './registration-documents-link';
+import { applyCompanyProfileSeed } from './seed-tenant';
 
 export interface ApproveRegistrationResult {
   tenantId: string;
@@ -56,6 +59,10 @@ export interface ApproveRegistrationResult {
    *  admin sudah punya akun platform — pada ketiga kasus itu hash TIDAK
    *  diterapkan ke akun yang sudah ada. */
   passwordReady: boolean;
+  /** Fase 7: bila dokumen pendaftaran gagal dihubungkan ke CompanyDocument
+   *  tenant yang diadopsi (sudah ACTIVE dari sebelum Fase 7) — persetujuan
+   *  TETAP berhasil; hubungkan ulang manual / laporkan. */
+  documentLinkWarning?: string;
 }
 
 function parseSelfAssessment(raw: string): SelfAssessmentInput {
@@ -159,6 +166,19 @@ export async function approveRegistration(
       })
     : null;
   const passwordReady = !!reg.adminPasswordHash && !hadTenant && !existing;
+  let adopted = false;
+  // Fase 7 tambahan 2: brand + website + medsos pendaftaran diteruskan
+  // sebagai companyProfile — provisioning (SEEDING) menulisnya ke
+  // Organization tenant (satu mekanisme dengan Jalur A). Hanya bila ada
+  // yang terisi; kosong = tidak dikirim (Organization lahir tanpa ketiganya).
+  const hasCompanyFields = !!(reg.brandName || reg.website || reg.socialLinksJson);
+  const companyProfile = hasCompanyFields
+    ? {
+        brandName: reg.brandName,
+        website: reg.website,
+        socialLinks: reg.socialLinksJson,
+      }
+    : undefined;
   if (!tenantId) {
     try {
       const res = await registerCompany({
@@ -175,23 +195,32 @@ export async function approveRegistration(
           ? { adminPasswordHash: reg.adminPasswordHash }
           : {}),
         ...(existing ? { platformUserId: existing.id } : {}),
+        // Fase 7: kunci idempotency pendaftaran + id pendaftaran —
+        // registerCompany mengembalikan tenant yang sudah ada bila kunci
+        // ini sudah pernah dipakai; provisioning menghubungkan dokumen
+        // pendaftaran di langkah LINKING_DOCS.
+        ...(reg.idempotencyKey ? { idempotencyKey: reg.idempotencyKey } : {}),
+        registrationId: reg.id,
+        // Fase 7 tambahan 2: brand + website + medsos -> Organization.
+        ...(companyProfile ? { companyProfile } : {}),
       });
       tenantId = res.tenantId;
       tenantCode = res.tenantCode;
     } catch (e) {
-      const adopted = await findOrphanTenant(
+      const adoptedTenant = await findOrphanTenant(
         reg.companyName,
         adminEmail,
         reg.id,
       );
-      if (!adopted) {
+      if (!adoptedTenant) {
         if (e instanceof Error) {
           throw new RegistrationError(e.message, 409);
         }
         throw e;
       }
-      tenantId = adopted.tenantId;
-      tenantCode = adopted.tenantCode;
+      adopted = true;
+      tenantId = adoptedTenant.tenantId;
+      tenantCode = adoptedTenant.tenantCode;
     }
   }
   if (!tenantCode) {
@@ -318,7 +347,49 @@ export async function approveRegistration(
     console.error('[approveRegistration] pembuatan DNS kantor gagal:', dnsWarning);
   }
 
-  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning, passwordReady };
+  // Fase 7: bila tenant DIADOPSI dalam keadaan sudah ACTIVE (dibuat
+  // sebelum Fase 7 — langkah LINKING_DOCS belum ada saat provisioning-nya
+  // jalan), hubungkan dokumen pendaftaran best-effort di sini. Jalur
+  // segar TIDAK masuk sini: provisioning async-nya yang akan
+  // menghubungkan (tenant masih PENDING_PROVISIONING saat ini).
+  // Persetujuan TETAP berhasil bila linking gagal — hanya peringatan.
+  let documentLinkWarning: string | undefined;
+  if ((hadTenant || adopted) && tenantId && tenantCode) {
+    try {
+      const t = await masterPrisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { tenantStatus: true },
+      });
+      if (t?.tenantStatus === 'ACTIVE') {
+        const owner = await masterPrisma.tenantMembership.findFirst({
+          where: { tenantId, roleReference: 'OWNER' },
+          select: { userId: true },
+        });
+        if (owner) {
+          const client = await getTenantClientForCode(tenantCode);
+          const linkResult = await linkRegistrationDocumentsToTenant(client, {
+            tenantId,
+            registrationId: reg.id,
+            uploadedById: owner.userId,
+          });
+          console.log(
+            `[approveRegistration] dokumen pendaftaran dihubungkan ke tenant adopsi: ${linkResult.linked} baru, ${linkResult.skipped} sudah ada`,
+          );
+          // Fase 7 tambahan 2: tenant adopsi tidak melewati SEEDING
+          // (provisioning-nya sudah jalan sebelum approve ini) — tulis
+          // brand + website + medsos best-effort ke Organization.
+          if (hasCompanyFields && companyProfile) {
+            await applyCompanyProfileSeed(client, tenantId, companyProfile);
+          }
+        }
+      }
+    } catch (e) {
+      documentLinkWarning = (e as Error)?.message ?? String(e);
+      console.error('[approveRegistration] linking dokumen pendaftaran gagal:', documentLinkWarning);
+    }
+  }
+
+  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning, passwordReady, documentLinkWarning };
 }
 
 async function decideRegistration(
@@ -411,6 +482,10 @@ export interface RegistrationEditData {
   picEmail: string;
   picPhone: string;
   nib: string | null;
+  // Fase 7 tambahan 2: brand + website + medsos (JSON string).
+  brandName: string | null;
+  website: string | null;
+  socialLinksJson: string | null;
   userTierId: string | null;
   storageTierId: string | null;
   moduleKeys: string[];
@@ -474,6 +549,10 @@ export async function getRegistrationEditData(
     picEmail: reg.picEmail,
     picPhone: reg.picPhone,
     nib: reg.nib,
+    // Fase 7 tambahan 2: brand + website + medsos (prefill resubmit).
+    brandName: reg.brandName,
+    website: reg.website,
+    socialLinksJson: reg.socialLinksJson,
     userTierId: reg.userTierId,
     storageTierId: reg.storageTierId,
     moduleKeys: reg.moduleKeys,
@@ -543,6 +622,10 @@ export async function resubmitRegistration(
       picEmail: fields.picEmail,
       picPhone: fields.picPhone,
       nib: fields.nib,
+      // Fase 7 tambahan 2: brand + website + medsos ikut diperbarui.
+      brandName: fields.brandName,
+      website: fields.website,
+      socialLinksJson: fields.socialLinksJson,
       userTierId: fields.userTierId,
       storageTierId: fields.storageTierId,
       moduleKeys,

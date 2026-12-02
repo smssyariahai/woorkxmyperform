@@ -1,22 +1,22 @@
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
-import { retryProvisioning } from '@/lib/tenant/provisioning';
+import {
+  prepareRetryProvisioning,
+  runProvisioningSteps,
+} from '@/lib/tenant/provisioning';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/super/tenants/[id]/retry — ulangi provisioning tenant yang gagal.
  * Guard: PLATFORM_TENANTS_MANAGE. 404 bila tenant tidak ada, 409 bila tenant
- * sudah ACTIVE (tidak perlu retry). Menjalankan retry secara fire-and-forget
- * dan mengembalikan 202 segera; job terbaru bisa dilihat via
+ * sudah ACTIVE (tidak perlu retry). Job retry dibuat secara SINKRON
+ * (prepareRetryProvisioning) sehingga `jobId` BISA dikembalikan di respons
+ * 202 — Fase 7 memperbaiki penyimpangan spes awal yang tidak mengembalikan
+ * jobId karena job dibuat di dalam proses background. Langkah-langkah
+ * tetap berjalan fire-and-forget; job terbaru bisa dipantau via
  * GET /api/super/tenants.
- *
- * CATATAN PENYIMPANGAN dari spes awal: spes awal meminta field `jobId` di
- * respons 202, tetapi `retryProvisioning` membuat job BARU secara asinkron di
- * dalam proses background, sehingga jobId belum diketahui saat respons
- * dikirim. Respons ini sengaja TIDAK menyertakan jobId; job terbaru untuk
- * tenant tersebut bisa dilihat via GET /api/super/tenants.
  */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
@@ -28,13 +28,24 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (tenant.tenantStatus === 'ACTIVE') {
       return apiErr('Tenant sudah aktif, tidak perlu retry provisioning.', 409);
     }
-    // Fire-and-forget: kegagalan sudah dicatat di job + audit log oleh
-    // engine provisioning sendiri (retryProvisioning / runProvisioningSteps).
-    void retryProvisioning(tenant.id).catch(() => {});
+    // Job dibuat sinkron di sini (jobId diketahui sebelum respons);
+    // langkah-langkah berjalan fire-and-forget. Kegagalan sudah dicatat
+    // di job + audit log oleh engine provisioning sendiri.
+    let prepared;
+    try {
+      prepared = await prepareRetryProvisioning(tenant.id);
+    } catch (e: any) {
+      return apiErr(e?.message ?? 'Gagal menyiapkan retry provisioning.', 400);
+    }
+    const { job, ctx } = prepared;
+    setImmediate(() => {
+      runProvisioningSteps(tenant, job, ctx).catch(() => {});
+    });
     return apiOk(
       {
         tenantId: tenant.id,
         tenantCode: tenant.tenantCode,
+        jobId: job.id,
         status: 'PROVISIONING',
       },
       202,

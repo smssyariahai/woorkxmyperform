@@ -3,8 +3,11 @@
 // seeds it, verifies it, and activates the tenant in the master DB.
 //
 // State machine (ProvisioningJob.step): CREATING_DB -> MIGRATING ->
-// SEEDING -> VERIFYING -> DONE. A failure marks the job FAILED and the
-// tenant databaseStatus FAILED, and is recorded in the audit log.
+// SEEDING -> VERIFYING -> LINKING_DOCS (Fase 7, hanya Jalur B) -> DONE.
+// A failure marks the job FAILED and the tenant databaseStatus FAILED,
+// and is recorded in the audit log. Fase 7: kegagalan juga memberi
+// notifikasi in-app ke Administrator Pusat (alasan + tautan retry);
+// keberhasilan memberi notifikasi ke OWNER tenant baru.
 // COMPENSATION: a failed run NEVER drops the database or role
 // automatically — the error message records what was already created so a
 // retry can resume from the failed step.
@@ -44,6 +47,15 @@ import {
   normalizeLegalEntityType,
 } from './legal-entity';
 import { slugify } from '../utils';
+import {
+  deriveProvisioningIdempotencyKey,
+  normalizeIdempotencyKey,
+} from './provisioning-idempotency';
+import { linkRegistrationDocumentsToTenant } from './registration-documents-link';
+import {
+  notifyProvisioningFailedMaster,
+  notifyProvisioningSucceeded,
+} from './provisioning-notifications';
 
 export interface ProvisionInput {
   companyName: string;
@@ -54,6 +66,19 @@ export interface ProvisionInput {
   /** Opsional — bentuk badan usaha (24 kode Fase 2, Q8). Bila tidak
    *  diberikan, Tenant lahir dengan legalEntityType/businessType NULL. */
   legalEntityType?: string;
+  /**
+   * Fase 7: kunci idempotency permintaan buat tenant. Dikirim client
+   * (satu kunci per pengisian form) atau diturunkan dari slug + email
+   * admin bila tidak dikirim. Submit kedua dengan kunci yang sama
+   * mengembalikan job/tenant yang sudah ada (bukan membuat DB kedua).
+   */
+  idempotencyKey?: string;
+  /**
+   * Fase 7: id pendaftaran Jalur B (TenantRegistration) asal tenant ini.
+   * Bila ada, langkah LINKING_DOCS menyalin + menghubungkan dokumen
+   * pendaftaran ke CompanyDocument tenant baru. Jalur A: undefined.
+   */
+  registrationId?: string;
   /**
    * Opsional — profil perusahaan dari wizard (Fase 2 Company Management
    * 2.1): ditulis ke Organization mirror saat SEEDING (termasuk
@@ -123,12 +148,63 @@ export interface TenantRecord {
   tenant: Tenant;
   job: ProvisioningJob;
   adminPasswordHash: string;
+  /** true bila kunci idempotency sudah ada — record dikembalikan, bukan
+   *  dibuat baru. Pemanggil TIDAK boleh menjalankan ulang provisioning
+   *  untuk record ini (percobaan pertama masih berjalan / sudah selesai).
+   *  Ulangi eksplisit lewat retryProvisioning bila job FAILED. */
+  existing: boolean;
 }
 
 /** Create the Tenant + ProvisioningJob + audit row in the master DB.
  *  The admin password is hashed here; the hash (never the plaintext) is
- *  stored in the job inputJson so a later retry can finish seeding. */
+ *  stored in the job inputJson so a later retry can finish seeding.
+ *
+ *  Fase 7 — IDEMPOTENCY: kunci diperiksa SEBELUM validasi keunikan.
+ *  Bila job dengan kunci itu sudah ada, record yang sama dikembalikan
+ *  (existing: true). Balapan dua submit bersamaan ditangkap unique
+ *  constraint (P2002) lalu dibaca ulang — tenant kedua tidak pernah
+ *  dibuat. Tenant + job dibuat dalam SATU transaksi supaya kegagalan
+ *  job (P2002 kunci) tidak meninggalkan tenant yatim. */
 export async function createTenantRecord(input: ProvisionInput): Promise<TenantRecord> {
+  // Kunci: dari client, atau diturunkan dari slug + email admin.
+  const rawKey = input.idempotencyKey
+    ? normalizeIdempotencyKey(input.idempotencyKey)
+    : null;
+  const keySlug = slugify(input.slug || input.companyName);
+  const key =
+    rawKey ??
+    deriveProvisioningIdempotencyKey(
+      keySlug,
+      input.adminEmail.trim().toLowerCase(),
+    );
+  const existingJob = await masterPrisma.provisioningJob.findUnique({
+    where: { idempotencyKey: key },
+    include: { tenant: true },
+  });
+  if (existingJob) {
+    let adminPasswordHash = '';
+    try {
+      adminPasswordHash =
+        (JSON.parse(existingJob.inputJson) as { adminPasswordHash?: string })
+          .adminPasswordHash ?? '';
+    } catch {
+      adminPasswordHash = '';
+    }
+    if (!adminPasswordHash) {
+      adminPasswordHash = await hashPassword(input.adminPassword);
+    }
+    log(
+      existingJob.tenant.tenantCode,
+      `idempotency: kunci sudah ada — kembalikan job ${existingJob.id} (status ${existingJob.status})`,
+    );
+    return {
+      tenant: existingJob.tenant,
+      job: existingJob,
+      adminPasswordHash,
+      existing: true,
+    };
+  }
+
   const { slug } = await validateProvisionInput(input);
   const adminEmail = input.adminEmail.trim().toLowerCase();
   const adminPasswordHash = await hashPassword(input.adminPassword);
@@ -140,47 +216,89 @@ export async function createTenantRecord(input: ProvisionInput): Promise<TenantR
     tenantCode = generateTenantCode();
   }
 
-  const tenant = await masterPrisma.tenant.create({
-    data: {
-      tenantCode,
-      companyName: input.companyName.trim(),
-      companySlug: slug,
-      databaseName: tenantCode,
-      databaseHost: 'localhost',
-      databasePort: 5432,
-      databaseStatus: 'PROVISIONING',
-      tenantStatus: 'PENDING_PROVISIONING',
-      // Phase 2: salin jenis usaha bila pemanggil membawanya.
-      legalEntityType: normalizeLegalEntityType(input.legalEntityType),
-      businessType: deriveBusinessType(
-        normalizeLegalEntityType(input.legalEntityType),
-      ),
-    },
-  });
-  const job = await masterPrisma.provisioningJob.create({
-    data: {
-      tenantId: tenant.id,
-      status: 'PENDING',
-      step: '',
-      attempts: 0,
-      inputJson: JSON.stringify({
-        companyName: tenant.companyName,
-        slug,
-        adminName: input.adminName.trim(),
-        adminEmail,
-        adminPasswordHash,
-        // Fase 2: profil wizard ikut tersimpan agar retryProvisioning
-        // bisa menulisnya kembali ke Organization (lihat SEEDING).
-        companyProfile: input.companyProfile ?? null,
-      }),
-    },
-  });
-  await auditLog('TENANT_PROVISION_STARTED', tenant.id, {
-    companyName: tenant.companyName,
-    companySlug: slug,
-    tenantCode,
-  });
-  return { tenant, job, adminPasswordHash };
+  try {
+    const created = await masterPrisma.$transaction(async (tx) => {
+      const tenant = await tx.tenant.create({
+        data: {
+          tenantCode,
+          companyName: input.companyName.trim(),
+          companySlug: slug,
+          databaseName: tenantCode,
+          databaseHost: 'localhost',
+          databasePort: 5432,
+          databaseStatus: 'PROVISIONING',
+          tenantStatus: 'PENDING_PROVISIONING',
+          // Phase 2: salin jenis usaha bila pemanggil membawanya.
+          legalEntityType: normalizeLegalEntityType(input.legalEntityType),
+          businessType: deriveBusinessType(
+            normalizeLegalEntityType(input.legalEntityType),
+          ),
+        },
+      });
+      const job = await tx.provisioningJob.create({
+        data: {
+          tenantId: tenant.id,
+          status: 'PENDING',
+          step: '',
+          attempts: 0,
+          idempotencyKey: key,
+          inputJson: JSON.stringify({
+            companyName: tenant.companyName,
+            slug,
+            adminName: input.adminName.trim(),
+            adminEmail,
+            adminPasswordHash,
+            // Fase 2: profil wizard ikut tersimpan agar retryProvisioning
+            // bisa menulisnya kembali ke Organization (lihat SEEDING).
+            companyProfile: input.companyProfile ?? null,
+            // Fase 7: id pendaftaran Jalur B agar retry bisa mengulang
+            // langkah LINKING_DOCS.
+            registrationId: input.registrationId ?? null,
+          }),
+        },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          action: 'TENANT_PROVISION_STARTED',
+          tenantId: tenant.id,
+          metadata: JSON.stringify({
+            companyName: tenant.companyName,
+            companySlug: slug,
+            tenantCode,
+          }),
+        },
+      });
+      return { tenant, job };
+    });
+    return { ...created, adminPasswordHash, existing: false };
+  } catch (e: any) {
+    // Backstop balapan: dua submit bersamaan dengan kunci yang sama —
+    // satunya menang insert, satunya kena P2002 (slug / email / kunci).
+    // Baca ulang job berdasarkan kunci dan kembalikan record yang ada.
+    if (e?.code === 'P2002') {
+      const raced = await masterPrisma.provisioningJob.findUnique({
+        where: { idempotencyKey: key },
+        include: { tenant: true },
+      });
+      if (raced) {
+        let racedHash = '';
+        try {
+          racedHash =
+            (JSON.parse(raced.inputJson) as { adminPasswordHash?: string })
+              .adminPasswordHash ?? '';
+        } catch {
+          racedHash = '';
+        }
+        return {
+          tenant: raced.tenant,
+          job: raced,
+          adminPasswordHash: racedHash || adminPasswordHash,
+          existing: true,
+        };
+      }
+    }
+    throw e;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -193,6 +311,10 @@ interface StepContext {
   adminPasswordHash?: string;
   /** Profil perusahaan wizard (Fase 2) — ditulis ke Organization di SEEDING. */
   companyProfile?: CompanyProfileSeed;
+  /** Fase 7: id pendaftaran Jalur B — langkah LINKING_DOCS menyalin +
+   *  menghubungkan dokumen pendaftaran ke CompanyDocument. Undefined =
+   *  Jalur A (langkah dilewati). */
+  registrationId?: string;
 }
 
 export async function runProvisioningSteps(
@@ -205,6 +327,9 @@ export async function runProvisioningSteps(
   log(code, `mulai provisioning untuk "${tenant.companyName}" (tenant ${tenant.id})`);
   let dbPassword = '';
   let tenantUrl = '';
+  // Fase 7: jumlah dokumen pendaftaran yang berhasil dihubungkan
+  // (dipakai notifikasi sukses ke OWNER di DONE).
+  let linkedDocuments = 0;
 
   try {
     // --- Step CREATING_DB -------------------------------------------------
@@ -436,6 +561,25 @@ export async function runProvisioningSteps(
     });
     log(code, `VERIFYING: OK (${tableNames.size} tabel, seed lengkap, data operasional kosong)`);
 
+    // --- Step LINKING_DOCS (Fase 7) --------------------------------------
+    // Hanya bila provisioning membawa registrationId (Jalur B): salin +
+    // hubungkan dokumen pendaftaran ke CompanyDocument tenant baru
+    // (idempotent — retry tidak menduplikasi, lihat
+    // lib/tenant/registration-documents-link.ts). Jalur A (tanpa
+    // registrasi) melewati langkah ini. File pendaftaran yang hilang
+    // di disk menggagalkan job dengan pesan jelas (bukan diam-diam).
+    if (ctx.registrationId) {
+      await setJobStep(job.id, 'LINKING_DOCS');
+      log(code, 'LINKING_DOCS: menghubungkan dokumen pendaftaran');
+      const linkResult = await linkRegistrationDocumentsToTenant(client, {
+        tenantId: tenant.id,
+        registrationId: ctx.registrationId,
+        uploadedById: platformUser.id,
+      });
+      linkedDocuments = linkResult.linked + linkResult.skipped;
+      log(code, `LINKING_DOCS: ${linkResult.linked} dihubungkan, ${linkResult.skipped} sudah ada`);
+    }
+
     // --- Step DONE --------------------------------------------------------
     await setJobStep(job.id, 'DONE', 'SUCCEEDED');
     await masterPrisma.provisioningJob.update({
@@ -458,6 +602,14 @@ export async function runProvisioningSteps(
       console.error('[provisioning] invalidasi cache tenant gagal:', e);
     }
     await auditLog('TENANT_PROVISION_SUCCEEDED', tenant.id, { tenantCode: code, databaseName: code });
+    // Fase 7: notifikasi in-app ke OWNER (best-effort — tidak pernah
+    // menggagalkan provisioning yang sudah selesai).
+    await notifyProvisioningSucceeded(client, {
+      tenantId: tenant.id,
+      companyName: tenant.companyName,
+      ownerUserId: platformUser.id,
+      linkedDocuments,
+    });
     log(code, 'DONE: tenant ACTIVE');
     return { tenantId: tenant.id, tenantCode: code, databaseName: code, status: 'ACTIVE', jobId: job.id };
   } catch (e: any) {
@@ -477,6 +629,14 @@ export async function runProvisioningSteps(
       error: message,
       createdSoFar: 'database/role yang sudah dibuat TIDAK di-drop otomatis — lihat errorMessage job untuk melanjutkan retry',
     });
+    // Fase 7: notifikasi in-app ke Administrator Pusat (best-effort).
+    await notifyProvisioningFailedMaster({
+      tenantId: tenant.id,
+      tenantCode: code,
+      companyName: tenant.companyName,
+      step,
+      error: message,
+    });
     log(code, `FAILED pada step ${step}: ${message}`);
     throw e;
   } finally {
@@ -488,22 +648,46 @@ export async function runProvisioningSteps(
 // Public entry points
 // ---------------------------------------------------------------------------
 
-/** Full provisioning run: validate -> create tenant/job -> run steps. */
+/** Full provisioning run: validate -> create tenant/job -> run steps.
+ *  Bila kunci idempotency sudah ada (existing: true), job/tenant yang
+ *  sudah ada dikembalikan TANPA menjalankan ulang langkah-langkahnya —
+ *  percobaan pertama yang memilikinya. */
 export async function provisionTenant(input: ProvisionInput): Promise<ProvisionResult> {
-  const { tenant, job, adminPasswordHash } = await createTenantRecord(input);
+  const { tenant, job, adminPasswordHash, existing } = await createTenantRecord(input);
+  if (existing) {
+    log(tenant.tenantCode, `idempotency: kembalikan job ${job.id} tanpa menjalankan ulang (status ${job.status})`);
+    return {
+      tenantId: tenant.id,
+      tenantCode: tenant.tenantCode,
+      databaseName: tenant.databaseName,
+      status: job.status === 'SUCCEEDED' ? 'ACTIVE' : job.status,
+      jobId: job.id,
+    };
+  }
   return runProvisioningSteps(tenant, job, {
     adminEmail: input.adminEmail.trim().toLowerCase(),
     adminName: input.adminName.trim(),
     adminPasswordHash,
     companyProfile: input.companyProfile,
+    registrationId: input.registrationId,
   });
 }
 
-/** Retry a failed provisioning. Creates a NEW job (full history kept) for
- *  the same tenant and resumes from the failed step: existing database and
- *  role are reused (password read back from the registry), migrate deploy
- *  and seed are idempotent. */
-export async function retryProvisioning(tenantId: string): Promise<ProvisionResult> {
+export interface RetryPreparation {
+  tenant: Tenant;
+  job: ProvisioningJob;
+  ctx: StepContext;
+}
+
+/**
+ * Fase 7: siapkan retry secara SINKRON (buat job baru + catat audit) dan
+ * kembalikan job itu — supaya pemanggil (route retry) bisa mengembalikan
+ * `jobId` di respons 202 SEBELUM langkah-langkah berjalan async.
+ * Job retry TIDAK membawa idempotencyKey: kunci milik permintaan awal;
+ * retry adalah percobaan baru atas tenant yang sama, bukan permintaan
+ * buat tenant yang baru.
+ */
+export async function prepareRetryProvisioning(tenantId: string): Promise<RetryPreparation> {
   const tenant = await masterPrisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
   const lastJob = await masterPrisma.provisioningJob.findFirst({
     where: { tenantId },
@@ -517,6 +701,7 @@ export async function retryProvisioning(tenantId: string): Promise<ProvisionResu
     adminEmail: string;
     adminPasswordHash?: string;
     companyProfile?: CompanyProfileSeed | null;
+    registrationId?: string | null;
   };
   const job = await masterPrisma.provisioningJob.create({
     data: {
@@ -535,10 +720,24 @@ export async function retryProvisioning(tenantId: string): Promise<ProvisionResu
     tenantCode: tenant.tenantCode,
     previousJobId: lastJob.id,
   });
-  return runProvisioningSteps(tenant, job, {
-    adminEmail: prevInput.adminEmail,
-    adminName: prevInput.adminName,
-    adminPasswordHash: prevInput.adminPasswordHash,
-    companyProfile: prevInput.companyProfile ?? undefined,
-  });
+  return {
+    tenant,
+    job,
+    ctx: {
+      adminEmail: prevInput.adminEmail,
+      adminName: prevInput.adminName,
+      adminPasswordHash: prevInput.adminPasswordHash,
+      companyProfile: prevInput.companyProfile ?? undefined,
+      registrationId: prevInput.registrationId ?? undefined,
+    },
+  };
+}
+
+/** Retry a failed provisioning. Creates a NEW job (full history kept) for
+ *  the same tenant and resumes from the failed step: existing database and
+ *  role are reused (password read back from the registry), migrate deploy
+ *  and seed are idempotent. */
+export async function retryProvisioning(tenantId: string): Promise<ProvisionResult> {
+  const { tenant, job, ctx } = await prepareRetryProvisioning(tenantId);
+  return runProvisioningSteps(tenant, job, ctx);
 }
