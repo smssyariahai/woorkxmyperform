@@ -1,6 +1,15 @@
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
+import {
+  getTenantOrgFields,
+  hasOrgFilter,
+  isValidProfileStatus,
+  isValidVerificationStatus,
+  matchesOrgFilter,
+  type OrgFilter,
+  type TenantOrgFields,
+} from '@/lib/super/tenant-org-filters';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +31,13 @@ export const dynamic = 'force-dynamic';
  *   Subscription — has).
  * - lifecycleStatus: TRIAL/AKTIF/MENUNGGAK/DITANGGUHKAN/NONAKTIF/DIHAPUS.
  * - tenantStatus, databaseStatus: status tenant / database.
+ * - industry: kode industri (Organization.industry di DB tenant).
+ * - verificationStatus: BELUM_DIAJUKAN | MENUNGGU_VERIFIKASI |
+ *   TERVERIFIKASI | PERLU_PERBAIKAN | DITOLAK (Organization.
+ *   verificationStatus di DB tenant).
+ * - profileStatus: BELUM_LENGKAP | LENGKAP (Organization.profileStatus).
+ *   Ketiga filter org dibaca dari DB tenant (Fase 8) — tenant yang DB-nya
+ *   tidak terbaca tidak cocok bila salah satu filter org aktif.
  * - page (default 1), perPage (default 20, maks 100).
  * - sortBy: createdAt | companyName (default createdAt),
  *   sortDir: asc | desc (default desc).
@@ -29,7 +45,9 @@ export const dynamic = 'force-dynamic';
  * Respons: { items[], page, perPage, total, totalPages, filters }.
  * PERUBAHAN BENTUK dari versi sebelumnya (yang mengembalikan array polos):
  * client /admin/tenants harus membaca res.data.items — lihat TenantsClient
- * (Phase 2 client). Filter yang aktif di-echo di `filters`.
+ * (Phase 2 client). Filter yang aktif di-echo di `filters`. Item kini juga
+ * membawa industry / verificationStatus / profileStatus dari DB tenant
+ * (null bila tidak terbaca).
  */
 export async function GET(req: Request) {
   try {
@@ -45,6 +63,20 @@ export async function GET(req: Request) {
     const lifecycleStatus = searchParams.get('lifecycleStatus')?.trim() || undefined;
     const tenantStatus = searchParams.get('tenantStatus')?.trim() || undefined;
     const databaseStatus = searchParams.get('databaseStatus')?.trim() || undefined;
+    // Filter Fase 8 (dari DB tenant — lihat catatan di atas).
+    const industry = searchParams.get('industry')?.trim() || undefined;
+    const verificationStatusRaw = searchParams.get('verificationStatus')?.trim() || undefined;
+    const verificationStatus =
+      verificationStatusRaw && isValidVerificationStatus(verificationStatusRaw)
+        ? verificationStatusRaw
+        : undefined;
+    const profileStatusRaw = searchParams.get('profileStatus')?.trim() || undefined;
+    const profileStatus =
+      profileStatusRaw && isValidProfileStatus(profileStatusRaw)
+        ? profileStatusRaw
+        : undefined;
+    const orgFilter: OrgFilter = { industry, verificationStatus, profileStatus };
+    const useOrgFilter = hasOrgFilter(orgFilter);
 
     const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
     const perPage = Math.min(
@@ -101,52 +133,46 @@ export async function GET(req: Request) {
       where.subscription = subscriptionWhere;
     }
 
-    const [total, tenants] = await Promise.all([
-      masterPrisma.tenant.count({ where }),
-      masterPrisma.tenant.findMany({
-        where,
-        include: {
-          registry: true,
-          jobs: { orderBy: { createdAt: 'desc' }, take: 1 },
-          subscription: {
-            select: {
-              userTierId: true,
-              storageTierId: true,
-              moduleKeys: true,
-              lifecycleStatus: true,
-              plan: true,
-              currentPeriodEndsAt: true,
-              trialEndsAt: true,
-            },
-          },
+    const include = {
+      registry: true,
+      jobs: { orderBy: { createdAt: 'desc' }, take: 1 },
+      subscription: {
+        select: {
+          userTierId: true,
+          storageTierId: true,
+          moduleKeys: true,
+          lifecycleStatus: true,
+          plan: true,
+          currentPeriodEndsAt: true,
+          trialEndsAt: true,
         },
-        orderBy: { [sortBy]: sortDir },
-        skip: (page - 1) * perPage,
-        take: perPage,
-      }),
-    ]);
+      },
+    } as const;
 
     // --- PIC untuk tenant yang tampil: SATU query, tanpa N+1 -------------
-    const shownIds = tenants.map((t) => t.id);
-    const picByTenantId = new Map<string, { picName: string; picEmail: string }>();
-    if (shownIds.length) {
+    async function picByTenantId(ids: string[]) {
+      const map = new Map<string, { picName: string; picEmail: string }>();
+      if (!ids.length) return map;
       const regs = await masterPrisma.tenantRegistration.findMany({
-        where: { tenantId: { in: shownIds } },
+        where: { tenantId: { in: ids } },
         select: { tenantId: true, picName: true, picEmail: true },
         orderBy: { createdAt: 'desc' },
       });
       for (const r of regs) {
         // Satu tenant bisa punya >1 pendaftaran (jarang); ambil yang terbaru.
-        if (r.tenantId && !picByTenantId.has(r.tenantId)) {
-          picByTenantId.set(r.tenantId, { picName: r.picName, picEmail: r.picEmail });
+        if (r.tenantId && !map.has(r.tenantId)) {
+          map.set(r.tenantId, { picName: r.picName, picEmail: r.picEmail });
         }
       }
+      return map;
     }
 
-    const totalPages = Math.max(1, Math.ceil(total / perPage));
-
-    return apiOk({
-      items: tenants.map((t) => ({
+    function toItem(
+      t: any,
+      pic: { picName: string; picEmail: string } | undefined,
+      org: TenantOrgFields | null,
+    ) {
+      return {
         id: t.id,
         tenantCode: t.tenantCode,
         companyName: t.companyName,
@@ -162,8 +188,14 @@ export async function GET(req: Request) {
         connectionStatus: t.registry?.connectionStatus ?? null,
         lastHealthCheck: t.registry?.lastHealthCheck ?? null,
         migrationVersion: t.registry?.migrationVersion ?? '',
-        picName: picByTenantId.get(t.id)?.picName ?? null,
-        picEmail: picByTenantId.get(t.id)?.picEmail ?? null,
+        picName: pic?.picName ?? null,
+        picEmail: pic?.picEmail ?? null,
+        // Field profil dari DB tenant (Fase 8; null bila tidak terbaca).
+        industry: org?.industry ?? null,
+        customIndustryName: org?.customIndustryName ?? null,
+        entityForm: org?.entityForm ?? null,
+        verificationStatus: org?.verificationStatus ?? null,
+        profileStatus: org?.profileStatus ?? null,
         subscription: t.subscription
           ? {
               userTierId: t.subscription.userTierId,
@@ -186,24 +218,90 @@ export async function GET(req: Request) {
               finishedAt: t.jobs[0].finishedAt,
             }
           : null,
-      })),
+      };
+    }
+
+    const filtersEcho = {
+      q: q || null,
+      legalEntityType: legalEntityType ?? null,
+      businessType: businessType ?? null,
+      userTierId: userTierId ?? null,
+      storageTierId: storageTierId ?? null,
+      module: moduleKey ?? null,
+      lifecycleStatus: lifecycleStatus ?? null,
+      tenantStatus: tenantStatus ?? null,
+      databaseStatus: databaseStatus ?? null,
+      industry: industry ?? null,
+      verificationStatus: verificationStatus ?? null,
+      profileStatus: profileStatus ?? null,
+      sortBy,
+      sortDir,
+    };
+
+    if (useOrgFilter) {
+      // Filter org tidak bisa dikerjakan di query master — ambil semua
+      // kandidat (filter master dulu), baca org masing-masing, saring di
+      // memori, lalu paginasi. Skala tenant saat ini kecil (belasan).
+      const candidates = await masterPrisma.tenant.findMany({
+        where,
+        include,
+        orderBy: { [sortBy]: sortDir },
+      });
+      const orgById = new Map<string, TenantOrgFields | null>();
+      await Promise.all(
+        candidates.map(async (t: any) => {
+          orgById.set(t.id, await getTenantOrgFields(t.tenantCode, t.id));
+        }),
+      );
+      const matched = candidates.filter((t: any) =>
+        matchesOrgFilter(orgById.get(t.id) ?? null, orgFilter),
+      );
+      const total = matched.length;
+      const totalPages = Math.max(1, Math.ceil(total / perPage));
+      const pageRows = matched.slice((page - 1) * perPage, page * perPage);
+      const pics = await picByTenantId(pageRows.map((t: any) => t.id));
+      return apiOk({
+        items: pageRows.map((t: any) =>
+          toItem(t, pics.get(t.id), orgById.get(t.id) ?? null),
+        ),
+        page,
+        perPage,
+        total,
+        totalPages,
+        filters: filtersEcho,
+      });
+    }
+
+    const [total, tenants] = await Promise.all([
+      masterPrisma.tenant.count({ where }),
+      masterPrisma.tenant.findMany({
+        where,
+        include,
+        orderBy: { [sortBy]: sortDir },
+        skip: (page - 1) * perPage,
+        take: perPage,
+      }),
+    ]);
+
+    const pics = await picByTenantId(tenants.map((t) => t.id));
+    // Perkaya baris yang tampil dengan field org (best-effort).
+    const orgById = new Map<string, TenantOrgFields | null>();
+    await Promise.all(
+      tenants.map(async (t: any) => {
+        orgById.set(t.id, await getTenantOrgFields(t.tenantCode, t.id));
+      }),
+    );
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+
+    return apiOk({
+      items: tenants.map((t: any) =>
+        toItem(t, pics.get(t.id), orgById.get(t.id) ?? null),
+      ),
       page,
       perPage,
       total,
       totalPages,
-      filters: {
-        q: q || null,
-        legalEntityType: legalEntityType ?? null,
-        businessType: businessType ?? null,
-        userTierId: userTierId ?? null,
-        storageTierId: storageTierId ?? null,
-        module: moduleKey ?? null,
-        lifecycleStatus: lifecycleStatus ?? null,
-        tenantStatus: tenantStatus ?? null,
-        databaseStatus: databaseStatus ?? null,
-        sortBy,
-        sortDir,
-      },
+      filters: filtersEcho,
     });
   } catch (e: any) {
     if (e instanceof Response) return e;

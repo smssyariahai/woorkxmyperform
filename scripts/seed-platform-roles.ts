@@ -16,7 +16,8 @@
  *
  * Pemetaan menu (sidebar + guard halaman/API sudah mengikuti permission ini):
  *   IT      → Dashboard Pusat, Tenant & Database, Verifikasi Pendaftaran
- *              (lihat saja), Audit Global.
+ *              (lihat saja), Audit Global, Master Data Perusahaan,
+ *              Monitoring Kompresi.
  *   Finance → Dashboard Pusat, Invoice, Paket & Harga, Pemantauan Langganan,
  *              Billing & Rekonsiliasi, Saldo Master.
  *   CS      → Tiket, Verifikasi Pendaftaran, Pengumuman Platform.
@@ -34,6 +35,10 @@ const ROLE_DEFS: { name: string; description: string; permissions: string[] }[] 
       'PLATFORM_TENANTS_MANAGE',
       'PLATFORM_REGISTRATIONS_VIEW',
       'PLATFORM_AUDIT_VIEW',
+      // Fase 8 Company Management 2.1: master data perusahaan + monitoring
+      // kompresi dikelola tim teknis (bersama Administrator Pusat).
+      'PLATFORM_MASTER_DATA_VIEW',
+      'PLATFORM_MASTER_DATA_MANAGE',
     ],
   },
   {

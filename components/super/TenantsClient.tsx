@@ -14,6 +14,7 @@ import {
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 import { ENTITY_FORM_LABEL, ENTITY_FORMS } from '@/lib/perusahaan/constants';
+import { COMPANY_VERIFICATION_LABEL, COMPANY_VERIFICATION_STATUSES } from '@/lib/perusahaan/company-verification';
 
 /* ------------------------------------------------------------------ */
 /* Phase 2 (Master Admin / Tenant / Sidebar) — List Tenant.            */
@@ -61,6 +62,10 @@ type Filters = {
   module: string;
   tenantStatus: string;
   databaseStatus: string;
+  /** Fase 8 Company Management 2.1: filter dari DB tenant (server-side). */
+  industry: string;
+  verificationStatus: string;
+  profileStatus: string;
 };
 
 const EMPTY_FILTERS: Filters = {
@@ -70,6 +75,9 @@ const EMPTY_FILTERS: Filters = {
   module: '',
   tenantStatus: '',
   databaseStatus: '',
+  industry: '',
+  verificationStatus: '',
+  profileStatus: '',
 };
 
 function fmtDate(v: string | null | undefined): string {
@@ -160,6 +168,9 @@ function buildQuery(q: string, f: Filters, page: number, sortBy: string, sortDir
   if (f.module) p.set('module', f.module);
   if (f.tenantStatus) p.set('tenantStatus', f.tenantStatus);
   if (f.databaseStatus) p.set('databaseStatus', f.databaseStatus);
+  if (f.industry) p.set('industry', f.industry);
+  if (f.verificationStatus) p.set('verificationStatus', f.verificationStatus);
+  if (f.profileStatus) p.set('profileStatus', f.profileStatus);
   if (page > 1) p.set('page', String(page));
   if (sortBy !== 'createdAt') p.set('sortBy', sortBy);
   if (sortDir !== 'desc') p.set('sortDir', sortDir);
@@ -189,6 +200,9 @@ function TenantsClientInner() {
     module: searchParams.get('module') ?? '',
     tenantStatus: searchParams.get('tenantStatus') ?? '',
     databaseStatus: searchParams.get('databaseStatus') ?? '',
+    industry: searchParams.get('industry') ?? '',
+    verificationStatus: searchParams.get('verificationStatus') ?? '',
+    profileStatus: searchParams.get('profileStatus') ?? '',
   }));
   const [sortBy, setSortBy] = useState<'createdAt' | 'companyName'>(() =>
     searchParams.get('sortBy') === 'companyName' ? 'companyName' : 'createdAt',
@@ -200,6 +214,8 @@ function TenantsClientInner() {
   const [summary, setSummary] = useState<any>(null);
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [catalog, setCatalog] = useState<any>(null);
+  // Industri aktif (untuk filter + label kolom) — dari API publik Fase 1.
+  const [industries, setIndustries] = useState<any[]>([]);
 
   // Debounce pencarian 400 ms (pola PenggunaClient).
   useEffect(() => {
@@ -231,6 +247,9 @@ function TenantsClientInner() {
         module: filters.module,
         tenantStatus: filters.tenantStatus,
         databaseStatus: filters.databaseStatus,
+        industry: filters.industry,
+        verificationStatus: filters.verificationStatus,
+        profileStatus: filters.profileStatus,
         sortBy,
         sortDir,
       });
@@ -280,6 +299,13 @@ function TenantsClientInner() {
         }
       }
     })();
+    // Daftar industri aktif untuk filter Industri + label kolom.
+    fetch('/api/public/master-data/industries')
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setIndustries(j.data);
+      })
+      .catch(() => { /* filter industri tetap jalan tanpa daftar */ });
   }, []);
 
   const tierNameById = useMemo(() => {
@@ -297,6 +323,11 @@ function TenantsClientInner() {
     for (const mod of catalog?.modules ?? []) m.set(mod.moduleKey, mod.name);
     return m;
   }, [catalog]);
+  const industryNameByCode = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const ind of industries) m.set(ind.code, ind.name);
+    return m;
+  }, [industries]);
 
   const hasActiveFilters =
     qDebounced !== '' ||
@@ -529,6 +560,23 @@ function TenantsClientInner() {
               <option key={v} value={v}>{v === 'ACTIVE' ? 'Aktif' : v === 'PROVISIONING' ? 'Provisioning' : 'Gagal'}</option>
             ))}
           </select>
+          <select value={filters.industry} onChange={(e) => changeFilter({ industry: e.target.value })} className={selectCls} aria-label="Filter industri" title="Industri perusahaan (dari database tenant)">
+            <option value="">Semua Industri</option>
+            {industries.map((ind: any) => (
+              <option key={ind.code} value={ind.code}>{ind.name}</option>
+            ))}
+          </select>
+          <select value={filters.verificationStatus} onChange={(e) => changeFilter({ verificationStatus: e.target.value })} className={selectCls} aria-label="Filter status verifikasi" title="Status verifikasi perusahaan aktif (Fase 5)">
+            <option value="">Semua Status Verifikasi</option>
+            {COMPANY_VERIFICATION_STATUSES.map((s) => (
+              <option key={s} value={s}>{COMPANY_VERIFICATION_LABEL[s]}</option>
+            ))}
+          </select>
+          <select value={filters.profileStatus} onChange={(e) => changeFilter({ profileStatus: e.target.value })} className={selectCls} aria-label="Filter kelengkapan profil" title="Kelengkapan profil perusahaan (dari database tenant)">
+            <option value="">Semua Kelengkapan Profil</option>
+            <option value="LENGKAP">Profil Lengkap</option>
+            <option value="BELUM_LENGKAP">Profil Belum Lengkap</option>
+          </select>
           <button onClick={resetFilters} disabled={!hasActiveFilters && !loading} className="btn-ghost !py-2 text-[13px] disabled:opacity-50">
             Reset Filter
           </button>
@@ -560,7 +608,7 @@ function TenantsClientInner() {
         </Card>
       ) : (
         <Card className="!p-0 overflow-x-auto">
-          <table className="w-full min-w-[1200px] text-left text-[13px]">
+          <table className="w-full min-w-[1500px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line text-muted">
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">
@@ -576,6 +624,8 @@ function TenantsClientInner() {
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Migrasi</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Kesehatan Terakhir</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Langganan</th>
+                <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Industri</th>
+                <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Verifikasi</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Jumlah Pengguna</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Masa Aktif</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">
@@ -628,6 +678,32 @@ function TenantsClientInner() {
                     </td>
                     <td className="px-4 py-3 text-muted whitespace-nowrap">{fmtDateTime(t.lastHealthCheck)}</td>
                     <td className="px-4 py-3">{subscriptionCell(t)}</td>
+                    <td className="px-4 py-3">
+                      {t.industry ? (
+                        <>
+                          <span className="block">{industryNameByCode.get(t.industry) ?? t.industry}</span>
+                          {t.customIndustryName && <span className="block text-[12px] text-muted">{t.customIndustryName}</span>}
+                        </>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {t.verificationStatus ? (
+                        <div className="flex flex-col gap-1 items-start">
+                          <Badge tone={t.verificationStatus === 'TERVERIFIKASI' ? 'green' : t.verificationStatus === 'MENUNGGU_VERIFIKASI' ? 'amber' : t.verificationStatus === 'DITOLAK' ? 'red' : 'gray'}>
+                            {COMPANY_VERIFICATION_LABEL[t.verificationStatus] ?? t.verificationStatus}
+                          </Badge>
+                          {t.profileStatus && (
+                            <span className="text-[12px] text-muted">
+                              Profil: {t.profileStatus === 'LENGKAP' ? 'Lengkap' : 'Belum lengkap'}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-muted" title="Jumlah pengguna belum tersedia di API list tenant — lihat detail tenant.">—</td>
                     <td className="px-4 py-3 text-muted">{masaAktifCell(t)}</td>
                     <td className="px-4 py-3 text-muted whitespace-nowrap">{fmtDate(t.createdAt)}</td>

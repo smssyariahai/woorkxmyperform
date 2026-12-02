@@ -754,3 +754,36 @@ model CompressionProfile {
   @@index([sortOrder])
 }
 
+// ---------------------------------------------------------------------------
+// Company Management 2.1 — Fase 8: kebijakan verifikasi perusahaan aktif.
+// MENCATAT aturan yang ditegakkan Fase 5 (lib/perusahaan/
+// company-verification.ts): pengajuan mensyaratkan profil LENGKAP
+// (requireCompleteProfile), ambang dokumen wajib terunggah sebelum submit
+// (minRequiredDocumentsPct — saat ini 100, dihitung dari dokumen wajib
+// registry Fase 5), approve sebagian diizinkan (allowPartialApproval),
+// panjang minimal alasan revisi/tolak (revisionNoteMinLength — saat ini
+// 10, pola Jalur B). Wiring runtime = lanjutan Fase 9; Fase 8 TIDAK
+// mengubah alur verifikasi. Satu kebijakan default aktif pada satu waktu
+// (ditegakkan di lib/super/master-data-admin.ts).
+// Seed: scripts/seed-verification-policy.ts (kebijakan DEFAULT).
+// ---------------------------------------------------------------------------
+
+model CompanyVerificationPolicy {
+  id                      String   @id @default(cuid())
+  key                     String   @unique // mis. DEFAULT
+  name                    String
+  description             String?
+  requireCompleteProfile  Boolean  @default(true)
+  minRequiredDocumentsPct Int      @default(100) // 0–100
+  allowPartialApproval    Boolean  @default(true)
+  revisionNoteMinLength   Int      @default(10)
+  isDefault               Boolean  @default(false)
+  isActive                Boolean  @default(true)
+  sortOrder               Int      @default(0)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([sortOrder])
+}
+

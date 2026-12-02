@@ -343,6 +343,10 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
       { href: '/admin/dashboard', label: 'Dashboard Pusat', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_TENANTS_VIEW', 'PLATFORM_MASTER_VIEW', 'PLATFORM_AUDIT_VIEW'] },
       { href: '/admin/tenants', label: 'Tenant & Database', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_TENANTS_MANAGE'] },
       { href: '/admin/verifikasi-pendaftaran', label: 'Verifikasi Pendaftaran', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_REGISTRATIONS_VIEW', 'PLATFORM_REGISTRATIONS_MANAGE'] },
+      // Fase 8 Company Management 2.1: antrean verifikasi perusahaan aktif
+      // + CRUD master data perusahaan.
+      { href: '/admin/verifikasi-perusahaan', label: 'Verifikasi Perusahaan', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_REGISTRATIONS_VIEW', 'PLATFORM_REGISTRATIONS_MANAGE'] },
+      { href: '/admin/master-data', label: 'Master Data Perusahaan', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_MASTER_DATA_VIEW', 'PLATFORM_MASTER_DATA_MANAGE'] },
       { href: '/admin/pengumuman', label: 'Pengumuman Platform', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_ANNOUNCEMENTS_VIEW', 'PLATFORM_ANNOUNCEMENTS_MANAGE'] },
       { href: '/admin/tiket', label: 'Tiket', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_TICKETS_VIEW', 'PLATFORM_TICKETS_MANAGE'] },
       // Manajemen Pengguna
@@ -357,6 +361,8 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
       { href: '/admin/saldo-master', label: 'Saldo Master', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_MASTER_VIEW', 'PLATFORM_MASTER_MANAGE'] },
       // Sistem & Pengawasan
       { href: '/admin/audit', label: 'Audit Global', section: 'Sistem & Pengawasan', platformPerms: ['PLATFORM_AUDIT_VIEW'] },
+      // Fase 8 Company Management 2.1: monitoring kompresi dokumen.
+      { href: '/admin/monitoring-kompresi', label: 'Monitoring Kompresi', section: 'Sistem & Pengawasan', platformPerms: ['PLATFORM_MASTER_DATA_VIEW', 'PLATFORM_MASTER_DATA_MANAGE'] },
       { href: '/admin/pengaturan', label: 'Pengaturan Sistem', section: 'Sistem & Pengawasan', superOnly: true },
     ],
   },

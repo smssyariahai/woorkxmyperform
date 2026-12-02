@@ -93,6 +93,9 @@ export const PERMISSIONS = {
   PLATFORM_AUDIT_VIEW: 'PLATFORM_AUDIT_VIEW',
   PLATFORM_TICKETS_VIEW: 'PLATFORM_TICKETS_VIEW',
   PLATFORM_TICKETS_MANAGE: 'PLATFORM_TICKETS_MANAGE',
+  // --- Fase 8 Company Management 2.1: master data perusahaan + monitoring
+  PLATFORM_MASTER_DATA_VIEW: 'PLATFORM_MASTER_DATA_VIEW',
+  PLATFORM_MASTER_DATA_MANAGE: 'PLATFORM_MASTER_DATA_MANAGE',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -184,6 +187,8 @@ export const PERMISSION_CATALOG: PermissionDef[] = [
   { key: 'PLATFORM_AUDIT_VIEW', module: 'Platform', description: 'Melihat audit log platform' },
   { key: 'PLATFORM_TICKETS_VIEW', module: 'Platform', description: 'Melihat tiket semua kantor' },
   { key: 'PLATFORM_TICKETS_MANAGE', module: 'Platform', description: 'Membalas tiket & mengubah status, prioritas, dan penugasan' },
+  { key: 'PLATFORM_MASTER_DATA_VIEW', module: 'Platform', description: 'Melihat master data perusahaan & monitoring kompresi' },
+  { key: 'PLATFORM_MASTER_DATA_MANAGE', module: 'Platform', description: 'Mengelola master data perusahaan: industri, bentuk badan, syarat dokumen, profil kompresi, kebijakan verifikasi' },
 ];
 
 /**
