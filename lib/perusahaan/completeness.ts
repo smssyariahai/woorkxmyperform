@@ -33,6 +33,10 @@ export interface CompletenessResult {
   requiredDocs: number;
   uploadedDocs: number;
   totalDocs: number;
+  /** Hitungan field profil saja (tanpa dokumen) — dipakai gerbang
+   * kebijakan verifikasi Fase 9 saat requireCompleteProfile=false. */
+  requiredFieldCount: number;
+  filledFieldCount: number;
 }
 
 export function computeCompleteness(
@@ -85,5 +89,7 @@ export function computeCompleteness(
     requiredDocs,
     uploadedDocs,
     totalDocs: docs.length,
+    requiredFieldCount: requiredFields,
+    filledFieldCount: filledFields,
   };
 }

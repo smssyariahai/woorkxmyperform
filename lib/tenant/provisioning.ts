@@ -426,10 +426,34 @@ export async function runProvisioningSteps(
     const ownerRole = await client.role.findUniqueOrThrow({
       where: { organizationId_name: { organizationId: tenant.id, name: 'OWNER' } },
     });
-    const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+    // §10 (Fase 9): cermin Subscription WAJIB mengikuti status master —
+    // bukan selalu trial 14 hari. Master adalah sumber kebenaran billing:
+    // Jalur B PAID sudah dikoreksi transaksi approve (lifecycleStatus
+    // AKTIF, trialEndsAt NULL) dan Jalur A PAID lahir AKTIF dari
+    // registerCompany; SEEDING jalan jauh setelah keduanya, jadi bacaan
+    // ini sudah final. Bila master masih TRIAL (atau belum ada — jalur
+    // provisionTenant/migrasi tanpa Subscription master), cermin tetap
+    // trial +14d seperti sebelumnya. `plan` sengaja tetap 'FREE'
+    // (kosmetik/legacy; getTrialStatus hanya membaca plan + trialEndsAt,
+    // dan trialEndsAt NULL saja sudah membuat tenant berbayar lolos
+    // sebagai bukan trial). Skema cermin TIDAK punya lifecycleStatus /
+    // currentPeriodEndsAt — hanya trialEndsAt yang bisa dicerminkan.
+    const masterSubForMirror = await masterPrisma.subscription.findUnique({
+      where: { tenantId: tenant.id },
+      select: { lifecycleStatus: true, trialEndsAt: true },
+    });
+    const mirrorIsPaid =
+      !!masterSubForMirror &&
+      masterSubForMirror.lifecycleStatus !== 'TRIAL';
+    const trialEndsAt = mirrorIsPaid
+      ? null
+      : new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
     await client.subscription.upsert({
       where: { organizationId: tenant.id },
-      update: {},
+      // Retry provisioning PAID yang cerminnya sempat lahir salah (kode
+      // lama) ikut dikoreksi di sini; TRIAL tidak disentuh (update: {}),
+      // supaya retry tidak menggeser masa trial yang sudah berjalan.
+      update: mirrorIsPaid ? { trialEndsAt: null } : {},
       create: {
         organizationId: tenant.id,
         plan: 'FREE',

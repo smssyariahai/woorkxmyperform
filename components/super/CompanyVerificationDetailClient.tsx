@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Modal } from '@/components/ui/modal';
 import { CheckCircle2, XCircle, AlertTriangle, ArrowLeft, FileText } from 'lucide-react';
-import { COMPANY_VERIFICATION_LABEL } from '@/lib/perusahaan/company-verification';
+import { COMPANY_VERIFICATION_LABEL } from '@/lib/perusahaan/company-verification-constants';
 import { formatBytes } from '@/lib/perusahaan/constants';
 import { cn } from '@/lib/utils';
 

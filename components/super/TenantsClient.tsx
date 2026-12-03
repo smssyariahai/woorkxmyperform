@@ -14,7 +14,7 @@ import {
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 import { ENTITY_FORM_LABEL, ENTITY_FORMS } from '@/lib/perusahaan/constants';
-import { COMPANY_VERIFICATION_LABEL, COMPANY_VERIFICATION_STATUSES } from '@/lib/perusahaan/company-verification';
+import { COMPANY_VERIFICATION_LABEL, COMPANY_VERIFICATION_STATUSES } from '@/lib/perusahaan/company-verification-constants';
 
 /* ------------------------------------------------------------------ */
 /* Phase 2 (Master Admin / Tenant / Sidebar) — List Tenant.            */

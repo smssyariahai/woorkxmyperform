@@ -201,6 +201,12 @@ export async function approveRegistration(
         // pendaftaran di langkah LINKING_DOCS.
         ...(reg.idempotencyKey ? { idempotencyKey: reg.idempotencyKey } : {}),
         registrationId: reg.id,
+        // §10 (Fase 9): teruskan startChoice supaya Subscription master
+        // lahir dengan keadaan yang benar (PAID -> AKTIF, trialEndsAt
+        // NULL) — bukan TRIAL sesaat yang baru dikoreksi transaksi di
+        // bawah. Tanpa ini provisioning async (SEEDING) yang membaca
+        // master bisa berlomba dengan koreksi transaksi tersebut.
+        startChoice: reg.startChoice === 'PAID' ? 'PAID' : 'TRIAL',
         // Fase 7 tambahan 2: brand + website + medsos -> Organization.
         ...(companyProfile ? { companyProfile } : {}),
       });

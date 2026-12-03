@@ -17,25 +17,48 @@
 
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import { computeCompleteness } from './completeness';
+import { getActiveVerificationPolicy } from '@/lib/super/master-data-admin';
+import {
+  COMPANY_VERIFICATION_LABEL,
+  DEFAULT_VERIFICATION_RULES,
+  type CompanyVerificationStatus,
+  type VerificationRules,
+} from './company-verification-constants';
 
-export const COMPANY_VERIFICATION_STATUSES = [
-  'BELUM_DIAJUKAN',
-  'MENUNGGU_VERIFIKASI',
-  'TERVERIFIKASI',
-  'PERLU_PERBAIKAN',
-  'DITOLAK',
-] as const;
+// Re-export konstanta murni supaya importir server yang sudah memakai
+// file ini tidak perlu berubah (lihat company-verification-constants.ts).
+export {
+  COMPANY_VERIFICATION_LABEL,
+  COMPANY_VERIFICATION_STATUSES,
+  DEFAULT_VERIFICATION_RULES,
+  type CompanyVerificationStatus,
+  type VerificationRules,
+} from './company-verification-constants';
 
-export type CompanyVerificationStatus =
-  (typeof COMPANY_VERIFICATION_STATUSES)[number];
-
-export const COMPANY_VERIFICATION_LABEL: Record<string, string> = {
-  BELUM_DIAJUKAN: 'Belum diajukan',
-  MENUNGGU_VERIFIKASI: 'Menunggu verifikasi Master',
-  TERVERIFIKASI: 'Terverifikasi',
-  PERLU_PERBAIKAN: 'Perlu perbaikan',
-  DITOLAK: 'Ditolak',
-};
+/**
+ * Aturan verifikasi aktif (Fase 9 wiring): dibaca dari kebijakan DEFAULT
+ * di master DB. Bila master DB tidak terbaca / belum ada kebijakan, pakai
+ * aturan Fase 5 (fail-safe: verifikasi tidak boleh mati gara-gara master
+ * data; perilaku saat itu = aturan yang berlaku saat ini).
+ */
+export async function getVerificationRules(): Promise<VerificationRules> {
+  try {
+    const p = await getActiveVerificationPolicy();
+    if (!p) return DEFAULT_VERIFICATION_RULES;
+    return {
+      requireCompleteProfile: p.requireCompleteProfile,
+      minRequiredDocumentsPct: Math.min(100, Math.max(0, p.minRequiredDocumentsPct)),
+      allowPartialApproval: p.allowPartialApproval,
+      revisionNoteMinLength: Math.max(1, p.revisionNoteMinLength),
+    };
+  } catch (e) {
+    console.warn(
+      '[company-verification] kebijakan verifikasi tidak terbaca, pakai aturan default Fase 5:',
+      e,
+    );
+    return DEFAULT_VERIFICATION_RULES;
+  }
+}
 
 export class CompanyVerificationError extends Error {
   status: number;
@@ -89,10 +112,12 @@ export interface SubmitResult {
 
 /**
  * Ajukan / ajukan ulang verifikasi perusahaan.
- * Syarat: profil LENGKAP menurut computeCompleteness() (field wajib +
- * dokumen wajib terunggah) — Master tidak bisa menilai profil yang belum
- * lengkap. Dokumen yang sebelumnya PERLU_PERBAIKAN/DITOLAK kembali ke
- * DIAJUKAN (siap dinilai ulang).
+ * Syarat (dari kebijakan verifikasi aktif, Fase 9 — nilai DEFAULT =
+ * aturan Fase 5): profil LENGKAP menurut computeCompleteness() bila
+ * requireCompleteProfile=true; bila false, pengajuan lolos bila seluruh
+ * field profil wajib terisi DAN persentase dokumen wajib terunggah >=
+ * ambang minRequiredDocumentsPct. Dokumen yang sebelumnya
+ * PERLU_PERBAIKAN/DITOLAK kembali ke DIAJUKAN (siap dinilai ulang).
  */
 export async function submitCompanyVerification(
   client: TenantPrismaClient,
@@ -114,12 +139,29 @@ export async function submitCompanyVerification(
     where: { organizationId },
     select: { id: true, docType: true, status: true },
   });
+  const rules = await getVerificationRules();
   const completeness = computeCompleteness(org, null, docs);
-  if (completeness.status !== 'LENGKAP') {
-    throw new CompanyVerificationError(
-      `Profil belum lengkap (${completeness.percent}%) — lengkapi dulu: ${completeness.missing.join(', ')}.`,
-      422,
-    );
+  if (rules.requireCompleteProfile) {
+    if (completeness.status !== 'LENGKAP') {
+      throw new CompanyVerificationError(
+        `Profil belum lengkap (${completeness.percent}%) — lengkapi dulu: ${completeness.missing.join(', ')}.`,
+        422,
+      );
+    }
+  } else {
+    const docsPct =
+      completeness.requiredDocs === 0
+        ? 100
+        : Math.round((completeness.uploadedDocs / completeness.requiredDocs) * 100);
+    if (
+      completeness.filledFieldCount < completeness.requiredFieldCount ||
+      docsPct < rules.minRequiredDocumentsPct
+    ) {
+      throw new CompanyVerificationError(
+        `Profil belum memenuhi ambang kebijakan verifikasi (dokumen wajib ${docsPct}% < ${rules.minRequiredDocumentsPct}%) — lengkapi dulu: ${completeness.missing.join(', ')}.`,
+        422,
+      );
+    }
   }
   const resubmitted = current === 'PERLU_PERBAIKAN' || current === 'DITOLAK';
   const needsReview = docs.filter(
@@ -167,9 +209,11 @@ export interface ReviewResult {
  * - approve: dokumen target (atau semua DIAJUKAN bila tanpa daftar)
  *   -> TERVERIFIKASI + verifiedBy/At/Note ditulis. Status perusahaan
  *   -> TERVERIFIKASI hanya bila TIDAK ADA lagi dokumen DIAJUKAN
- *   (persetujuan sebagian membiarkan status MENUNGGU_VERIFIKASI).
+ *   (persetujuan sebagian membiarkan status MENUNGGU_VERIFIKASI — bila
+ *   kebijakan aktif melarangnya, approve sebagian ditolak 409).
  * - request-revision / reject: dokumen target -> PERLU_PERBAIKAN / DITOLAK
- *   + catatan wajib (>= 10 karakter, pola Jalur B); status perusahaan ikut.
+ *   + catatan wajib (panjang minimum dari kebijakan aktif, DEFAULT 10,
+ *   pola Jalur B); status perusahaan ikut.
  */
 export async function reviewCompanyVerification(
   client: TenantPrismaClient,
@@ -193,8 +237,14 @@ export async function reviewCompanyVerification(
     );
   }
   const cleanNote = (note ?? '').trim();
-  if (action !== 'approve' && cleanNote.length < 10) {
-    throw new CompanyVerificationError('Alasan wajib diisi minimal 10 karakter.', 400);
+  // Panjang alasan minimum dari kebijakan verifikasi aktif (Fase 9 wiring;
+  // DEFAULT = 10, sama dengan aturan Fase 5).
+  const rules = await getVerificationRules();
+  if (action !== 'approve' && cleanNote.length < rules.revisionNoteMinLength) {
+    throw new CompanyVerificationError(
+      `Alasan wajib diisi minimal ${rules.revisionNoteMinLength} karakter.`,
+      400,
+    );
   }
   const pending = await client.companyDocument.findMany({
     where: { organizationId, status: 'DIAJUKAN' },
@@ -207,6 +257,13 @@ export async function reviewCompanyVerification(
     if (targets.length === 0) {
       throw new CompanyVerificationError(
         'Tidak ada dokumen DIAJUKAN yang cocok dengan daftar yang dipilih.',
+        409,
+      );
+    }
+    // Kebijakan aktif melarang persetujuan sebagian (Fase 9 wiring).
+    if (action === 'approve' && !rules.allowPartialApproval && targets.length < pending.length) {
+      throw new CompanyVerificationError(
+        'Kebijakan verifikasi tidak mengizinkan persetujuan sebagian — setujui semua dokumen yang menunggu.',
         409,
       );
     }

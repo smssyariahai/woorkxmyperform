@@ -9,7 +9,8 @@
 // - approve sebagian diizinkan (status perusahaan TERVERIFIKASI hanya bila
 //   tak ada lagi dokumen DIAJUKAN);
 // - alasan revisi/tolak minimal 10 karakter (pola Jalur B).
-// Wiring runtime (membaca kebijakan aktif) = lanjutan Fase 9.
+// Wiring runtime (membaca kebijakan aktif) = Fase 9
+// (lib/perusahaan/company-verification.ts → getVerificationRules()).
 export const VERIFICATION_POLICIES_SEED = [
   {
     key: 'DEFAULT',

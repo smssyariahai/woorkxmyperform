@@ -392,6 +392,10 @@ export async function processDocumentJob(jobId: string, tenantCode: string): Pro
           savingsPct: 0,
           checksum: result.checksum,
           durationMs: Date.now() - startedAt,
+          // Fase 9 (F2 kosmetik): bersihkan pesan gagal dari upaya
+          // sebelumnya — job yang COMPLETED tidak boleh menyimpan
+          // errorMessage usang.
+          errorMessage: null,
         },
       });
       await setDocCompression(client, job.documentId!, 'SKIPPED_SIGNED', 'skipped-signed', {
@@ -416,6 +420,8 @@ export async function processDocumentJob(jobId: string, tenantCode: string): Pro
           checksum: result.checksum,
           engineVersion: null,
           durationMs: Date.now() - startedAt,
+          // Fase 9 (F2 kosmetik): bersihkan pesan gagal upaya sebelumnya.
+          errorMessage: null,
         },
       });
       await setDocCompression(client, job.documentId!, 'COMPLETED', 'kept-original', {
@@ -461,6 +467,8 @@ export async function processDocumentJob(jobId: string, tenantCode: string): Pro
         checksum: result.checksum,
         engineVersion: result.engineVersion,
         durationMs: Date.now() - startedAt,
+        // Fase 9 (F2 kosmetik): bersihkan pesan gagal upaya sebelumnya.
+        errorMessage: null,
       },
     });
     await client.companyDocument.update({

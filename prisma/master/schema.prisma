@@ -731,6 +731,11 @@ model DocumentRequirement {
   updatedAt       DateTime @updatedAt
 
   @@unique([businessType, entityTypeCode, docType])
+  // Fase 9: @@unique di atas TIDAK menangkap duplikat bila
+  // entityTypeCode NULL (Postgres: NULL <> NULL). Penegakan di level DB
+  // ada di migrasi 20261202190000_fase9_doc_requirement_nulls_distinct
+  // (indeks tambahan NULLS NOT DISTINCT — Prisma tidak mendukungnya
+  // deklaratif; jangan hapus indeks itu lewat `migrate diff`).
   @@index([businessType, isActive])
   @@index([sortOrder])
 }

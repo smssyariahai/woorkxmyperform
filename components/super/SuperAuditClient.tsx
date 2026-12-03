@@ -14,6 +14,8 @@ interface Log {
   description: string | null;
   ipAddress: string | null;
   createdAt: string;
+  /** Fase 9 (F1): 'legacy' = aktivitas kantor, 'platform' = aktivitas Master/platform. */
+  source?: 'legacy' | 'platform';
   user: { name: string; email: string } | null;
   organization: { name: string };
 }
@@ -84,7 +86,7 @@ export function SuperAuditClient() {
         <div className="card overflow-x-auto">
           <table className="table">
             <thead>
-              <tr><th>Waktu</th><th>Kantor</th><th>Pelaku</th><th>Aksi</th><th>Deskripsi</th></tr>
+              <tr><th>Waktu</th><th>Kantor</th><th>Pelaku</th><th>Aksi</th><th>Sumber</th><th>Deskripsi</th></tr>
             </thead>
             <tbody>
               {items.map((l) => (
@@ -93,6 +95,7 @@ export function SuperAuditClient() {
                   <td className="font-medium">{l.organization.name}</td>
                   <td className="text-muted">{l.user ? `${l.user.name}` : 'Sistem'}</td>
                   <td><Badge tone="blue">{l.action}</Badge></td>
+                  <td>{l.source === 'platform' ? <Badge tone="amber">Platform</Badge> : <Badge tone="gray">Kantor</Badge>}</td>
                   <td className="text-muted max-w-md">{l.description ?? '—'}</td>
                 </tr>
               ))}
