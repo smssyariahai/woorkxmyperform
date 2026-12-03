@@ -506,7 +506,11 @@ export async function saveStatementFile(
   const id = randomUUID();
   const dir = join(STATEMENT_UPLOAD_DIR, bankCode);
   await mkdir(dir, { recursive: true });
-  const storedPath = join('uploads', 'statements', bankCode, `${id}.csv`);
+  // Path disimpan SELALU dengan garis miring (/) — JANGAN pakai join()
+  // di sini: di Windows join() menghasilkan backslash sehingga
+  // pemeriksaan prefix di rute unduh (yang memakai '/') menolaknya.
+  // File di disk tetap ditulis lewat join() yang mengikuti OS.
+  const storedPath = `uploads/statements/${bankCode}/${id}.csv`;
   await writeFile(join(dir, `${id}.csv`), buffer);
   return { storedPath, fileName: file.name, text };
 }
@@ -1335,12 +1339,12 @@ async function savePaymentProof(
   }
   const dir = join(PAYMENT_PROOF_DIR, tenantId);
   await mkdir(dir, { recursive: true });
-  const storedPath = join(
-    'uploads',
-    'payment-proofs',
-    tenantId,
-    `${reportId}${checked.ext}`,
-  );
+  // Path disimpan SELALU dengan garis miring (/) — JANGAN pakai join()
+  // di sini: di Windows join() menghasilkan backslash sehingga
+  // pemeriksaan prefix di rute unduh (yang memakai '/') menolaknya dan
+  // bukti transfer tidak bisa diunduh (404). File di disk tetap ditulis
+  // lewat join() yang mengikuti OS.
+  const storedPath = `uploads/payment-proofs/${tenantId}/${reportId}${checked.ext}`;
   await writeFile(join(dir, `${reportId}${checked.ext}`), buffer);
   return storedPath;
 }

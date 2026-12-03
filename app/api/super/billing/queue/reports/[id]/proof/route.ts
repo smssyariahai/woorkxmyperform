@@ -26,11 +26,16 @@ export async function GET(
     if (!report || !report.proofPath) {
       return apiErr('Bukti transfer tidak ditemukan.', 404);
     }
+    // Normalisasi backslash -> garis miring: laporan yang dibuat di
+    // server Windows menyimpan proofPath dengan backslash (join()),
+    // sementara pemeriksaan prefix memakai '/'. Tanpa ini bukti yang
+    // sudah diunggah di PC tidak bisa diunduh (404).
+    const proofPath = report.proofPath.replace(/\\/g, '/');
     const prefix = `uploads/payment-proofs/${report.tenantId}/`;
-    if (!report.proofPath.startsWith(prefix)) {
+    if (!proofPath.startsWith(prefix)) {
       return apiErr('Bukti transfer tidak ditemukan.', 404);
     }
-    const rest = report.proofPath.slice(prefix.length);
+    const rest = proofPath.slice(prefix.length);
     if (!rest || rest !== basename(rest) || rest.includes('\\')) {
       return apiErr('Bukti transfer tidak ditemukan.', 404);
     }

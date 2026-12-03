@@ -37,11 +37,14 @@ export async function GET(
         403,
       );
     }
+    // Normalisasi backslash -> garis miring (pertahanan yang sama seperti
+    // rute bukti transfer: path yang tersimpan dari server Windows).
+    const storedPath = doc.storedPath.replace(/\\/g, '/');
     const prefix = `uploads/registrations/${params.id}/`;
-    if (!doc.storedPath.startsWith(prefix)) {
+    if (!storedPath.startsWith(prefix)) {
       return apiErr('Dokumen tidak ditemukan.', 404);
     }
-    const rest = doc.storedPath.slice(prefix.length);
+    const rest = storedPath.slice(prefix.length);
     if (!rest || rest !== basename(rest) || rest.includes('\\')) {
       return apiErr('Dokumen tidak ditemukan.', 404);
     }
