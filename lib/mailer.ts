@@ -153,6 +153,9 @@ export interface InvoiceEmailBank {
 
 export interface InvoiceEmailOpts {
   to: string;
+  /** Bayar-dulu (2026-12-03): salinan ke PIC pendaftaran bila alamatnya
+   *  berbeda dari penerima utama (OWNER/admin). */
+  cc?: string;
   companyName: string;
   invoiceNumber: string;
   periodStart: Date;
@@ -260,6 +263,7 @@ export async function sendInvoiceEmail(
     const info = await transport.sendMail({
       from: cfg.from,
       to: opts.to,
+      ...(opts.cc ? { cc: opts.cc } : {}),
       subject,
       html,
       text,
@@ -367,6 +371,9 @@ export interface RegistrationApprovedEmailOpts {
   passwordReady: boolean;
   startChoice: string;
   trialEndsAt?: Date | null;
+  /** Bayar-dulu (2026-12-03): rincian invoice pertama (pendaftaran PAID)
+   *  — bila ada, email memberi tahu PIC untuk membayar dulu. */
+  firstInvoice?: { number: string; total: number; validUntil: Date } | null;
 }
 
 /** Bangun subjek + html + text email persetujuan pendaftaran (murni). */
@@ -375,11 +382,22 @@ export function buildRegistrationApprovedEmail(opts: RegistrationApprovedEmailOp
   html: string;
   text: string;
 } {
-  const subject = `[WOORK] Pendaftaran ${opts.companyName} disetujui — workspace Anda sudah aktif`;
+  const isPaid = opts.startChoice === 'PAID';
+  const subject = isPaid
+    ? `[WOORK] Pendaftaran ${opts.companyName} disetujui — bayar invoice pertama untuk mengaktifkan workspace`
+    : `[WOORK] Pendaftaran ${opts.companyName} disetujui — workspace Anda sudah aktif`;
+  // Bayar-dulu (2026-12-03): pendaftaran PAID TIDAK langsung aktif —
+  // invoice pertama sudah dibuat + dikirim, bayar dulu, modul dibuka
+  // setelah tim WOORK memvalidasi pembayaran.
   const trialNote =
     opts.startChoice === 'TRIAL'
       ? `Masa trial Anda berjalan 30 hari${opts.trialEndsAt ? ` sampai ${formatTanggalWIB(opts.trialEndsAt)}` : ''}.`
-      : 'Langganan Anda langsung aktif sesuai paket yang dipilih.';
+      : opts.firstInvoice
+        ? `Langganan Anda menunggu pembayaran pertama. Invoice pertama ${opts.firstInvoice.number} sebesar ${rp(opts.firstInvoice.total)} sudah dibuat dan dikirim ke email Anda — berlaku sampai ${formatTanggalJamWIB(opts.firstInvoice.validUntil)} WIB. Bayar via transfer bank, lalu modul paket Anda dibuka setelah tim WOORK memvalidasi pembayaran.`
+        : 'Langganan Anda menunggu pembayaran pertama. Tim WOORK akan menerbitkan invoice pertama Anda — bayar via transfer bank, lalu modul paket Anda dibuka setelah tim WOORK memvalidasi pembayaran.';
+  const readyLine = isPaid
+    ? 'Selamat! Workspace perusahaan Anda sudah dibuat.'
+    : 'Selamat! Workspace perusahaan Anda sudah dibuat dan siap dipakai.';
   const passwordHtml = opts.passwordReady
     ? `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Masuk dengan email <strong>${escapeHtml(opts.adminEmail)}</strong> dan kata sandi yang Anda buat saat mendaftar. Bila lupa kata sandi, atur ulang lewat <a href="${escapeHtml(opts.forgotPasswordUrl)}" style="color:#007AFD;">lupa password</a>.</p>`
     : `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Akun Client Admin Anda dibuat tanpa kata sandi. Atur kata sandi Anda dulu lewat <a href="${escapeHtml(opts.forgotPasswordUrl)}" style="color:#007AFD;">lupa password</a> (masukkan email <strong>${escapeHtml(opts.adminEmail)}</strong>), lalu masuk dengan kata sandi baru itu.</p>`;
@@ -390,11 +408,11 @@ export function buildRegistrationApprovedEmail(opts: RegistrationApprovedEmailOp
     subject,
     greetingName: opts.picName,
     title: `Pendaftaran ${opts.companyName} disetujui`,
-    htmlBody: `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Selamat! Workspace perusahaan Anda sudah dibuat dan siap dipakai. ${escapeHtml(trialNote)}</p>
+    htmlBody: `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">${escapeHtml(readyLine)} ${escapeHtml(trialNote)}</p>
 <p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Situs kantor Anda: <a href="${escapeHtml(opts.officeUrl)}" style="color:#007AFD;">${escapeHtml(opts.officeUrl)}</a></p>
 ${passwordHtml}
 <p style="margin:0;font-size:13px;color:#6b7280;">Status pendaftaran Anda juga bisa dicek kapan saja di: <a href="${escapeHtml(opts.statusUrl)}" style="color:#007AFD;">${escapeHtml(opts.statusUrl)}</a></p>`,
-    textBody: `Selamat! Workspace perusahaan Anda sudah dibuat dan siap dipakai. ${trialNote}\n\nSitus kantor Anda: ${opts.officeUrl}\n\n${passwordText}\n\nStatus pendaftaran Anda juga bisa dicek kapan saja di: ${opts.statusUrl}`,
+    textBody: `${readyLine} ${trialNote}\n\nSitus kantor Anda: ${opts.officeUrl}\n\n${passwordText}\n\nStatus pendaftaran Anda juga bisa dicek kapan saja di: ${opts.statusUrl}`,
     button: { label: 'Masuk ke WOORK', url: opts.loginUrl },
   });
 }

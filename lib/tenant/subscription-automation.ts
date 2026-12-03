@@ -58,6 +58,9 @@ export const AUTO_ACTIONS = [
   'CREDIT_ADDED',
   'MANUAL_INVOICE_ISSUED',
   'INVOICE_REISSUED',
+  // Bayar-dulu (2026-12-03): invoice pertama + pembukaan modul.
+  'FIRST_INVOICE_ISSUED',
+  'FIRST_PAYMENT_UNLOCKED',
 ] as const;
 export type AutoAction = (typeof AUTO_ACTIONS)[number];
 
@@ -585,6 +588,106 @@ export async function issueRenewalInvoice(
 }
 
 /**
+ * Masa berlaku invoice pertama (bayar-dulu, 2026-12-03): 7 hari — lebih
+ * longgar dari invoice perpanjangan (invoiceValidityHours, default 24 jam)
+ * karena tenant baru butuh waktu transfer + lapor + validasi Master.
+ */
+export const FIRST_INVOICE_VALIDITY_HOURS = 168;
+
+/**
+ * Terbitkan invoice PERTAMA untuk langganan baru yang disetujui Master
+ * (bayar-dulu, 2026-12-03). Dipakai approveRegistration untuk pendaftaran
+ * PAID — BUKAN issueRenewalInvoice (yang butuh tanggal jatuh tempo dan
+ * menerbitkan periode BERIKUTNYA; langganan baru belum punya periode).
+ * Periode invoice = sekarang -> +1 siklus; purpose 'FIRST'.
+ * Idempotensi: bila SUDAH ADA invoice 'FIRST' yang Belum Dibayar untuk
+ * langganan ini, kembalikan yang sudah ada (created: false) — approve
+ * yang diulang (retry/adopsi) tidak boleh menagih dua kali.
+ * Harga dasar dari snapshot paket (baseFromSnapshot) — paket harga khusus
+ * (null) melempar seperti renewal: pemanggil (approve) menangkapnya
+ * sebagai peringatan dan menyerahkan penerbitan manual ke Master.
+ * Email invoice dikirim best-effort setelah commit (seperti renewal).
+ */
+export async function issueFirstInvoice(
+  subscription: Subscription,
+  opts: { actorType?: 'SYSTEM' | 'MASTER'; actorUserId?: string | null } = {},
+): Promise<{ invoice: SubscriptionInvoice; created: boolean }> {
+  const { base, cycle } = baseFromSnapshot(subscription);
+  const settings = await getBillingSettings();
+  const periodStart = new Date();
+  const periodEnd = addBillingCycle(periodStart, cycle);
+  const now = new Date();
+
+  const result = await masterPrisma.$transaction(async (tx) => {
+    const existingFirst = await tx.subscriptionInvoice.findFirst({
+      where: {
+        subscriptionId: subscription.id,
+        purpose: 'FIRST',
+        status: 'Belum Dibayar',
+      },
+      orderBy: { issuedAt: 'desc' },
+    });
+    if (existingFirst) return { invoice: existingFirst, created: false };
+
+    const { creditApplied, newBase } = await applyCreditToInvoice(
+      tx,
+      subscription.tenantId,
+      base,
+    );
+    const ppnAmount = Math.round((newBase * settings.ppnRateBps) / 10000);
+    const uniqueCode = await generateUniqueCode(tx);
+    const number = await nextInvoiceNumber(tx);
+
+    const validUntil = new Date(
+      now.getTime() + FIRST_INVOICE_VALIDITY_HOURS * 60 * 60 * 1000,
+    );
+    const invoice = await tx.subscriptionInvoice.create({
+      data: {
+        tenantId: subscription.tenantId,
+        subscriptionId: subscription.id,
+        number,
+        periodStart,
+        periodEnd,
+        billingCycle: cycle,
+        baseAmount: newBase,
+        ppnAmount,
+        uniqueCode,
+        status: 'Belum Dibayar',
+        validUntil,
+        creditApplied,
+        purpose: 'FIRST',
+      },
+    });
+    const total = newBase + ppnAmount + uniqueCode;
+    await logAutoAction(tx, {
+      tenantId: subscription.tenantId,
+      subscriptionId: subscription.id,
+      action: 'FIRST_INVOICE_ISSUED',
+      reason: `Invoice pertama ${number} diterbitkan saat persetujuan pendaftaran (berlaku 7 hari).`,
+      detail: `Invoice ${number}, total Rp${total.toLocaleString('id-ID')}`,
+      actorType: opts.actorType ?? 'MASTER',
+      actorUserId: opts.actorUserId ?? null,
+      metadata: {
+        invoiceId: invoice.id,
+        number,
+        total,
+        periodEnd: periodEnd.toISOString(),
+      },
+    });
+    return { invoice, created: true };
+  });
+  // Email invoice (best-effort, DI LUAR transaksi — invoice sudah commit).
+  if (result.created) {
+    try {
+      await sendInvoiceIssuedEmail(result.invoice.id);
+    } catch {
+      /* helper tidak pernah melempar; pengaman saja */
+    }
+  }
+  return result;
+}
+
+/**
  * Kedaluwarsakan semua invoice Belum Dibayar yang validUntil-nya lewat.
  * Per invoice satu transaksi (update + log) supaya tiap kedaluwarsa
  * tercatat. Kembalikan nomor-nomor yang kedaluwarsa.
@@ -692,12 +795,17 @@ export async function runAutomationForTenant(
   for (const n of expiredNumbers) record(`INVOICE_EXPIRED ${n}`);
 
   // 3. Jatuh tempo.
+  // Bayar-dulu (2026-12-03): tenant MENUNGGAK yang menunggu pembayaran
+  // PERTAMA tidak punya tanggal jatuh tempo (periode belum mulai) — ia
+  // TIDAK boleh dilewati 'no-due-date', kalau tidak backstop auto-suspend
+  // setelah tenggang 14 hari tidak pernah jalan. Cabang MENUNGGAK di bawah
+  // menghitung tenggang dari graceEndsAt eksplisit (diisi saat approve),
+  // jadi dueAt tidak dibutuhkan di sana.
   const dueAt = getDueAt(sub);
-  if (!dueAt) {
+  const lifecycle = sub.lifecycleStatus;
+  if (!dueAt && lifecycle !== 'MENUNGGAK') {
     return { tenantId, tenantCode, actions, skipped: 'no-due-date', dryRun };
   }
-
-  const lifecycle = sub.lifecycleStatus;
 
   // 4. MENUNGGAK.
   if (lifecycle === 'MENUNGGAK') {
@@ -708,7 +816,12 @@ export async function runAutomationForTenant(
             sub.lifecycleChangedAt.getTime() +
               settings.graceDays * 24 * 60 * 60 * 1000,
           )
-        : new Date(dueAt.getTime() + settings.graceDays * 24 * 60 * 60 * 1000));
+        : dueAt
+          ? new Date(dueAt.getTime() + settings.graceDays * 24 * 60 * 60 * 1000)
+          : null);
+    if (!graceEndsAt) {
+      return { tenantId, tenantCode, actions, skipped: 'no-grace-date', dryRun };
+    }
     if (graceEndsAt <= now) {
       const reason = `Otomatis: tenggang berakhir ${graceEndsAt.toISOString().slice(0, 10)} tanpa pembayaran — langganan ditangguhkan.`;
       if (!dryRun) {
@@ -769,6 +882,11 @@ export async function runAutomationForTenant(
 
   // 6. TRIAL / AKTIF.
   if (lifecycle === 'TRIAL' || lifecycle === 'AKTIF') {
+    // Bayar-dulu (2026-12-03): TRIAL/AKTIF tanpa jatuh tempo tidak punya
+    // aksi otomasi (cabang MENUNGGAK di atas sudah menangani null dueAt).
+    if (!dueAt) {
+      return { tenantId, tenantCode, actions, skipped: 'no-due-date', dryRun };
+    }
     if (dueAt <= now) {
       const dueLabel = dueAt.toISOString().slice(0, 10);
       const reason = `Otomatis: jatuh tempo ${dueLabel} tanpa pembayaran — status menjadi Menunggak, tenggang ${settings.graceDays} hari dimulai.`;

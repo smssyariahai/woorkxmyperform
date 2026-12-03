@@ -429,15 +429,17 @@ export async function runProvisioningSteps(
     // §10 (Fase 9): cermin Subscription WAJIB mengikuti status master —
     // bukan selalu trial 14 hari. Master adalah sumber kebenaran billing:
     // Jalur B PAID sudah dikoreksi transaksi approve (lifecycleStatus
-    // AKTIF, trialEndsAt NULL) dan Jalur A PAID lahir AKTIF dari
-    // registerCompany; SEEDING jalan jauh setelah keduanya, jadi bacaan
-    // ini sudah final. Bila master masih TRIAL (atau belum ada — jalur
-    // provisionTenant/migrasi tanpa Subscription master), cermin tetap
-    // trial +14d seperti sebelumnya. `plan` sengaja tetap 'FREE'
-    // (kosmetik/legacy; getTrialStatus hanya membaca plan + trialEndsAt,
-    // dan trialEndsAt NULL saja sudah membuat tenant berbayar lolos
-    // sebagai bukan trial). Skema cermin TIDAK punya lifecycleStatus /
-    // currentPeriodEndsAt — hanya trialEndsAt yang bisa dicerminkan.
+    // MENUNGGAK — bayar-dulu 2026-12-03 — trialEndsAt NULL) dan Jalur A
+    // PAID lahir AKTIF dari registerCompany; SEEDING jalan jauh setelah
+    // keduanya, jadi bacaan ini sudah final. Bila master masih TRIAL
+    // (atau belum ada — jalur provisionTenant/migrasi tanpa Subscription
+    // master), cermin tetap trial +14d seperti sebelumnya. `plan` sengaja
+    // tetap 'FREE' (kosmetik/legacy; getTrialStatus hanya membaca plan +
+    // trialEndsAt, dan trialEndsAt NULL saja sudah membuat tenant
+    // berbayar lolos sebagai bukan trial). Skema cermin TIDAK punya
+    // lifecycleStatus / currentPeriodEndsAt — hanya trialEndsAt yang bisa
+    // dicerminkan. Status PENDING_PAYMENT di cermin ditulis terpisah oleh
+    // syncPackageModulesToTenant saat approve (bukan SEEDING).
     const masterSubForMirror = await masterPrisma.subscription.findUnique({
       where: { tenantId: tenant.id },
       select: { lifecycleStatus: true, trialEndsAt: true },

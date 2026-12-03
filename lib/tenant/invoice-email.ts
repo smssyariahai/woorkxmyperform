@@ -18,7 +18,7 @@ import { sendInvoiceEmail } from '../mailer';
  * karena email.
  */
 export type InvoiceEmailSendResult =
-  | { ok: true; to: string; messageId?: string; smtpResponse?: string }
+  | { ok: true; to: string; cc?: string; messageId?: string; smtpResponse?: string }
   | { ok: false; reason: 'not_configured' | 'send_failed' | 'no_recipient' | 'not_found'; to?: string; error?: string };
 
 function appUrl(): string {
@@ -85,6 +85,21 @@ export async function sendInvoiceIssuedEmail(
       return { ok: false, reason: 'no_recipient' };
     }
 
+    // Bayar-dulu (2026-12-03): PIC pendaftaran ikut menerima salinan
+    // bila alamatnya berbeda dari penerima utama (OWNER/admin).
+    let cc: string | undefined;
+    const latestReg = await masterPrisma.tenantRegistration.findFirst({
+      where: { tenantId: invoice.tenantId },
+      orderBy: { createdAt: 'desc' },
+      select: { picEmail: true },
+    });
+    if (
+      latestReg?.picEmail &&
+      latestReg.picEmail.toLowerCase() !== to.toLowerCase()
+    ) {
+      cc = latestReg.picEmail;
+    }
+
     const banks = await masterPrisma.bankReceivingAccount.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
@@ -97,6 +112,7 @@ export async function sendInvoiceIssuedEmail(
 
     const res = await sendInvoiceEmail({
       to,
+      ...(cc ? { cc } : {}),
       companyName,
       invoiceNumber: invoice.number,
       periodStart: invoice.periodStart,
@@ -125,7 +141,7 @@ export async function sendInvoiceIssuedEmail(
           emailError: null,
         },
       });
-      return { ok: true, to, messageId: res.messageId, smtpResponse: res.response };
+      return { ok: true, to, ...(cc ? { cc } : {}), messageId: res.messageId, smtpResponse: res.response };
     }
 
     await masterPrisma.subscriptionInvoice.update({

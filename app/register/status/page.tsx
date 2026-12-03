@@ -168,10 +168,9 @@ function StatusInner() {
             <div className="rounded-input border border-line bg-canvas px-4 py-3 text-[13px]">
               <p className="font-bold text-ink">Langkah berikutnya: Pembayaran</p>
               <p className="mt-1 text-muted">
-                Setelah pendaftaran disetujui, Master menerbitkan invoice untuk paket
-                yang Anda pilih. Bayar dengan transfer bank — total transfer sudah
-                termasuk kode unik. Setelah masuk, tagihan dapat dilihat di menu
-                Langganan.
+                {data.status === 'APPROVED'
+                  ? 'Invoice pertama untuk paket yang Anda pilih sudah dibuat dan dikirim ke email Anda. Bayar dengan transfer bank — total transfer sudah termasuk kode unik — lalu laporkan pembayaran di menu Langganan. Modul paket Anda dibuka setelah tim WOORK memvalidasi pembayaran.'
+                  : 'Setelah pendaftaran disetujui, invoice pertama untuk paket yang Anda pilih langsung dibuat dan dikirim ke email Anda. Bayar dengan transfer bank — total transfer sudah termasuk kode unik. Setelah masuk, tagihan dapat dilihat di menu Langganan.'}
               </p>
             </div>
           )}

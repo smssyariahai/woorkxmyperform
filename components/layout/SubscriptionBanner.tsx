@@ -26,7 +26,7 @@ export function SubscriptionBanner({ notice }: { notice: SubscriptionNotice }) {
         {isPending ? <Clock className="h-4 w-4 shrink-0" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
         <span>
           {isPending
-            ? 'Langganan kantor ini menunggu pembayaran — admin kantor belum bisa login dan fitur tulis terkunci.'
+            ? 'Langganan kantor ini menunggu pembayaran — bayar invoice pertama di halaman Langganan; fitur tulis dan modul paket terkunci sampai pembayaran divalidasi.'
             : isExpired
               ? 'Masa langganan kantor telah berakhir — fitur tulis terkunci, hanya baca yang bisa dibuka.'
               : 'Langganan kantor ini tidak aktif — hubungi Administrator Pusat.'}

@@ -202,6 +202,11 @@ export default async function middleware(req: any) {
       // abaikan — lanjut seperti biasa
     }
   }
+  // Bayar-dulu (2026-12-03): teruskan pathname ke layout dashboard
+  // (header `x-pathname`) supaya layout bisa menolak rute modul yang
+  // tidak aktif dalam langganan tenant — halaman modul tidak punya
+  // gerbang server-side sendiri (client component + data via API).
+  modified.set('x-pathname', req.nextUrl.pathname);
   const next = NextResponse.next({ request: { headers: modified } });
   // Pertahankan cookie apa pun yang dipasang wrapper auth (defensif;
   // dengan authConfig edge-safe tanpa callback, normalnya tidak ada).

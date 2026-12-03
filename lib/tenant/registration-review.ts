@@ -33,6 +33,7 @@ import {
 } from '@/lib/tenant/tenant-registration';
 import { slugify } from '@/lib/utils';
 import { syncPackageModulesToTenant } from './package-sync';
+import { issueFirstInvoice } from './subscription-automation';
 import { ensureOfficeDns } from '@/lib/cloudflare';
 import {
   sendRegistrationApprovedEmail,
@@ -105,6 +106,18 @@ export interface ApproveRegistrationResult {
    *  tenant yang diadopsi (sudah ACTIVE dari sebelum Fase 7) — persetujuan
    *  TETAP berhasil; hubungkan ulang manual / laporkan. */
   documentLinkWarning?: string;
+  /** Bayar-dulu (2026-12-03): invoice pertama yang diterbitkan saat
+   *  approve pendaftaran PAID (null bila TRIAL / tidak diterbitkan). */
+  firstInvoice?: {
+    id: string;
+    number: string;
+    total: number;
+    validUntil: Date;
+  } | null;
+  /** Bayar-dulu (2026-12-03): bila invoice pertama GAGAL diterbitkan
+   *  (mis. paket harga khusus) — persetujuan TETAP berhasil; Master harus
+   *  menerbitkan invoice manual sebelum tenant bisa membayar. */
+  firstInvoiceWarning?: string;
   /** Hasil pengiriman email persetujuan ke picEmail (best-effort). */
   email?: RegistrationDecisionEmailResult;
 }
@@ -304,14 +317,14 @@ export async function approveRegistration(
   const trialEndsAt = isTrial
     ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
     : null;
-  // Fase 4: akhir periode berjalan untuk langganan berbayar (dipakai Fase 5
-  // sebagai tanggal jatuh tempo). Trial memakai trialEndsAt yang sudah ada.
-  const currentPeriodEndsAt = isTrial
+  // Bayar-dulu (2026-12-03): langganan berbayar TIDAK langsung AKTIF —
+  // periode belum mulai (currentPeriodEndsAt null) sampai pembayaran
+  // pertama divalidasi (applyPayment). lifecycle MENUNGGAK + tenggang
+  // 14 hari sebagai backstop auto-suspend §7.7. Trial tidak berubah.
+  const approveNow = new Date();
+  const graceEndsAt = isTrial
     ? null
-    : new Date(
-        Date.now() +
-          (reg.billingCycle === 'YEARLY' ? 365 : 30) * 24 * 60 * 60 * 1000,
-      );
+    : new Date(approveNow.getTime() + 14 * 24 * 60 * 60 * 1000);
   await masterPrisma.$transaction(async (tx) => {
     await tx.subscription.update({
       where: { tenantId },
@@ -322,8 +335,17 @@ export async function approveRegistration(
         packageSnapshotJson: reg.packageSnapshotJson,
         billingCycle: reg.billingCycle,
         // Fase 4: siklus hidup mengikuti pilihan mulai pendaftaran.
-        lifecycleStatus: isTrial ? 'TRIAL' : 'AKTIF',
-        currentPeriodEndsAt,
+        // Bayar-dulu (2026-12-03): PAID -> MENUNGGAK (bukan AKTIF).
+        lifecycleStatus: isTrial ? 'TRIAL' : 'MENUNGGAK',
+        ...(isTrial
+          ? {}
+          : {
+              lifecycleReason:
+                'Menunggu pembayaran pertama — invoice pertama diterbitkan saat persetujuan.',
+              lifecycleChangedAt: approveNow,
+            }),
+        currentPeriodEndsAt: null,
+        graceEndsAt,
         trialEndsAt,
         userQuota,
       },
@@ -369,15 +391,61 @@ export async function approveRegistration(
     });
   });
 
+  // Bayar-dulu (2026-12-03): terbitkan invoice pertama untuk pendaftaran
+  // PAID (best-effort — persetujuan TETAP berhasil bila gagal, mis. paket
+  // harga khusus; Master menerbitkan manual dan peringatan tampil di UI).
+  // Email invoice dikirim best-effort di dalam issueFirstInvoice setelah
+  // invoice commit.
+  let firstInvoice: ApproveRegistrationResult['firstInvoice'] = null;
+  let firstInvoiceWarning: string | undefined;
+  if (!isTrial) {
+    try {
+      const sub = await masterPrisma.subscription.findUnique({
+        where: { tenantId },
+      });
+      if (!sub) {
+        throw new Error('Langganan tenant tidak ditemukan setelah persetujuan.');
+      }
+      const issued = await issueFirstInvoice(sub, {
+        actorType: 'MASTER',
+        actorUserId: decidedByUserId,
+      });
+      firstInvoice = {
+        id: issued.invoice.id,
+        number: issued.invoice.number,
+        total:
+          issued.invoice.baseAmount +
+          issued.invoice.ppnAmount +
+          issued.invoice.uniqueCode,
+        validUntil: issued.invoice.validUntil,
+      };
+      if (!issued.created) {
+        firstInvoiceWarning =
+          'Invoice pertama sudah pernah diterbitkan sebelumnya — dipakai invoice yang sudah ada.';
+      }
+    } catch (e) {
+      firstInvoiceWarning = (e as Error)?.message ?? String(e);
+      console.error('[approveRegistration] penerbitan invoice pertama gagal:', firstInvoiceWarning);
+    }
+  }
+
   // Fase 7 (Bab 8 G1): sinkronkan paket -> baris SubscriptionModule di DB
   // tenant (menegakkan modul berbayar). Pilihan modul pendaftaran diteruskan
   // eksplisit: trial tanpa modul berarti TIDAK ADA modul berbayar yang aktif
   // (bukan semua aktif). Gagal di sini TIDAK menggagalkan
   // persetujuan — provisioning bisa saja belum selesai; skrip
   // scripts/sync-package-modules.ts bisa mengulang.
+  // Bayar-dulu (2026-12-03): pendaftaran PAID disinkronkan dengan modul
+  // KOSONG + status tenant PENDING_PAYMENT — modul paket terkunci sampai
+  // pembayaran pertama divalidasi (applyPayment membuka lagi).
   let packageSyncWarning: string | undefined;
   try {
-    await syncPackageModulesToTenant(tenantId, { moduleKeys: reg.moduleKeys });
+    await syncPackageModulesToTenant(
+      tenantId,
+      isTrial
+        ? { moduleKeys: reg.moduleKeys }
+        : { moduleKeys: [], subscriptionStatus: 'PENDING_PAYMENT' },
+    );
   } catch (e) {
     packageSyncWarning = (e as Error)?.message ?? String(e);
     console.error('[approveRegistration] sinkronisasi modul paket gagal:', packageSyncWarning);
@@ -474,6 +542,9 @@ export async function approveRegistration(
       passwordReady,
       startChoice: reg.startChoice,
       trialEndsAt: isTrial ? trialEndsAt : null,
+      // Bayar-dulu (2026-12-03): sertakan rincian invoice pertama agar
+      // email persetujuan memberi tahu PIC untuk membayar dulu.
+      firstInvoice: firstInvoice ?? undefined,
     });
     email = toDecisionEmailResult(reg.picEmail, sent);
     if (!email.ok) {
@@ -484,7 +555,7 @@ export async function approveRegistration(
     console.error('[approveRegistration] email persetujuan gagal:', email.error);
   }
 
-  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning, passwordReady, documentLinkWarning, email };
+  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning, passwordReady, documentLinkWarning, firstInvoice, firstInvoiceWarning, email };
 }
 
 async function decideRegistration(

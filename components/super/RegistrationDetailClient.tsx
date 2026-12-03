@@ -129,6 +129,8 @@ interface ApproveResult {
   invitationNote: string;
   packageSyncWarning?: string;
   dnsWarning?: string;
+  firstInvoice?: { id: string; number: string; total: number; validUntil: string } | null;
+  firstInvoiceWarning?: string;
   email?: { ok: boolean; to?: string; reason?: string };
 }
 
@@ -464,11 +466,32 @@ export function RegistrationDetailClient({ id }: { id: string }) {
                 </p>
               </div>
             )}
+            {approveResult?.firstInvoice && (
+              <div className="rounded-input border border-line bg-canvas px-4 py-3">
+                <p className="font-bold text-ink">Invoice pertama — {approveResult.firstInvoice.number}</p>
+                <p className="mt-1 text-muted">
+                  Total transfer Rp{approveResult.firstInvoice.total.toLocaleString('id-ID')} · berlaku sampai{' '}
+                  {new Date(approveResult.firstInvoice.validUntil).toLocaleDateString('id-ID')}. Tenant membayar dulu;
+                  modul paket dibuka setelah pembayaran divalidasi.
+                </p>
+              </div>
+            )}
+            {approveResult?.firstInvoiceWarning && (
+              <div className="rounded-input border border-amber-200 bg-amber-50 px-4 py-3">
+                <p className="font-bold text-ink">Invoice pertama belum diterbitkan</p>
+                <p className="mt-1 text-muted">
+                  {approveResult.firstInvoiceWarning} Terbitkan invoice manual dari halaman tenant sebelum tenant bisa membayar.
+                </p>
+              </div>
+            )}
             {approveResult?.packageSyncWarning && (
               <div className="rounded-input border border-amber-200 bg-amber-50 px-4 py-3">
                 <p className="font-bold text-ink">Modul paket belum tersinkron</p>
                 <p className="mt-1 text-muted">
-                  {approveResult.packageSyncWarning} Modul berbayar belum aktif di tenant ini — tenant tidak akan melihat modul apa pun sampai sinkronisasi diulang (jalankan skrip sync-package-modules atau ubah paket di halaman tenant).
+                  {approveResult.packageSyncWarning}{' '}
+                  {approveResult.startChoice === 'PAID'
+                    ? 'Status menunggu pembayaran mungkin belum tercermin di tenant — modul non-billable bisa masih terlihat sampai sinkronisasi diulang (jalankan skrip sync-package-modules).'
+                    : 'Modul berbayar belum aktif di tenant ini — tenant tidak akan melihat modul apa pun sampai sinkronisasi diulang (jalankan skrip sync-package-modules atau ubah paket di halaman tenant).'}
                 </p>
               </div>
             )}

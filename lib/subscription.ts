@@ -74,6 +74,19 @@ export function isSubscriptionActive(sub: SubscriptionInfo | null): boolean {
 
 /** Modul non-billable (Dashboard, Setting, Administrator Pusat, Pengumuman, Tiket, E-Sign, E-Arsip, WOORK MEET, Manajemen Perusahaan, Work Calendar, Daily Workspace, Attendance, Website Builder) selalu aktif. Modul berbayar Bab 9 diatur cabang di bawah. */
 export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: ModularKey): boolean {
+  // Bayar-dulu (2026-12-03): tenant yang langganannya masih
+  // PENDING_PAYMENT (menunggu pembayaran pertama) hanya boleh membuka
+  // Dashboard + Setting (wadah Langganan & Tagihan). Gerbang ini berlaku
+  // untuk SEMUA modul — termasuk yang non-billable — dan dibaca lewat
+  // jalur yang sama oleh Sidebar (activeModulesOf) maupun penegakan rute
+  // (requireModule / requireModularAccess / assertPermission), jadi modul
+  // tidak bisa dibuka lewat URL langsung. Hanya status PENDING_PAYMENT
+  // yang dikunci: tenant lama yang MENUNGGAK perpanjangan tidak ikut
+  // terkunci (status tenant-DB mereka tetap ACTIVE; grace/suspend mereka
+  // diatur lifecycle master, bukan gerbang ini).
+  if (sub && sub.status === 'PENDING_PAYMENT') {
+    return moduleKey === 'dashboard' || moduleKey === 'setting';
+  }
   if (moduleKey === 'dashboard' || moduleKey === 'setting' || moduleKey === 'pusat' || moduleKey === 'pengumuman' || moduleKey === 'tiket' || moduleKey === 'esign' || moduleKey === 'earsip' || moduleKey === 'meet' || moduleKey === 'perusahaan' || moduleKey === 'kalender' || moduleKey === 'daily' || moduleKey === 'absensi' || moduleKey === 'website') return true;
   if ((PAID_MODULE_KEYS as readonly string[]).includes(moduleKey)) {
     // Fase 7 (Bab 8): paket menegakkan modul berbayar. Tanpa baris

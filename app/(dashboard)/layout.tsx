@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { getAuthContext, getUserPermissions, getUserPlatformPermissions } from '@/lib/auth-helpers';
 import { auth } from '@/lib/auth';
 import { resolveOwnSubscription } from '@/lib/tenant/subscription-lifecycle';
@@ -6,6 +7,28 @@ import { getTrialStatus } from '@/lib/trial';
 import { prisma } from '@/lib/db';
 import { AppShell } from '@/components/layout/AppShell';
 import { activeModulesOf, effectiveSubscriptionStatus, getSubscription, getUserModuleLevels } from '@/lib/subscription';
+import { MODULAR_MODULES, type ModularKey } from '@/lib/modular';
+
+/**
+ * Gerbang rute modul (bayar-dulu, 2026-12-03): halaman modul adalah
+ * client component tanpa gerbang server-side — tanpa ini, tenant yang
+ * modulnya terkunci tetap mendapat HTTP 200 saat membuka modul lewat URL
+ * langsung (hanya panggilan datanya yang 403). Aturan dipetakan dari
+ * daftar halaman MODULAR_MODULES (prefix terpanjang menang, mis.
+ * /admin-kantor/departments -> hris, bukan setting).
+ */
+const PATH_MODULE_RULES = MODULAR_MODULES.flatMap((m) =>
+  m.pages.map((p) => ({ href: p.href, module: m.key })),
+).sort((a, b) => b.href.length - a.href.length);
+
+function moduleForPath(pathname: string): ModularKey | null {
+  for (const r of PATH_MODULE_RULES) {
+    if (pathname === r.href || pathname.startsWith(r.href + '/')) {
+      return r.module;
+    }
+  }
+  return null;
+}
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getAuthContext();
@@ -81,6 +104,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
     prisma.user.findUnique({ where: { id: ctx.userId }, select: { avatar: true } }),
   ]);
 
+  const activeModules = activeModulesOf(subscription);
+
+  // Gerbang rute modul (bayar-dulu, 2026-12-03): tolak rute yang modulnya
+  // tidak aktif dalam langganan tenant. Administrator Pusat bypass
+  // (seperti requireModule). Tanpa header x-pathname (middleware) tidak
+  // ada yang digerbang — halaman tetap mengandalkan 403 API-nya.
+  // Tenant yang menunggu pembayaran pertama diarahkan ke /upgrade
+  // (Langganan — tempat invoice + lapor bayar); kasus lain ke /dashboard.
+  if (!ctx.isSuperAdmin) {
+    const pathname = headers().get('x-pathname') ?? '';
+    const pageModule = pathname ? moduleForPath(pathname) : null;
+    if (pageModule && !activeModules.includes(pageModule)) {
+      redirect(
+        subscription?.status === 'PENDING_PAYMENT' ? '/upgrade' : '/dashboard',
+      );
+    }
+  }
+
   const subStatus = effectiveSubscriptionStatus(subscription);
   const subscriptionNotice =
     !ctx.isSuperAdmin && subStatus !== 'ACTIVE'
@@ -107,7 +148,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       isSuperAdmin={ctx.isSuperAdmin}
       permissions={[...permSet]}
       platformPermissions={[...platformPermSet]}
-      activeModules={activeModulesOf(subscription)}
+      activeModules={activeModules}
       moduleLevels={moduleLevels}
       memberships={memberships
         .filter((m) => m.organization.isActive || ctx.isSuperAdmin)

@@ -218,12 +218,22 @@ export default async function LanggananPage() {
             Langganan ini sudah dihapus permanen. Info perusahaan disimpan 1 tahun sejak penghapusan.
           </p>
         )}
+
+        {status === 'MENUNGGAK' && (
+          <div className="mt-4 rounded-btn border border-amber-300 bg-amber-50 px-4 py-3">
+            <p className="text-[13.5px] text-amber-900">
+              Langganan Anda menunggu pembayaran pertama — modul paket masih
+              terkunci. Bayar invoice di bawah ini, lalu laporkan pembayaran
+              Anda; modul dibuka setelah tim WOORK memvalidasi pembayaran.
+            </p>
+          </div>
+        )}
       </Card>
 
       {unpaidInvoice && (
         <Card className="!p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-ink">Tagihan Perpanjangan</h2>
+            <h2 className="text-[15px] font-bold text-ink">{unpaidInvoice.purpose === 'FIRST' ? 'Tagihan Pertama' : 'Tagihan Perpanjangan'}</h2>
             <Badge tone="amber">Belum Dibayar</Badge>
           </div>
           <p className="mt-3 text-[13.5px] text-ink">

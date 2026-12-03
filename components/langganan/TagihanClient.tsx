@@ -34,6 +34,7 @@ const BANK_NAMES: Record<string, string> = {
 
 const PURPOSE_LABELS: Record<string, string> = {
   RENEWAL: 'Perpanjangan',
+  FIRST: 'Pembayaran pertama',
   NEW: 'Langganan baru',
   MODULE_ADD: 'Tambah modul',
   UPGRADE_DIFF: 'Selisih upgrade',

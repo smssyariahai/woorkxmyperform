@@ -6,6 +6,7 @@ import { getAuthContext } from '@/lib/auth-helpers';
 import { prisma } from '@/lib/db';
 import { MODULAR_MODULE_MAP, formatIDR } from '@/lib/modular';
 import { effectiveSubscriptionStatus } from '@/lib/subscription';
+import { getLatestUnpaidInvoice } from '@/lib/tenant/subscription-automation';
 import { RenewButton } from '@/components/billing/RenewButton';
 
 export const metadata = { title: 'Langganan & Tagihan — WOORK' };
@@ -43,6 +44,17 @@ export default async function SubscriptionPage() {
     }),
     prisma.membership.count({ where: { organizationId: ctx.organizationId, status: 'ACTIVE' } }),
   ]);
+
+  // Bayar-dulu (2026-12-03): invoice master (termasuk invoice pertama)
+  // tidak dicerminkan ke tabel Invoice DB tenant — tampilkan tagihan
+  // master yang belum dibayar di sini supaya tenant bisa melihat +
+  // membayarnya. Gagal dimuat -> kartu disembunyikan.
+  let masterUnpaid: Awaited<ReturnType<typeof getLatestUnpaidInvoice>> = null;
+  try {
+    masterUnpaid = await getLatestUnpaidInvoice(ctx.organizationId);
+  } catch {
+    masterUnpaid = null;
+  }
 
   const status = sub ? effectiveSubscriptionStatus(sub as any) : 'ACTIVE';
   const hasPendingInvoice = invoices.some((i) => i.status === 'PENDING');
@@ -132,11 +144,34 @@ export default async function SubscriptionPage() {
             {status === 'PENDING_PAYMENT' && (
               <p className="flex items-start gap-2 rounded-btn bg-amber-50 border border-amber-200 px-4 py-3 text-[13px] text-amber-800">
                 <Clock className="h-4 w-4 mt-0.5 shrink-0" />
-                Langganan menunggu pembayaran invoice pertama. Admin kantor baru bisa login setelah
-                Administrator Pusat menandai invoice lunas.
+                Langganan menunggu pembayaran invoice pertama. Bayar invoice di
+                halaman Langganan, lalu modul paket dibuka setelah Administrator
+                Pusat menandai invoice lunas.
               </p>
             )}
           </Card>
+
+          {masterUnpaid && (
+            <Card className="!p-6 space-y-3">
+              <p className="text-[15px] font-bold text-ink">
+                {masterUnpaid.purpose === 'FIRST' ? 'Tagihan Pertama' : 'Tagihan'} — {masterUnpaid.number}
+              </p>
+              <p className="text-[13.5px] text-muted">
+                Total transfer{' '}
+                <span className="font-semibold text-ink">{formatIDR(masterUnpaid.transferTotal)}</span>
+                {' '}· berlaku sampai{' '}
+                {new Date(masterUnpaid.validUntil).toLocaleDateString('id-ID')}
+                {' '}· periode{' '}
+                {new Date(masterUnpaid.periodStart).toLocaleDateString('id-ID')} –{' '}
+                {new Date(masterUnpaid.periodEnd).toLocaleDateString('id-ID')}
+              </p>
+              <div>
+                <Link href="/langganan" className="btn-primary !py-2 text-[13px] inline-flex items-center gap-2">
+                  Lihat Tagihan &amp; Laporkan Pembayaran
+                </Link>
+              </div>
+            </Card>
+          )}
 
           <Card className="!p-0 overflow-hidden">
             <p className="px-5 pt-5 pb-3 text-[15px] font-bold text-ink">Riwayat Invoice</p>

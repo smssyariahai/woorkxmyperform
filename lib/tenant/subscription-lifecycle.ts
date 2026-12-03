@@ -564,6 +564,14 @@ export async function applyPayment(
     }
   }
   const paidAt = opts.paidAt ?? new Date();
+  // Bayar-dulu (2026-12-03): tandai apakah ini pembayaran PERTAMA
+  // langganan (belum pernah ada invoice Lunas). Dipakai di bawah untuk
+  // membuka modul paket + cermin status tenant. Dihitung SEBELUM
+  // transaksi — invoice yang sedang dibayar masih 'Belum Dibayar'.
+  const priorPaidCount = await masterPrisma.subscriptionInvoice.count({
+    where: { subscriptionId: subscription.id, status: 'Lunas' },
+  });
+  const isFirstPayment = priorPaidCount === 0;
   const wasSuspended = from === 'DITANGGUHKAN';
   const dueAt =
     from === 'TRIAL'
@@ -660,6 +668,42 @@ export async function applyPayment(
       }),
     },
   });
+
+  // Bayar-dulu (2026-12-03): pembayaran PERTAMA membuka modul paket +
+  // cermin status tenant. Semua jalur validasi Master (mark-paid,
+  // settleManually, resolve laporan) bermuara di sini, jadi satu tempat
+  // ini cukup. Best-effort SETELAH pembayaran commit — kegagalan sync
+  // TIDAK boleh membatalkan pembayaran yang sudah lunas; Master bisa
+  // mengulang lewat skrip sync-package-modules. Untuk langganan lama
+  // (sudah pernah bayar) isFirstPayment false — tidak ada yang berubah.
+  if (isFirstPayment) {
+    try {
+      await syncPackageModulesToTenant(subscription.tenantId, {
+        moduleKeys: subscription.moduleKeys ?? [],
+        subscriptionStatus: 'ACTIVE',
+      });
+      await masterPrisma.subscriptionAutoActionLog.create({
+        data: {
+          tenantId: subscription.tenantId,
+          subscriptionId: subscription.id,
+          action: 'FIRST_PAYMENT_UNLOCKED',
+          detail: 'Pembayaran pertama divalidasi — modul paket dibuka.',
+          reason,
+          actorType: opts.actorType ?? 'MASTER',
+          actorUserId: opts.actorId,
+          metadataJson: JSON.stringify({
+            invoiceId: invoice?.id ?? null,
+            moduleKeys: subscription.moduleKeys ?? [],
+          }),
+        },
+      });
+    } catch (e) {
+      console.error(
+        '[applyPayment] pembukaan modul pembayaran pertama gagal:',
+        (e as Error)?.message ?? String(e),
+      );
+    }
+  }
   return { subscription: updated, invoice, newEnd, wasSuspended };
 }
 

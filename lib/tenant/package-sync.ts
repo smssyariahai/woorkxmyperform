@@ -25,13 +25,26 @@ export interface PackageSyncResult {
   tenantId: string;
   tenantCode: string;
   synced: Record<string, 'ACTIVE' | 'INACTIVE'>;
+  subscriptionStatus?: string;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export async function syncPackageModulesToTenant(
   tenantId: string,
-  opts?: { waitForProvisioningMs?: number; moduleKeys?: string[] }
+  opts?: {
+    waitForProvisioningMs?: number;
+    moduleKeys?: string[];
+    /**
+     * Bayar-dulu (2026-12-03): cerminkan status langganan ke baris
+     * Subscription DB tenant (mis. 'PENDING_PAYMENT' saat approve PAID,
+     * 'ACTIVE' saat pembayaran pertama divalidasi). Gerbang modul di
+     * isModuleSubscribed membaca status ini — tanpa cermin, sidebar +
+     * penegakan rute tidak tahu tenant masih menunggu pembayaran pertama.
+     * Bila tidak diisi, status tidak disentuh.
+     */
+    subscriptionStatus?: string;
+  }
 ): Promise<PackageSyncResult> {
   const tenant = await masterPrisma.tenant.findUnique({
     where: { id: tenantId },
@@ -121,6 +134,15 @@ export async function syncPackageModulesToTenant(
       });
       synced[moduleKey] = status;
     }
+    // Bayar-dulu (2026-12-03): cermin status langganan (lihat opts di
+    // atas). Ditulis dalam satu langkah dengan sync modul supaya
+    // provisioning yang lambat hanya ditunggu sekali.
+    if (opts?.subscriptionStatus) {
+      await client!.subscription.update({
+        where: { id: tenantSub.id },
+        data: { status: opts.subscriptionStatus },
+      });
+    }
   } catch (e) {
     // Gagal di tengah jalan (mis. DB di-restore saat sync): buang cache
     // status PENDING agar resolve berikutnya membaca ulang master.
@@ -143,5 +165,10 @@ export async function syncPackageModulesToTenant(
   } catch (e) {
     console.error('[package-sync] invalidasi cache tenant gagal:', e);
   }
-  return { tenantId: tenant.id, tenantCode: tenant.tenantCode, synced };
+  return {
+    tenantId: tenant.id,
+    tenantCode: tenant.tenantCode,
+    synced,
+    ...(opts?.subscriptionStatus ? { subscriptionStatus: opts.subscriptionStatus } : {}),
+  };
 }
