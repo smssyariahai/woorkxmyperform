@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
-import { Search } from 'lucide-react';
+import { ListChecks, Search } from 'lucide-react';
 
 const PAGE_SIZE = 20;
 
@@ -122,11 +122,16 @@ export function RegistrationsClient() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-ink">Verifikasi Pendaftaran</h1>
-        <p className="mt-1 text-sm text-muted">
-          Antrean pendaftaran tenant baru (Jalur B). {totalPending > 0 ? `${totalPending} pendaftaran menunggu verifikasi.` : 'Tidak ada pendaftaran yang menunggu verifikasi.'}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-ink">Verifikasi Pendaftaran</h1>
+          <p className="mt-1 text-sm text-muted">
+            Antrean pendaftaran tenant baru (Jalur B). {totalPending > 0 ? `${totalPending} pendaftaran menunggu verifikasi.` : 'Tidak ada pendaftaran yang menunggu verifikasi.'}
+          </p>
+        </div>
+        <Link href="/admin/master-data" className="btn-primary inline-flex items-center gap-1.5 !py-2 text-[13px] shrink-0">
+          <ListChecks className="h-4 w-4" /> Preferensi Data Perusahaan
+        </Link>
       </div>
 
       {/* Filter tab status */}

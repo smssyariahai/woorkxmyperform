@@ -106,7 +106,6 @@ const ICONS: Record<string, any> = {
   '/admin/tenants': Database,
   '/admin/verifikasi-pendaftaran': ClipboardCheck,
   '/admin/verifikasi-perusahaan': ClipboardCheck,
-  '/admin/master-data': ListChecks,
   '/admin/monitoring-kompresi': Gauge,
   '/admin/paket-harga': Package,
   '/admin/langganan': Activity,

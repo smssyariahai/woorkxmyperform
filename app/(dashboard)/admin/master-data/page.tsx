@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { getAuthContext, getUserPlatformPermissions } from '@/lib/auth-helpers';
 import { MasterDataClient } from '@/components/super/MasterDataClient';
 
-export const metadata = { title: 'Master Data Perusahaan — Administrator Pusat' };
+export const metadata = { title: 'Preferensi Data Perusahaan — Administrator Pusat' };
 
 export default async function MasterDataPage() {
   const ctx = await getAuthContext();

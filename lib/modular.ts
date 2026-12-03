@@ -346,7 +346,6 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
       // Fase 8 Company Management 2.1: antrean verifikasi perusahaan aktif
       // + CRUD master data perusahaan.
       { href: '/admin/verifikasi-perusahaan', label: 'Verifikasi Perusahaan', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_REGISTRATIONS_VIEW', 'PLATFORM_REGISTRATIONS_MANAGE'] },
-      { href: '/admin/master-data', label: 'Master Data Perusahaan', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_MASTER_DATA_VIEW', 'PLATFORM_MASTER_DATA_MANAGE'] },
       { href: '/admin/pengumuman', label: 'Pengumuman Platform', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_ANNOUNCEMENTS_VIEW', 'PLATFORM_ANNOUNCEMENTS_MANAGE'] },
       { href: '/admin/tiket', label: 'Tiket', section: 'Manajemen Kantor', platformPerms: ['PLATFORM_TICKETS_VIEW', 'PLATFORM_TICKETS_MANAGE'] },
       // Manajemen Pengguna
