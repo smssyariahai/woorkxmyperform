@@ -311,11 +311,12 @@ export function HrDetailClient({ id }: { id: string }) {
           <div className="table-wrap !border !rounded-xl overflow-hidden">
             <table className="table">
               <thead>
-                <tr><th>No. Kontrak</th><th>Jenis</th><th>Jabatan</th><th>Periode</th><th>Gaji</th><th>Status</th></tr>
+                <tr><th className="w-11 text-center">No</th><th>No. Kontrak</th><th>Jenis</th><th>Jabatan</th><th>Periode</th><th>Gaji</th><th>Status</th></tr>
               </thead>
               <tbody>
-                {contracts.map((c) => (
+                {contracts.map((c, idx: number) => (
                   <tr key={c.id}>
+                    <td className="text-center text-muted">{idx + 1}</td>
                     <td className="font-mono text-[13px]">{c.contractNo}</td>
                     <td><span className={c.type === 'PKWTT' ? 'badge-green' : 'badge-blue'}>{c.type}</span></td>
                     <td className="text-muted">{c.position}</td>

@@ -246,6 +246,7 @@ function DocumentsTab({ reg, regState }: { reg: any; regState: RegState }) {
             <table className="w-full min-w-[560px] text-left text-[13px]">
               <thead>
                 <tr className="border-b border-line text-muted">
+                  <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                   <th className="py-2 pr-3 font-semibold">Jenis Dokumen</th>
                   <th className="py-2 pr-3 font-semibold">File</th>
                   <th className="py-2 pr-3 font-semibold">Ukuran</th>
@@ -254,8 +255,9 @@ function DocumentsTab({ reg, regState }: { reg: any; regState: RegState }) {
                 </tr>
               </thead>
               <tbody>
-                {docs.map((d: any) => (
+                {docs.map((d: any, idx: number) => (
                   <tr key={d.id} className="border-b border-line last:border-0">
+                    <td className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
                     <td className="py-2.5 pr-3 font-medium text-ink">{d.docType}{d.docSubtype ? ` (${d.docSubtype})` : ''}</td>
                     <td className="py-2.5 pr-3 break-all">{d.fileName}</td>
                     <td className="py-2.5 pr-3 text-muted whitespace-nowrap">{formatBytes(d.fileSize)}</td>
@@ -947,6 +949,7 @@ function SubscriptionSection({
                 <table className="w-full min-w-[560px] text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
+                      <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                       <th className="py-2 pr-3 font-semibold">Tanggal</th>
                       <th className="py-2 pr-3 font-semibold">Perubahan</th>
                       <th className="py-2 pr-3 font-semibold">Alasan</th>
@@ -954,8 +957,9 @@ function SubscriptionSection({
                     </tr>
                   </thead>
                   <tbody>
-                    {history.map((h: any) => (
+                    {history.map((h: any, idx: number) => (
                       <tr key={h.id} className="border-b border-line last:border-0 align-top">
+                        <td className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
                         <td className="py-2.5 pr-3 text-muted whitespace-nowrap">{fmtDateTime(h.createdAt)}</td>
                         <td className="py-2.5 pr-3">
                           {LIFECYCLE_LABELS[h.fromStatus] ?? h.fromStatus} → {LIFECYCLE_LABELS[h.toStatus] ?? h.toStatus}
@@ -1326,6 +1330,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
             <table className="w-full min-w-[560px] text-left text-[13px]">
               <thead>
                 <tr className="border-b border-line text-muted">
+                  <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                   <th className="py-2 pr-3 font-semibold">File</th>
                   <th className="py-2 pr-3 font-semibold">Ukuran</th>
                   <th className="py-2 pr-3 font-semibold">Dibuat</th>
@@ -1333,8 +1338,9 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
                 </tr>
               </thead>
               <tbody>
-                {backups.map((b: any) => (
+                {backups.map((b: any, idx: number) => (
                   <tr key={b.filename} className="border-b border-line last:border-0">
+                    <td className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
                     <td className="py-2.5 pr-3"><code className="text-[12px] break-all">{b.filename}</code></td>
                     <td className="py-2.5 pr-3 text-muted">{formatBytes(b.sizeBytes)}</td>
                     <td className="py-2.5 pr-3 text-muted">{fmtDateTime(b.createdAt)}</td>

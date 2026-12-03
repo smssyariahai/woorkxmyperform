@@ -232,6 +232,8 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
 
   const selectCls = 'rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px] text-ink';
 
+  const rowStart = (page - 1) * PAGE_SIZE;
+
   return (
     <div className="space-y-5">
       <div>
@@ -307,7 +309,7 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
         <>
           <Card>
             <div className="flex flex-wrap items-end gap-2">
-              <div className="relative min-w-[220px] flex-1">
+              <div className="relative min-w-[220px] max-w-sm flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
                 <Input
                   value={qInput}
@@ -351,6 +353,7 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
               <table className="w-full min-w-[900px] text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-line text-muted">
+                    <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
                     {tableFields.map((f) => (
                       <th key={f.key} className="px-4 py-3 font-semibold">{f.label}</th>
                     ))}
@@ -359,8 +362,9 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((row) => (
+                  {items.map((row, idx) => (
                     <tr key={row.id} className="border-b border-line last:border-0 align-top">
+                      <td className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
                       {tableFields.map((f) => (
                         <td key={f.key} className="px-4 py-3">
                           <span className={cn(f.key === 'code' || f.key === 'key' || f.key === 'docType' ? 'font-mono text-[12px]' : '')}>

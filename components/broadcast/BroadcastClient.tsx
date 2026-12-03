@@ -36,6 +36,9 @@ const STATUS_TONE: Record<string, 'gray' | 'amber' | 'blue' | 'green'> = {
   SENT: 'green',
 };
 
+// Sama dengan perPage di GET /api/campaigns — untuk nomor baris lanjut antar halaman.
+const PAGE_SIZE = 10;
+
 export function BroadcastClient() {
   const [items, setItems] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
@@ -248,6 +251,7 @@ export function BroadcastClient() {
           <table className="table">
             <thead>
               <tr>
+                <th className="w-11 !text-center">No</th>
                 <th>Nama Campaign</th>
                 <th>Channel</th>
                 <th>Audience</th>
@@ -258,8 +262,9 @@ export function BroadcastClient() {
               </tr>
             </thead>
             <tbody>
-              {items.map((c) => (
+              {items.map((c, idx) => (
                 <tr key={c.id}>
+                  <td className="text-center text-muted">{(page - 1) * PAGE_SIZE + idx + 1}</td>
                   <td>
                     <button onClick={() => openDetail(c)} className="block font-semibold text-ink hover:text-brand text-left">
                       {c.name}
@@ -542,6 +547,7 @@ export function BroadcastClient() {
                 <table className="w-full text-[12.5px]">
                   <thead className="sticky top-0 bg-canvas">
                     <tr className="text-left text-muted">
+                      <th className="w-11 p-2.5 font-medium text-center">No</th>
                       <th className="p-2.5 font-medium">Nama</th>
                       <th className="p-2.5 font-medium">Telepon</th>
                       <th className="p-2.5 font-medium">Status</th>
@@ -549,8 +555,9 @@ export function BroadcastClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(detail.recipients ?? []).map((r: any) => (
+                    {(detail.recipients ?? []).map((r: any, idx: number) => (
                       <tr key={r.id} className="border-t border-line/60">
+                        <td className="p-2.5 text-center text-muted">{idx + 1}</td>
                         <td className="p-2.5 text-ink">{r.customer?.name || '—'}</td>
                         <td className="p-2.5 text-muted">{r.phone}</td>
                         <td className="p-2.5">

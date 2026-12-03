@@ -615,7 +615,7 @@ export default function SubscriptionMonitoringClient() {
       <Card className="!p-0 overflow-x-auto">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3">
           <h2 className="text-[15px] font-bold text-ink mr-1">Langganan Tenant</h2>
-          <div className="relative w-[260px] max-w-full shrink-0">
+          <div className="relative w-full max-w-sm shrink-0">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
@@ -665,6 +665,7 @@ export default function SubscriptionMonitoringClient() {
           <table className="w-full min-w-[980px] text-left text-[13px]">
             <thead>
               <tr className="border-y border-line text-muted">
+                <th className="w-11 px-3 py-3 text-center font-medium">No</th>
                 <th className="px-4 py-3 font-medium">Perusahaan</th>
                 <th className="px-3 py-3 font-medium">Paket</th>
                 <th className="px-3 py-3 font-medium">Berakhir</th>
@@ -675,7 +676,7 @@ export default function SubscriptionMonitoringClient() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((it: any) => {
+              {filtered.map((it: any, idx: number) => {
                 const lb = lifecycleBadge(it.lifecycleStatus ?? '');
                 const ps = it.paymentStatus ?? {};
                 const unpaid = ps.unpaidInvoice;
@@ -688,6 +689,7 @@ export default function SubscriptionMonitoringClient() {
                       selectedId === it.tenantId ? 'bg-canvas' : ''
                     }`}
                   >
+                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
                     <td className="px-4 py-3">
                       <span className="font-semibold text-ink">{it.companyName}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
@@ -869,6 +871,7 @@ export default function SubscriptionMonitoringClient() {
                     <table className="w-full min-w-[640px] text-left text-[13px]">
                       <thead>
                         <tr className="border-b border-line text-muted">
+                          <th className="w-11 px-3 py-2 text-center font-medium">No</th>
                           <th className="px-3 py-2 font-medium">Nomor</th>
                           <th className="px-3 py-2 font-medium">Periode</th>
                           <th className="px-3 py-2 font-medium">Total transfer</th>
@@ -877,8 +880,9 @@ export default function SubscriptionMonitoringClient() {
                         </tr>
                       </thead>
                       <tbody>
-                        {detail.invoices.map((inv: any) => (
+                        {detail.invoices.map((inv: any, idx: number) => (
                           <tr key={inv.id} className="border-b border-line">
+                            <td className="px-3 py-2 text-center text-muted">{idx + 1}</td>
                             <td className="px-3 py-2 font-medium text-ink">{inv.number}</td>
                             <td className="px-3 py-2 text-ink">
                               {fmtDate(inv.periodStart)} – {fmtDate(inv.periodEnd)}
@@ -912,6 +916,7 @@ export default function SubscriptionMonitoringClient() {
                     <table className="w-full min-w-[640px] text-left text-[13px]">
                       <thead>
                         <tr className="border-b border-line text-muted">
+                          <th className="w-11 px-3 py-2 text-center font-medium">No</th>
                           <th className="px-3 py-2 font-medium">Waktu</th>
                           <th className="px-3 py-2 font-medium">Aksi</th>
                           <th className="px-3 py-2 font-medium">Aktor</th>
@@ -919,8 +924,9 @@ export default function SubscriptionMonitoringClient() {
                         </tr>
                       </thead>
                       <tbody>
-                        {detail.autoActions.map((a: any) => (
+                        {detail.autoActions.map((a: any, idx: number) => (
                           <tr key={a.id} className="border-b border-line">
+                            <td className="px-3 py-2 text-center text-muted">{idx + 1}</td>
                             <td className="px-3 py-2 text-ink">{fmtDateTime(a.createdAt)}</td>
                             <td className="px-3 py-2 font-medium text-ink">{autoActionLabel(a.action)}</td>
                             <td className="px-3 py-2 text-ink">{a.actorType ?? '—'}</td>
@@ -948,14 +954,16 @@ export default function SubscriptionMonitoringClient() {
                     <table className="w-full min-w-[560px] text-left text-[13px]">
                       <thead>
                         <tr className="border-b border-line text-muted">
+                          <th className="w-11 px-3 py-2 text-center font-medium">No</th>
                           <th className="px-3 py-2 font-medium">Waktu</th>
                           <th className="px-3 py-2 font-medium">Dari → Ke</th>
                           <th className="px-3 py-2 font-medium">Alasan</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {detail.history.map((h: any) => (
+                        {detail.history.map((h: any, idx: number) => (
                           <tr key={h.id} className="border-b border-line">
+                            <td className="px-3 py-2 text-center text-muted">{idx + 1}</td>
                             <td className="px-3 py-2 text-ink">{fmtDateTime(h.createdAt)}</td>
                             <td className="px-3 py-2">
                               <span className="inline-flex items-center gap-1.5">

@@ -215,6 +215,8 @@ export function PenggunaClient() {
     }
   }
 
+  const rowStart = (page - 1) * PAGE_SIZE;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -234,7 +236,7 @@ export function PenggunaClient() {
 
       <Card>
         <div className="flex flex-wrap items-end gap-2">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative min-w-[220px] max-w-sm flex-1">
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <Input
               value={q}
@@ -268,6 +270,7 @@ export function PenggunaClient() {
             <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="border-b border-line text-muted">
+                  <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                   <th className="py-2 pr-3 font-semibold">Pengguna</th>
                   <th className="py-2 pr-3 font-semibold">Peran Platform</th>
                   <th className="py-2 pr-3 font-semibold">Status</th>
@@ -275,8 +278,9 @@ export function PenggunaClient() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((u) => (
+                {items.map((u, idx) => (
                   <tr key={u.userId} className="border-b border-line last:border-0">
+                    <td className="py-2.5 pr-3 text-center text-muted">{rowStart + idx + 1}</td>
                     <td className="py-2.5 pr-3">
                       <p className="font-semibold text-ink inline-flex items-center gap-2 flex-wrap">
                         {u.name}

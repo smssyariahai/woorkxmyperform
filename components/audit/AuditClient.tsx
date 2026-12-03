@@ -59,6 +59,8 @@ export function AuditClient() {
 
   const hasFilter = module !== '' || action.trim() !== '' || date !== '';
 
+  const rowStart = (page - 1) * 15;
+
   return (
     <div className="space-y-5">
       <div>
@@ -67,7 +69,7 @@ export function AuditClient() {
       </div>
 
       <div className="card !p-4">
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2">
           <select value={module} onChange={(e) => setModule(e.target.value)} className="input !w-auto" aria-label="Filter modul">
             <option value="">Semua modul</option>
             {MODULES.map((m) => (
@@ -116,6 +118,7 @@ export function AuditClient() {
           <table className="table">
             <thead>
               <tr>
+                <th className="w-11 text-center">No</th>
                 <th>Waktu</th>
                 <th>User</th>
                 <th>Aksi</th>
@@ -125,8 +128,9 @@ export function AuditClient() {
               </tr>
             </thead>
             <tbody>
-              {items.map((l) => (
+              {items.map((l, idx) => (
                 <tr key={l.id}>
+                  <td className="text-center text-muted">{rowStart + idx + 1}</td>
                   <td className="text-[12.5px] text-muted whitespace-nowrap">{formatDateTime(l.createdAt)}</td>
                   <td>
                     {l.user ? (

@@ -894,7 +894,7 @@ export default function HaditsDatabasePage() {
                 <table className="w-full text-left text-xs border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
                   <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
                     <tr>
-                      <th className="p-2.5">No</th>
+                      <th className="p-2.5 w-12 text-center">No</th>
                       <th className="p-2.5">Nama Kitab</th>
                       <th className="p-2.5">Aksara Arab</th>
                       <th className="p-2.5">Grup</th>
@@ -905,7 +905,7 @@ export default function HaditsDatabasePage() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {allKitab.map((k, idx) => (
                       <tr key={k.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="p-2.5 font-bold">{idx + 1}</td>
+                        <td className="p-2.5 text-center font-medium text-slate-500 dark:text-slate-400">{idx + 1}</td>
                         <td className="p-2.5 font-medium">{k.nama}</td>
                         <td className="p-2.5 text-sm" style={{ fontFamily: "'Amiri', 'Traditional Arabic', serif" }}>{k.namaArab}</td>
                         <td className="p-2.5">

@@ -86,6 +86,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
   }
 
   const summary = data?.summary;
+  const rowStart = (page - 1) * 20;
 
   return (
     <section className="rounded-btn border border-line bg-white p-4 dark:bg-slate-900">
@@ -95,7 +96,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
 
       {/* Filter */}
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="text-[12px] text-muted">
+        <label className="text-[12.5px] text-muted">
           Dari
           <input
             type="date"
@@ -107,7 +108,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
             className="mt-1 block rounded-btn border border-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
           />
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12.5px] text-muted">
           Sampai
           <input
             type="date"
@@ -119,7 +120,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
             className="mt-1 block rounded-btn border border-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
           />
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12.5px] text-muted">
           Status
           <select
             value={statusFilter}
@@ -137,7 +138,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
           </select>
         </label>
         {canManage && (
-          <label className="text-[12px] text-muted">
+          <label className="text-[12.5px] text-muted">
             User ID (opsional)
             <input
               value={userId}
@@ -153,7 +154,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
         <button
           type="button"
           onClick={() => void load()}
-          className="rounded-btn bg-brand px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
+          className="rounded-btn bg-brand px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90"
         >
           Tampilkan
         </button>
@@ -200,6 +201,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
             <table className="w-full min-w-[760px] text-left text-[13px]">
               <thead>
                 <tr className="border-b border-line text-[12px] text-muted">
+                  <th className="w-11 py-2 pr-2 text-center font-medium">No</th>
                   <th className="py-2 pr-2 font-medium">Tanggal</th>
                   {canManage && <th className="py-2 pr-2 font-medium">Karyawan</th>}
                   <th className="py-2 pr-2 font-medium">Masuk</th>
@@ -212,12 +214,13 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                 </tr>
               </thead>
               <tbody>
-                {data.records.map((r) => (
+                {data.records.map((r, idx) => (
                   <tr
                     key={r.id}
                     onClick={() => void openDetail(r)}
                     className="cursor-pointer border-b border-line last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   >
+                    <td className="py-2 pr-2 text-center text-muted">{rowStart + idx + 1}</td>
                     <td className="py-2 pr-2 font-medium text-ink">{formatDateKey(r.date)}</td>
                     {canManage && (
                       <td className="py-2 pr-2 text-ink">

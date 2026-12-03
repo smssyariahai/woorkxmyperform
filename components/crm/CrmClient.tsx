@@ -155,6 +155,8 @@ export function CrmClient() {
 
   const hasFilter = q.trim() !== '' || stage !== '';
 
+  const rowStart = (page - 1) * 10;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -176,12 +178,12 @@ export function CrmClient() {
       </div>
 
       <div className="card !p-4">
-        <div className="flex flex-wrap gap-3">
-          <SearchInput placeholder="Cari nama, telepon, email…" onChange={setQ} className="flex-1 min-w-[220px]" />
+        <div className="flex flex-wrap gap-2">
+          <SearchInput placeholder="Cari nama, telepon, email…" onChange={setQ} className="flex-1 min-w-[220px] max-w-sm" />
           <select
             value={stage}
             onChange={(e) => setStage(e.target.value)}
-            className="input !w-auto"
+            className="input !w-auto text-[13px]"
             aria-label="Filter tahap"
           >
             <option value="">Semua tahap</option>
@@ -217,6 +219,7 @@ export function CrmClient() {
           <table className="table">
             <thead>
               <tr>
+                <th className="w-11 !px-3 !text-center !normal-case">No</th>
                 <th>Nama</th>
                 <th>Kontak</th>
                 <th>Tahap</th>
@@ -226,8 +229,9 @@ export function CrmClient() {
               </tr>
             </thead>
             <tbody>
-              {items.map((c) => (
+              {items.map((c, idx) => (
                 <tr key={c.id}>
+                  <td className="!px-3 text-center text-muted">{rowStart + idx + 1}</td>
                   <td>
                     <Link href={`/crm/customers/${c.id}`} className="flex items-center gap-2.5 group">
                       <Avatar name={c.name} size={34} />

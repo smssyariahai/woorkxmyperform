@@ -532,7 +532,12 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] text-slate-700 uppercase tracking-tight">
-                {/* 1. Bulan */}
+                {/* No */}
+                <th rowSpan={2} className="py-2.5 px-2 w-10 font-bold border-r border-slate-200 bg-slate-100 text-center whitespace-nowrap text-slate-500">
+                  No
+                </th>
+
+                {/* 2. Bulan */}
                 <th rowSpan={2} className="py-2.5 px-3 font-bold border-r-2 border-slate-400 bg-slate-100 text-center whitespace-nowrap">
                   Bulan
                 </th>
@@ -591,7 +596,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
             <tbody className="divide-y divide-slate-100">
               {yearlyRows.length === 0 ? (
                 <tr>
-                  <td colSpan={isStructural ? 7 : 3} className="py-10 text-center text-slate-400 text-xs">
+                  <td colSpan={isStructural ? 8 : 4} className="py-10 text-center text-slate-400 text-xs">
                     Tidak ada data bulan untuk rentang tahun yang dipilih.
                   </td>
                 </tr>
@@ -607,43 +612,48 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
                         isYearBoundary ? 'border-b-2 border-slate-400' : 'border-b border-slate-100'
                       }`}
                     >
-                      {/* 1. Bulan */}
+                      {/* No */}
+                      <td className="py-2.5 px-2 border-r border-slate-200 text-center whitespace-nowrap font-medium text-slate-400">
+                        {idx + 1}
+                      </td>
+
+                      {/* 2. Bulan */}
                       <td className="py-2.5 px-3 border-r-2 border-slate-400 text-center whitespace-nowrap font-bold text-slate-800 bg-slate-50/30">
                         {INDONESIAN_MONTHS_SHORT[(row.month || 1) - 1]} {String(row.year).slice(-2)}
                       </td>
 
                     {isStructural ? (
                       <>
-                        {/* 2. Nilai Planning Bulanan */}
+                        {/* 3. Nilai Planning Bulanan */}
                         <td className="py-2.5 px-2.5 border-r border-slate-200 text-center whitespace-nowrap font-bold text-slate-700">
                           {row.monthlyPlanScore}
                         </td>
 
-                        {/* 3. Nilai Realisasi Bulanan */}
+                        {/* 4. Nilai Realisasi Bulanan */}
                         <td className="py-2.5 px-2.5 border-r border-slate-200 text-center whitespace-nowrap font-bold text-slate-800">
                           {row.monthlyRealisasiScore}%
                         </td>
 
-                        {/* 4. Nilai Report Bulanan */}
+                        {/* 5. Nilai Report Bulanan */}
                         <td className="py-2.5 px-2.5 border-r border-slate-200 text-center whitespace-nowrap font-bold text-slate-700">
                           {row.monthlyReportScore}
                         </td>
 
-                        {/* 5. Nilai Task Bulanan */}
+                        {/* 6. Nilai Task Bulanan */}
                         <td className="py-2.5 px-3 border-r-2 border-slate-400 text-center whitespace-nowrap bg-blue-50/40">
                           <span className="font-extrabold text-blue-900 text-xs px-2 py-0.5 bg-blue-100/70 rounded-md border border-blue-200">
                             {row.nilaiTaskBulanan}
                           </span>
                         </td>
 
-                        {/* 6. Avg Nilai TAL Mingguan */}
+                        {/* 7. Avg Nilai TAL Mingguan */}
                         <td className="py-2.5 px-3 border-r-2 border-slate-400 text-center whitespace-nowrap bg-purple-50/40">
                           <span className="font-extrabold text-purple-900 text-xs px-2 py-0.5 bg-purple-100/70 rounded-md border border-purple-200">
                             {row.avgNilaiTalMingguan}
                           </span>
                         </td>
 
-                        {/* 7. Nilai TAL Bulanan (FINAL) */}
+                        {/* 8. Nilai TAL Bulanan (FINAL) */}
                         <td className="py-2.5 px-3.5 text-center whitespace-nowrap bg-emerald-50/50">
                           <span className={`inline-flex items-center gap-1 font-black text-xs px-2 py-0.5 rounded-lg border shadow-2xs ${getScoreBadgeClass(row.nilaiTalBulanan)}`}>
                             <Award size={12} className="shrink-0" />

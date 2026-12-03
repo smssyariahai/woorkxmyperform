@@ -97,7 +97,7 @@ export function DashboardSection() {
               type="button"
               onClick={() => setDays(d)}
               className={cn(
-                'rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors',
+                'rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors',
                 days === d ? 'bg-brand text-white' : 'bg-slate-100 text-muted hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700'
               )}
             >
@@ -162,6 +162,7 @@ export function DashboardSection() {
               <table className="w-full text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-line text-[12px] text-muted">
+                    <th className="w-11 py-1.5 pr-2 text-center font-medium">No</th>
                     <th className="py-1.5 pr-2 font-medium">Departemen</th>
                     <th className="py-1.5 pr-2 font-medium">Total</th>
                     <th className="py-1.5 pr-2 font-medium">Hadir</th>
@@ -171,8 +172,9 @@ export function DashboardSection() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.byDepartment.map((d) => (
+                  {data.byDepartment.map((d, idx) => (
                     <tr key={d.departmentId ?? '__none__'} className="border-b border-line last:border-0">
+                      <td className="py-1.5 pr-2 text-center text-muted">{idx + 1}</td>
                       <td className="py-1.5 pr-2 font-medium text-ink">{d.departmentName}</td>
                       <td className="py-1.5 pr-2 text-ink">{d.total}</td>
                       <td className="py-1.5 pr-2 text-ink">{d.present}</td>

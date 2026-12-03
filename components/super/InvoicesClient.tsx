@@ -49,7 +49,7 @@ export function InvoicesClient() {
         <p className="text-sm text-muted">Seluruh tagihan langganan kantor. Tandai lunas setelah pembayaran diterima.</p>
       </div>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2">
         <div className="relative max-w-sm flex-1 min-w-[220px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor / nama kantor…" className="!pl-9" />
@@ -67,6 +67,7 @@ export function InvoicesClient() {
           <table className="w-full text-[13.5px]">
             <thead>
               <tr className="border-b border-line bg-canvas text-left text-muted">
+                <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
                 <th className="px-4 py-3 font-semibold">Invoice</th>
                 <th className="px-4 py-3 font-semibold">Kantor</th>
                 <th className="px-4 py-3 font-semibold">Periode</th>
@@ -76,8 +77,9 @@ export function InvoicesClient() {
               </tr>
             </thead>
             <tbody>
-              {items.map((inv) => (
+              {items.map((inv, idx) => (
                 <tr key={inv.id} className="border-b border-line last:border-0 hover:bg-canvas/60">
+                  <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
                   <td className="px-4 py-3 font-medium text-ink whitespace-nowrap">
                     <Link href={`/admin/invoices/${inv.id}`} className="hover:text-brand">{inv.number}</Link>
                     <span className="block text-[12px] text-muted font-normal">
@@ -101,7 +103,7 @@ export function InvoicesClient() {
               ))}
               {items.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-muted">
+                  <td colSpan={7} className="px-4 py-10 text-center text-muted">
                     <Receipt className="h-6 w-6 mx-auto mb-2 opacity-50" />
                     Belum ada invoice.
                   </td>

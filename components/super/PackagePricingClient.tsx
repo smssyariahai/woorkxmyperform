@@ -627,6 +627,7 @@ export function PackagePricingClient() {
           <table className="w-full min-w-[820px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
+                <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
                 <th className="px-3 py-3 font-semibold">Nama</th>
                 <th className="px-3 py-3 font-semibold">Maks Pengguna</th>
                 <th className="px-3 py-3 font-semibold">Harga</th>
@@ -637,10 +638,11 @@ export function PackagePricingClient() {
               </tr>
             </thead>
             <tbody>
-              {catalog.userTiers.map((row) => {
+              {catalog.userTiers.map((row, idx) => {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
+                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
                     <td className="px-3 py-3">
                       <CellInput
                         value={row.name}
@@ -694,7 +696,7 @@ export function PackagePricingClient() {
                 );
               })}
               {catalog.userTiers.length === 0 && (
-                <tr className="border-t border-line"><td colSpan={7} className="px-4 py-6 text-center text-muted">Belum ada tier pengguna.</td></tr>
+                <tr className="border-t border-line"><td colSpan={8} className="px-4 py-6 text-center text-muted">Belum ada tier pengguna.</td></tr>
               )}
             </tbody>
           </table>
@@ -710,6 +712,7 @@ export function PackagePricingClient() {
           <table className="w-full min-w-[780px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
+                <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
                 <th className="px-3 py-3 font-semibold">Nama</th>
                 <th className="px-3 py-3 font-semibold">Kapasitas</th>
                 <th className="px-3 py-3 font-semibold">Harga</th>
@@ -719,10 +722,11 @@ export function PackagePricingClient() {
               </tr>
             </thead>
             <tbody>
-              {catalog.storageTiers.map((row) => {
+              {catalog.storageTiers.map((row, idx) => {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
+                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
                     <td className="px-3 py-3">
                       <CellInput
                         value={row.name}
@@ -763,7 +767,7 @@ export function PackagePricingClient() {
                 );
               })}
               {catalog.storageTiers.length === 0 && (
-                <tr className="border-t border-line"><td colSpan={6} className="px-4 py-6 text-center text-muted">Belum ada tier storage.</td></tr>
+                <tr className="border-t border-line"><td colSpan={7} className="px-4 py-6 text-center text-muted">Belum ada tier storage.</td></tr>
               )}
             </tbody>
           </table>
@@ -779,6 +783,7 @@ export function PackagePricingClient() {
           <table className="w-full min-w-[780px] text-left text-[13px]">
             <thead>
               <tr className="border-t border-line text-muted">
+                <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
                 <th className="px-3 py-3 font-semibold">Modul</th>
                 <th className="px-3 py-3 font-semibold">Kunci</th>
                 <th className="px-3 py-3 font-semibold">Harga</th>
@@ -788,10 +793,11 @@ export function PackagePricingClient() {
               </tr>
             </thead>
             <tbody>
-              {catalog.modules.map((row) => {
+              {catalog.modules.map((row, idx) => {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
+                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
                     <td className="px-3 py-3">
                       <CellInput
                         value={row.name}
@@ -819,7 +825,7 @@ export function PackagePricingClient() {
                 );
               })}
               {catalog.modules.length === 0 && (
-                <tr className="border-t border-line"><td colSpan={6} className="px-4 py-6 text-center text-muted">Belum ada modul berbayar.</td></tr>
+                <tr className="border-t border-line"><td colSpan={7} className="px-4 py-6 text-center text-muted">Belum ada modul berbayar.</td></tr>
               )}
             </tbody>
           </table>

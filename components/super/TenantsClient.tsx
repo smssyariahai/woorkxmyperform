@@ -479,7 +479,7 @@ function TenantsClientInner() {
     { label: 'Tenant Berlangganan', value: summary?.subscribed, icon: CreditCard, tone: 'bg-rose-50 text-rose-600 dark:bg-rose-900/30', title: 'Punya langganan dengan lifecycle TRIAL atau AKTIF.' },
   ];
 
-  const selectCls = 'rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px] text-ink';
+  const selectCls = 'h-8 rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-1.5 text-[12.5px] text-ink';
 
   function sortIcon(col: 'createdAt' | 'companyName') {
     if (sortBy !== col) return <ArrowUpDown className="inline h-3.5 w-3.5 ml-1 text-muted" />;
@@ -487,6 +487,8 @@ function TenantsClientInner() {
       ? <ArrowUp className="inline h-3.5 w-3.5 ml-1 text-brand" />
       : <ArrowDown className="inline h-3.5 w-3.5 ml-1 text-brand" />;
   }
+
+  const rowStart = (page - 1) * PAGE_SIZE;
 
   return (
     <div className="space-y-5">
@@ -517,14 +519,14 @@ function TenantsClientInner() {
 
       {/* Filter bar — semua filter AND; dipertahankan di query params */}
       <Card>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="relative min-w-[220px] flex-1">
+        <div className="flex flex-wrap items-end gap-1.5">
+          <div className="relative min-w-[220px] max-w-sm flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
             <Input
               value={qInput}
               onChange={(e) => setQInput(e.target.value)}
               placeholder="Cari nama perusahaan, Tenant ID, PIC..."
-              className="!pl-9"
+              className="!pl-9 !h-8 !py-1.5 !text-[12.5px]"
               aria-label="Cari tenant"
             />
           </div>
@@ -580,11 +582,11 @@ function TenantsClientInner() {
             <option value="LENGKAP">Profil Lengkap</option>
             <option value="BELUM_LENGKAP">Profil Belum Lengkap</option>
           </select>
-          <button onClick={resetFilters} disabled={!hasActiveFilters && !loading} className="btn-ghost !py-2 text-[13px] disabled:opacity-50">
+          <button onClick={resetFilters} disabled={!hasActiveFilters && !loading} className="btn-ghost !h-8 !py-1.5 text-[12.5px] disabled:opacity-50">
             Reset Filter
           </button>
         </div>
-        <p className="mt-3 text-[12.5px] text-muted">
+        <p className="mt-2 text-[12.5px] text-muted">
           Menampilkan {items.length} dari {total} tenant
           {totalPages > 1 ? ` · Halaman ${page} dari ${totalPages}` : ''}
           {loading ? ' — memuat…' : ''}
@@ -614,6 +616,7 @@ function TenantsClientInner() {
           <table className="w-full min-w-[1500px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line text-muted">
+                <th className="w-11 px-3 py-3 text-center font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">No</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">
                   <button onClick={() => changeSort('companyName')} className="inline-flex items-center font-semibold hover:text-ink" title="Urutkan berdasarkan nama perusahaan">
                     Perusahaan {sortIcon('companyName')}
@@ -640,13 +643,14 @@ function TenantsClientInner() {
               </tr>
             </thead>
             <tbody>
-              {items.map((t) => {
+              {items.map((t, idx) => {
                 const ts = tenantStatusBadge(t.tenantStatus);
                 const ds = dbStatusBadge(t.databaseStatus);
                 const cs = connBadge(t.connectionStatus);
                 const suspended = t.tenantStatus === 'SUSPENDED';
                 return (
                   <tr key={t.id} className="border-b border-line last:border-0 align-top">
+                    <td className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
                     <td className="px-4 py-3">
                       <Link href={`/admin/tenants/${t.id}`} className="block font-bold text-ink hover:text-brand">{t.companyName}</Link>
                       <span className="text-[12px] text-muted">{t.companySlug}</span>

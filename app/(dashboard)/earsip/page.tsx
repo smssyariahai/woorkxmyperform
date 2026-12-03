@@ -271,6 +271,7 @@ export default function EarsipPage() {
   }
 
   const latest = stats?.latestDocuments?.[0];
+  const rowStart = (page - 1) * 20;
 
   return (
     <div className="space-y-4">
@@ -336,10 +337,10 @@ export default function EarsipPage() {
 
       <Card>
         <div className="flex flex-wrap gap-2">
-          <div className="min-w-[200px] flex-1">
+          <div className="min-w-[200px] flex-1 max-w-sm">
             <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Cari judul, nomor, atau deskripsi dokumen…" />
           </div>
-          <select className="input" value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}>
+          <select className="input text-[13px]" value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}>
             <option value="">Semua kategori</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
@@ -347,23 +348,23 @@ export default function EarsipPage() {
               </option>
             ))}
           </select>
-          <select className="input" value={uploaderFilter} onChange={(e) => { setUploaderFilter(e.target.value); setPage(1); }}>
+          <select className="input text-[13px]" value={uploaderFilter} onChange={(e) => { setUploaderFilter(e.target.value); setPage(1); }}>
             <option value="">Semua pengunggah</option>
             {uploaders.map((u) => (
               <option key={u.id} value={u.id}>{u.name}</option>
             ))}
           </select>
-          <select className="input" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+          <select className="input text-[13px]" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
             <option value="">Semua status</option>
             {EARSIP_STATUSES.map((s) => (
               <option key={s} value={s}>{EARSIP_STATUS_LABEL[s]}</option>
             ))}
           </select>
-          <label className="flex items-center gap-1 text-xs text-slate-500">
+          <label className="flex items-center gap-1 text-[12.5px] text-slate-500">
             Dari
             <input type="date" className="input" value={fromFilter} onChange={(e) => { setFromFilter(e.target.value); setPage(1); }} />
           </label>
-          <label className="flex items-center gap-1 text-xs text-slate-500">
+          <label className="flex items-center gap-1 text-[12.5px] text-slate-500">
             s.d.
             <input type="date" className="input" value={toFilter} onChange={(e) => { setToFilter(e.target.value); setPage(1); }} />
           </label>
@@ -395,6 +396,7 @@ export default function EarsipPage() {
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="w-11 py-2 pr-2 text-center font-medium">No</th>
                     <th className="py-2 pr-2 font-medium">Dokumen</th>
                     <th className="py-2 pr-2 font-medium">Kategori</th>
                     <th className="py-2 pr-2 font-medium">Pengunggah</th>
@@ -406,8 +408,9 @@ export default function EarsipPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((d) => (
+                  {items.map((d, idx) => (
                     <tr key={d.id} className="border-b border-slate-100 align-top">
+                      <td className="py-3 pr-2 text-center text-xs text-slate-500">{rowStart + idx + 1}</td>
                       <td className="py-3 pr-2">
                         <span className="flex items-start gap-2">
                           <FileText size={16} className="mt-0.5 shrink-0 text-slate-400" />

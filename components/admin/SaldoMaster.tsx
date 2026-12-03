@@ -228,6 +228,7 @@ export function SaldoMaster() {
           <table className="w-full min-w-[900px] text-[13px]">
             <thead>
               <tr className="border-b border-line bg-slate-50/70 text-left text-[11px] font-semibold uppercase tracking-wide text-muted">
+                <th className="w-11 px-3 py-3 text-center">No</th>
                 <th className="px-5 py-3">Tanggal</th>
                 <th className="px-3 py-3">ID</th>
                 <th className="px-3 py-3">Jenis</th>
@@ -240,8 +241,9 @@ export function SaldoMaster() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {txs.map((t) => (
+              {txs.map((t, idx) => (
                 <tr key={t.id} className="transition hover:bg-slate-50/80">
+                  <td className="px-3 py-3 text-center text-muted tabular-nums">{(page - 1) * 15 + idx + 1}</td>
                   <td className="whitespace-nowrap px-5 py-3 text-[12px] text-muted tabular-nums">
                     {new Date(t.createdAt).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </td>
@@ -257,7 +259,7 @@ export function SaldoMaster() {
               ))}
               {txs.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center">
+                  <td colSpan={10} className="px-5 py-10 text-center">
                     <CheckCircle2 className="mx-auto h-8 w-8 text-slate-300" />
                     <p className="mt-2 text-[13px] text-muted">Belum ada transaksi.</p>
                   </td>

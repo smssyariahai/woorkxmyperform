@@ -238,16 +238,16 @@ export default function AdminTiketPage() {
 
       <Card>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-[260px] max-w-full shrink-0">
+          <div className="relative w-full max-w-sm shrink-0">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
-              className="pl-9"
+              className="pl-9 !text-[13px]"
               value={qInput}
               onChange={(e) => setQInput(e.target.value)}
               placeholder="Cari judul atau deskripsi tiket…"
             />
           </div>
-          <select className="input !w-auto shrink-0" value={orgFilter} onChange={(e) => setOrgFilter(e.target.value)}>
+          <select className="input !w-auto shrink-0 !text-[13px]" value={orgFilter} onChange={(e) => setOrgFilter(e.target.value)}>
             <option value="">Semua kantor</option>
             {organizations.map((o) => (
               <option key={o.id} value={o.id}>
@@ -255,7 +255,7 @@ export default function AdminTiketPage() {
               </option>
             ))}
           </select>
-          <select className="input !w-auto shrink-0" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select className="input !w-auto shrink-0 !text-[13px]" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">Semua status</option>
             {TICKET_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -263,7 +263,7 @@ export default function AdminTiketPage() {
               </option>
             ))}
           </select>
-          <select className="input !w-auto shrink-0" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+          <select className="input !w-auto shrink-0 !text-[13px]" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
             <option value="">Semua kategori</option>
             {TICKET_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -271,7 +271,7 @@ export default function AdminTiketPage() {
               </option>
             ))}
           </select>
-          <select className="input !w-auto shrink-0" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+          <select className="input !w-auto shrink-0 !text-[13px]" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
             <option value="">Semua prioritas</option>
             {TICKET_PRIORITIES.map((p) => (
               <option key={p} value={p}>
@@ -319,6 +319,7 @@ export default function AdminTiketPage() {
           <table className="w-full min-w-[1100px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line text-muted">
+                <th className="w-11 px-3 py-3 text-center font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">No</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Tiket</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Kantor</th>
                 <th className="px-4 py-3 font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">Pelapor</th>
@@ -332,10 +333,11 @@ export default function AdminTiketPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((t) => {
+              {items.map((t, idx) => {
                 const isClosed = t.status === 'SELESAI' || t.status === 'DITUTUP';
                 return (
                   <tr key={t.id} className="border-b border-line last:border-0 align-top hover:bg-canvas/60">
+                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
                     <td className="px-4 py-3">
                       <button onClick={() => openDetail(t.id)} className="block max-w-[320px] text-left" title="Lihat detail tiket">
                         <span className="block font-semibold text-ink hover:text-brand truncate">{t.title}</span>

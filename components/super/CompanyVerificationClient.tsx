@@ -128,6 +128,8 @@ function CompanyVerificationClientInner() {
 
   const selectCls = 'rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px] text-ink';
 
+  const rowStart = (page - 1) * PAGE_SIZE;
+
   return (
     <div className="space-y-5">
       <div>
@@ -155,7 +157,7 @@ function CompanyVerificationClientInner() {
 
       <Card>
         <div className="flex flex-wrap items-end gap-2">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative min-w-[220px] max-w-sm flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
             <Input
               value={qInput}
@@ -196,6 +198,7 @@ function CompanyVerificationClientInner() {
           <table className="w-full min-w-[900px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line text-muted">
+                <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
                 <th className="px-4 py-3 font-semibold">Perusahaan</th>
                 <th className="px-4 py-3 font-semibold">Tenant Code</th>
                 <th className="px-4 py-3 font-semibold">Status Verifikasi</th>
@@ -205,8 +208,9 @@ function CompanyVerificationClientInner() {
               </tr>
             </thead>
             <tbody>
-              {items.map((t) => (
+              {items.map((t, idx) => (
                 <tr key={t.tenantId} className="border-b border-line last:border-0 align-top">
+                  <td className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
                   <td className="px-4 py-3">
                     <Link href={`/admin/verifikasi-perusahaan/${t.tenantCode}`} className="block font-bold text-ink hover:text-brand">{t.companyName}</Link>
                     {t.error && <span className="block text-[12px] text-danger">{t.error}</span>}

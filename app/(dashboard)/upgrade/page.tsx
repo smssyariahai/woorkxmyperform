@@ -145,6 +145,7 @@ export default async function SubscriptionPage() {
               <table className="w-full text-[13.5px]">
                 <thead>
                   <tr className="border-y border-line bg-canvas text-left text-muted">
+                    <th className="w-11 px-4 py-2.5 font-semibold text-center">No</th>
                     <th className="px-5 py-2.5 font-semibold">Invoice</th>
                     <th className="px-4 py-2.5 font-semibold">Periode</th>
                     <th className="px-4 py-2.5 font-semibold text-right">Total</th>
@@ -152,10 +153,11 @@ export default async function SubscriptionPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {invoices.map((inv) => {
+                  {invoices.map((inv, idx: number) => {
                     const overdue = inv.status === 'PENDING' && new Date(inv.dueDate).getTime() < Date.now();
                     return (
                       <tr key={inv.id} className="border-b border-line last:border-0">
+                        <td className="px-4 py-3 text-center text-muted">{idx + 1}</td>
                         <td className="px-5 py-3 font-medium text-ink whitespace-nowrap">
                           {inv.number}
                           <span className="block text-[12px] text-muted font-normal">
@@ -183,7 +185,7 @@ export default async function SubscriptionPage() {
                   })}
                   {invoices.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-5 py-10 text-center text-muted">Belum ada invoice.</td>
+                      <td colSpan={5} className="px-5 py-10 text-center text-muted">Belum ada invoice.</td>
                     </tr>
                   )}
                 </tbody>

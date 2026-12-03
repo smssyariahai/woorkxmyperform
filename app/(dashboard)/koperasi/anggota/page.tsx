@@ -246,6 +246,7 @@ export default function KoperasiAnggotaListPage() {
   }, [rows, tujuanFilter, sortKey, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const rowStart = (page - 1) * PAGE_SIZE;
 
   const toggleSort = (key: ColKey) => {
     if (sortKey === key) {
@@ -415,20 +416,20 @@ export default function KoperasiAnggotaListPage() {
       )}
 
       <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-2">
-        <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white flex-1 min-w-[200px]">
+        <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white flex-1 min-w-[200px] max-w-sm">
           <Search size={14} className="ml-2.5 text-slate-400 shrink-0" />
           <input
             type="text"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Cari nama atau NIK..."
-            className="w-full px-2 py-2 text-xs outline-none"
+            className="w-full px-2 py-2 text-[13px] outline-none"
           />
         </div>
         <select
           value={cabangFilter}
           onChange={(e) => { setCabangFilter(e.target.value); setPage(1); }}
-          className="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white outline-none"
+          className="px-3 py-2 text-[13px] border border-slate-300 rounded-xl bg-white outline-none"
           aria-label="Filter cabang"
         >
           <option value="">Semua Cabang</option>
@@ -439,7 +440,7 @@ export default function KoperasiAnggotaListPage() {
         <select
           value={tujuanFilter}
           onChange={(e) => setTujuanFilter(e.target.value)}
-          className="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white outline-none"
+          className="px-3 py-2 text-[13px] border border-slate-300 rounded-xl bg-white outline-none"
           aria-label="Filter tujuan keanggotaan"
         >
           <option value="">Semua Tujuan</option>
@@ -450,7 +451,7 @@ export default function KoperasiAnggotaListPage() {
           <button
             type="button"
             onClick={() => setPickerOpen((o) => !o)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
           >
             <Columns3 size={14} /> Kolom
           </button>
@@ -468,8 +469,8 @@ export default function KoperasiAnggotaListPage() {
             type="button"
             onClick={() => changeView('table')}
             className={view === 'table'
-              ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold'
-              : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-slate-600 text-xs font-medium hover:bg-slate-50'}
+              ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white text-[13px] font-semibold'
+              : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-slate-600 text-[13px] font-medium hover:bg-slate-50'}
           >
             <Table2 size={14} /> Tabel
           </button>
@@ -477,8 +478,8 @@ export default function KoperasiAnggotaListPage() {
             type="button"
             onClick={() => changeView('card')}
             className={view === 'card'
-              ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold'
-              : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-slate-600 text-xs font-medium hover:bg-slate-50'}
+              ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white text-[13px] font-semibold'
+              : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-slate-600 text-[13px] font-medium hover:bg-slate-50'}
           >
             <LayoutGrid size={14} /> Kartu
           </button>
@@ -490,6 +491,7 @@ export default function KoperasiAnggotaListPage() {
           <table className="w-full min-w-[900px] text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50">
+                <th className="w-11 px-3 py-2.5 text-center font-semibold text-slate-600 whitespace-nowrap">No</th>
                 {COLUMNS.filter((c) => visible.has(c.key)).map((c) => (
                   <th key={c.key} className="text-left px-3 py-2.5 font-semibold text-slate-600 whitespace-nowrap">
                     <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:text-blue-700">
@@ -504,19 +506,20 @@ export default function KoperasiAnggotaListPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={visible.size + 1} className="px-3 py-10 text-center text-slate-500">
+                  <td colSpan={visible.size + 2} className="px-3 py-10 text-center text-slate-500">
                     <Loader2 size={18} className="animate-spin inline mr-2" /> Memuat daftar anggota...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={visible.size + 1} className="px-3 py-10 text-center text-slate-500">
+                  <td colSpan={visible.size + 2} className="px-3 py-10 text-center text-slate-500">
                     {total === 0 ? 'Belum ada anggota. Tambah anggota pertama lewat tombol di atas.' : 'Tidak ada anggota yang cocok dengan filter.'}
                   </td>
                 </tr>
               ) : (
-                filtered.map((r) => (
+                filtered.map((r, idx) => (
                   <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="px-3 py-2.5 text-center text-slate-500 whitespace-nowrap">{rowStart + idx + 1}</td>
                     {COLUMNS.filter((c) => visible.has(c.key)).map((c) => (
                       <td key={c.key} className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
                         {cell(r, c.key)}

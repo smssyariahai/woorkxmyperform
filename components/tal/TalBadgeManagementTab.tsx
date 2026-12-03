@@ -342,7 +342,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
       {/* Top Controls: Tabs & Create Button */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
         {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
           <button
             onClick={() => setActiveTabFilter('all')}
             className={`px-3 py-1.5 rounded-lg transition-colors ${
@@ -387,21 +387,21 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
 
         {/* Search & Add button */}
         <div className="flex items-center gap-2">
-          <div className="relative w-48 sm:w-56">
+          <div className="relative w-64 max-w-sm">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="Cari lencana..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-7 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white"
+              className="w-full pl-7 pr-2.5 py-1.5 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white"
             />
           </div>
 
           {canWrite && (
             <button
               onClick={handleOpenCreate}
-              className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors shrink-0"
+              className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold rounded-lg shadow-sm transition-colors shrink-0"
             >
               <Plus size={14} />
               <span>Buat Lencana</span>
@@ -416,6 +416,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
               <tr>
+                <th className="py-2.5 px-3 w-11 text-center">No</th>
                 <th className="py-2.5 px-3">Lencana</th>
                 <th className="py-2.5 px-3">Kategori &amp; Metrik</th>
                 <th className="py-2.5 px-3">Batas Level</th>
@@ -427,23 +428,25 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
                     Memuat katalog lencana...
                   </td>
                 </tr>
               ) : filteredBadges.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
                     Tidak ada lencana ditemukan.
                   </td>
                 </tr>
               ) : (
-                filteredBadges.map((badge) => {
+                filteredBadges.map((badge, idx) => {
                   const maxLvl = badge.max_level || 5;
                   const activeLevels = badge.levels.filter((l) => l.level <= maxLvl).sort((a, b) => a.level - b.level);
 
                   return (
                     <tr key={badge.id} className="hover:bg-slate-50/70 transition-colors">
+                      {/* No */}
+                      <td className="py-2.5 px-3 text-center text-slate-400 font-medium">{idx + 1}</td>
                       {/* Name & Icon */}
                       <td className="py-2.5 px-3">
                         <div className="flex items-center gap-2.5">

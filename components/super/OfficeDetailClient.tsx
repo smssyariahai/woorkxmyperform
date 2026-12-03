@@ -164,11 +164,12 @@ export function OfficeDetailClient({ id }: { id: string }) {
         <div className="mt-4 overflow-x-auto">
           <table className="table">
             <thead>
-              <tr><th>Nama</th><th>Email</th><th>Role</th><th>Divisi</th><th>Status</th><th className="!text-right">Aksi</th></tr>
+              <tr><th className="w-11 !text-center">No</th><th>Nama</th><th>Email</th><th>Role</th><th>Divisi</th><th>Status</th><th className="!text-right">Aksi</th></tr>
             </thead>
             <tbody>
-              {members.map((m) => (
+              {members.map((m, idx) => (
                 <tr key={m.id}>
+                  <td className="text-center text-muted">{idx + 1}</td>
                   <td className="font-medium">
                     {m.user.name}
                     {m.user.isSuperAdmin && (

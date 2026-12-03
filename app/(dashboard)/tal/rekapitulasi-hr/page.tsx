@@ -216,7 +216,7 @@ export default function TalRekapitulasiHrPage() {
                 <button
                   key={p.id}
                   onClick={() => setPeriod(p.id)}
-                  className={`text-xs font-semibold px-3 py-1.5 rounded-lg border ${
+                  className={`text-[13px] font-semibold px-3 py-1.5 rounded-lg border ${
                     period === p.id
                       ? 'bg-blue-600 text-white border-blue-600'
                       : 'border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -228,7 +228,7 @@ export default function TalRekapitulasiHrPage() {
               <button
                 onClick={exportXlsx}
                 disabled={!groups.length}
-                className="ml-auto flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white disabled:opacity-50"
+                className="ml-auto flex items-center gap-1.5 text-[13px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white disabled:opacity-50"
               >
                 <Download size={14} /> Export XLSX
               </button>
@@ -237,27 +237,27 @@ export default function TalRekapitulasiHrPage() {
             {period === 'daily' && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <label className="text-xs font-semibold text-slate-600">Tanggal awal</label>
-                <input type="date" value={dailyStart} onChange={(e) => setDailyStart(e.target.value)} className="text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+                <input type="date" value={dailyStart} onChange={(e) => setDailyStart(e.target.value)} className="text-[13px] border border-slate-200 rounded-lg px-2 py-1.5" />
                 <label className="text-xs font-semibold text-slate-600">Tanggal akhir</label>
-                <input type="date" value={dailyEnd} onChange={(e) => setDailyEnd(e.target.value)} className="text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+                <input type="date" value={dailyEnd} onChange={(e) => setDailyEnd(e.target.value)} className="text-[13px] border border-slate-200 rounded-lg px-2 py-1.5" />
               </div>
             )}
             {(period === 'weekly' || period === 'monthly') && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <label className="text-xs font-semibold text-slate-600">Bulan awal</label>
-                <input type="number" min={2000} max={2100} value={startYear} onChange={(e) => setStartYear(Number(e.target.value) || nowY)} className="w-20 text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
-                <input type="number" min={1} max={12} value={startMonth} onChange={(e) => setStartMonth(Number(e.target.value) || 1)} className="w-16 text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+                <input type="number" min={2000} max={2100} value={startYear} onChange={(e) => setStartYear(Number(e.target.value) || nowY)} className="w-20 text-[13px] border border-slate-200 rounded-lg px-2 py-1.5" />
+                <input type="number" min={1} max={12} value={startMonth} onChange={(e) => setStartMonth(Number(e.target.value) || 1)} className="w-16 text-[13px] border border-slate-200 rounded-lg px-2 py-1.5" />
                 <label className="text-xs font-semibold text-slate-600">Bulan akhir</label>
-                <input type="number" min={2000} max={2100} value={endYear} onChange={(e) => setEndYear(Number(e.target.value) || nowY)} className="w-20 text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
-                <input type="number" min={1} max={12} value={endMonth} onChange={(e) => setEndMonth(Number(e.target.value) || 1)} className="w-16 text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+                <input type="number" min={2000} max={2100} value={endYear} onChange={(e) => setEndYear(Number(e.target.value) || nowY)} className="w-20 text-[13px] border border-slate-200 rounded-lg px-2 py-1.5" />
+                <input type="number" min={1} max={12} value={endMonth} onChange={(e) => setEndMonth(Number(e.target.value) || 1)} className="w-16 text-[13px] border border-slate-200 rounded-lg px-2 py-1.5" />
               </div>
             )}
             {period === 'yearly' && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <label className="text-xs font-semibold text-slate-600">Tahun awal</label>
-                <input type="number" min={2000} max={2100} value={startYear} onChange={(e) => setStartYear(Number(e.target.value) || nowY)} className="w-20 text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+                <input type="number" min={2000} max={2100} value={startYear} onChange={(e) => setStartYear(Number(e.target.value) || nowY)} className="w-20 text-[13px] border border-slate-200 rounded-lg px-2 py-1.5" />
                 <label className="text-xs font-semibold text-slate-600">Tahun akhir</label>
-                <input type="number" min={2000} max={2100} value={endYear} onChange={(e) => setEndYear(Number(e.target.value) || nowY)} className="w-20 text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+                <input type="number" min={2000} max={2100} value={endYear} onChange={(e) => setEndYear(Number(e.target.value) || nowY)} className="w-20 text-[13px] border border-slate-200 rounded-lg px-2 py-1.5" />
               </div>
             )}
 
@@ -275,7 +275,7 @@ export default function TalRekapitulasiHrPage() {
                   key={label}
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
-                  className="text-sm border border-slate-200 rounded-lg px-2 py-1.5 bg-white"
+                  className="text-[13px] border border-slate-200 rounded-lg px-2 py-1.5 bg-white"
                 >
                   <option value="">{label}: Semua</option>
                   {options.map((o) => (
@@ -288,7 +288,7 @@ export default function TalRekapitulasiHrPage() {
               <select
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
-                className="text-sm border border-slate-200 rounded-lg px-2 py-1.5 bg-white max-w-[220px]"
+                className="text-[13px] border border-slate-200 rounded-lg px-2 py-1.5 bg-white max-w-[220px]"
               >
                 <option value="">User: Semua</option>
                 {users.map((u) => (
@@ -297,13 +297,13 @@ export default function TalRekapitulasiHrPage() {
                   </option>
                 ))}
               </select>
-              <div className="relative">
+              <div className="relative w-full max-w-sm">
                 <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari nama / email..."
-                  className="text-sm border border-slate-200 rounded-lg pl-7 pr-2 py-1.5"
+                  className="w-full text-[13px] border border-slate-200 rounded-lg pl-7 pr-2 py-1.5"
                 />
               </div>
               {(cabang || divisi || posisi || level || userId || search) && (
@@ -352,6 +352,7 @@ export default function TalRekapitulasiHrPage() {
                         <table className="w-full text-sm min-w-[640px]">
                           <thead>
                             <tr className="text-left text-xs text-slate-500 border-b border-slate-100">
+                              <th className="px-2 py-2 font-semibold w-10 text-center">No</th>
                               <th className="px-4 py-2 font-semibold">Karyawan</th>
                               <th className="px-2 py-2 font-semibold">Divisi / Posisi</th>
                               <th className="px-2 py-2 font-semibold text-center">Task</th>
@@ -384,12 +385,13 @@ export default function TalRekapitulasiHrPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {rows.map((r) => {
+                            {rows.map((r, idx) => {
                               const u = userById.get(r.userId);
                               if (!u) return null;
                               const score = mainScore(r);
                               return (
                                 <tr key={r.userId} className="border-b border-slate-50 last:border-0">
+                                  <td className="px-2 py-2 text-center text-slate-400">{idx + 1}</td>
                                   <td className="px-4 py-2">
                                     <div className="font-medium text-slate-900">{u.nama}</div>
                                     <div className="text-xs text-slate-500">{u.email}</div>

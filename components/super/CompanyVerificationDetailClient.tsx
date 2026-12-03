@@ -299,6 +299,7 @@ export function CompanyVerificationDetailClient({
           <table className="w-full min-w-[900px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line text-muted">
+                <th className="w-11 px-4 py-3 text-center font-semibold">No</th>
                 {canAct && <th className="px-4 py-3 font-semibold w-10" />}
                 <th className="px-4 py-3 font-semibold">Dokumen</th>
                 <th className="px-4 py-3 font-semibold">File</th>
@@ -309,10 +310,11 @@ export function CompanyVerificationDetailClient({
               </tr>
             </thead>
             <tbody>
-              {detail.documents.map((d) => {
+              {detail.documents.map((d, idx) => {
                 const selectable = canAct && d.status === 'DIAJUKAN';
                 return (
                   <tr key={d.id} className={cn('border-b border-line last:border-0 align-top', selectable && selected.has(d.id) && 'bg-brand-50/50 dark:bg-brand-900/10')}>
+                    <td className="px-4 py-3 text-center text-muted">{idx + 1}</td>
                     {canAct && (
                       <td className="px-4 py-3">
                         <input

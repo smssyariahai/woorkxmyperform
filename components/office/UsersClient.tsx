@@ -38,6 +38,8 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
 
   const can = (...ks: string[]) => perms.includes('*') || ks.some((k) => perms.includes(k));
 
+  const rowStart = (page - 1) * 15;
+
   const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page), perPage: '15' });
     if (q.trim()) params.set('q', q.trim());
@@ -181,13 +183,13 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
         )}
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <div className="w-64"><SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Cari nama / email…" /></div>
-        <select value={roleId} onChange={(e) => { setRoleId(e.target.value); setPage(1); }} className="input !w-auto">
+      <div className="flex flex-wrap gap-2">
+        <div className="w-full max-w-sm"><SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Cari nama / email…" /></div>
+        <select value={roleId} onChange={(e) => { setRoleId(e.target.value); setPage(1); }} className="input !w-auto text-[13px]">
           <option value="">Semua role</option>
           {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input !w-auto">
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input !w-auto text-[13px]">
           <option value="">Semua status</option>
           <option value="ACTIVE">Aktif</option>
           <option value="INACTIVE">Nonaktif</option>
@@ -197,11 +199,12 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
       <Card className="!p-0 overflow-x-auto">
         <table className="table">
           <thead>
-            <tr><th>Nama</th><th>Email</th><th>Role</th><th>Divisi</th><th>Jabatan</th><th>Status</th><th className="!text-right">Aksi</th></tr>
+            <tr><th className="w-11 !px-3 !text-center !normal-case">No</th><th>Nama</th><th>Email</th><th>Role</th><th>Divisi</th><th>Jabatan</th><th>Status</th><th className="!text-right">Aksi</th></tr>
           </thead>
           <tbody>
-            {items.map((m) => (
+            {items.map((m, idx) => (
               <tr key={m.id}>
+                <td className="!px-3 text-center text-muted">{rowStart + idx + 1}</td>
                 <td className="font-medium text-ink">
                   <span className="inline-flex items-center gap-2.5">
                     <Avatar name={m.user.name} size={32} src={m.user.avatar} />

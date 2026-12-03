@@ -425,12 +425,13 @@ function CandidateTab({ items, vacancies, q, setQ, onAdd, onOpen }: any) {
       <Card className="!p-0 overflow-hidden">
         <div className="table-wrap !border-0 !rounded-none">
           <table className="table">
-            <thead><tr><th>Nama</th><th>Lowongan</th><th>Kontak</th><th>Tahap</th><th>Rating</th><th></th></tr></thead>
+            <thead><tr><th className="w-11 text-center">No</th><th>Nama</th><th>Lowongan</th><th>Kontak</th><th>Tahap</th><th>Rating</th><th></th></tr></thead>
             <tbody>
-              {filtered.map((c: any) => {
+              {filtered.map((c: any, idx: number) => {
                 const st = STAGES.find((s) => s.id === c.stage);
                 return (
                   <tr key={c.id}>
+                    <td className="text-center text-muted">{idx + 1}</td>
                     <td className="font-medium text-ink">{c.name}</td>
                     <td className="text-muted">{c.vacancy?.title || '—'}</td>
                     <td className="text-muted text-[13px]">{c.phone || c.email || '—'}</td>
@@ -440,7 +441,7 @@ function CandidateTab({ items, vacancies, q, setQ, onAdd, onOpen }: any) {
                   </tr>
                 );
               })}
-              {filtered.length === 0 && <tr><td colSpan={6} className="!py-10 text-center text-muted">Belum ada kandidat.</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan={7} className="!py-10 text-center text-muted">Belum ada kandidat.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -651,12 +652,13 @@ function EmployeeTab({ items, q, setQ, onAdd, onEdit, onReload }: any) {
       <Card className="!p-0 overflow-hidden">
         <div className="table-wrap !border-0 !rounded-none">
           <table className="table">
-            <thead><tr><th>No. Karyawan</th><th>Nama</th><th>Jabatan</th><th>Bergabung</th><th>Kontrak</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th className="w-11 text-center">No</th><th>No. Karyawan</th><th>Nama</th><th>Jabatan</th><th>Bergabung</th><th>Kontrak</th><th>Status</th><th></th></tr></thead>
             <tbody>
-              {filtered.map((e: any) => {
+              {filtered.map((e: any, idx: number) => {
                 const latest = e.contracts?.[0];
                 return (
                   <tr key={e.id}>
+                    <td className="text-center text-muted">{idx + 1}</td>
                     <td className="font-mono text-[13px]">{e.employeeNo}</td>
                     <td className="font-medium text-ink">{e.name}</td>
                     <td className="text-muted">{e.position}{e.department ? ` · ${e.department}` : ''}</td>
@@ -676,7 +678,7 @@ function EmployeeTab({ items, q, setQ, onAdd, onEdit, onReload }: any) {
                   </tr>
                 );
               })}
-              {filtered.length === 0 && <tr><td colSpan={7} className="!py-10 text-center text-muted">Belum ada karyawan.</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan={8} className="!py-10 text-center text-muted">Belum ada karyawan.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -770,10 +772,11 @@ function ContractTab({ items, q, setQ, onAdd, onEdit, onReload, onLetter }: any)
       <Card className="!p-0 overflow-hidden">
         <div className="table-wrap !border-0 !rounded-none">
           <table className="table">
-            <thead><tr><th>No. Kontrak</th><th>Karyawan</th><th>Jenis</th><th>Periode</th><th>Gaji</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th className="w-11 text-center">No</th><th>No. Kontrak</th><th>Karyawan</th><th>Jenis</th><th>Periode</th><th>Gaji</th><th>Status</th><th></th></tr></thead>
             <tbody>
-              {filtered.map((c: any) => (
+              {filtered.map((c: any, idx: number) => (
                 <tr key={c.id}>
+                  <td className="text-center text-muted">{idx + 1}</td>
                   <td className="font-mono text-[13px]">{c.contractNo}</td>
                   <td className="font-medium text-ink">{c.employee.name}<span className="text-muted font-normal"> · {c.employee.employeeNo}</span></td>
                   <td><span className={c.type === 'PKWTT' ? 'badge-green' : 'badge-blue'}>{c.type}</span></td>
@@ -792,7 +795,7 @@ function ContractTab({ items, q, setQ, onAdd, onEdit, onReload, onLetter }: any)
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && <tr><td colSpan={7} className="!py-10 text-center text-muted">Belum ada kontrak.</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan={8} className="!py-10 text-center text-muted">Belum ada kontrak.</td></tr>}
             </tbody>
           </table>
         </div>

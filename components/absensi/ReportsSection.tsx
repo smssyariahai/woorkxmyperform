@@ -88,7 +88,7 @@ export function ReportsSection() {
       </div>
 
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="text-[12px] text-muted">
+        <label className="text-[12.5px] text-muted">
           Dari
           <input
             type="date"
@@ -97,7 +97,7 @@ export function ReportsSection() {
             className="mt-1 block rounded-btn border border-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
           />
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12.5px] text-muted">
           Sampai
           <input
             type="date"
@@ -109,7 +109,7 @@ export function ReportsSection() {
         <button
           type="button"
           onClick={() => void load()}
-          className="rounded-btn bg-brand px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
+          className="rounded-btn bg-brand px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90"
         >
           Tampilkan
         </button>
@@ -151,6 +151,7 @@ export function ReportsSection() {
           <table className="w-full min-w-[820px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line text-[12px] text-muted">
+                <th className="w-11 py-2 pr-2 text-center font-medium">No</th>
                 <th className="py-2 pr-2 font-medium">Karyawan</th>
                 <th className="py-2 pr-2 font-medium">Hari Kerja</th>
                 <th className="py-2 pr-2 font-medium">Hadir</th>
@@ -164,8 +165,9 @@ export function ReportsSection() {
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((r) => (
+              {data.rows.map((r, idx) => (
                 <tr key={r.userId} className="border-b border-line last:border-0">
+                  <td className="py-2 pr-2 text-center text-muted">{idx + 1}</td>
                   <td className="py-2 pr-2 font-medium text-ink">
                     {r.name ?? r.email ?? '—'}
                     <span className="block text-[11px] font-normal text-muted">

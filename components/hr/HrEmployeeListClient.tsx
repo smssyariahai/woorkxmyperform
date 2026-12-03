@@ -171,6 +171,7 @@ export function HrEmployeeListClient() {
             <table className="table">
               <thead>
                 <tr>
+                  <th className="w-11 text-center">No</th>
                   <th>No. Karyawan</th>
                   <th>Nama</th>
                   <th>NIK</th>
@@ -183,10 +184,11 @@ export function HrEmployeeListClient() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((e) => {
+                {items.map((e, idx: number) => {
                   const latest = e.contracts?.[0];
                   return (
                     <tr key={e.id}>
+                      <td className="text-center text-muted">{idx + 1}</td>
                       <td className="font-mono text-[13px]">{e.employeeNo}</td>
                       <td className="font-medium text-ink">{e.name}</td>
                       <td className="text-muted font-mono text-[13px]">{e.nik || '—'}</td>

@@ -162,6 +162,7 @@ export function CompressionMonitoringClient() {
                 <table className="w-full text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
+                      <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                       <th className="py-2 font-semibold">Engine</th>
                       <th className="py-2 font-semibold text-right">Job</th>
                       <th className="py-2 font-semibold text-right">Selesai</th>
@@ -170,8 +171,9 @@ export function CompressionMonitoringClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {stats.byEngine.map((b) => (
+                    {stats.byEngine.map((b, idx) => (
                       <tr key={b.key} className="border-b border-line last:border-0">
+                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
                         <td className="py-2 font-mono text-[12px]">{b.key}</td>
                         <td className="py-2 text-right">{b.jobs}</td>
                         <td className="py-2 text-right">{b.completed}</td>
@@ -191,6 +193,7 @@ export function CompressionMonitoringClient() {
                 <table className="w-full text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
+                      <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                       <th className="py-2 font-semibold">Metode</th>
                       <th className="py-2 font-semibold text-right">Job</th>
                       <th className="py-2 font-semibold text-right">Selesai</th>
@@ -199,8 +202,9 @@ export function CompressionMonitoringClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {stats.byMethod.map((b) => (
+                    {stats.byMethod.map((b, idx) => (
                       <tr key={b.key} className="border-b border-line last:border-0">
+                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
                         <td className="py-2 font-mono text-[12px]">{b.key}</td>
                         <td className="py-2 text-right">{b.jobs}</td>
                         <td className="py-2 text-right">{b.completed}</td>
@@ -223,6 +227,7 @@ export function CompressionMonitoringClient() {
               <table className="w-full text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-line text-muted">
+                    <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                     <th className="py-2 font-semibold">Perusahaan</th>
                     <th className="py-2 font-semibold text-right">Job</th>
                     <th className="py-2 font-semibold text-right">Selesai</th>
@@ -232,8 +237,9 @@ export function CompressionMonitoringClient() {
                   </tr>
                 </thead>
                 <tbody>
-                  {stats.perTenant.filter((t) => t.jobs > 0).map((t) => (
+                  {stats.perTenant.filter((t) => t.jobs > 0).map((t, idx) => (
                     <tr key={t.tenantCode} className="border-b border-line last:border-0">
+                      <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
                       <td className="py-2">
                         <span className="block font-medium text-ink">{t.companyName}</span>
                         <code className="text-[12px] text-muted">{t.tenantCode}</code>
@@ -260,6 +266,7 @@ export function CompressionMonitoringClient() {
                 <table className="w-full min-w-[800px] text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
+                      <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                       <th className="py-2 pr-3 font-semibold">File</th>
                       <th className="py-2 pr-3 font-semibold">Tenant</th>
                       <th className="py-2 pr-3 font-semibold">Engine</th>
@@ -270,6 +277,7 @@ export function CompressionMonitoringClient() {
                   <tbody>
                     {stats.failedJobs.map((j, i) => (
                       <tr key={`${j.tenantCode}-${j.createdAt}-${i}`} className="border-b border-line last:border-0 align-top">
+                        <td className="py-2 pr-3 text-center text-muted">{i + 1}</td>
                         <td className="py-2 pr-3 break-all">{j.fileName}</td>
                         <td className="py-2 pr-3">{j.companyName}<span className="block text-[12px] text-muted">{j.tenantCode}</span></td>
                         <td className="py-2 pr-3 font-mono text-[12px]">{j.engine ?? '—'}</td>
@@ -293,6 +301,7 @@ export function CompressionMonitoringClient() {
                 <table className="w-full min-w-[900px] text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
+                      <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
                       <th className="py-2 pr-3 font-semibold">File</th>
                       <th className="py-2 pr-3 font-semibold">Tenant</th>
                       <th className="py-2 pr-3 font-semibold">Status</th>
@@ -305,6 +314,7 @@ export function CompressionMonitoringClient() {
                   <tbody>
                     {stats.recentJobs.map((j, i) => (
                       <tr key={`${j.tenantCode}-${j.createdAt}-${i}`} className="border-b border-line last:border-0 align-top">
+                        <td className="py-2 pr-3 text-center text-muted">{i + 1}</td>
                         <td className="py-2 pr-3 break-all">{j.fileName}</td>
                         <td className="py-2 pr-3">{j.companyName}<span className="block text-[12px] text-muted">{j.tenantCode}</span></td>
                         <td className="py-2 pr-3"><Badge tone={statusTone(j.status)}>{STATUS_LABEL[j.status] ?? j.status}</Badge></td>

@@ -824,6 +824,7 @@ export default function BillingClient() {
                 <table className="w-full min-w-[640px] text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
+                      <th className="w-11 py-2 pr-3 text-center font-medium">No</th>
                       <th className="py-2 pr-3 font-medium">Bank</th>
                       <th className="py-2 pr-3 font-medium">Berkas</th>
                       <th className="py-2 pr-3 font-medium">Baris</th>
@@ -834,8 +835,9 @@ export default function BillingClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {statements.map((s: any) => (
+                    {statements.map((s: any, idx: number) => (
                       <tr key={s.id} className="border-b border-line">
+                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
                         <td className="py-2 pr-3">{BANK_NAMES[s.bankCode] ?? s.bankCode}</td>
                         <td className="py-2 pr-3 break-words">{s.fileName}</td>
                         <td className="py-2 pr-3">{s.rowCount ?? '—'}</td>
@@ -855,7 +857,7 @@ export default function BillingClient() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-[15px] font-bold text-ink">Antrean Rekonsiliasi Manual</h3>
               <div className="flex gap-2">
-                <select className={INPUT + ' !w-auto'} value={queueStatusFilter} onChange={(e) => setQueueStatusFilter(e.target.value)}>
+                <select className={INPUT + ' !w-auto !text-[13px]'} value={queueStatusFilter} onChange={(e) => setQueueStatusFilter(e.target.value)}>
                   <option value="">Semua status</option>
                   {Object.keys(MUTATION_LABELS).map((k) => (
                     <option key={k} value={k}>
@@ -863,7 +865,7 @@ export default function BillingClient() {
                     </option>
                   ))}
                 </select>
-                <select className={INPUT + ' !w-auto'} value={queueBankFilter} onChange={(e) => setQueueBankFilter(e.target.value)}>
+                <select className={INPUT + ' !w-auto !text-[13px]'} value={queueBankFilter} onChange={(e) => setQueueBankFilter(e.target.value)}>
                   <option value="">Semua bank</option>
                   {BANK_CODES.map((code) => (
                     <option key={code} value={code}>
@@ -880,6 +882,7 @@ export default function BillingClient() {
                 <table className="w-full min-w-[720px] text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
+                      <th className="w-11 py-2 pr-3 text-center font-medium">No</th>
                       <th className="py-2 pr-3 font-medium">Tanggal nilai</th>
                       <th className="py-2 pr-3 font-medium">Bank</th>
                       <th className="py-2 pr-3 font-medium">Nominal</th>
@@ -890,8 +893,9 @@ export default function BillingClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {queueMutations.map((m: any) => (
+                    {queueMutations.map((m: any, idx: number) => (
                       <tr key={m.id} className="border-b border-line align-top">
+                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
                         <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(m.valueDate)}</td>
                         <td className="py-2 pr-3">{BANK_NAMES[m.bankCode] ?? m.bankCode}</td>
                         <td className="py-2 pr-3 font-medium whitespace-nowrap">{formatIDR(m.amount ?? 0)}</td>
@@ -1208,6 +1212,7 @@ export default function BillingClient() {
                   <table className="w-full min-w-[720px] text-left text-[13px]">
                     <thead>
                       <tr className="border-b border-line text-muted">
+                        <th className="w-11 py-2 pr-3 text-center font-medium">No</th>
                         <th className="py-2 pr-3 font-medium">Nomor</th>
                         <th className="py-2 pr-3 font-medium">Tujuan</th>
                         <th className="py-2 pr-3 font-medium">Total transfer</th>
@@ -1217,8 +1222,9 @@ export default function BillingClient() {
                       </tr>
                     </thead>
                     <tbody>
-                      {tenantInvoices.map((inv: any) => (
+                      {tenantInvoices.map((inv: any, idx: number) => (
                         <tr key={inv.id} className="border-b border-line">
+                          <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
                           <td className="py-2 pr-3 font-medium">{inv.number}</td>
                           <td className="py-2 pr-3">
                             {purposeLabel(inv.purpose ?? 'RENEWAL')}
@@ -1266,6 +1272,7 @@ export default function BillingClient() {
                 <table className="w-full min-w-[720px] text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
+                      <th className="w-11 py-2 pr-3 text-center font-medium">No</th>
                       <th className="py-2 pr-3 font-medium">Tenant</th>
                       <th className="py-2 pr-3 font-medium">Bank</th>
                       <th className="py-2 pr-3 font-medium">Tanggal transfer</th>
@@ -1277,8 +1284,9 @@ export default function BillingClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {queueReports.map((r: any) => (
+                    {queueReports.map((r: any, idx: number) => (
                       <tr key={r.id} className="border-b border-line align-top">
+                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
                         <td className="py-2 pr-3">{tenantName(r.tenantId)}</td>
                         <td className="py-2 pr-3">{BANK_NAMES[r.bankCode] ?? r.bankCode}</td>
                         <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(r.transferDate)}</td>

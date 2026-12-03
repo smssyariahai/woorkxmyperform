@@ -204,7 +204,7 @@ export function EsignList() {
               onClick={() => setStatus(f.id)}
               aria-pressed={status === f.id}
               className={cn(
-                'shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                'shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors',
                 status === f.id
                   ? 'border-brand-600 bg-brand-600 text-white'
                   : 'border-line bg-white text-muted hover:border-brand/50 hover:text-ink dark:bg-slate-900'
@@ -214,7 +214,7 @@ export function EsignList() {
             </button>
           ))}
         </div>
-        <span className="relative w-full sm:ml-auto sm:w-64">
+        <span className="relative w-full sm:ml-auto sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input
             className="input !w-full !pl-9"
@@ -239,6 +239,7 @@ export function EsignList() {
             <table className="w-full min-w-[640px] text-left text-[13.5px]">
             <thead>
               <tr className="border-b border-line bg-slate-50/70 text-[11.5px] uppercase tracking-wider text-muted dark:bg-slate-800/40">
+                <th className="w-11 px-3 py-3.5 text-center font-semibold normal-case">No</th>
                 <th className="px-5 py-3.5 font-semibold">Dokumen</th>
                 <th className="px-4 py-3.5 font-semibold">Kategori</th>
                 <th className="px-4 py-3.5 font-semibold">Status</th>
@@ -248,7 +249,7 @@ export function EsignList() {
               </tr>
             </thead>
             <tbody>
-              {items.map((d: any) => {
+              {items.map((d: any, idx: number) => {
                 const meta = ESIGN_STATUS_META[d.status] ?? { label: d.status };
                 const signed = (d.signers ?? []).filter((s: any) => s.signingStatus === 'SIGNED').length;
                 const total = (d.signers ?? []).length;
@@ -258,6 +259,7 @@ export function EsignList() {
                     onClick={() => router.push(`/esign/${d.id}`)}
                     className="group cursor-pointer border-b border-line/70 last:border-0 transition-colors hover:bg-brand-50/40 dark:hover:bg-slate-800/50"
                   >
+                    <td className="px-3 py-3.5 text-center text-muted">{idx + 1}</td>
                     <td className="px-5 py-3.5">
                       <span className="flex items-center gap-3">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">

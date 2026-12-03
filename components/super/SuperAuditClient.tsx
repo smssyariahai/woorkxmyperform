@@ -53,6 +53,8 @@ export function SuperAuditClient() {
     return () => clearTimeout(t);
   }, [load]);
 
+  const rowStart = (page - 1) * 20;
+
   return (
     <div className="space-y-5">
       <div>
@@ -62,8 +64,8 @@ export function SuperAuditClient() {
         <p className="text-sm text-muted">Seluruh aktivitas penting di semua kantor. Log bersifat immutable.</p>
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <div className="w-64">
+      <div className="flex flex-wrap gap-2">
+        <div className="max-w-sm flex-1 min-w-[220px]">
           <SearchInput value={q} onChange={setQ} placeholder="Cari aksi / deskripsi…" />
         </div>
         <select
@@ -86,11 +88,12 @@ export function SuperAuditClient() {
         <div className="card overflow-x-auto">
           <table className="table">
             <thead>
-              <tr><th>Waktu</th><th>Kantor</th><th>Pelaku</th><th>Aksi</th><th>Sumber</th><th>Deskripsi</th></tr>
+              <tr><th className="w-11 text-center">No</th><th>Waktu</th><th>Kantor</th><th>Pelaku</th><th>Aksi</th><th>Sumber</th><th>Deskripsi</th></tr>
             </thead>
             <tbody>
-              {items.map((l) => (
+              {items.map((l, idx) => (
                 <tr key={l.id}>
+                  <td className="text-center text-muted">{rowStart + idx + 1}</td>
                   <td className="whitespace-nowrap text-muted">{formatDateTime(l.createdAt)}</td>
                   <td className="font-medium">{l.organization.name}</td>
                   <td className="text-muted">{l.user ? `${l.user.name}` : 'Sistem'}</td>
