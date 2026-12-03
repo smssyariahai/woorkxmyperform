@@ -37,9 +37,11 @@ import {
   type CompanyTaxValue,
 } from '@/components/perusahaan/CompanyInfoTab';
 import {
+  PowerOfAttorneyField,
   RegistrationDocumentsFields,
   useRegistrationDocuments,
   validateRegistrationDocuments,
+  validFile,
 } from '@/components/auth/RegistrationDocumentsFields';
 import {
   PackageSelection,
@@ -58,7 +60,11 @@ import {
   VOLUME_LABELS,
   type RegistrationFormSuccess,
 } from '@/components/auth/RegistrationForm';
-import { POSITION_OTHER, industryLabelFor } from '@/lib/perusahaan/constants';
+import {
+  POSITION_OTHER,
+  industryLabelFor,
+  powerOfAttorneyRequiredForPosition,
+} from '@/lib/perusahaan/constants';
 import { computePackageTotal, type PricingCatalog } from '@/lib/pricing-client';
 import {
   normalizeWebsite,
@@ -245,6 +251,16 @@ export function PublicCompanyWizard({
     const e: Record<string, string> = {};
     const mErr = validateMasterAccount(master);
     if (mErr) e.master = mErr;
+    // Posisi Staff atau Lainnya wajib melampirkan Surat Kuasa Pendaftaran
+    // (field upload tampil di bawah Posisi Jabatan di langkah ini).
+    if (powerOfAttorneyRequiredForPosition(master.position)) {
+      if (!docs.powerOfAttorneyDoc) {
+        e.powerOfAttorneyDoc = 'Surat Kuasa Pendaftaran wajib diunggah bila pendaftar berposisi Staff atau Lainnya.';
+      } else {
+        const m = validFile(docs.powerOfAttorneyDoc);
+        if (m) e.powerOfAttorneyDoc = m;
+      }
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim())) {
       e.adminEmail = 'Email Akun Master tidak valid.';
     }
@@ -281,7 +297,11 @@ export function PublicCompanyWizard({
   }
 
   function validateStep3(): boolean {
-    const e = validateRegistrationDocuments(docs, legalEntityType === 'KOPERASI');
+    const e = validateRegistrationDocuments(
+      docs,
+      legalEntityType === 'KOPERASI',
+      powerOfAttorneyRequiredForPosition(master.position),
+    );
     const merged = { ...e, ...docs.docErrors };
     setFieldErrors(merged);
     return Object.keys(merged).length === 0;
@@ -337,6 +357,9 @@ export function PublicCompanyWizard({
         adminName: master.name.trim(),
         adminEmail: adminEmail.trim(),
         adminPhone: digitsOnly(master.phone),
+        // Posisi jabatan Akun Master = picPosition di wizard ini (admin
+        // sekaligus PIC) — sudah diselesaikan (teks bebas bila 'Lainnya').
+        adminPosition: picPosition,
         wantsBranding: wantsBranding === 'YA',
         docVolume,
         heardFrom,
@@ -384,6 +407,7 @@ export function PublicCompanyWizard({
       if (docs.ktpDoc) fd.append('ktpDoc', docs.ktpDoc);
       if (docs.npwpDoc) fd.append('npwpDoc', docs.npwpDoc);
       if (docs.cooperativeDoc) fd.append('cooperativeDoc', docs.cooperativeDoc);
+      if (docs.powerOfAttorneyDoc) fd.append('powerOfAttorneyDoc', docs.powerOfAttorneyDoc);
       for (const f of docs.supportingDocs) fd.append('supportingDocs', f);
       // Fase 7: kunci idempotency submit (satu kunci per pengisian wizard).
       fd.append('idempotencyKey', idempotencyKeyRef.current);
@@ -437,7 +461,14 @@ export function PublicCompanyWizard({
           <MasterAccountTab
             masterAccount={null}
             value={master}
-            onChange={setMaster}
+            onChange={(v) => {
+              // Pindah ke posisi yang tidak wajib surat kuasa -> file yang
+              // sudah dipilih dibuang (tidak ikut terkirim).
+              if (!powerOfAttorneyRequiredForPosition(v.position) && docs.powerOfAttorneyDoc) {
+                docs.setPowerOfAttorneyDoc(null);
+              }
+              setMaster(v);
+            }}
             canManage
             emailField={
               <Field label="Email Akun Master *" error={fieldErrors.adminEmail}>
@@ -455,6 +486,11 @@ export function PublicCompanyWizard({
               </Field>
             }
           />
+          {powerOfAttorneyRequiredForPosition(master.position) && (
+            <div className="card p-4 sm:p-6">
+              <PowerOfAttorneyField docs={docs} error={fieldErrors.powerOfAttorneyDoc} />
+            </div>
+          )}
           <div className="card grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
             <Field label="Kata Sandi *" error={fieldErrors.adminPassword}>
               <PasswordInput
@@ -706,6 +742,16 @@ export function PublicCompanyWizard({
             {legalEntityType === 'KOPERASI' && (
               <ReviewRow label="Dokumen koperasi" value={docs.cooperativeDoc ? docs.cooperativeDoc.name : 'Belum diunggah'} />
             )}
+            <ReviewRow
+              label="Surat Kuasa Pendaftaran"
+              value={
+                docs.powerOfAttorneyDoc
+                  ? docs.powerOfAttorneyDoc.name
+                  : powerOfAttorneyRequiredForPosition(master.position)
+                    ? 'Belum diunggah'
+                    : 'Tidak diperlukan'
+              }
+            />
             <ReviewRow label="Dokumen pendukung" value={docs.supportingDocs.length > 0 ? docs.supportingDocs.map((f) => f.name).join(', ') : '—'} />
           </ReviewSection>
 

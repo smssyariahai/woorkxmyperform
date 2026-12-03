@@ -88,6 +88,7 @@ export async function POST(req: Request) {
       ktpDoc: fileOf('ktpDoc'),
       npwpDoc: fileOf('npwpDoc'),
       cooperativeDoc: fileOf('cooperativeDoc'),
+      powerOfAttorneyDoc: fileOf('powerOfAttorneyDoc'),
       supportingDocs: fd
         .getAll('supportingDocs')
         .filter((v): v is File => v instanceof File),

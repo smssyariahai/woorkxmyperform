@@ -30,6 +30,7 @@ export const DOC_TYPE_LABELS: Record<string, string> = {
   NPWP: 'NPWP',
   COOPERATIVE: 'Dokumen koperasi',
   SUPPORTING: 'Dokumen pendukung',
+  POWER_OF_ATTORNEY: 'Surat Kuasa Pendaftaran',
 };
 
 export function fileLabel(f: File | null): string {
@@ -74,6 +75,13 @@ export interface RegistrationDocumentsValue {
   cooperativeDocType: string;
   cooperativeDoc: File | null;
   supportingDocs: File[];
+  /**
+   * Surat Kuasa Pendaftaran — hanya dipakai bila posisi jabatan Akun
+   * Master adalah Staff atau Lainnya (lihat powerOfAttorneyRequired* di
+   * lib/perusahaan/constants.ts). Field upload-nya dirender di langkah
+   * Akun Master (di bawah Posisi Jabatan), bukan di langkah Dokumen.
+   */
+  powerOfAttorneyDoc: File | null;
 }
 
 export interface RegistrationDocumentsApi extends RegistrationDocumentsValue {
@@ -86,6 +94,7 @@ export interface RegistrationDocumentsApi extends RegistrationDocumentsValue {
   setCooperativeDocType: (v: string) => void;
   setCooperativeDoc: (f: File | null) => void;
   setSupportingDocs: (f: File[]) => void;
+  setPowerOfAttorneyDoc: (f: File | null) => void;
   /** Jumlah kompresi gambar yang masih berjalan (tombol Lanjut/Kirim nonaktif). */
   processingFiles: number;
   /** Catatan per field ("Mengompres… 40%", "Dikompres: … hemat …%"). */
@@ -97,12 +106,21 @@ export interface RegistrationDocumentsApi extends RegistrationDocumentsValue {
   clearDocError: (key: string) => void;
 }
 
-/** Validasi langkah dokumen (dipakai /register + wizard — sama persis). */
+/** Validasi langkah dokumen (dipakai /register + wizard — sama persis).
+ *  powerOfAttorneyRequired = true bila posisi jabatan Akun Master adalah
+ *  Staff atau Lainnya — Surat Kuasa Pendaftaran wajib diunggah. */
 export function validateRegistrationDocuments(
   d: RegistrationDocumentsValue,
   isCooperative: boolean,
+  powerOfAttorneyRequired = false,
 ): Record<string, string> {
   const e: Record<string, string> = {};
+  if (powerOfAttorneyRequired && !d.powerOfAttorneyDoc) {
+    e.powerOfAttorneyDoc = 'Surat Kuasa Pendaftaran wajib diunggah bila pendaftar berposisi Staff atau Lainnya.';
+  } else if (d.powerOfAttorneyDoc) {
+    const m = validFile(d.powerOfAttorneyDoc);
+    if (m) e.powerOfAttorneyDoc = m;
+  }
   if (!d.identityDoc) e.identityDoc = 'Dokumen identitas perusahaan wajib diunggah.';
   else {
     const m = validFile(d.identityDoc);
@@ -152,6 +170,7 @@ export function useRegistrationDocuments(initial?: Partial<RegistrationDocuments
   const [cooperativeDocType, setCooperativeDocType] = useState(initial?.cooperativeDocType ?? 'SK_KOPERASI');
   const [cooperativeDoc, setCooperativeDoc] = useState<File | null>(initial?.cooperativeDoc ?? null);
   const [supportingDocs, setSupportingDocs] = useState<File[]>(initial?.supportingDocs ?? []);
+  const [powerOfAttorneyDoc, setPowerOfAttorneyDoc] = useState<File | null>(initial?.powerOfAttorneyDoc ?? null);
   const [processingFiles, setProcessingFiles] = useState(0);
   const [fileNotes, setFileNotes] = useState<Record<string, string>>({});
   const [docErrors, setDocErrors] = useState<Record<string, string>>({});
@@ -271,6 +290,7 @@ export function useRegistrationDocuments(initial?: Partial<RegistrationDocuments
     cooperativeDocType,
     cooperativeDoc,
     supportingDocs,
+    powerOfAttorneyDoc,
     setIdentityDocType,
     setIdentityDoc,
     setKtpDoc,
@@ -280,6 +300,7 @@ export function useRegistrationDocuments(initial?: Partial<RegistrationDocuments
     setCooperativeDocType,
     setCooperativeDoc,
     setSupportingDocs,
+    setPowerOfAttorneyDoc,
     processingFiles,
     fileNotes,
     docErrors,
@@ -410,5 +431,42 @@ export function RegistrationDocumentsFields({
         {docs.fileNotes.supportingDocs && <p className="mt-1 text-[12px] text-muted">{docs.fileNotes.supportingDocs}</p>}
       </Field>
     </div>
+  );
+}
+
+/**
+ * Field upload Surat Kuasa Pendaftaran — dirender di langkah Akun Master,
+ * TEPAT di bawah field Posisi Jabatan, hanya bila posisi yang dipilih
+ * adalah Staff atau Lainnya (pemanggil yang memutuskan tampil/tidak).
+ * Aturan file sama dengan dokumen pendaftaran lain (PDF/JPG/PNG, maks
+ * 10 MB; gambar dikompres profil IDENTITY via pickRegFile).
+ */
+export function PowerOfAttorneyField({
+  docs,
+  error,
+  existingFileName,
+}: {
+  docs: RegistrationDocumentsApi;
+  error?: string;
+  /** Nama file surat kuasa sebelumnya (mode kirim ulang — wajib unggah ulang). */
+  existingFileName?: string;
+}) {
+  return (
+    <Field label="Surat Kuasa Pendaftaran" error={error}>
+      <input
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png"
+        className="input"
+        onChange={(e) => void docs.pickRegFile('powerOfAttorneyDoc', e.target.files?.[0] ?? null, docs.setPowerOfAttorneyDoc)}
+      />
+      <p className="mt-1 text-[12px] text-muted">
+        Surat kuasa pendaftaran yang ditandatangani petugas berwenang (C level) — maksimal 10 MB, format PDF, JPG, atau PNG.
+      </p>
+      {existingFileName && !docs.powerOfAttorneyDoc && (
+        <p className="mt-1 text-[12px] text-muted">Dokumen sebelumnya: {existingFileName} — unggah ulang untuk menggantinya.</p>
+      )}
+      {docs.powerOfAttorneyDoc && <p className="mt-1 text-[12px] text-muted">{docs.powerOfAttorneyDoc.name} ({(docs.powerOfAttorneyDoc.size / 1024 / 1024).toFixed(2)} MB)</p>}
+      {docs.fileNotes.powerOfAttorneyDoc && <p className="mt-1 text-[12px] text-muted">{docs.fileNotes.powerOfAttorneyDoc}</p>}
+    </Field>
   );
 }

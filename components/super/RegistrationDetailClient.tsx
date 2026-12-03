@@ -19,6 +19,7 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   NPWP: 'NPWP',
   COOPERATIVE: 'Dokumen koperasi',
   SUPPORTING: 'Dokumen pendukung',
+  POWER_OF_ATTORNEY: 'Surat Kuasa Pendaftaran',
 };
 
 const DATA_DIGITIZED_LABELS: Record<string, string> = {
@@ -40,6 +41,7 @@ interface SelfAssessment {
   adminName?: string;
   adminEmail?: string;
   adminPhone?: string;
+  adminPosition?: string;
   wantsBranding?: boolean;
   docVolume?: string;
   heardFrom?: string;
@@ -321,7 +323,7 @@ export function RegistrationDetailClient({ id }: { id: string }) {
         <Row label="1. Pengguna 3 bulan pertama" value={sa.employeeCount3mo !== undefined ? `${sa.employeeCount3mo} orang` : '—'} />
         <Row label="2. Modul paling dibutuhkan" value={(sa.neededModules?.length ?? 0) > 0 ? sa.neededModules!.join(', ') : '—'} />
         <Row label="3. Data sudah terdigitalisasi" value={sa.dataDigitized ? (DATA_DIGITIZED_LABELS[sa.dataDigitized] ?? sa.dataDigitized) : '—'} />
-        <Row label="4. Calon Administrator" value={sa.adminName ? `${sa.adminName} — ${sa.adminEmail ?? ''} — ${sa.adminPhone ?? ''}` : '—'} />
+        <Row label="4. Calon Administrator" value={sa.adminName ? `${sa.adminName}${sa.adminPosition ? ` (${sa.adminPosition})` : ''} — ${sa.adminEmail ?? ''} — ${sa.adminPhone ?? ''}` : '—'} />
         <Row label="5. Logo & warna sendiri" value={sa.wantsBranding === true ? 'Ya' : sa.wantsBranding === false ? 'Tidak' : '—'} />
         <Row label="6. Volume dokumen / bulan" value={sa.docVolume ? (DOC_VOLUME_LABELS[sa.docVolume] ?? sa.docVolume) : '—'} />
         <Row label="7. Mengenal WOORK dari" value={sa.heardFrom ? `${sa.heardFrom}${sa.heardFromDetail ? ` — ${sa.heardFromDetail}` : ''}` : '—'} />

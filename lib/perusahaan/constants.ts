@@ -214,6 +214,54 @@ export const POSITIONS = [
 ] as const;
 export const POSITION_OTHER = 'Lainnya';
 
+/**
+ * Selesaikan pilihan posisi jabatan menjadi SATU string yang disimpan:
+ * pilihan 'Lainnya' memakai teks bebas yang diketik user, pilihan lain
+ * memakai label opsi itu sendiri. Pola yang sama dengan
+ * MasterAccountTab (position/customPosition) — dipakai /register +
+ * wizard publik agar keduanya menyimpan nilai yang sama.
+ */
+export function resolveAdminPosition(position: string, customPosition: string): string {
+  return position === POSITION_OTHER ? customPosition.trim() : position.trim();
+}
+
+/**
+ * Pecah nilai posisi tersimpan menjadi (pilihan dropdown, teks bebas):
+ * nilai yang ada di POSITIONS (kecuali 'Lainnya') kembali apa adanya;
+ * nilai lain (teks bebas 'Lainnya' lama) menjadi pilihan 'Lainnya' +
+ * teksnya. Dipakai prefill kirim ulang.
+ */
+export function splitAdminPosition(resolved: string | undefined | null): {
+  position: string;
+  customPosition: string;
+} {
+  const v = (resolved ?? '').trim();
+  if (!v) return { position: '', customPosition: '' };
+  if ((POSITIONS as readonly string[]).includes(v) && v !== POSITION_OTHER) {
+    return { position: v, customPosition: '' };
+  }
+  if (v === POSITION_OTHER) return { position: POSITION_OTHER, customPosition: '' };
+  return { position: POSITION_OTHER, customPosition: v };
+}
+
+/**
+ * Surat Kuasa Pendaftaran wajib bila pilihan posisi mentah adalah Staff
+ * atau Lainnya — surat kuasa ditandatangani petugas berwenang (C level).
+ * C Level / Senior Manager / Business Owner tidak wajib melampirkannya.
+ */
+export function powerOfAttorneyRequiredForPosition(position: string): boolean {
+  return position === 'Staff' || position === POSITION_OTHER;
+}
+
+/** Sama seperti di atas, tapi dari nilai posisi yang SUDAH diselesaikan
+ *  (resolveAdminPosition): teks bebas 'Lainnya' tidak ada di POSITIONS,
+ *  jadi ikut terhitung wajib; 'Staff' dan 'Lainnya' eksplisit. */
+export function powerOfAttorneyRequiredForAdminPosition(resolved: string): boolean {
+  const v = resolved.trim();
+  if (v === 'Staff' || v === POSITION_OTHER) return true;
+  return !(POSITIONS as readonly string[]).includes(v);
+}
+
 // ---------------------------------------------------------------------------
 // Dokumen legalitas per jenis usaha
 // ---------------------------------------------------------------------------

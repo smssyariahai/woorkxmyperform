@@ -9,7 +9,14 @@ import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 import { useAuthConfig } from '@/components/auth/useAuthConfig';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import { useMasterData } from '@/lib/perusahaan/master-data';
-import { ENTITY_FORMS } from '@/lib/perusahaan/constants';
+import {
+  ENTITY_FORMS,
+  POSITIONS,
+  POSITION_OTHER,
+  powerOfAttorneyRequiredForPosition,
+  resolveAdminPosition,
+  splitAdminPosition,
+} from '@/lib/perusahaan/constants';
 import { apiJson } from '@/lib/calendar/client';
 import { formatIDR } from '@/lib/modular';
 import { computePackageTotal, type PricingCatalog } from '@/lib/pricing-client';
@@ -24,9 +31,11 @@ import {
   cooperativeDocTypeLabel,
   fileLabel,
   identityDocTypeLabel,
+  PowerOfAttorneyField,
   useRegistrationDocuments,
   RegistrationDocumentsFields,
   validateRegistrationDocuments,
+  validFile,
   type RegistrationExistingDocument,
 } from '@/components/auth/RegistrationDocumentsFields';
 import { SocialLinksEditor } from '@/components/perusahaan/SocialLinksEditor';
@@ -57,6 +66,8 @@ export interface RegistrationSelfAssessment {
   adminName?: string;
   adminEmail?: string;
   adminPhone?: string;
+  /** Posisi jabatan Akun Master (diselesaikan — teks bebas bila 'Lainnya'). */
+  adminPosition?: string;
 }
 
 export interface RegistrationInitialData {
@@ -198,6 +209,16 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   const [adminName, setAdminName] = useState(sa?.adminName ?? '');
   const [adminEmail, setAdminEmail] = useState(sa?.adminEmail ?? '');
   const [adminPhone, setAdminPhone] = useState(sa?.adminPhone ?? '');
+  // Posisi jabatan Akun Master (dropdown POSITIONS; 'Lainnya' -> teks
+  // bebas). Prefill kirim ulang memecah nilai tersimpan via
+  // splitAdminPosition (pola yang sama dengan MasterAccountTab).
+  const adminPositionInit = useMemo(
+    () => splitAdminPosition(sa?.adminPosition),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [adminPosition, setAdminPosition] = useState(adminPositionInit.position);
+  const [adminCustomPosition, setAdminCustomPosition] = useState(adminPositionInit.customPosition);
   // Fase 6 (Q9): kata sandi Akun Master — OPSIONAL di /register (bila
   // diisi, admin pertama bisa langsung masuk setelah disetujui; bila
   // kosong, tetap jalur OAuth/lupa-password seperti sebelumnya).
@@ -313,6 +334,20 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
     const e: Record<string, string> = {};
     if (!adminName.trim()) e.adminName = 'Nama calon Administrator wajib diisi.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim())) e.adminEmail = 'Email calon Administrator tidak valid.';
+    // Posisi jabatan wajib dipilih; 'Lainnya' wajib diisi nama jabatannya.
+    // Bila Staff atau Lainnya, Surat Kuasa Pendaftaran wajib diunggah.
+    if (!adminPosition) e.adminPosition = 'Posisi jabatan wajib dipilih.';
+    else if (adminPosition === POSITION_OTHER && adminCustomPosition.trim().length < 2) {
+      e.adminCustomPosition = 'Nama jabatan wajib diisi bila memilih Lainnya.';
+    }
+    if (powerOfAttorneyRequiredForPosition(adminPosition)) {
+      if (!docs.powerOfAttorneyDoc) {
+        e.powerOfAttorneyDoc = 'Surat Kuasa Pendaftaran wajib diunggah bila pendaftar berposisi Staff atau Lainnya.';
+      } else {
+        const m = validFile(docs.powerOfAttorneyDoc);
+        if (m) e.powerOfAttorneyDoc = m;
+      }
+    }
     if (!adminPhone.trim()) e.adminPhone = 'Telepon calon Administrator wajib diisi.';
     // Fase 6 (Q9): kata sandi opsional — bila salah satu diisi, keduanya
     // wajib cocok dan minimal 8 karakter.
@@ -355,7 +390,11 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   }
 
   function validateStep3(): boolean {
-    const e = validateRegistrationDocuments(docs, legalEntityType === 'KOPERASI');
+    const e = validateRegistrationDocuments(
+      docs,
+      legalEntityType === 'KOPERASI',
+      powerOfAttorneyRequiredForPosition(adminPosition),
+    );
     const merged = { ...e, ...docs.docErrors };
     setFieldErrors(merged);
     return Object.keys(merged).length === 0;
@@ -410,6 +449,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
         adminName: adminName.trim(),
         adminEmail: adminEmail.trim(),
         adminPhone: adminPhone.trim(),
+        adminPosition: resolveAdminPosition(adminPosition, adminCustomPosition),
       };
       const fd = new FormData();
       fd.append('companyName', companyName.trim());
@@ -448,6 +488,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       if (docs.ktpDoc) fd.append('ktpDoc', docs.ktpDoc);
       if (docs.npwpDoc) fd.append('npwpDoc', docs.npwpDoc);
       if (docs.cooperativeDoc) fd.append('cooperativeDoc', docs.cooperativeDoc);
+      if (docs.powerOfAttorneyDoc) fd.append('powerOfAttorneyDoc', docs.powerOfAttorneyDoc);
       for (const f of docs.supportingDocs) fd.append('supportingDocs', f);
       if (mode === 'create') {
         // Fase 7: kunci idempotency (hanya create — resubmit memakai
@@ -523,6 +564,37 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               <Input type="email" placeholder="admin@perusahaan.com" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
             </Field>
           </div>
+          <Field label="Posisi Jabatan" error={fieldErrors.adminPosition}>
+            <select
+              className="input"
+              value={adminPosition}
+              onChange={(e) => {
+                const v = e.target.value;
+                setAdminPosition(v);
+                // Pindah ke posisi yang tidak wajib surat kuasa -> file
+                // yang sudah dipilih dibuang (tidak ikut terkirim).
+                if (!powerOfAttorneyRequiredForPosition(v)) docs.setPowerOfAttorneyDoc(null);
+              }}
+              aria-label="Posisi jabatan"
+            >
+              <option value="">— Pilih posisi jabatan —</option>
+              {POSITIONS.map((o) => (
+                <option key={o} value={o}>{o}</option>
+              ))}
+            </select>
+          </Field>
+          {adminPosition === POSITION_OTHER && (
+            <Field label="Nama Jabatan" error={fieldErrors.adminCustomPosition}>
+              <Input placeholder="Tulis nama jabatan" value={adminCustomPosition} onChange={(e) => setAdminCustomPosition(e.target.value)} maxLength={100} />
+            </Field>
+          )}
+          {powerOfAttorneyRequiredForPosition(adminPosition) && (
+            <PowerOfAttorneyField
+              docs={docs}
+              error={fieldErrors.powerOfAttorneyDoc}
+              existingFileName={initialData?.documents?.find((d) => d.docType === 'POWER_OF_ATTORNEY')?.fileName}
+            />
+          )}
           <Field label="Telepon Administrator" error={fieldErrors.adminPhone}>
             <Input placeholder="62812xxxxxxx" value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} />
           </Field>
@@ -780,6 +852,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
 
           <ReviewSection title="Informasi Akun Master" onEdit={() => goToStep(1)}>
             <ReviewRow label="Administrator" value={`${adminName} — ${adminEmail}`} />
+            <ReviewRow label="Posisi Jabatan Administrator" value={resolveAdminPosition(adminPosition, adminCustomPosition) || '—'} />
             <ReviewRow label="Telepon Administrator" value={adminPhone} />
           </ReviewSection>
 
@@ -820,6 +893,16 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
             {legalEntityType === 'KOPERASI' && (
               <ReviewRow label={cooperativeDocTypeLabel(docs.cooperativeDocType)} value={fileLabel(docs.cooperativeDoc)} />
             )}
+            <ReviewRow
+              label="Surat Kuasa Pendaftaran"
+              value={
+                docs.powerOfAttorneyDoc
+                  ? fileLabel(docs.powerOfAttorneyDoc)
+                  : powerOfAttorneyRequiredForPosition(adminPosition)
+                    ? 'Belum diunggah'
+                    : 'Tidak diperlukan'
+              }
+            />
             <ReviewRow label="Dokumen pendukung" value={docs.supportingDocs.length > 0 ? docs.supportingDocs.map((f) => f.name).join(', ') : '—'} />
           </ReviewSection>
 

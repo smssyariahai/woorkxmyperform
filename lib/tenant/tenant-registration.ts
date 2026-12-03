@@ -32,6 +32,11 @@ import {
   socialLinksToJson,
   type SocialLink,
 } from '@/lib/perusahaan/company-fields';
+import {
+  POSITIONS,
+  POSITION_OTHER,
+  powerOfAttorneyRequiredForAdminPosition,
+} from '@/lib/perusahaan/constants';
 
 /** Tiga persetujuan terpisah (Fase 6) — ketiganya wajib true saat kirim. */
 export interface RegistrationConsents {
@@ -171,6 +176,12 @@ export interface SelfAssessmentInput {
   adminName: string;
   adminEmail: string;
   adminPhone: string;
+  /**
+   * Posisi jabatan Akun Master (diselesaikan client — teks bebas bila
+   * memilih 'Lainnya'). Wajib sejak 2026-12-03; pendaftaran lama tidak
+   * punya kunci ini (tampilan Master memakai fallback '—').
+   */
+  adminPosition?: string;
   wantsBranding?: boolean;
   docVolume?: 'LOW' | 'MEDIUM' | 'HIGH';
   heardFrom?: string;
@@ -228,6 +239,12 @@ export interface RegistrationFiles {
   npwpDoc?: File | null;
   cooperativeDoc?: File | null;
   supportingDocs?: File[];
+  /**
+   * Surat Kuasa Pendaftaran — wajib bila posisi jabatan Akun Master
+   * adalah Staff atau Lainnya (lihat powerOfAttorneyRequired di
+   * ValidatedRegistrationFields).
+   */
+  powerOfAttorneyDoc?: File | null;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -254,12 +271,12 @@ function normalizeNib(nib: string | null | undefined): string | null {
 }
 
 export interface ValidatedDoc {
-  key: 'identityDoc' | 'ktpDoc' | 'npwpDoc' | 'cooperativeDoc' | 'supportingDocs';
+  key: 'identityDoc' | 'ktpDoc' | 'npwpDoc' | 'cooperativeDoc' | 'supportingDocs' | 'powerOfAttorneyDoc';
   file: File;
   buffer: Buffer;
   ext: string;
   mime: string;
-  docType: 'COMPANY_IDENTITY' | 'PIC_KTP' | 'NPWP' | 'COOPERATIVE' | 'SUPPORTING';
+  docType: 'COMPANY_IDENTITY' | 'PIC_KTP' | 'NPWP' | 'COOPERATIVE' | 'SUPPORTING' | 'POWER_OF_ATTORNEY';
   docSubtype: string | null;
 }
 
@@ -317,6 +334,13 @@ export interface ValidatedRegistrationFields {
   npwpStatement: string | null;
   identityDocType: 'NIB' | 'AKTA' | 'SK_KEMENKUMHAM';
   cooperativeDocType: 'SK_KOPERASI' | 'AKTA_KOPERASI' | null;
+  /**
+   * Surat Kuasa Pendaftaran wajib (posisi Akun Master Staff/Lainnya) —
+   * diturunkan dari adminPosition di validateRegistrationFields; dipakai
+   * validateRegistrationDocs. Bila false, file yang terlanjur diunggah
+   * tetap diterima + disimpan (tidak ditolak).
+   */
+  powerOfAttorneyRequired: boolean;
   selfAssessmentJson: string;
   /** Fase 6: hash bcrypt kata sandi (undefined = tidak diberikan). */
   adminPasswordHash?: string;
@@ -490,6 +514,33 @@ export async function validateRegistrationFields(
     'Telepon administrator',
     30,
   );
+  // Posisi jabatan Akun Master — wajib sejak 2026-12-03. Client mengirim
+  // nilai YANG SUDAH DISELESAIKAN (resolveAdminPosition): opsi POSITIONS
+  // apa adanya, atau teks bebas bila memilih 'Lainnya'. Nilai mentah
+  // 'Lainnya' tanpa teks bebas ditolak (teks jabatan wajib diisi).
+  const adminPositionRaw =
+    typeof sa.adminPosition === 'string' ? sa.adminPosition.trim() : '';
+  if (!adminPositionRaw) {
+    throw new RegistrationError('Posisi jabatan administrator wajib dipilih.');
+  }
+  if (adminPositionRaw.length > 100) {
+    throw new RegistrationError('Posisi jabatan administrator terlalu panjang (maks 100 karakter).');
+  }
+  let adminPosition: string;
+  if (adminPositionRaw === POSITION_OTHER) {
+    throw new RegistrationError('Nama jabatan wajib diisi bila memilih Lainnya.');
+  } else if ((POSITIONS as readonly string[]).includes(adminPositionRaw)) {
+    adminPosition = adminPositionRaw;
+  } else {
+    if (adminPositionRaw.length < 2) {
+      throw new RegistrationError('Nama jabatan minimal 2 karakter.');
+    }
+    adminPosition = adminPositionRaw;
+  }
+  // Surat Kuasa Pendaftaran wajib bila posisi Staff atau Lainnya (teks
+  // bebas 'Lainnya' tidak ada di POSITIONS -> ikut wajib).
+  const powerOfAttorneyRequired =
+    powerOfAttorneyRequiredForAdminPosition(adminPosition);
   // Opsional — bila diisi, tetap dibatasi 100 karakter.
   const heardFrom =
     sa.heardFrom && sa.heardFrom.trim().length > 0
@@ -526,6 +577,7 @@ export async function validateRegistrationFields(
     adminName,
     adminEmail,
     adminPhone,
+    adminPosition,
     ...(sa.wantsBranding !== undefined
       ? { wantsBranding: sa.wantsBranding === true }
       : {}),
@@ -589,6 +641,7 @@ export async function validateRegistrationFields(
     npwpStatement,
     identityDocType: input.identityDocType,
     cooperativeDocType: input.cooperativeDocType ?? null,
+    powerOfAttorneyRequired,
     selfAssessmentJson,
     adminPasswordHash,
     consentJson,
@@ -685,7 +738,9 @@ export async function buildPackageSnapshot(
 /**
  * Validasi dokumen BERSAMA (isi file, sebelum tulis DB): identitas + KTP
  * selalu wajib; NPWP bila HAS_NPWP; dokumen koperasi bila Koperasi;
- * pendukung 0–3. Mengembalikan dokumen tervalidasi (buffer di memori).
+ * Surat Kuasa Pendaftaran bila posisi Akun Master Staff/Lainnya
+ * (fields.powerOfAttorneyRequired); pendukung 0–3. Mengembalikan
+ * dokumen tervalidasi (buffer di memori).
  *
  * CATATAN SINKRONISASI REGISTRY (Fase 5 Company Management 2.1): registry
  * ini SENGAJA TETAP terpisah dari `document_requirements` (DB) — keduanya
@@ -703,11 +758,27 @@ export async function buildPackageSnapshot(
 export async function validateRegistrationDocs(
   fields: Pick<
     ValidatedRegistrationFields,
-    'legalEntityType' | 'npwpStatus' | 'identityDocType' | 'cooperativeDocType'
+    | 'legalEntityType'
+    | 'npwpStatus'
+    | 'identityDocType'
+    | 'cooperativeDocType'
+    | 'powerOfAttorneyRequired'
   >,
   files: RegistrationFiles,
 ): Promise<ValidatedDoc[]> {
   const docs: ValidatedDoc[] = [];
+  // Surat Kuasa Pendaftaran — wajib bila posisi Akun Master Staff/Lainnya.
+  // Bila tidak wajib tapi file dikirim (mis. posisi diubah setelah upload),
+  // file tetap divalidasi + disimpan, bukan ditolak.
+  const poa = await validateDocFile(
+    'powerOfAttorneyDoc',
+    files.powerOfAttorneyDoc,
+    'Surat Kuasa Pendaftaran',
+    'POWER_OF_ATTORNEY',
+    null,
+    fields.powerOfAttorneyRequired,
+  );
+  if (poa) docs.push(poa);
   const identity = await validateDocFile(
     'identityDoc',
     files.identityDoc,
