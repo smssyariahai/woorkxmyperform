@@ -213,10 +213,10 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
                 </td>
                 <td className="text-muted">{m.user.email}</td>
                 <td>
-                  <span className="inline-flex flex-wrap gap-1">
-                    <Badge tone="blue">{m.role.name}</Badge>
-                    {m.user.isSuperAdmin && <Badge tone="amber">Administrator Pusat</Badge>}
-                  </span>
+                  {/* Hanya role kantor yang tampil di sini. Status platform
+                      (Administrator Pusat) sengaja tidak ditampilkan di daftar
+                      pengguna tenant — akun platform difokuskan ke /admin. */}
+                  <Badge tone="blue">{m.role.name}</Badge>
                 </td>
                 <td className="text-muted">{m.department?.name ?? '—'}</td>
                 <td className="text-muted">{m.jobTitle ?? '—'}</td>
