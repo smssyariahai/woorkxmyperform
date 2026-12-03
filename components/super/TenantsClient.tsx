@@ -80,6 +80,14 @@ const EMPTY_FILTERS: Filters = {
   profileStatus: '',
 };
 
+/**
+ * Default tampilan: hanya tenant Aktif. Tenant Dihapus (arsip) disembunyikan
+ * sampai pengguna memilihnya sendiri di filter status ("Semua Status Tenant"
+ * atau "Dihapus (arsip)"). Baris arsip tetap ada di master DB — hanya
+ * tidak tampil di daftar bawaan.
+ */
+const DEFAULT_FILTERS: Filters = { ...EMPTY_FILTERS, tenantStatus: 'ACTIVE' };
+
 function fmtDate(v: string | null | undefined): string {
   if (!v) return '—';
   return new Date(v).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -198,7 +206,7 @@ function TenantsClientInner() {
     legalEntityType: searchParams.get('legalEntityType') ?? '',
     userTierId: searchParams.get('userTierId') ?? '',
     module: searchParams.get('module') ?? '',
-    tenantStatus: searchParams.get('tenantStatus') ?? '',
+    tenantStatus: searchParams.get('tenantStatus') ?? 'ACTIVE',
     databaseStatus: searchParams.get('databaseStatus') ?? '',
     industry: searchParams.get('industry') ?? '',
     verificationStatus: searchParams.get('verificationStatus') ?? '',
@@ -331,7 +339,7 @@ function TenantsClientInner() {
 
   const hasActiveFilters =
     qDebounced !== '' ||
-    Object.values(filters).some((v) => v !== '') ||
+    (Object.keys(filters) as (keyof Filters)[]).some((k) => filters[k] !== DEFAULT_FILTERS[k]) ||
     page !== 1 ||
     sortBy !== 'createdAt' ||
     sortDir !== 'desc';
@@ -359,7 +367,7 @@ function TenantsClientInner() {
   function resetFilters() {
     setQInput('');
     setQDebounced('');
-    setFilters(EMPTY_FILTERS);
+    setFilters(DEFAULT_FILTERS);
     setPage(1);
     setSortBy('createdAt');
     setSortDir('desc');
