@@ -159,16 +159,21 @@ export class RegistrationError extends Error {
   }
 }
 
+// 2026-12-03: pertanyaan survei Self Assessment DIHAPUS dari /register —
+// ketujuh field pertanyaan kini OPSIONAL (form baru hanya mengirim identitas
+// admin). Bila ada nilainya (mis. PublicCompanyWizard yang masih mengirim
+// jawaban lengkap), tetap divalidasi seperti dulu. adminName/adminEmail/
+// adminPhone TETAP wajib.
 export interface SelfAssessmentInput {
-  employeeCount3mo: number;
-  neededModules: string[];
-  dataDigitized: 'ALL' | 'PARTIAL' | 'NONE';
+  employeeCount3mo?: number;
+  neededModules?: string[];
+  dataDigitized?: 'ALL' | 'PARTIAL' | 'NONE';
   adminName: string;
   adminEmail: string;
   adminPhone: string;
-  wantsBranding: boolean;
-  docVolume: 'LOW' | 'MEDIUM' | 'HIGH';
-  heardFrom: string;
+  wantsBranding?: boolean;
+  docVolume?: 'LOW' | 'MEDIUM' | 'HIGH';
+  heardFrom?: string;
   heardFromDetail?: string;
 }
 
@@ -451,19 +456,28 @@ export async function validateRegistrationFields(
   if (!sa || typeof sa !== 'object') {
     throw new RegistrationError('Self assessment wajib diisi.');
   }
+  // Pertanyaan survei opsional — dicek hanya bila diisi.
   if (
-    !Number.isInteger(sa.employeeCount3mo) ||
-    sa.employeeCount3mo < 0 ||
-    sa.employeeCount3mo > 100000
+    sa.employeeCount3mo !== undefined &&
+    sa.employeeCount3mo !== null &&
+    (!Number.isInteger(sa.employeeCount3mo) ||
+      sa.employeeCount3mo < 0 ||
+      sa.employeeCount3mo > 100000)
   ) {
     throw new RegistrationError(
       'Jumlah karyawan 3 bulan pertama tidak valid.',
     );
   }
-  if (!['ALL', 'PARTIAL', 'NONE'].includes(sa.dataDigitized)) {
+  if (
+    sa.dataDigitized !== undefined &&
+    !['ALL', 'PARTIAL', 'NONE'].includes(sa.dataDigitized)
+  ) {
     throw new RegistrationError('Jawaban data digital tidak valid.');
   }
-  if (!['LOW', 'MEDIUM', 'HIGH'].includes(sa.docVolume)) {
+  if (
+    sa.docVolume !== undefined &&
+    !['LOW', 'MEDIUM', 'HIGH'].includes(sa.docVolume)
+  ) {
     throw new RegistrationError('Perkiraan dokumen per bulan tidak valid.');
   }
   const adminName = requiredString(sa.adminName, 'Nama administrator', 100);
@@ -476,11 +490,11 @@ export async function validateRegistrationFields(
     'Telepon administrator',
     30,
   );
-  const heardFrom = requiredString(
-    sa.heardFrom,
-    'Dari mana mengetahui WOORK',
-    100,
-  );
+  // Opsional — bila diisi, tetap dibatasi 100 karakter.
+  const heardFrom =
+    sa.heardFrom && sa.heardFrom.trim().length > 0
+      ? requiredString(sa.heardFrom, 'Dari mana mengetahui WOORK', 100)
+      : undefined;
   const heardFromDetail =
     sa.heardFromDetail && sa.heardFromDetail.trim().length > 0
       ? sa.heardFromDetail.trim().slice(0, 500)
@@ -500,17 +514,24 @@ export async function validateRegistrationFields(
       }
     }
   }
+  // Kunci pertanyaan yang tidak dijawab DIHILANGKAN (bukan null) — tampilan
+  // verifikasi Master memakai fallback '—' untuk nilai undefined, dan
+  // `null` pada employeeCount3mo akan tampil sebagai 'null orang'.
   const selfAssessmentJson = JSON.stringify({
-    employeeCount3mo: sa.employeeCount3mo,
-    neededModules,
-    dataDigitized: sa.dataDigitized,
+    ...(sa.employeeCount3mo !== undefined && sa.employeeCount3mo !== null
+      ? { employeeCount3mo: sa.employeeCount3mo }
+      : {}),
+    ...(neededModules.length > 0 ? { neededModules } : {}),
+    ...(sa.dataDigitized ? { dataDigitized: sa.dataDigitized } : {}),
     adminName,
     adminEmail,
     adminPhone,
-    wantsBranding: sa.wantsBranding === true,
-    docVolume: sa.docVolume,
-    heardFrom,
-    heardFromDetail,
+    ...(sa.wantsBranding !== undefined
+      ? { wantsBranding: sa.wantsBranding === true }
+      : {}),
+    ...(sa.docVolume ? { docVolume: sa.docVolume } : {}),
+    ...(heardFrom ? { heardFrom } : {}),
+    ...(heardFromDetail ? { heardFromDetail } : {}),
   });
 
   // Fase 6 — persetujuan terpisah (S&K, privasi, paket): ketiganya wajib

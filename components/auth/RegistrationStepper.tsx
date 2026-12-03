@@ -1,6 +1,6 @@
 // Indikator langkah pendaftaran — komponen bersama (Fase 7 tambahan,
 // restyle stepper 2026-12-02). Dipakai RegistrationForm (/register,
-// 4 langkah) DAN PublicCompanyWizard (5 langkah) supaya tampilannya
+// 5 langkah) DAN PublicCompanyWizard (5 langkah) supaya tampilannya
 // konsisten — satu sumber, tanpa duplikasi markup.
 //
 // Tampilan (mengikuti referensi user):

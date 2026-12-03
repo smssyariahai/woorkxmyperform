@@ -818,7 +818,7 @@ export function PublicCompanyWizard({
         </Link>
         {' · '}
         <Link href="/register" className="font-semibold text-brand hover:underline">
-          Pendaftaran lama (4 langkah)
+          Pendaftaran lama (5 langkah)
         </Link>
       </p>
     </div>
