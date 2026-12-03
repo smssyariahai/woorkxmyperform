@@ -1,11 +1,13 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { signOut, useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/primitives';
 import { apiJson } from '@/lib/calendar/client';
+import { BUSINESS_TYPE_LABEL } from '@/lib/perusahaan/constants';
 
 interface RegistrationStatus {
   id: string;
@@ -14,8 +16,24 @@ interface RegistrationStatus {
   decisionReason: string | null;
   decidedAt: string | null;
   createdAt: string;
+  /** Jenis Usaha ('UMKM' | 'BADAN_USAHA'); null = pendaftaran lama. */
+  businessType?: string | null;
+  /** Bentuk badan usaha — fallback label Jenis Usaha bila businessType null. */
+  legalEntityType?: string | null;
+  /** Token status — dipakai tautan kirim ulang (mode login). */
+  statusToken?: string | null;
   /** Fase 6: pendaftar membuat kata sandi (bisa langsung masuk). */
   hasPassword?: boolean;
+}
+
+/** Label Jenis Usaha: dari businessType; pendaftaran lama diturunkan dari legalEntityType. */
+function jenisUsahaLabel(d: RegistrationStatus): string | null {
+  if (d.businessType === 'UMKM' || d.businessType === 'BADAN_USAHA') {
+    return BUSINESS_TYPE_LABEL[d.businessType];
+  }
+  if (d.legalEntityType === 'Perseorangan') return BUSINESS_TYPE_LABEL.UMKM;
+  if (d.legalEntityType) return BUSINESS_TYPE_LABEL.BADAN_USAHA;
+  return null;
 }
 
 const STATUS_META: Record<string, { label: string; badge: string; title: string; desc: string }> = {
@@ -56,25 +74,57 @@ function formatDate(iso: string | null): string {
 
 function StatusInner() {
   const params = useSearchParams();
+  const router = useRouter();
+  const { data: session, status: sessionStatus } = useSession();
   const ref = params.get('ref') ?? '';
   const token = params.get('token') ?? '';
+  // Mode login (2026-12-03): tanpa ref/token, pendaftar yang login memakai
+  // sesi pending-nya; status diambil dari /api/registrations/mine.
+  const loginMode = !ref && !token;
   const [data, setData] = useState<RegistrationStatus | null>(null);
+  const [usedToken, setUsedToken] = useState(token);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!ref || !token) {
-      setError('Tautan status tidak lengkap. Buka tautan status yang Anda terima setelah mendaftar.');
+    if (!loginMode) {
+      if (!ref || !token) {
+        setError('Tautan status tidak lengkap. Buka tautan status yang Anda terima setelah mendaftar.');
+        setLoading(false);
+        return;
+      }
+      apiJson<RegistrationStatus>(`/api/public/registrations/${encodeURIComponent(ref)}?token=${encodeURIComponent(token)}`)
+        .then((d) => { setData(d); setUsedToken(token); })
+        .catch(() => setError('Pendaftaran tidak ditemukan atau tautan sudah tidak berlaku.'))
+        .finally(() => setLoading(false));
+      return;
+    }
+    // Mode login: tunggu sesi selesai dimuat.
+    if (sessionStatus === 'loading') return;
+    if (!(session?.user as any)?.pendingRegistrationId) {
+      if (sessionStatus === 'authenticated') {
+        // Pengguna biasa (bukan pendaftar pending) — status pendaftaran
+        // bukan untuknya; kembali ke dashboard.
+        router.replace('/dashboard');
+        return;
+      }
+      setError('Masuk dulu dengan email dan kata sandi yang Anda buat saat mendaftar, atau buka tautan status di email Anda.');
       setLoading(false);
       return;
     }
-    apiJson<RegistrationStatus>(`/api/public/registrations/${encodeURIComponent(ref)}?token=${encodeURIComponent(token)}`)
-      .then(setData)
-      .catch(() => setError('Pendaftaran tidak ditemukan atau tautan sudah tidak berlaku.'))
+    apiJson<RegistrationStatus>('/api/registrations/mine')
+      .then((d) => { setData(d); if (d.statusToken) setUsedToken(d.statusToken); })
+      .catch(() => setError('Pendaftaran tidak ditemukan.'))
       .finally(() => setLoading(false));
-  }, [ref, token]);
+  }, [loginMode, ref, token, session, sessionStatus, router]);
 
   const meta = data ? STATUS_META[data.status] : null;
+  // Mode login: deskripsi "lewat tautan ini — tidak perlu login" tidak
+  // berlaku (pengguna memang sudah login).
+  const desc =
+    loginMode && data?.status === 'PENDING_VERIFICATION'
+      ? 'Master akan memeriksa data dan dokumen perusahaan Anda. Anda dapat mengecek status ini kapan saja setelah masuk.'
+      : meta?.desc;
 
   return (
     <div>
@@ -97,9 +147,12 @@ function StatusInner() {
             {meta.label}
           </span>
           <h2 className="text-[16px] font-bold text-ink">{meta.title}</h2>
-          <p className="text-[13px] text-muted">{meta.desc}</p>
+          <p className="text-[13px] text-muted">{desc}</p>
           <div className="rounded-input border border-line px-4 py-3 text-[13px] space-y-1">
             <p className="flex justify-between"><span className="text-muted">Perusahaan</span><span className="font-semibold text-ink">{data.companyName}</span></p>
+            {jenisUsahaLabel(data) && (
+              <p className="flex justify-between"><span className="text-muted">Jenis Usaha</span><span className="font-semibold text-ink">{jenisUsahaLabel(data)}</span></p>
+            )}
             <p className="flex justify-between"><span className="text-muted">Didaftarkan</span><span className="font-semibold text-ink">{formatDate(data.createdAt)}</span></p>
             {data.decidedAt && (
               <p className="flex justify-between"><span className="text-muted">Diputuskan</span><span className="font-semibold text-ink">{formatDate(data.decidedAt)}</span></p>
@@ -123,13 +176,21 @@ function StatusInner() {
             </div>
           )}
           <div className="flex flex-col gap-3 pt-2">
-            {data.status === 'APPROVED' && (
+            {data.status === 'APPROVED' && !loginMode && (
               <Link href="/login">
                 <Button className="w-full !py-3">Masuk ke WOORK</Button>
               </Link>
             )}
+            {/* Mode login + disetujui: akun ini sudah Owner — navigasi penuh
+                ke dashboard (cookie sesi sudah diperbarui saat status
+                diambil, jadi gerbang middleware meloloskan). */}
+            {data.status === 'APPROVED' && loginMode && (
+              <Button className="w-full !py-3" onClick={() => { window.location.href = '/dashboard'; }}>
+                Masuk ke Dashboard
+              </Button>
+            )}
             {data.status === 'NEEDS_REVISION' && (
-              <Link href={`/register/resubmit?ref=${encodeURIComponent(data.id)}&token=${encodeURIComponent(token)}`}>
+              <Link href={`/register/resubmit?ref=${encodeURIComponent(data.id)}&token=${encodeURIComponent(usedToken)}`}>
                 <Button className="w-full !py-3">Perbaiki &amp; Kirim Ulang</Button>
               </Link>
             )}
@@ -138,9 +199,19 @@ function StatusInner() {
                 <Button className="w-full !py-3">Daftar Ulang</Button>
               </Link>
             )}
-            <Link href="/login" className="text-center text-[13px] font-semibold text-brand hover:underline">
-              Sudah memiliki akun? Masuk
-            </Link>
+            {loginMode ? (
+              <button
+                type="button"
+                onClick={() => void signOut({ callbackUrl: '/login' })}
+                className="text-center text-[13px] font-semibold text-brand hover:underline"
+              >
+                Keluar
+              </button>
+            ) : (
+              <Link href="/login" className="text-center text-[13px] font-semibold text-brand hover:underline">
+                Sudah memiliki akun? Masuk
+              </Link>
+            )}
           </div>
         </div>
       )}

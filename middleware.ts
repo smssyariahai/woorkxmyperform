@@ -182,6 +182,26 @@ export default async function middleware(req: any) {
     : await tenantHeaders(req);
   const res = await (innerAuth as any)(req);
   if (res && res.headers?.get('location')) return res;
+  // Login-lihat-status (2026-12-03): sesi pendaftar pending HANYA boleh
+  // membuka halaman Status Pendaftaran — semua halaman lain (dashboard,
+  // modul, /admin) dialihkan ke sana. Jalan API tetap dibuka (API
+  // menegakkan otorisasinya sendiri: requireAuth gagal untuk sesi tanpa
+  // organizationId) dan halaman publik tetap bebas. Token dibaca langsung
+  // dari JWT — authConfig edge-safe tidak menjalankan callback session,
+  // jadi flag pending tidak ada di req.auth.user.
+  const p = req.nextUrl.pathname;
+  if (!p.startsWith('/api/') && !skipTenantHeader(p)) {
+    try {
+      const token =
+        (await getToken({ req, secret: process.env.AUTH_SECRET, secureCookie: true })) ??
+        (await getToken({ req, secret: process.env.AUTH_SECRET, secureCookie: false }));
+      if ((token as any)?.pendingRegistrationId) {
+        return NextResponse.redirect(new URL('/register/status', req.url));
+      }
+    } catch {
+      // abaikan — lanjut seperti biasa
+    }
+  }
   const next = NextResponse.next({ request: { headers: modified } });
   // Pertahankan cookie apa pun yang dipasang wrapper auth (defensif;
   // dengan authConfig edge-safe tanpa callback, normalnya tidak ada).

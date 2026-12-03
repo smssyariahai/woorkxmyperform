@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     const fd = await req.formData();
     const input: CreateRegistrationInput = {
       companyName: str(fd, 'companyName') ?? '',
+      businessType: (str(fd, 'businessType') ?? '') as 'UMKM' | 'BADAN_USAHA' | '',
       legalEntityType: str(fd, 'legalEntityType') ?? '',
       businessField: str(fd, 'businessField') ?? '',
       companyAddress: str(fd, 'companyAddress') ?? '',

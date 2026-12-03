@@ -86,6 +86,13 @@ export function LoginForm() {
     const fresh = await getSession();
     const tenantCode = (fresh?.user as any)?.tenantCode as string | undefined;
     const tenantStatus = (fresh?.user as any)?.tenantStatus as string | undefined;
+    // Login-lihat-status: pendaftar pending diarahkan ke halaman Status
+    // Pendaftaran (bukan dashboard) — middleware juga memblokir halaman
+    // lain untuk sesi seperti ini.
+    if ((fresh?.user as any)?.pendingRegistrationId) {
+      window.location.href = '/register/status';
+      return;
+    }
     // Navigasi PENUH (bukan router.push): cookie sesi yang baru dipasang
     // dijamin dibaca segar oleh server — tidak ada sisa cache router /
     // useSession lama yang membuat login terasa "tidak masuk".

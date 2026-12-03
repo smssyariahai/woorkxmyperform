@@ -202,14 +202,22 @@ export async function approveRegistration(
   // registerCompany dipanggil untuk akun baru — bukan bila tenant sudah ada
   // (adopsi orphan) atau admin sudah punya akun platform (hash tidak
   // diterapkan ke akun yang sudah ada, kata sandi lama tetap).
+  // Login-lihat-status (2026-12-03): akun pendaftar SUDAH dibuat saat
+  // submit — bila akun itu sudah punya kata sandi (dibuat saat submit /
+  // disinkronkan saat resubmit), passwordReady TETAP true: email
+  // persetujuan harus menyuruh masuk dengan kata sandi yang dibuat saat
+  // mendaftar, bukan lewat lupa-password.
   const hadTenant = !!tenantId;
   const existing = !tenantId
     ? await masterPrisma.platformUser.findUnique({
         where: { email: adminEmail },
-        select: { id: true },
+        select: { id: true, passwordHash: true },
       })
     : null;
-  const passwordReady = !!reg.adminPasswordHash && !hadTenant && !existing;
+  const passwordReady =
+    !!reg.adminPasswordHash &&
+    !hadTenant &&
+    (!existing || !!existing.passwordHash);
   let adopted = false;
   // Fase 7 tambahan 2: brand + website + medsos pendaftaran diteruskan
   // sebagai companyProfile — provisioning (SEEDING) menulisnya ke
@@ -323,13 +331,15 @@ export async function approveRegistration(
     // Phase 2: pastikan jenis usaha tersalin ke Tenant — mencakup juga
     // tenant yang sudah ada sebelum approve ini (adopsi orphan dari
     // percobaan approve sebelumnya, atau tenantId sudah terisi).
+    // Jenis Usaha eksplisit yang dipilih pendaftar diutamakan; pendaftaran
+    // lama (businessType null) tetap diturunkan dari legalEntityType.
     await tx.tenant.update({
       where: { id: tenantId },
       data: {
         legalEntityType: normalizeLegalEntityType(reg.legalEntityType),
-        businessType: deriveBusinessType(
-          normalizeLegalEntityType(reg.legalEntityType),
-        ),
+        businessType:
+          reg.businessType ??
+          deriveBusinessType(normalizeLegalEntityType(reg.legalEntityType)),
       },
     });
     await tx.tenantRegistration.update({
@@ -596,6 +606,8 @@ export async function rejectRegistration(
 export interface RegistrationEditData {
   id: string;
   companyName: string;
+  /** Jenis Usaha ('UMKM' | 'BADAN_USAHA'); null = pendaftaran lama. */
+  businessType: string | null;
   legalEntityType: string;
   businessField: string;
   companyAddress: string;
@@ -663,6 +675,7 @@ export async function getRegistrationEditData(
   return {
     id: reg.id,
     companyName: reg.companyName,
+    businessType: reg.businessType,
     legalEntityType: reg.legalEntityType,
     businessField: reg.businessField,
     companyAddress: reg.companyAddress,
@@ -736,6 +749,7 @@ export async function resubmitRegistration(
     where: { id: reg.id },
     data: {
       companyName: fields.companyName,
+      businessType: fields.businessType,
       legalEntityType: fields.legalEntityType,
       businessField: fields.businessField,
       companyAddress: fields.companyAddress,
@@ -783,6 +797,23 @@ export async function resubmitRegistration(
         () => undefined,
       );
     }
+  }
+  // Login-lihat-status: bila pendaftar mengisi kata sandi BARU saat kirim
+  // ulang DAN akunnya sudah ada (platformUserId tertaut saat submit),
+  // samakan kata sandi akun itu — kalau tidak, akun tetap memakai kata
+  // sandi lama padahal pendaftaran menyimpan hash baru. Best-effort.
+  if (fields.adminPasswordHash && reg.platformUserId) {
+    await masterPrisma.platformUser
+      .update({
+        where: { id: reg.platformUserId },
+        data: { passwordHash: fields.adminPasswordHash },
+      })
+      .catch((e) => {
+        console.error(
+          '[resubmitRegistration] sinkronisasi kata sandi akun pendaftar gagal (best-effort):',
+          e,
+        );
+      });
   }
   await masterPrisma.platformAuditLog.create({
     data: {

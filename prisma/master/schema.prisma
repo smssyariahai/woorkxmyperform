@@ -503,6 +503,15 @@ model TenantRegistration {
   // Fase 6 (Q9): hash bcrypt kata sandi Akun Master dari wizard publik.
   // NULL = tanpa kata sandi (jalur OAuth / pendaftaran lama).
   adminPasswordHash   String?
+  // Login-lihat-status (2026-12-03): jenis usaha yang dipilih pendaftar
+  // ('UMKM' | 'BADAN_USAHA'). NULL = pendaftaran lama (sebelum field ini
+  // ada) — jenis usaha diturunkan dari legalEntityType bila perlu.
+  businessType        String?
+  // Login-lihat-status (2026-12-03): PlatformUser yang dibuat saat
+  // pendaftaran dikirim (akun pendaftar untuk login melihat status).
+  // NULL = pendaftaran lama / tanpa akun. Dipakai authorize (login
+  // pending) + approve (jadikan OWNER, tanpa duplikat).
+  platformUserId      String?
   // Fase 6: tiga persetujuan terpisah sebagai JSON (terms, privacy, package, at).
   consentJson         String   @default("{}")
   // Fase 7 (Company Management 2.1): kunci idempotency submit pendaftaran.

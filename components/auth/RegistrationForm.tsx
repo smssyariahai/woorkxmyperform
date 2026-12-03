@@ -10,6 +10,8 @@ import { useAuthConfig } from '@/components/auth/useAuthConfig';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import { useMasterData } from '@/lib/perusahaan/master-data';
 import {
+  BUSINESS_TYPES,
+  BUSINESS_TYPE_LABEL,
   ENTITY_FORMS,
   POSITIONS,
   POSITION_OTHER,
@@ -73,6 +75,8 @@ export interface RegistrationInitialData {
   brandName?: string;
   website?: string;
   socialLinksJson?: string;
+  /** Jenis Usaha ('UMKM' | 'BADAN_USAHA'); kosong = pendaftaran lama. */
+  businessType?: string;
   legalEntityType?: string;
   businessField?: string;
   companyAddress?: string;
@@ -211,6 +215,14 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>(() =>
     parseSocialLinksJson(initialData?.socialLinksJson ?? null),
   );
+  // Jenis Usaha (2026-12-03): wajib dipilih sebelum Bentuk Badan Usaha.
+  // UMKM -> Bentuk Badan Usaha disembunyikan + nilainya dibersihkan
+  // (tidak ada nilai basi yang terkirim); BADAN_USAHA -> wajib dipilih.
+  const [businessType, setBusinessType] = useState<'UMKM' | 'BADAN_USAHA' | ''>(
+    initialData?.businessType === 'UMKM' || initialData?.businessType === 'BADAN_USAHA'
+      ? initialData.businessType
+      : '',
+  );
   // Bentuk badan usaha = kode 24 (Fase 2, Q8): nilai yang dipilih di
   // combobox LANGSUNG menjadi legalEntityType yang dikirim ke server
   // (tanpa pemetaan legacy). Nilai lama dari mode resubmit diselesaikan
@@ -223,6 +235,25 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   const [legalEntityType, setLegalEntityType] = useState(
     resolveEntityForm(initialData?.legalEntityType ?? ''),
   );
+
+  function changeBusinessType(v: 'UMKM' | 'BADAN_USAHA' | '') {
+    setBusinessType(v);
+    if (v === 'UMKM') {
+      // Bentuk badan usaha tidak berlaku untuk usaha perorangan — buang
+      // nilainya supaya tidak ada nilai basi yang terkirim, dan paksa
+      // dokumen identitas ke NIB (Akta/SK Kemenkumham hanya untuk badan
+      // usaha).
+      setEntityForm('');
+      setLegalEntityType('');
+      if (docs.identityDocType !== 'NIB') docs.setIdentityDocType('NIB');
+    }
+    setFieldErrors((cur) => {
+      const next = { ...cur };
+      delete next.businessType;
+      delete next.legalEntityType;
+      return next;
+    });
+  }
   const [businessField, setBusinessField] = useState(initialData?.businessField ?? '');
   // Master data via API publik (fallback konstanta bila endpoint belum ada).
   const industryData = useMasterData('industries');
@@ -346,6 +377,12 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   function validateStep2(): boolean {
     const e: Record<string, string> = {};
     if (!companyName.trim()) e.companyName = 'Nama perusahaan wajib diisi.';
+    // Jenis Usaha wajib dipilih; Bentuk Badan Usaha wajib HANYA bila
+    // Badan Usaha (UMKM tidak punya bentuk badan usaha).
+    if (!businessType) e.businessType = 'Jenis usaha wajib dipilih.';
+    else if (businessType === 'BADAN_USAHA' && !legalEntityType) {
+      e.legalEntityType = 'Bentuk badan usaha wajib dipilih.';
+    }
     // Fase 7 tambahan 2: brand + website + medsos opsional — bila diisi
     // harus valid.
     if (brandName.trim().length > MAX_BRAND_NAME_LENGTH) e.brandName = 'Nama Brand / Merek Dagang terlalu panjang (maks 200 karakter).';
@@ -378,6 +415,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       docs,
       legalEntityType === 'KOPERASI',
       powerOfAttorneyRequiredForPosition(adminPosition),
+      businessType || null,
     );
     const merged = { ...e, ...docs.docErrors };
     setFieldErrors(merged);
@@ -441,6 +479,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       if (normalizedWebsite) fd.append('website', normalizedWebsite);
       const socialJson = socialLinksToJson(socialLinks);
       if (socialJson) fd.append('socialLinks', socialJson);
+      fd.append('businessType', businessType);
       fd.append('legalEntityType', legalEntityType);
       fd.append('businessField', businessField.trim());
       fd.append('companyAddress', companyAddress.trim());
@@ -600,6 +639,23 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
             <Field label="Nama perusahaan" error={fieldErrors.companyName}>
               <Input placeholder="PT Maju Bersama" autoComplete="organization" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
             </Field>
+            <Field label="Jenis Usaha" error={fieldErrors.businessType}>
+              <select
+                className="input"
+                value={businessType}
+                onChange={(e) => changeBusinessType(e.target.value as 'UMKM' | 'BADAN_USAHA' | '')}
+                aria-label="Jenis Usaha"
+              >
+                <option value="">— Pilih jenis usaha —</option>
+                {BUSINESS_TYPES.map((t) => (
+                  <option key={t} value={t}>{BUSINESS_TYPE_LABEL[t]}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          {/* Bentuk Badan Usaha hanya untuk Badan Usaha — UMKM tidak punya
+              bentuk badan usaha (nilainya dibersihkan saat memilih UMKM). */}
+          {businessType === 'BADAN_USAHA' && (
             <Field label="Bentuk badan usaha" error={fieldErrors.legalEntityType}>
               <SmartAutocomplete
                 options={entityData.options}
@@ -616,7 +672,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
                 aria-label="Bentuk badan usaha"
               />
             </Field>
-          </div>
+          )}
           {/* Fase 7 tambahan 2: field baru Bagian 2 — tepat setelah Nama Perusahaan/Usaha. */}
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Nama Brand / Merek Dagang" optional error={fieldErrors.brandName}>
@@ -685,6 +741,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
           docs={docs}
           errors={{ ...fieldErrors, ...docs.docErrors }}
           isCooperative={legalEntityType === 'KOPERASI'}
+          businessType={businessType || null}
           existingDocuments={initialData?.documents}
           showResubmitNote={mode === 'resubmit'}
         />

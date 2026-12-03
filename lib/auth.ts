@@ -132,6 +132,39 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
                   tenantStatus: null,
                 };
               }
+              // Login-lihat-status (2026-12-03): pendaftar yang akunnya
+              // dibuat saat submit pendaftaran, tapi pendaftarannya belum
+              // disetujui, BOLEH login lewat pintu office — sesinya HANYA
+              // membawa pendingRegistrationId/Status (tanpa tenant). Ia
+              // dibatasi ke halaman Status Pendaftaran oleh middleware.
+              // Pintu admin tetap ditolak (bukan super admin).
+              if (loginType === 'office') {
+                const pending = await masterPrisma.tenantRegistration.findFirst({
+                  where: {
+                    platformUserId: platformUser.id,
+                    status: {
+                      in: ['PENDING_VERIFICATION', 'NEEDS_REVISION', 'REJECTED'],
+                    },
+                  },
+                  select: { id: true, status: true },
+                  orderBy: { createdAt: 'desc' },
+                });
+                if (pending) {
+                  return {
+                    id: platformUser.id,
+                    name: platformUser.name,
+                    email: platformUser.email,
+                    image: null,
+                    isSuperAdmin: false,
+                    loginDoor: loginType,
+                    tenantCode: null,
+                    tenantId: null,
+                    tenantStatus: null,
+                    pendingRegistrationId: pending.id,
+                    pendingRegistrationStatus: pending.status,
+                  };
+                }
+              }
               return null;
             }
             // Tenant yang masih PENDING_PROVISIONING / FAILED TIDAK diblokir
@@ -242,6 +275,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
             (user as any).loginDoor = 'office';
             user.id = platformUser.id;
             user.name = platformUser.name;
+            // Login-lihat-status: akun platform TANPA membership bisa jadi
+            // akun pendaftar yang pendaftarannya belum disetujui (akun
+            // dibuat saat submit) — bawa flag pendingnya supaya sesi
+            // dibatasi ke halaman Status Pendaftaran, bukan ditolak.
+            if (!membership) {
+              const pending = await masterPrisma.tenantRegistration.findFirst({
+                where: {
+                  platformUserId: platformUser.id,
+                  status: {
+                    in: ['PENDING_VERIFICATION', 'NEEDS_REVISION', 'REJECTED'],
+                  },
+                },
+                select: { id: true, status: true },
+                orderBy: { createdAt: 'desc' },
+              });
+              if (pending) {
+                (user as any).pendingRegistrationId = pending.id;
+                (user as any).pendingRegistrationStatus = pending.status;
+              }
+            }
             return true;
           }
 
@@ -346,6 +399,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
               (token as any).tenantStatus = (user as any).tenantStatus;
             }
           }
+          // Login-lihat-status: bawa flag pendaftar pending dari objek user
+          // (cabang authorize / Google) — bila tidak ada, pastikan bersih
+          // supaya tidak ada flag basi dari sesi sebelumnya.
+          (token as any).pendingRegistrationId =
+            (user as any).pendingRegistrationId ?? null;
+          (token as any).pendingRegistrationStatus =
+            (user as any).pendingRegistrationStatus ?? null;
         }
         // Refresh berkala agar pencabutan akses / penonaktifan cepat berlaku.
         // LAPISAN D: token tenant (punya tenantCode) di-refresh dari MASTER,
@@ -356,6 +416,52 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
         if (token.sub && (token as any)._permAt) {
           const age = Date.now() - (token as any)._permAt;
           if (age > 5 * 60_000) {
+            // Login-lihat-status (2026-12-03): sesi pendaftar pending
+            // tidak punya tenantCode DAN bukan user legacy — jangan
+            // jatuhkan ke refresh legacy (token.sub adalah id PlatformUser,
+            // tidak ada di woork_saas) maupun ke pemeriksaan membership
+            // tenant. Cek ulang status pendaftarannya di sini.
+            if ((token as any).pendingRegistrationId) {
+              const reg = await masterPrisma.tenantRegistration.findUnique({
+                where: { id: (token as any).pendingRegistrationId },
+                select: { id: true, status: true, platformUserId: true },
+              });
+              const stillPending =
+                reg &&
+                reg.platformUserId === token.sub &&
+                ['PENDING_VERIFICATION', 'NEEDS_REVISION', 'REJECTED'].includes(reg.status);
+              if (stillPending) {
+                (token as any).pendingRegistrationStatus = reg.status;
+                (token as any)._permAt = Date.now();
+                return token;
+              }
+              // Disetujui / pendaftaran hilang: bersihkan flag. Bila
+              // disetujui, approve sudah membuat membership ACTIVE —
+              // naikkan sesi ini langsung jadi sesi tenant.
+              (token as any).pendingRegistrationId = null;
+              (token as any).pendingRegistrationStatus = null;
+              if (reg?.status === 'APPROVED' && reg.platformUserId === token.sub) {
+                const m2 = await masterPrisma.tenantMembership.findFirst({
+                  where: { userId: token.sub as string, membershipStatus: 'ACTIVE' },
+                  include: {
+                    tenant: { select: { id: true, tenantCode: true, companyName: true, tenantStatus: true } },
+                  },
+                  orderBy: { createdAt: 'asc' },
+                });
+                if (m2) {
+                  (token as any).tenantCode = m2.tenant.tenantCode;
+                  (token as any).tenantId = m2.tenant.id;
+                  (token as any).tenantStatus = m2.tenant.tenantStatus;
+                  token.organizationId = m2.tenant.id;
+                  token.organizationName = m2.tenant.companyName;
+                  token.role = m2.roleReference;
+                  (token as any)._permAt = Date.now();
+                  return token;
+                }
+              }
+              // Bila membership belum ada (tepi yang tidak seharusnya
+              // terjadi), biarkan jatuh ke refresh normal di bawah.
+            }
             if ((token as any).tenantCode) {
               const pu = await masterPrisma.platformUser.findUnique({
                 where: { id: token.sub as string },
@@ -450,6 +556,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
           (session.user as any).tenantCode = (token as any).tenantCode ?? null;
           (session.user as any).tenantId = (token as any).tenantId ?? null;
           (session.user as any).tenantStatus = (token as any).tenantStatus ?? null;
+          // Login-lihat-status: expose flag pendaftar pending (null untuk
+          // sesi biasa) — dipakai middleware + halaman login/status.
+          (session.user as any).pendingRegistrationId =
+            (token as any).pendingRegistrationId ?? null;
+          (session.user as any).pendingRegistrationStatus =
+            (token as any).pendingRegistrationStatus ?? null;
           // Sesi ikut pintu: isSuperAdmin di sesi adalah nilai EFEKTIF —
           // sesi office-door tidak membawa status admin, walau user-nya
           // Administrator Pusat. Token tetap menyimpan nilai mentahnya.

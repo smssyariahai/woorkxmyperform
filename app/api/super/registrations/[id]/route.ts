@@ -100,6 +100,7 @@ export async function GET(
       brandName: reg.brandName,
       website: reg.website,
       socialLinks: parseSocialLinksJson(reg.socialLinksJson),
+      businessType: reg.businessType,
       legalEntityType: reg.legalEntityType,
       businessField: reg.businessField,
       companyAddress: reg.companyAddress,

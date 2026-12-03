@@ -87,6 +87,8 @@ interface RegistrationDetail {
   brandName: string | null;
   website: string | null;
   socialLinks: SocialLinkItem[];
+  /** Jenis Usaha ('UMKM' | 'BADAN_USAHA'); null = pendaftaran lama. */
+  businessType: string | null;
   legalEntityType: string;
   businessField: string;
   companyAddress: string;
@@ -263,7 +265,7 @@ export function RegistrationDetailClient({ id }: { id: string }) {
           <Badge tone={meta.tone}>{meta.label}</Badge>
         </div>
         <p className="mt-1 text-sm text-muted">
-          Didaftarkan {fmtDate(data.createdAt)} · {data.legalEntityType} · {data.city}
+          Didaftarkan {fmtDate(data.createdAt)}{data.legalEntityType ? ` · ${data.legalEntityType}` : ''} · {data.city}
         </p>
       </div>
 
@@ -290,7 +292,21 @@ export function RegistrationDetailClient({ id }: { id: string }) {
               : '—'
           }
         />
-        <Row label="Bentuk badan usaha" value={data.legalEntityType} />
+        <Row
+          label="Jenis Usaha"
+          value={
+            data.businessType === 'UMKM'
+              ? 'Usaha Perorangan / UMKM'
+              : data.businessType === 'BADAN_USAHA'
+                ? 'Badan Usaha (PT, PT Perorangan, CV, dan sejenisnya)'
+                : data.legalEntityType === 'Perseorangan'
+                  ? 'Usaha Perorangan / UMKM'
+                  : data.legalEntityType
+                    ? 'Badan Usaha (PT, PT Perorangan, CV, dan sejenisnya)'
+                    : '—'
+          }
+        />
+        <Row label="Bentuk badan usaha" value={data.legalEntityType || '—'} />
         <Row label="Bidang usaha" value={data.businessField} />
         <Row label="Alamat" value={data.companyAddress} />
         <Row label="Kota" value={data.city} />

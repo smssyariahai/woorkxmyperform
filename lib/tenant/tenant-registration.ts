@@ -1,7 +1,10 @@
 // lib/tenant/tenant-registration.ts — Jalur B pendaftaran tenant (Bab 7.1).
-// Server-only. Pendaftaran baru TIDAK membuat tenant, akun, atau
-// provisioning — semua data tersimpan di master DB sebagai TenantRegistration.
-// Provisioning terjadi di Fase 3 (saat Master menyetujui).
+// Server-only. Pendaftaran baru TIDAK membuat tenant atau provisioning —
+// semua data tersimpan di master DB sebagai TenantRegistration. Provisioning
+// terjadi di Fase 3 (saat Master menyetujui). SATU pengecualian: sejak
+// 2026-12-03 pendaftaran MEMBUAT akun PlatformUser pendaftar (best-effort,
+// login-lihat-status) — akun itu yang dipakai Master saat approve (tanpa
+// duplikat) dan pendaftar untuk login melihat status.
 // Email konfirmasi TIDAK dikirim di Fase 2: lib/mailer.ts hanya punya
 // pengirim khusus pengumuman (sendAnnouncementEmail), bukan pengirim generik
 // yang bisa dipakai ulang — tautan status + token ditampilkan di layar sukses.
@@ -190,6 +193,11 @@ export interface SelfAssessmentInput {
 
 export interface CreateRegistrationInput {
   companyName: string;
+  /**
+   * Jenis Usaha yang dipilih pendaftar ('UMKM' | 'BADAN_USAHA').
+   * Wajib diisi. Bila 'UMKM', legalEntityType diabaikan (kosong).
+   */
+  businessType: 'UMKM' | 'BADAN_USAHA' | '';
   legalEntityType: string;
   businessField: string;
   companyAddress: string;
@@ -311,6 +319,12 @@ async function validateDocFile(
 /** Field pendaftaran yang sudah divalidasi + dinormalisasi. */
 export interface ValidatedRegistrationFields {
   companyName: string;
+  /** Jenis Usaha tervalidasi ('UMKM' | 'BADAN_USAHA'). */
+  businessType: 'UMKM' | 'BADAN_USAHA';
+  /**
+   * Bentuk badan usaha (24 kode) — HANYA bila businessType BADAN_USAHA.
+   * '' bila UMKM (tidak dipakai).
+   */
   legalEntityType: string;
   businessField: string;
   companyAddress: string;
@@ -362,14 +376,27 @@ export async function validateRegistrationFields(
   opts?: { requirePassword?: boolean },
 ): Promise<ValidatedRegistrationFields> {
   const companyName = requiredString(input.companyName, 'Nama perusahaan', 200);
+  // Jenis Usaha (2026-12-03): wajib dipilih pendaftar ('UMKM' |
+  // 'BADAN_USAHA'). Bentuk badan usaha HANYA wajib + dipakai bila
+  // BADAN_USAHA; bila UMKM, nilai yang terkirim diabaikan (kosong).
+  const businessType: 'UMKM' | 'BADAN_USAHA' | null =
+    input.businessType === 'UMKM' || input.businessType === 'BADAN_USAHA'
+      ? input.businessType
+      : null;
+  if (!businessType) {
+    throw new RegistrationError('Jenis usaha wajib dipilih.');
+  }
   // Fase 2 (Q8): 24 kode disimpan apa adanya; nilai legacy lama
   // ('Koperasi' dsb.) dinormalisasi ke kode setaranya di sini, sebelum
   // disimpan ke TenantRegistration.
-  const legalEntityType = normalizeLegalEntityType(
-    requiredString(input.legalEntityType, 'Bentuk badan usaha', 50),
-  );
-  if (!legalEntityType) {
-    throw new RegistrationError('Bentuk badan usaha tidak valid.');
+  let legalEntityType: string | null = null;
+  if (businessType === 'BADAN_USAHA') {
+    legalEntityType = normalizeLegalEntityType(
+      requiredString(input.legalEntityType, 'Bentuk badan usaha', 50),
+    );
+    if (!legalEntityType) {
+      throw new RegistrationError('Bentuk badan usaha tidak valid.');
+    }
   }
   const businessField = requiredString(input.businessField, 'Bidang usaha', 100);
   const companyAddress = requiredString(
@@ -458,6 +485,14 @@ export async function validateRegistrationFields(
     !['NIB', 'AKTA', 'SK_KEMENKUMHAM'].includes(input.identityDocType)
   ) {
     throw new RegistrationError('Jenis dokumen identitas tidak valid.');
+  }
+  // Aturan dokumen per Jenis Usaha: usaha perorangan/UMKM memakai NIB
+  // sebagai dokumen identitas (Akta/SK Kemenkumham hanya untuk badan
+  // usaha). Client sudah membatasi pilihannya; server tetap menegakkan.
+  if (businessType === 'UMKM' && input.identityDocType !== 'NIB') {
+    throw new RegistrationError(
+      'Usaha Perorangan/UMKM memakai NIB sebagai dokumen identitas perusahaan.',
+    );
   }
   if (
     input.cooperativeDocType &&
@@ -627,7 +662,9 @@ export async function validateRegistrationFields(
 
   return {
     companyName,
-    legalEntityType,
+    businessType,
+    // UMKM: '' (tidak ada bentuk badan usaha).
+    legalEntityType: legalEntityType ?? '',
     businessField,
     companyAddress,
     city,
@@ -768,6 +805,7 @@ export async function buildPackageSnapshot(
 export async function validateRegistrationDocs(
   fields: Pick<
     ValidatedRegistrationFields,
+    | 'businessType'
     | 'legalEntityType'
     | 'npwpStatus'
     | 'identityDocType'
@@ -776,6 +814,13 @@ export async function validateRegistrationDocs(
   >,
   files: RegistrationFiles,
 ): Promise<ValidatedDoc[]> {
+  // Aturan dokumen per Jenis Usaha (pertahanan lapis kedua — pemeriksaan
+  // utama sudah di validateRegistrationFields): UMKM memakai NIB.
+  if (fields.businessType === 'UMKM' && fields.identityDocType !== 'NIB') {
+    throw new RegistrationError(
+      'Usaha Perorangan/UMKM memakai NIB sebagai dokumen identitas perusahaan.',
+    );
+  }
   const docs: ValidatedDoc[] = [];
   // Surat Kuasa Pendaftaran — wajib bila posisi Akun Master Staff/Lainnya.
   // Bila tidak wajib tapi file dikirim (mis. posisi diubah setelah upload),
@@ -895,6 +940,52 @@ export function verifyRegistrationToken(
 }
 
 /**
+ * Login-lihat-status (2026-12-03): buat akun PlatformUser pendaftar saat
+ * pendaftaran dikirim, supaya ia bisa login melihat status sebelum
+ * disetujui. Best-effort — JANGAN pernah menggagalkan pendaftaran:
+ * - Email sudah punya akun (tenant aktif / super admin / pendaftaran
+ *   sebelumnya) -> pakai akun itu apa adanya, kata sandi TIDAK diubah.
+ * - Balapan (P2002) -> baca ulang, pakai yang menang.
+ * Mengembalikan id PlatformUser, atau null bila tidak bisa dibuat.
+ */
+async function ensurePendingPlatformUser(
+  adminEmail: string,
+  adminName: string,
+  adminPasswordHash: string | undefined,
+): Promise<string | null> {
+  const email = adminEmail.trim().toLowerCase();
+  try {
+    const existing = await masterPrisma.platformUser.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existing) return existing.id;
+    const created = await masterPrisma.platformUser.create({
+      data: {
+        id: randomUUID(),
+        email,
+        name: adminName.trim() || email.split('@')[0],
+        passwordHash: adminPasswordHash ?? null,
+        status: 'ACTIVE',
+      },
+    });
+    return created.id;
+  } catch (e) {
+    if ((e as any)?.code === 'P2002') {
+      const raced = await masterPrisma.platformUser
+        .findUnique({ where: { email }, select: { id: true } })
+        .catch(() => null);
+      if (raced) return raced.id;
+    }
+    console.error(
+      '[createTenantRegistration] pembuatan akun pendaftar gagal (best-effort):',
+      e,
+    );
+    return null;
+  }
+}
+
+/**
  * Buat pendaftaran tenant baru (Jalur B). Validasi SEMUA dulu — field,
  * email, paket, Turnstile, hak Trial 1x per NIB, dokumen — baru tulis DB.
  * Mengembalikan { id, statusToken, status, deduped }.
@@ -915,6 +1006,7 @@ export async function createTenantRegistration(
   const fields = await validateRegistrationFields(input, { requirePassword: true });
   const {
     companyName,
+    businessType,
     legalEntityType,
     businessField,
     companyAddress,
@@ -1022,6 +1114,9 @@ export async function createTenantRegistration(
     const reg = await masterPrisma.tenantRegistration.create({
       data: {
         companyName,
+        // Jenis Usaha eksplisit (2026-12-03) — dipakai filter tenant +
+        // aturan dokumen; NULL hanya untuk pendaftaran lama.
+        businessType,
         legalEntityType,
         businessField,
         companyAddress,
@@ -1068,6 +1163,25 @@ export async function createTenantRegistration(
         }),
       },
     });
+    // Login-lihat-status: buat akun pendaftar + tautkan ke pendaftaran.
+    // Best-effort — kegagalan di sini TIDAK menggagalkan pendaftaran
+    // (pendaftar tetap bisa memakai tautan status di email).
+    try {
+      const sa = JSON.parse(selfAssessmentJson) as SelfAssessmentInput;
+      const platformUserId = await ensurePendingPlatformUser(
+        sa.adminEmail,
+        sa.adminName,
+        adminPasswordHash ?? undefined,
+      );
+      if (platformUserId) {
+        await masterPrisma.tenantRegistration.update({
+          where: { id: reg.id },
+          data: { platformUserId },
+        });
+      }
+    } catch {
+      // abaikan — lihat komentar di atas
+    }
     return { id: reg.id, statusToken, status: 'PENDING_VERIFICATION', deduped: false };
   } catch (e) {
     // Fase 7 — backstop balapan: dua submit bersamaan dengan kunci yang
@@ -1104,6 +1218,10 @@ export interface RegistrationStatus {
   decisionReason: string | null;
   decidedAt: Date | null;
   createdAt: Date;
+  /** Jenis Usaha ('UMKM' | 'BADAN_USAHA'); null = pendaftaran lama. */
+  businessType?: string | null;
+  /** Bentuk badan usaha — fallback label Jenis Usaha bila businessType null. */
+  legalEntityType?: string | null;
   /** Fase 6: true bila pendaftar membuat kata sandi (bisa langsung login
       setelah disetujui); false = atur kata sandi lewat lupa-password. */
   hasPassword: boolean;
@@ -1128,6 +1246,8 @@ export async function getRegistrationStatusByToken(
       decisionReason: true,
       decidedAt: true,
       createdAt: true,
+      businessType: true,
+      legalEntityType: true,
       adminPasswordHash: true,
     },
   });
@@ -1143,6 +1263,8 @@ export async function getRegistrationStatusByToken(
     decisionReason: reg.decisionReason,
     decidedAt: reg.decidedAt,
     createdAt: reg.createdAt,
+    businessType: reg.businessType,
+    legalEntityType: reg.legalEntityType,
     hasPassword: reg.adminPasswordHash !== null && reg.adminPasswordHash !== undefined,
   };
 }

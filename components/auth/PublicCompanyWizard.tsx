@@ -301,6 +301,9 @@ export function PublicCompanyWizard({
       docs,
       legalEntityType === 'KOPERASI',
       powerOfAttorneyRequiredForPosition(master.position),
+      // Jenis Usaha dari tab perusahaan — aturan dokumen per jenis usaha
+      // (UMKM memakai NIB) berlaku sama seperti di /register.
+      company.businessType || null,
     );
     const merged = { ...e, ...docs.docErrors };
     setFieldErrors(merged);
@@ -641,6 +644,7 @@ export function PublicCompanyWizard({
           docs={docs}
           errors={{ ...fieldErrors, ...docs.docErrors }}
           isCooperative={legalEntityType === 'KOPERASI'}
+          businessType={company.businessType || null}
         />
       )}
 

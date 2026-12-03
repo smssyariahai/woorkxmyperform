@@ -7,7 +7,7 @@
 // batas 10 MB/file, PDF/JPG/PNG) supaya wizard tidak menduplikasi field
 // manual (Q4). State file dimiliki hook useRegistrationDocuments;
 // validasi langkah dipakai kedua pemakai lewat validateRegistrationDocuments.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Field } from '@/components/ui/input';
 import { compressImageWithProfile } from '@/lib/perusahaan/compress-client';
 import { formatBytes } from '@/lib/perusahaan/constants';
@@ -113,6 +113,7 @@ export function validateRegistrationDocuments(
   d: RegistrationDocumentsValue,
   isCooperative: boolean,
   powerOfAttorneyRequired = false,
+  businessType?: string | null,
 ): Record<string, string> {
   const e: Record<string, string> = {};
   if (powerOfAttorneyRequired && !d.powerOfAttorneyDoc) {
@@ -125,6 +126,13 @@ export function validateRegistrationDocuments(
   else {
     const m = validFile(d.identityDoc);
     if (m) e.identityDoc = m;
+  }
+  // Aturan dokumen per Jenis Usaha: UMKM memakai NIB sebagai dokumen
+  // identitas (Akta/SK Kemenkumham hanya untuk badan usaha). Dicek
+  // setelah keberadaan/keabsahan file supaya pesan "wajib diunggah" /
+  // "file tidak valid" tidak tertimpa bila file-nya memang bermasalah.
+  if (businessType === 'UMKM' && d.identityDocType !== 'NIB' && !e.identityDoc) {
+    e.identityDoc = 'Usaha Perorangan/UMKM memakai NIB sebagai dokumen identitas perusahaan.';
   }
   if (!d.ktpDoc) e.ktpDoc = 'KTP penanggung jawab wajib diunggah.';
   else {
@@ -315,15 +323,34 @@ export function RegistrationDocumentsFields({
   docs,
   errors,
   isCooperative,
+  businessType,
   existingDocuments,
   showResubmitNote,
 }: {
   docs: RegistrationDocumentsApi;
   errors: Record<string, string>;
   isCooperative: boolean;
+  /**
+   * Jenis Usaha ('UMKM' | 'BADAN_USAHA'); null = belum dipilih / tidak
+   * diketahui. UMKM memakai NIB sebagai dokumen identitas — pilihan Akta /
+   * SK Kemenkumham disembunyikan dan nilainya dipaksa ke NIB.
+   */
+  businessType?: string | null;
   existingDocuments?: RegistrationExistingDocument[];
   showResubmitNote?: boolean;
 }) {
+  // Aturan dokumen per Jenis Usaha: usaha perorangan/UMKM memakai NIB
+  // (Akta/SK Kemenkumham hanya untuk badan usaha). Bila tipe berubah ke
+  // UMKM setelah Akta/SK sempat dipilih, paksa kembali ke NIB.
+  const identityDocOptions =
+    businessType === 'UMKM'
+      ? IDENTITY_DOC_TYPES.filter((o) => o.value === 'NIB')
+      : IDENTITY_DOC_TYPES;
+  useEffect(() => {
+    if (businessType === 'UMKM' && docs.identityDocType !== 'NIB') {
+      docs.setIdentityDocType('NIB');
+    }
+  }, [businessType, docs.identityDocType]);
   return (
     <div className="mt-6 space-y-3">
       <h2 className="text-[16px] font-bold text-ink">Dokumen Verifikasi</h2>
@@ -346,7 +373,7 @@ export function RegistrationDocumentsFields({
       )}
       <Field label="Dokumen identitas perusahaan" error={errors.identityDoc}>
         <select className="input" value={docs.identityDocType} onChange={(e) => docs.setIdentityDocType(e.target.value)}>
-          {IDENTITY_DOC_TYPES.map((o) => (
+          {identityDocOptions.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </select>
