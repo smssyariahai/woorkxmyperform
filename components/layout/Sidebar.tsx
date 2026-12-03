@@ -111,7 +111,6 @@ const ICONS: Record<string, any> = {
   '/admin/paket-harga': Package,
   '/admin/langganan': Activity,
   '/admin/billing': Banknote,
-  '/admin/offices/new': Building2,
   '/admin/pengumuman': Megaphone,
   '/admin/pengguna': Users,
   '/admin/peran-platform': KeyRound,

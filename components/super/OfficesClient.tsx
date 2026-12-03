@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
-import { Plus, Search, Power, Globe2, Trash2, Settings } from 'lucide-react';
+import { Search, Power, Globe2, Trash2, Settings } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 
 export function OfficesClient() {
@@ -59,14 +59,9 @@ export function OfficesClient() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[22px] font-bold text-ink">Kantor</h1>
-          <p className="text-sm text-muted">Kelola seluruh kantor Woork.id beserta adminnya.</p>
-        </div>
-        <Link href="/admin/offices/new" className="btn-primary !py-2 text-[13px]">
-          <Plus className="h-4 w-4" /> Buat Kantor
-        </Link>
+      <div>
+        <h1 className="text-[22px] font-bold text-ink">Kantor</h1>
+        <p className="text-sm text-muted">Kelola seluruh kantor Woork.id beserta adminnya.</p>
       </div>
 
       <div className="relative max-w-sm">
