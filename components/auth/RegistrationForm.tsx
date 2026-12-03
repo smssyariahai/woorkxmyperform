@@ -215,11 +215,13 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   // combobox LANGSUNG menjadi legalEntityType yang dikirim ke server
   // (tanpa pemetaan legacy). Nilai lama dari mode resubmit diselesaikan
   // dulu ke kode 24 ('' bila tak terpeta -> pilih ulang).
+  // Default kosong — pengguna wajib memilih sendiri (sebelumnya 'PT').
+  // Mode resubmit tetap memakai nilai yang sudah tersimpan.
   const [entityForm, setEntityForm] = useState(
-    resolveEntityForm(initialData?.legalEntityType ?? 'PT'),
+    resolveEntityForm(initialData?.legalEntityType ?? ''),
   );
   const [legalEntityType, setLegalEntityType] = useState(
-    resolveEntityForm(initialData?.legalEntityType ?? 'PT'),
+    resolveEntityForm(initialData?.legalEntityType ?? ''),
   );
   const [businessField, setBusinessField] = useState(initialData?.businessField ?? '');
   // Master data via API publik (fallback konstanta bila endpoint belum ada).
