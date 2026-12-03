@@ -118,6 +118,8 @@ export function RegistrationsClient() {
     setPage(1);
   }
 
+  const rowStart = (page - 1) * PAGE_SIZE;
+
   return (
     <div className="space-y-4">
       <div>
@@ -166,65 +168,91 @@ export function RegistrationsClient() {
       )}
 
       {loading ? (
-        <p className="text-sm text-muted">Memuat antrean pendaftaran…</p>
+        <Card><p className="py-8 text-center text-sm text-muted">Memuat antrean pendaftaran…</p></Card>
       ) : items.length === 0 ? (
-        <Card className="p-6 text-center text-sm text-muted">
-          Tidak ada pendaftaran pada filter ini.
-        </Card>
+        <Card><p className="py-8 text-center text-sm text-muted">Tidak ada pendaftaran pada filter ini.</p></Card>
       ) : (
-        <div className="space-y-3">
-          {items.map((it) => {
-            const meta = STATUS_META[it.status] ?? { tone: 'gray' as const, label: it.status };
-            return (
-              <Link key={it.id} href={`/admin/verifikasi-pendaftaran/${it.id}`}>
-                <Card className="p-4 transition-colors hover:border-brand/60">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-bold text-ink">{it.companyName}</p>
-                      {(it.brandName || it.website || (it.socialLinks?.length ?? 0) > 0) && (
-                        <p className="mt-0.5 text-[13px] text-muted">
-                          {[
-                            it.brandName ? `Brand: ${it.brandName}` : null,
-                            it.website ? `Website: ${it.website}` : null,
-                            (it.socialLinks?.length ?? 0) > 0
-                              ? `Medsos: ${it.socialLinks.map((s) => `${s.platform} (${s.url})`).join(', ')}`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
-                      <p className="mt-0.5 text-[13px] text-muted">
-                        {it.legalEntityType} · {it.city} · PIC {it.picName} ({it.picEmail})
-                      </p>
-                      <p className="mt-1 text-[13px] text-muted">
-                        {it.packageSummary?.userTierName ?? '—'} · {it.packageSummary?.storageTierName ?? '—'}
-                        {(it.packageSummary?.moduleNames?.length ?? 0) > 0 && ` · ${it.packageSummary.moduleNames.join(', ')}`}
-                        {' · '}
+        <Card className="!p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1080px] text-left text-[13.5px]">
+              <thead>
+                <tr className="border-b border-line bg-canvas text-muted">
+                  <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
+                  <th className="px-4 py-3 font-semibold">Perusahaan</th>
+                  <th className="px-4 py-3 font-semibold">Badan Usaha / Kota</th>
+                  <th className="px-4 py-3 font-semibold">PIC</th>
+                  <th className="px-4 py-3 font-semibold">Paket</th>
+                  <th className="px-4 py-3 text-right font-semibold">Harga / bln</th>
+                  <th className="px-4 py-3 font-semibold">Mulai</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Didaftarkan</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((it, idx) => {
+                  const meta = STATUS_META[it.status] ?? { tone: 'gray' as const, label: it.status };
+                  const subline = [
+                    it.brandName ? `Brand: ${it.brandName}` : null,
+                    it.website ? it.website : null,
+                    (it.socialLinks?.length ?? 0) > 0
+                      ? it.socialLinks.map((s) => s.platform).join(', ')
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <tr key={it.id} className="border-b border-line align-top last:border-0 hover:bg-canvas/60">
+                      <td className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
+                      <td className="px-4 py-3">
+                        <Link href={`/admin/verifikasi-pendaftaran/${it.id}`} className="font-bold text-ink hover:text-brand">
+                          {it.companyName}
+                        </Link>
+                        {subline && <span className="block text-[12px] text-muted">{subline}</span>}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className="block">{it.legalEntityType || '—'}</span>
+                        <span className="text-[12px] text-muted">{it.city || '—'}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="block font-medium text-ink">{it.picName}</span>
+                        <span className="block break-all text-[12px] text-muted">{it.picEmail}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="block">{it.packageSummary?.userTierName ?? '—'} · {it.packageSummary?.storageTierName ?? '—'}</span>
+                        {(it.packageSummary?.moduleNames?.length ?? 0) > 0 && (
+                          <span className="block text-[12px] text-muted">{it.packageSummary.moduleNames.join(', ')}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-ink">
                         {it.packageSummary?.monthlyPrice !== null && it.packageSummary?.monthlyPrice !== undefined
-                          ? `${formatIDR(it.packageSummary.monthlyPrice)}/bln`
+                          ? formatIDR(it.packageSummary.monthlyPrice)
                           : 'Harga khusus'}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      <Badge tone={meta.tone}>{meta.label}</Badge>
-                      <span className="text-[12px] text-muted">
-                        {it.startChoice === 'TRIAL' ? 'Trial 30 hari' : 'Langsung berlangganan'} · {it.billingCycle === 'YEARLY' ? 'Tahunan' : 'Bulanan'}
-                      </span>
-                      <span className="text-[12px] text-muted">Didaftarkan {fmtDate(it.createdAt)}</span>
-                    </div>
-                  </div>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-muted">
+                        {it.startChoice === 'TRIAL' ? 'Trial 30 hari' : 'Langsung berlangganan'}
+                        <span className="block text-[12px]">{it.billingCycle === 'YEARLY' ? 'Tahunan' : 'Bulanan'}</span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap"><Badge tone={meta.tone}>{meta.label}</Badge></td>
+                      <td className="px-4 py-3 whitespace-nowrap text-muted">{fmtDate(it.createdAt)}</td>
+                      <td className="px-4 py-3 text-right">
+                        <Link href={`/admin/verifikasi-pendaftaran/${it.id}`} className="btn-ghost !px-3 !py-1.5 text-[12px]">Detail</Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
 
       {/* Paginasi */}
       {!loading && items.length > 0 && (
         <div className="flex items-center justify-between pt-1 text-[13px] text-muted">
-          <span>Total {total} pendaftaran</span>
+          <span>
+            Menampilkan {rowStart + 1}–{rowStart + items.length} dari {total} pendaftaran
+          </span>
           <div className="flex gap-2">
             <button
               type="button"
