@@ -219,8 +219,8 @@ export interface CreateRegistrationInput {
   identityDocType: 'NIB' | 'AKTA' | 'SK_KEMENKUMHAM';
   cooperativeDocType?: 'SK_KOPERASI' | 'AKTA_KOPERASI' | null;
   turnstileToken?: string | null;
-  /** Fase 6 (Q9): kata sandi Akun Master dari wizard publik. Opsional —
-      pendaftaran lama (/register) tidak mengirimnya (jalur OAuth). */
+  /** Fase 6 (Q9): kata sandi Akun Master. WAJIB pada pendaftaran baru;
+      pada kirim ulang, kosong = pakai kata sandi yang sudah tersimpan. */
   adminPassword?: string | null;
   /** Fase 6: tiga persetujuan terpisah — ketiganya wajib true. */
   consents?: RegistrationConsents | null;
@@ -353,9 +353,13 @@ export interface ValidatedRegistrationFields {
  * field wajib + enum + email + self assessment lengkap (Q1–Q7).
  * TIDAK memeriksa Turnstile dan TIDAK memeriksa Trial 1x per NIB —
  * keduanya khusus pembuatan pendaftaran baru.
+ *
+ * @param opts.requirePassword — true = kata sandi wajib (pembuatan baru);
+ *   false/undefined = kosong berarti "pakai kata sandi lama" (kirim ulang).
  */
 export async function validateRegistrationFields(
   input: CreateRegistrationInput,
+  opts?: { requirePassword?: boolean },
 ): Promise<ValidatedRegistrationFields> {
   const companyName = requiredString(input.companyName, 'Nama perusahaan', 200);
   // Fase 2 (Q8): 24 kode disimpan apa adanya; nilai legacy lama
@@ -602,13 +606,19 @@ export async function validateRegistrationFields(
     at: new Date().toISOString(),
   });
 
-  // Fase 6 (Q9) — kata sandi Akun Master. Opsional (pendaftaran lama tidak
-  // mengirimnya); bila dikirim, minimal 8 karakter. Hash DI SINI (bcrypt)
-  // agar create + resubmit memakai hash yang sama tanpa duplikasi logika;
-  // plaintext TIDAK PERNAH disimpan.
+  // Fase 6 (Q9) — kata sandi Akun Master. WAJIB pada pembuatan baru
+  // (minimal 8 karakter); pada kirim ulang, kosong = pakai kata sandi
+  // yang sudah tersimpan, bila diisi minimal 8 karakter. Hash DI SINI
+  // (bcrypt) agar create + resubmit memakai hash yang sama tanpa
+  // duplikasi logika; plaintext TIDAK PERNAH disimpan.
   let adminPasswordHash: string | undefined;
   const pw = input.adminPassword;
-  if (pw !== undefined && pw !== null && pw !== '') {
+  if (opts?.requirePassword) {
+    if (typeof pw !== 'string' || pw.length < 8) {
+      throw new RegistrationError('Kata sandi Akun Master wajib diisi (minimal 8 karakter).');
+    }
+    adminPasswordHash = await hashPassword(pw);
+  } else if (pw !== undefined && pw !== null && pw !== '') {
     if (typeof pw !== 'string' || pw.length < 8) {
       throw new RegistrationError('Kata sandi Akun Master minimal 8 karakter.');
     }
@@ -901,8 +911,8 @@ export async function createTenantRegistration(
   files: RegistrationFiles,
 ): Promise<{ id: string; statusToken: string; status: string; deduped: boolean }> {
   // --- 1+2. Field + self assessment — validator bersama (dipakai juga
-  // kirim ulang Fase 3). ---
-  const fields = await validateRegistrationFields(input);
+  // kirim ulang Fase 3). Kata sandi WAJIB di pembuatan baru. ---
+  const fields = await validateRegistrationFields(input, { requirePassword: true });
   const {
     companyName,
     legalEntityType,

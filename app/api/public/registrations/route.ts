@@ -68,8 +68,9 @@ export async function POST(req: Request) {
         | 'AKTA_KOPERASI'
         | null,
       turnstileToken: str(fd, 'turnstileToken'),
-      // Fase 6 (Q9 + consent terpisah): kata sandi Akun Master (opsional —
-      // hanya wizard publik baru yang mengirimnya) + tiga persetujuan.
+      // Fase 6 (Q9 + consent terpisah): kata sandi Akun Master (WAJIB —
+      // dipakai untuk masuk setelah pendaftaran disetujui) + tiga
+      // persetujuan.
       adminPassword: str(fd, 'adminPassword'),
       consents: parseJsonField(
         str(fd, 'consents'),

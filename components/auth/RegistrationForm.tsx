@@ -28,9 +28,6 @@ import {
 } from '@/components/auth/ConsentCheckboxes';
 import { PasswordStrength } from '@/components/auth/PasswordStrength';
 import {
-  cooperativeDocTypeLabel,
-  fileLabel,
-  identityDocTypeLabel,
   PowerOfAttorneyField,
   useRegistrationDocuments,
   RegistrationDocumentsFields,
@@ -154,30 +151,10 @@ export const VOLUME_LABELS: Record<string, string> = {
 
 export { HEARD_FROM_OPTIONS };
 
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <p className="flex justify-between gap-3 text-[13px]">
-      <span className="shrink-0 text-muted">{label}</span>
-      <span className="text-right font-medium text-ink break-words">{value}</span>
-    </p>
-  );
-}
-
-function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
-  return (
-    <div className="rounded-input border border-line p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-[14px] font-bold text-ink">{title}</h3>
-        <button type="button" onClick={onEdit} className="text-[13px] font-semibold text-brand hover:underline">
-          Ubah
-        </button>
-      </div>
-      <div className="space-y-1.5">{children}</div>
-    </div>
-  );
-}
-
-const STEPS = ['Informasi Akun Master', 'Informasi Perusahaan', 'Dokumen Perusahaan', 'Pilihan Paket', 'Review'];
+/* Layar Review dihapus 2026-12-03: stepper kini 4 langkah dan pengguna
+   langsung submit dari langkah 4. Sistem review tetap ada — onSubmit
+   memeriksa ulang seluruh isian (validateStep1–4) sebelum mengirim. */
+const STEPS = ['Info Akun Master', 'Info Perusahaan', 'Dokumen Perusahaan', 'Pilihan Paket'];
 
 export function RegistrationForm({ mode, initialData, registrationId, statusToken, onSuccess }: RegistrationFormProps) {
   const authCfg = useAuthConfig();
@@ -205,7 +182,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
 
   const sa = initialData?.selfAssessment;
 
-  /* ---- Langkah 1: Informasi Akun Master ---- */
+  /* ---- Langkah 1: Info Akun Master ---- */
   const [adminName, setAdminName] = useState(sa?.adminName ?? '');
   const [adminEmail, setAdminEmail] = useState(sa?.adminEmail ?? '');
   const [adminPhone, setAdminPhone] = useState(sa?.adminPhone ?? '');
@@ -219,13 +196,14 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   );
   const [adminPosition, setAdminPosition] = useState(adminPositionInit.position);
   const [adminCustomPosition, setAdminCustomPosition] = useState(adminPositionInit.customPosition);
-  // Fase 6 (Q9): kata sandi Akun Master — OPSIONAL di /register (bila
-  // diisi, admin pertama bisa langsung masuk setelah disetujui; bila
-  // kosong, tetap jalur OAuth/lupa-password seperti sebelumnya).
+  // Fase 6 (Q9): kata sandi Akun Master — WAJIB di pendaftaran baru
+  // (dipakai untuk masuk setelah disetujui). Di mode kirim ulang,
+  // kosong berarti "pakai kata sandi lama" — bila diisi, wajib cocok
+  // dan minimal 8 karakter.
   const [adminPassword, setAdminPassword] = useState('');
   const [adminPasswordConfirm, setAdminPasswordConfirm] = useState('');
 
-  /* ---- Langkah 2: Informasi Perusahaan ---- */
+  /* ---- Langkah 2: Info Perusahaan ---- */
   const [companyName, setCompanyName] = useState(initialData?.companyName ?? '');
   // Fase 7 tambahan 2: brand + website + medsos (semua opsional).
   const [brandName, setBrandName] = useState(initialData?.brandName ?? '');
@@ -349,9 +327,13 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       }
     }
     if (!adminPhone.trim()) e.adminPhone = 'Telepon calon Administrator wajib diisi.';
-    // Fase 6 (Q9): kata sandi opsional — bila salah satu diisi, keduanya
-    // wajib cocok dan minimal 8 karakter.
-    if (adminPassword || adminPasswordConfirm) {
+    // Kata sandi wajib diisi (minimal 8 karakter) saat pendaftaran baru;
+    // di mode kirim ulang, kosong berarti "pakai kata sandi lama" — bila
+    // salah satu diisi, keduanya wajib cocok dan minimal 8 karakter.
+    if (mode === 'create') {
+      if (adminPassword.length < 8) e.adminPassword = 'Kata sandi wajib diisi (minimal 8 karakter).';
+      else if (adminPassword !== adminPasswordConfirm) e.adminPasswordConfirm = 'Konfirmasi kata sandi tidak cocok.';
+    } else if (adminPassword || adminPasswordConfirm) {
       if (adminPassword.length < 8) e.adminPassword = 'Kata sandi minimal 8 karakter.';
       else if (adminPassword !== adminPasswordConfirm) e.adminPasswordConfirm = 'Konfirmasi kata sandi tidak cocok.';
     }
@@ -412,26 +394,24 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
     return Object.keys(e).length === 0;
   }
 
-  function goToStep(n: 1 | 2 | 3 | 4 | 5) {
-    setStep(n);
-    // Isian berubah setelah review → persetujuan harus dicentang ulang.
-    setConsents(EMPTY_CONSENTS);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
   function nextStep() {
     setServerError('');
     if (step === 1 && !validateStep1()) return;
     if (step === 2 && !validateStep2()) return;
     if (step === 3 && !validateStep3()) return;
     if (step === 4 && !validateStep4()) return;
-    setStep((s) => Math.min(5, s + 1) as 1 | 2 | 3 | 4 | 5);
+    setStep((s) => Math.min(4, s + 1) as 1 | 2 | 3 | 4);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function onSubmit() {
     setServerError('');
-    if (!validateStep3()) return;
+    // Validasi akhir (dulu layar Review): seluruh isian diperiksa ulang
+    // sebelum submit; bila ada yang gagal, lompat ke langkahnya.
+    if (!validateStep1()) { setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (!validateStep2()) { setStep(2); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (!validateStep3()) { setStep(3); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (!validateStep4()) { setStep(4); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (!allConsentsChecked(consents)) {
       setServerError('Mohon centang ketiga persetujuan (Syarat & Ketentuan, Kebijakan Privasi, dan paket) sebelum mengirim pendaftaran.');
       return;
@@ -548,8 +528,12 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       {/* ======================= LANGKAH 1 ======================= */}
       {step === 1 && (
         <div className="mt-6 space-y-3">
-          <h2 className="text-[16px] font-bold text-ink">Informasi Akun Master</h2>
-          <p className="text-[13px] text-muted">Orang ini menjadi Administrator pertama bila pendaftaran disetujui. Bila kata sandi diisi di bawah, ia bisa langsung masuk dengan email + kata sandi itu; bila dikosongkan, kata sandi diatur lewat lupa-password.</p>
+          <h2 className="text-[16px] font-bold text-ink">Info Akun Master</h2>
+          <p className="text-[13px] text-muted">
+            {mode === 'create'
+              ? 'Orang ini menjadi Administrator pertama bila pendaftaran disetujui. Kata sandi di bawah wajib diisi — dipakai untuk masuk setelah pendaftaran disetujui.'
+              : 'Orang ini menjadi Administrator pertama bila pendaftaran disetujui. Kosongkan kata sandi bila tidak ingin mengubahnya — kata sandi lama tetap berlaku.'}
+          </p>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Nama Administrator" error={fieldErrors.adminName}>
               <Input placeholder="Nama lengkap" value={adminName} onChange={(e) => setAdminName(e.target.value)} />
@@ -558,25 +542,30 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               <Input type="email" placeholder="admin@perusahaan.com" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
             </Field>
           </div>
-          <Field label="Posisi Jabatan" error={fieldErrors.adminPosition}>
-            <select
-              className="input"
-              value={adminPosition}
-              onChange={(e) => {
-                const v = e.target.value;
-                setAdminPosition(v);
-                // Pindah ke posisi yang tidak wajib surat kuasa -> file
-                // yang sudah dipilih dibuang (tidak ikut terkirim).
-                if (!powerOfAttorneyRequiredForPosition(v)) docs.setPowerOfAttorneyDoc(null);
-              }}
-              aria-label="Posisi jabatan"
-            >
-              <option value="">— Pilih posisi jabatan —</option>
-              {POSITIONS.map((o) => (
-                <option key={o} value={o}>{o}</option>
-              ))}
-            </select>
-          </Field>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="Posisi Jabatan" error={fieldErrors.adminPosition}>
+              <select
+                className="input"
+                value={adminPosition}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setAdminPosition(v);
+                  // Pindah ke posisi yang tidak wajib surat kuasa -> file
+                  // yang sudah dipilih dibuang (tidak ikut terkirim).
+                  if (!powerOfAttorneyRequiredForPosition(v)) docs.setPowerOfAttorneyDoc(null);
+                }}
+                aria-label="Posisi jabatan"
+              >
+                <option value="">— Pilih posisi jabatan —</option>
+                {POSITIONS.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Telepon Administrator" error={fieldErrors.adminPhone}>
+              <Input placeholder="62812xxxxxxx" value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} />
+            </Field>
+          </div>
           {adminPosition === POSITION_OTHER && (
             <Field label="Nama Jabatan" error={fieldErrors.adminCustomPosition}>
               <Input placeholder="Tulis nama jabatan" value={adminCustomPosition} onChange={(e) => setAdminCustomPosition(e.target.value)} maxLength={100} />
@@ -589,16 +578,13 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               existingFileName={initialData?.documents?.find((d) => d.docType === 'POWER_OF_ATTORNEY')?.fileName}
             />
           )}
-          <Field label="Telepon Administrator" error={fieldErrors.adminPhone}>
-            <Input placeholder="62812xxxxxxx" value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} />
-          </Field>
           <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Kata sandi Administrator" optional error={fieldErrors.adminPassword}>
-              <PasswordInput placeholder="Minimal 8 karakter (opsional)" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} autoComplete="new-password" />
+            <Field label="Kata sandi Administrator" optional={mode === 'resubmit'} error={fieldErrors.adminPassword}>
+              <PasswordInput placeholder={mode === 'resubmit' ? 'Kosongkan bila tidak diubah' : 'Minimal 8 karakter'} value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} autoComplete="new-password" />
               <PasswordStrength password={adminPassword} />
             </Field>
-            <Field label="Konfirmasi kata sandi" optional error={fieldErrors.adminPasswordConfirm}>
-              <PasswordInput placeholder="Ulangi kata sandi" value={adminPasswordConfirm} onChange={(e) => setAdminPasswordConfirm(e.target.value)} autoComplete="new-password" />
+            <Field label="Konfirmasi kata sandi" optional={mode === 'resubmit'} error={fieldErrors.adminPasswordConfirm}>
+              <PasswordInput placeholder={mode === 'resubmit' ? 'Kosongkan bila tidak diubah' : 'Ulangi kata sandi'} value={adminPasswordConfirm} onChange={(e) => setAdminPasswordConfirm(e.target.value)} autoComplete="new-password" />
             </Field>
           </div>
         </div>
@@ -607,7 +593,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       {/* ======================= LANGKAH 2 ======================= */}
       {step === 2 && (
         <div className="mt-6 space-y-3">
-          <h2 className="text-[16px] font-bold text-ink">Informasi Perusahaan</h2>
+          <h2 className="text-[16px] font-bold text-ink">Info Perusahaan</h2>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Nama perusahaan" error={fieldErrors.companyName}>
               <Input placeholder="PT Maju Bersama" autoComplete="organization" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
@@ -835,104 +821,9 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
               </div>
             )}
           </div>
-        </div>
-      )}
 
-      {/* ======================= LANGKAH 5 ======================= */}
-      {step === 5 && (
-        <div className="mt-6 space-y-3">
-          <h2 className="text-[16px] font-bold text-ink">Review Pendaftaran</h2>
-          <p className="text-[13px] text-muted">Periksa kembali semua isian Anda sebelum dikirim. Klik Ubah untuk memperbaiki bagian terkait.</p>
-
-          <ReviewSection title="Informasi Akun Master" onEdit={() => goToStep(1)}>
-            <ReviewRow label="Administrator" value={`${adminName} — ${adminEmail}`} />
-            <ReviewRow label="Posisi Jabatan Administrator" value={resolveAdminPosition(adminPosition, adminCustomPosition) || '—'} />
-            <ReviewRow label="Telepon Administrator" value={adminPhone} />
-          </ReviewSection>
-
-          <ReviewSection title="Informasi Perusahaan" onEdit={() => goToStep(2)}>
-            <ReviewRow label="Nama perusahaan" value={companyName} />
-            <ReviewRow label="Nama Brand / Merek Dagang" value={brandName || '—'} />
-            <ReviewRow label="Website Perusahaan" value={website || '—'} />
-            <ReviewRow
-              label="Media sosial"
-              value={
-                socialLinks.length > 0
-                  ? socialLinks.map((s) => `${s.platform}: ${s.url}`).join(' | ')
-                  : '—'
-              }
-            />
-            <ReviewRow label="Bentuk badan usaha" value={legalEntityType} />
-            <ReviewRow label="Bidang usaha" value={businessField} />
-            <ReviewRow label="Alamat perusahaan" value={companyAddress} />
-            <ReviewRow label="Kota" value={city} />
-            <ReviewRow label="Telepon perusahaan" value={companyPhone} />
-            <ReviewRow label="Penanggung jawab" value={`${picName} — ${picPosition}`} />
-            <ReviewRow label="Email PIC" value={picEmail} />
-            <ReviewRow label="Telepon PIC (WhatsApp)" value={picPhone} />
-            <ReviewRow label="NIB" value={nib.trim() || '—'} />
-          </ReviewSection>
-
-          <ReviewSection title="Dokumen Perusahaan" onEdit={() => goToStep(3)}>
-            {mode === 'resubmit' && (
-              <p className="text-[12px] text-muted">Dokumen lama akan diganti dengan unggahan baru di bawah ini.</p>
-            )}
-            <ReviewRow label={identityDocTypeLabel(docs.identityDocType)} value={fileLabel(docs.identityDoc)} />
-            <ReviewRow label="KTP penanggung jawab" value={fileLabel(docs.ktpDoc)} />
-            {docs.npwpStatus === 'HAS_NPWP' ? (
-              <ReviewRow label="NPWP perusahaan" value={fileLabel(docs.npwpDoc)} />
-            ) : (
-              <ReviewRow label="NPWP perusahaan" value={`Belum memiliki NPWP — ${docs.npwpStatement.trim()}`} />
-            )}
-            {legalEntityType === 'KOPERASI' && (
-              <ReviewRow label={cooperativeDocTypeLabel(docs.cooperativeDocType)} value={fileLabel(docs.cooperativeDoc)} />
-            )}
-            <ReviewRow
-              label="Surat Kuasa Pendaftaran"
-              value={
-                docs.powerOfAttorneyDoc
-                  ? fileLabel(docs.powerOfAttorneyDoc)
-                  : powerOfAttorneyRequiredForPosition(adminPosition)
-                    ? 'Belum diunggah'
-                    : 'Tidak diperlukan'
-              }
-            />
-            <ReviewRow label="Dokumen pendukung" value={docs.supportingDocs.length > 0 ? docs.supportingDocs.map((f) => f.name).join(', ') : '—'} />
-          </ReviewSection>
-
-          <ReviewSection title="Pilihan Paket" onEdit={() => goToStep(4)}>
-            <ReviewRow label="Batas pengguna" value={selectedUserTier?.name ?? '—'} />
-            <ReviewRow label="Batas storage" value={selectedStorageTier?.name ?? '—'} />
-            <ReviewRow label="Modul" value={moduleKeys.length > 0 ? moduleKeys.map((k) => catalog?.modules.find((m) => m.moduleKey === k)?.name ?? k).join(', ') : '—'} />
-            <ReviewRow label="Siklus pembayaran" value={billingCycle === 'YEARLY' ? 'Tahunan (hemat 2 bulan)' : 'Bulanan'} />
-            <ReviewRow label="Mulai dengan" value={startChoice === 'TRIAL' ? 'Trial 30 hari' : 'Langsung berlangganan'} />
-            {priceSummary && (selectedUserTier || selectedStorageTier || moduleKeys.length > 0) && (
-              <div className="mt-2 rounded-input bg-canvas px-3 py-2 text-[13px]">
-                {priceSummary.custom ? (
-                  <p className="font-semibold text-ink">Harga khusus (hubungi Master) — total akan dinegosiasikan.</p>
-                ) : (
-                  <>
-                    {priceSummary.items.map((it) => (
-                      <p key={it.label} className="mt-1 flex justify-between text-muted">
-                        <span>{it.label}</span>
-                        <span>{it.amount === null ? 'Harga khusus' : formatIDR(it.amount)}</span>
-                      </p>
-                    ))}
-                    <p className="mt-1 flex justify-between text-muted">
-                      <span>PPN ({catalog ? Math.round((catalog.settings.ppnRateBps ?? 1100) / 100) : 11}%)</span>
-                      <span>{formatIDR(priceSummary.ppn)}</span>
-                    </p>
-                    <p className="mt-1 flex justify-between border-t border-line pt-1 font-bold text-ink">
-                      <span>Total {cycleLabel}</span>
-                      <span>{formatIDR(priceSummary.total)}</span>
-                    </p>
-                  </>
-                )}
-              </div>
-            )}
-          </ReviewSection>
-
-          {/* Fase 6: tiga persetujuan terpisah (menggantikan 1 checkbox umum). */}
+          {/* Persetujuan + verifikasi keamanan — dulu di layar Review
+              (dihapus): tetap wajib dicentang sebelum submit. */}
           <ConsentCheckboxes
             value={consents}
             onChange={setConsents}
@@ -964,13 +855,13 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       {/* Navigasi langkah */}
       <div className="mt-6 flex gap-3">
         {step > 1 && (
-          <Button type="button" variant="secondary" className="flex-1 !py-3" onClick={() => { setServerError(''); setStep((s) => Math.max(1, s - 1) as 1 | 2 | 3 | 4 | 5); }}>
+          <Button type="button" variant="secondary" className="flex-1 !py-3" onClick={() => { setServerError(''); setStep((s) => Math.max(1, s - 1) as 1 | 2 | 3 | 4); }}>
             Kembali
           </Button>
         )}
-        {step < 5 ? (
+        {step < 4 ? (
           <Button type="button" className="flex-1 !py-3" onClick={nextStep} disabled={processingFiles > 0}>
-            {processingFiles > 0 ? 'Mengompres file…' : step === 4 ? 'Lihat Review' : 'Lanjut'}
+            {processingFiles > 0 ? 'Mengompres file…' : 'Lanjut'}
           </Button>
         ) : (
           <Button type="button" loading={submitting} disabled={!allConsentsChecked(consents) || processingFiles > 0} className="flex-1 !py-3" onClick={onSubmit}>
