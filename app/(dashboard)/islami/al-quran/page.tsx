@@ -369,9 +369,6 @@ export default function AlQuranPage() {
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                   Al-Qur'an Indonesia
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                  Mushaf standar Kemenag RI, transliterasi Latin, murottal & bookmark multi-perangkat
-                </p>
               </div>
             </div>
 

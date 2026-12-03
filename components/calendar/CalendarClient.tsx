@@ -404,7 +404,6 @@ export function CalendarClient({ canCreate, canManage }: CalendarClientProps) {
           <h1 className="flex items-center gap-2 text-xl font-bold text-ink">
             <CalendarDays className="h-6 w-6 text-brand-600" /> Work Calendar
           </h1>
-          <p className="mt-0.5 text-[13px] text-muted">Kelola seluruh jadwal, agenda, meeting, dan aktivitas pekerjaan dalam satu tempat.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canManage && (

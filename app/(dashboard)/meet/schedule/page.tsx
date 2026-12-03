@@ -32,9 +32,6 @@ export default function MeetSchedulePage() {
         </span>
         <div>
           <h1 className="text-lg font-bold text-slate-800">Schedule Meeting</h1>
-          <p className="text-xs text-slate-500">
-            Jadwalkan meeting untuk nanti — peserta yang diundang mendapat notifikasi di WOORK.
-          </p>
         </div>
       </div>
 

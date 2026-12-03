@@ -90,7 +90,6 @@ export function KanbanClient() {
             <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke CRM
           </Link>
           <h1 className="text-[22px] font-bold text-ink">Kanban Lead</h1>
-          <p className="text-sm text-muted">Seret kartu antar tahap untuk mengubah stage.</p>
         </div>
       </div>
 

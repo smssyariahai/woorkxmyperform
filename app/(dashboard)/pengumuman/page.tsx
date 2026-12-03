@@ -362,11 +362,6 @@ export default function PengumumanPage() {
           <h1 className="flex items-center gap-2 text-[22px] font-bold text-ink">
             <Megaphone className="h-6 w-6 text-brand" /> Pengumuman
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            Siarkan pengumuman ke seluruh anggota kantor atau ke penerima
-            tertentu — muncul di lonceng notifikasi, dan lewat email bila
-            dikonfigurasi.
-          </p>
         </div>
         <button
           type="button"

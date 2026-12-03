@@ -452,8 +452,7 @@ export function DocumentForm() {
           <FileSignature className="h-5 w-5 text-brand-700" /> Buat Dokumen E-Sign
         </h1>
         <p className="mt-1 text-[13px] text-muted">
-          Empat langkah singkat — unggah PDF, pilih penandatangan, atur posisi tanda tangan, lalu
-          kirim. Tanda tangan elektronik internal — bukan tersertifikasi PSrE.
+          Tanda tangan elektronik internal — bukan tersertifikasi PSrE.
         </p>
       </div>
 

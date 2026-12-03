@@ -188,7 +188,6 @@ export function PlatformAdminClient() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Admin WOORK</h1>
-          <p className="text-sm text-muted">Role platform & penugasan Admin WOORK. Hanya Administrator Pusat yang dapat mengelola halaman ini.</p>
         </div>
         {!editor && (
           <button onClick={startCreate} className="btn-primary !py-2 text-[13px]">

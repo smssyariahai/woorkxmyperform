@@ -125,7 +125,6 @@ export function SettingsClient() {
     <div className="max-w-[1000px] mx-auto space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Pengaturan</h1>
-        <p className="text-sm text-muted">Kelola workspace, profil, dan keamanan akun Anda.</p>
       </div>
 
       <div className="flex gap-1.5 border-b border-line" role="tablist">

@@ -63,12 +63,6 @@ export function PeranPlatformClient() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Peran Platform</h1>
-        <p className="text-sm text-muted">
-          Daftar role platform dan siapa saja pemegang tiap role. Role platform hanya
-          memberi permission lintas tenant (Admin WOORK) — terpisah dari role tenant.
-          Administrator Pusat tidak tercantum di sini karena sudah punya akses penuh.
-          Untuk membuat, mengubah, atau menugaskan role, gunakan halaman Admin WOORK.
-        </p>
       </div>
 
       <div className="relative max-w-sm">

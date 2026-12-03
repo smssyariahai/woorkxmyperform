@@ -125,7 +125,6 @@ export function RolesClient({ perms }: { perms: string[] }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Role & Permission</h1>
-          <p className="text-sm text-muted">Buat role, atur permission per modul, atau mulai dari template divisi.</p>
         </div>
         {can('ROLES_CREATE') && (
           <button onClick={() => startCreate()} className="btn-primary !py-2 text-[13px]">

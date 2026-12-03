@@ -53,7 +53,6 @@ export default async function IslamiHubPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Islami</h1>
-        <p className="text-sm text-muted">Al-Qur&apos;an, hadits, jadwal shalat, dan panduan ibadah dalam satu tempat.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {MENUS.map((m) => (

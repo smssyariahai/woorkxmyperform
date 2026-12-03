@@ -171,7 +171,6 @@ export function ProfileClient() {
     <div className="max-w-[860px] mx-auto space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Profil saya</h1>
-        <p className="text-sm text-muted">Kelola informasi akun dan keamanan Anda.</p>
       </div>
 
       <Card>

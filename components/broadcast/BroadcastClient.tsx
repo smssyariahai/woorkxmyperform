@@ -222,7 +222,6 @@ export function BroadcastClient() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Broadcast</h1>
-          <p className="text-sm text-muted">Kirim pesan massal ke pelanggan via WhatsApp & channel lainnya.</p>
         </div>
         <Button onClick={() => { setWizard(true); setStep(0); }}>
           <Plus className="h-4 w-4" /> Buat Broadcast

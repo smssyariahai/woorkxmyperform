@@ -208,9 +208,6 @@ export default function KitabMaulidPage() {
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                   Kitab Maulid Nabi ﷺ
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                  Kumpulan Kitab Maulid Klasik, Simtudduror, Barzanji, Diba'i, Burdah, Dhiya'ul Lami', Syaroful Anam & Al-Azab
-                </p>
               </div>
             </div>
 

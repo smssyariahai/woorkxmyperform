@@ -53,7 +53,6 @@ export default function MeetHistoryPage() {
         </span>
         <div>
           <h1 className="text-lg font-bold text-slate-800">Riwayat Meeting</h1>
-          <p className="text-xs text-slate-500">Meeting yang sudah selesai atau dibatalkan.</p>
         </div>
       </div>
 

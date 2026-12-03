@@ -62,11 +62,6 @@ export function ModulePricesClient() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Harga Modul</h1>
-        <p className="text-sm text-muted">
-          Harga langganan per modul, per pengguna. Dashboard & Setting selalu ikut tanpa biaya.
-          Harga baru hanya berlaku untuk langganan dan invoice baru — harga langganan yang
-          sudah berjalan tidak berubah.
-        </p>
       </div>
 
       <div className="space-y-4">

@@ -190,7 +190,6 @@ export function ChannelsClient() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Saluran</h1>
-        <p className="text-sm text-muted">Hubungkan channel komunikasi agar semua chat pelanggan masuk ke satu inbox.</p>
       </div>
 
       <Card className="!p-4 flex flex-wrap items-center gap-3">

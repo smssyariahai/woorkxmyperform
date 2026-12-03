@@ -235,10 +235,6 @@ export function CatalogClient({ canManage }: { canManage: boolean }) {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Katalog Agent</h1>
-        <p className="text-sm text-muted">
-          Template agent siap pasang dari repo agency-agents — install ke kantor ini sebagai agent baru.
-          Template bersifat global; instance yang dipasang hanya ada di kantor ini.
-        </p>
         <p className="mt-1 text-[12px] text-muted">
           Sumber: agency-agents (AgentLand Contributors, 2025) — lisensi MIT.
         </p>

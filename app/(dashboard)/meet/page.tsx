@@ -78,7 +78,6 @@ export default function MeetDashboardPage() {
           </span>
           <div>
             <h1 className="text-lg font-bold text-slate-800">WOORK MEET</h1>
-            <p className="text-xs text-slate-500">Video Conference &amp; Online Collaboration</p>
           </div>
         </div>
         <Link href="/meet/history" className="btn-secondary inline-flex items-center gap-1.5">

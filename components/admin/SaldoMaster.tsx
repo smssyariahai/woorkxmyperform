@@ -122,7 +122,6 @@ export function SaldoMaster() {
             <Landmark className="h-5 w-5 text-brand" />
             <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Saldo Master</h1>
           </div>
-          <p className="mt-1 text-[13px] text-muted">Dompet pusat AI-Agent WOORK.ID — seluruh distribusi & pemakaian tercatat otomatis di sini.</p>
         </div>
         {stats && <Badge tone={statusTone(stats.status)} className="!px-3 !py-1.5 !text-[13px]">{statusLabel(stats.status)}</Badge>}
       </div>

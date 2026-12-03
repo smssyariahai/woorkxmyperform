@@ -398,7 +398,7 @@ export function DailyClient({
             {greeting}, {userName}!
           </h1>
           <p className="mt-0.5 text-[13px] text-muted">
-            {formatDateLongId(new Date())} · {organizationName} · Berikut ringkasan pekerjaan Anda hari ini.
+            {formatDateLongId(new Date())} · {organizationName}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

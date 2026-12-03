@@ -200,10 +200,6 @@ export default function TalRekapitulasiHrPage() {
           <BarChart3 size={20} className="text-blue-600 shrink-0" />
           <h1 className="text-lg font-bold text-slate-900">Rekapitulasi HR — Kinerja TAL</h1>
         </div>
-        <p className="text-sm text-slate-500 mt-1">
-          Rekap penyelesaian tugas TAL semua karyawan per periode. Hanya Administrator (OWNER / ADMIN / Super Admin)
-          yang bisa membuka halaman ini. Ini rekap kinerja — bukan rekrutmen.
-        </p>
       </div>
 
       {error ? (

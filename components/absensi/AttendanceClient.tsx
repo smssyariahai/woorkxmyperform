@@ -54,11 +54,6 @@ export function AttendanceClient({
     <div className="w-full px-3 pb-10 pt-4 sm:px-4">
       <header>
         <h1 className="text-[22px] font-bold leading-tight text-ink">Attendance</h1>
-        <p className="mt-1 text-[13px] text-muted">
-          Absensi {organizationName ? `· ${organizationName}` : ''} — check in/out dengan GPS, riwayat, koreksi,
-          lembur, dan dashboard HRD.
-        </p>
-        <p className="mt-0.5 text-[12px] text-muted">Halo, {userName} — absensi hari ini ada di tab “Hari Ini”.</p>
       </header>
 
       <nav className="mt-4 flex gap-1 overflow-x-auto pb-1" aria-label="Tab Attendance">

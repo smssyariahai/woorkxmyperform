@@ -29,7 +29,6 @@ export function SuperDashboard() {
           <h1 className="text-[22px] font-bold text-ink flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-brand" /> Administrator Pusat
           </h1>
-          <p className="text-sm text-muted">Kendali global seluruh kantor Woork.id.</p>
         </div>
         <Link href="/admin/offices" className="btn-primary !py-2 text-[13px]">
           Kelola Kantor <ArrowRight className="h-4 w-4" />

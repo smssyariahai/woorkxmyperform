@@ -189,7 +189,7 @@ export default function AdminTiketPage() {
         <div>
           <h1 className="text-lg font-bold text-slate-800">Tiket — Administrator Pusat</h1>
           <p className="text-xs text-slate-500">
-            {selected.organizationName ?? ''} • Detail tiket & balasan.
+            {selected.organizationName ?? ''}
           </p>
         </div>
         {detailLoading ? (
@@ -216,7 +216,7 @@ export default function AdminTiketPage() {
       <div>
         <h1 className="text-lg font-bold text-slate-800">Tiket — Administrator Pusat</h1>
         <p className="text-xs text-slate-500">
-          Semua tiket semua kantor. {openCount > 0 ? `${openCount} tiket masih terbuka.` : 'Tidak ada tiket yang masih terbuka.'}
+          {openCount > 0 ? `${openCount} tiket masih terbuka.` : 'Tidak ada tiket yang masih terbuka.'}
         </p>
       </div>
 

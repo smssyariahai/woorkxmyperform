@@ -189,9 +189,6 @@ export function UserForm({
             <ChevronLeft className="h-4 w-4" /> Kembali ke daftar
           </button>
           <h1 className="text-[22px] font-bold text-ink">{title}</h1>
-          <p className="text-sm text-muted">
-            {mode === 'create' ? 'Isi data pengguna baru — simpan untuk membuat akun.' : 'Ubah data pengguna — perubahan tersimpan untuk kantor ini.'}
-          </p>
         </div>
       </div>
 

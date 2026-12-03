@@ -237,7 +237,7 @@ export function TeamClient({ selfId }: { selfId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Tim</h1>
-          <p className="text-sm text-muted">{members.length} anggota · kelola role & akses</p>
+          <p className="text-sm text-muted">{members.length} anggota</p>
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setInviteOpen(true)}>

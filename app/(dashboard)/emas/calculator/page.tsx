@@ -591,7 +591,6 @@ export default function CalculatorPage() {
             <Calculator size={30} className="shrink-0" />
             <div>
               <h1 className="text-base sm:text-lg font-bold">Kalkulator Gadai Elektronik</h1>
-              <p className="text-blue-100 text-xs">Estimasi Taksiran &amp; Plafond Handphone</p>
             </div>
           </div>
           <div className="flex gap-1.5 shrink-0">
@@ -965,7 +964,6 @@ export default function CalculatorPage() {
         {/* Header Print */}
         <div className="bg-[#589636] text-white px-4 py-3 border border-[#589636] rounded-[10px] overflow-hidden mb-4">
           <h1 className="text-xl font-bold uppercase tracking-wide">Kalkulator Gadai Elektronik</h1>
-          <p className="text-sm text-green-100">Estimasi Taksiran &amp; Plafond Handphone</p>
         </div>
 
         {/* DATA ANGGOTA & DATA BARANG */}

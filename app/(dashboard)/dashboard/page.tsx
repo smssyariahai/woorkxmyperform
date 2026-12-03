@@ -49,7 +49,6 @@ export default async function DashboardPage() {
           <h1 className="text-[22px] font-bold text-ink">
             {greeting}, {firstName}.
           </h1>
-          <p className="text-sm text-muted">Berikut ringkasan aktivitas workspace Anda hari ini.</p>
         </div>
         {stats && stats.cards.pendingFollowUps > 0 && (
           <Link href="/crm?tab=followups" className="badge-amber !py-1.5 !px-3.5 hover:brightness-95">

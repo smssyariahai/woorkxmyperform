@@ -174,7 +174,6 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Pengguna</h1>
-          <p className="text-sm text-muted">Kelola akun karyawan di kantor ini.</p>
         </div>
         {can('USERS_CREATE') && (
           <Link href="/admin-kantor/users/new" className="btn-primary !py-2 text-[13px]">

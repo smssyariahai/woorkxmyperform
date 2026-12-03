@@ -267,12 +267,6 @@ export function AdminPengumumanClient() {
           <Megaphone className="h-5 w-5" />
           Pengumuman Platform
         </h1>
-        <p className="mt-1 text-sm text-muted">
-          Kirim pengumuman ke semua tenant aktif, ke tenant dengan paket
-          tertentu, atau ke tenant tertentu. Setiap tenant menerima satu
-          pengumuman di daftar pengumumannya dan notifikasi untuk seluruh
-          anggotanya. Pengumuman hanya muncul di tenant yang ditarget.
-        </p>
       </div>
 
       <Card>

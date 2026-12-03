@@ -264,9 +264,6 @@ export function AgentManager() {
         </Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-semibold text-ink">Kelola Agent</h1>
-          <p className="truncate text-sm text-muted">
-            Tambah agent baru, atur peran dan tugasnya, dan ubah konfigurasinya. Agent baru langsung muncul di dropdown perintah dan scene 3D.
-          </p>
         </div>
         <button
           type="button"

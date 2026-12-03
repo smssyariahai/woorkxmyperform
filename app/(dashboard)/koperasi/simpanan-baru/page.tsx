@@ -12,7 +12,6 @@ export default function KoperasiSimpananBaruPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-bold text-slate-800">Form Buka Rek. Simpanan</h1>
-        <p className="text-xs text-slate-500">Pembukaan rekening simpanan untuk anggota terdaftar.</p>
       </div>
       <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
         <Clock size={32} className="mx-auto text-amber-500" />

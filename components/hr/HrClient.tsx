@@ -153,7 +153,6 @@ export function HrClient() {
         </span>
         <div className="min-w-0">
           <h1 className="text-lg sm:text-xl font-bold text-ink">HR & Rekrutmen</h1>
-          <p className="text-[13px] text-muted">Kelola lowongan, seleksi kandidat, data karyawan, dan kontrak PKWTT/PKWT.</p>
         </div>
       </div>
 

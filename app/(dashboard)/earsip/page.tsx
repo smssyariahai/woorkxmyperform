@@ -278,9 +278,6 @@ export default function EarsipPage() {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-lg font-bold text-slate-800">E-Arsip</h1>
-          <p className="text-xs text-slate-500">
-            Arsip dokumen kantor — unggah, cari, dan kelola dokumen dalam satu tempat.
-          </p>
         </div>
         <div className="flex gap-2">
           <Link href="/earsip/kategori" className="btn-secondary inline-flex items-center gap-1.5">

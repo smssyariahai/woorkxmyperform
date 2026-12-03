@@ -354,9 +354,6 @@ export default function TalPreferencesPage() {
             <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
               Preferensi TAL
             </h1>
-            <p className="text-xs text-slate-500">
-              Personalisasi &amp; Pengaturan Notifikasi, Jam Pengingat, dan Mode Hening (DND)
-            </p>
           </div>
         </div>
 

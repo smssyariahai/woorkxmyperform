@@ -134,9 +134,6 @@ function CompanyVerificationClientInner() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Verifikasi Perusahaan</h1>
-        <p className="text-sm text-muted">
-          Antrean verifikasi perusahaan yang sudah aktif — dokumen legalitas yang diajukan pemilik perusahaan untuk dinilai Master. Berbeda dengan Verifikasi Pendaftaran (perusahaan baru yang belum punya tenant).
-        </p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">

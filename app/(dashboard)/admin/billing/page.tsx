@@ -21,10 +21,6 @@ export default async function BillingPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Billing &amp; Rekonsiliasi</h1>
-        <p className="text-sm text-muted">
-          Rekening penampung, pencocokan mutasi rekening koran (CSV), antrean
-          rekonsiliasi manual, invoice nego, dan laporan pembayaran tenant.
-        </p>
       </div>
       <BillingClient />
     </div>

@@ -59,7 +59,6 @@ export default async function SubscriptionPage() {
           <ArrowLeft className="h-4 w-4" /> Kembali ke dashboard
         </Link>
         <h1 className="text-[22px] font-bold text-ink">Langganan & Tagihan</h1>
-        <p className="text-sm text-muted">Langganan modul kantor {ctx.organizationName} beserta seluruh invoice.</p>
       </div>
 
       {!sub ? (

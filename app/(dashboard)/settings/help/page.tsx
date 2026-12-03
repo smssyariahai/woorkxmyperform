@@ -14,7 +14,6 @@ export default function HelpPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Bantuan</h1>
-        <p className="text-sm text-muted">Panduan singkat menggunakan WOORK.</p>
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
         {LINKS.map((l) => (

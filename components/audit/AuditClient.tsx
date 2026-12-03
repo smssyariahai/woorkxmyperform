@@ -65,7 +65,6 @@ export function AuditClient() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Audit Log</h1>
-        <p className="text-sm text-muted">Seluruh aktivitas penting sistem tercatat di sini.</p>
       </div>
 
       <div className="card !p-4">

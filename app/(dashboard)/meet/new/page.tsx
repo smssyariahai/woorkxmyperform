@@ -32,9 +32,6 @@ export default function MeetNewPage() {
         </span>
         <div>
           <h1 className="text-lg font-bold text-slate-800">New Meeting</h1>
-          <p className="text-xs text-slate-500">
-            Buat meeting dan mulai sekarang — undang peserta, lalu bagikan tautan undangannya.
-          </p>
         </div>
       </div>
 

@@ -211,7 +211,7 @@ export function HrDetailClient({ id }: { id: string }) {
 
       {/* ---------- Data Personal ---------- */}
       <Card>
-        <SectionTitle icon={User} title="Data Personal" hint="Sesuai data karyawan di HR." />
+        <SectionTitle icon={User} title="Data Personal" />
         <div className="grid sm:grid-cols-2 gap-x-8">
           <Row label="Nama lengkap" value={e.name} />
           <Row label="NIK (KTP)" value={e.nik ? <span className="font-mono">{e.nik}</span> : '—'} />
@@ -250,7 +250,6 @@ export function HrDetailClient({ id }: { id: string }) {
         <SectionTitle
           icon={FolderOpen}
           title="Dokumen Karyawan"
-          hint="Satu-satunya dokumen karyawan yang tersimpan di sistem adalah file kontrak (HrContract.fileUrl)."
         />
         {contracts.length === 0 ? (
           <EmptyState
@@ -293,7 +292,7 @@ export function HrDetailClient({ id }: { id: string }) {
 
       {/* ---------- Informasi Administrasi HR ---------- */}
       <Card>
-        <SectionTitle icon={Settings2} title="Informasi Administrasi HR" hint="Asal data, pencatatan, dan riwayat kontrak." />
+        <SectionTitle icon={Settings2} title="Informasi Administrasi HR" />
         <div className="grid sm:grid-cols-2 gap-x-8">
           <Row label="Berasal dari kandidat" value={e.candidate ? `${e.candidate.name} (${e.candidate.stage})` : 'Input manual (bukan dari kandidat)'} />
           {e.candidate && <Row label="Lowongan dilamar" value={e.candidate.vacancy?.title || '—'} />}

@@ -146,7 +146,6 @@ export default function TiketPage() {
       <div className="space-y-4">
         <div>
           <h1 className="text-lg font-bold text-slate-800">Tiket</h1>
-          <p className="text-xs text-slate-500">Detail tiket & balasan.</p>
         </div>
         {detailLoading ? (
           <Skeleton className="h-64 w-full" />
@@ -172,11 +171,6 @@ export default function TiketPage() {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-lg font-bold text-slate-800">Tiket</h1>
-          <p className="text-xs text-slate-500">
-            {canManage
-              ? 'Semua tiket kantor — buat, balas, dan tangani tiket di sini.'
-              : 'Tiket Anda — buat tiket baru bila butuh bantuan, dan pantau balasannya di sini.'}
-          </p>
         </div>
         <button
           onClick={() => setShowForm((v) => !v)}

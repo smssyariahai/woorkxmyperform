@@ -187,9 +187,6 @@ export function KantorClient() {
           </span>
           <div>
             <h1 className="text-lg font-bold text-slate-800">Kantor Virtual</h1>
-            <p className="text-xs text-slate-500">
-              Agent kantor Anda — siapa yang sedang bekerja, di mana, dan mengerjakan apa
-            </p>
           </div>
         </div>
         {fetchedAt && (

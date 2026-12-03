@@ -101,9 +101,6 @@ export default function MeetJoinPage() {
         </span>
         <div>
           <h1 className="text-lg font-bold text-slate-800">Join Meeting</h1>
-          <p className="text-xs text-slate-500">
-            Gabung dengan Meeting ID atau tempel tautan meeting. Tautan tamu akan membuka halaman tamu.
-          </p>
         </div>
       </div>
 

@@ -93,9 +93,6 @@ export default function EmasHubPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Emas</h1>
-        <p className="text-sm text-muted">
-          Simulasi gadai emas dan kepemilikan emas, tarif, tabel harga &amp; taksir, serta pengaturan URL kirim JSON.
-        </p>
       </div>
       <div className="space-y-6">
         {GROUPS.map((g) => (

@@ -238,9 +238,6 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Preferensi Data Perusahaan</h1>
-        <p className="text-sm text-muted">
-          Kelola data preferensi yang dipakai form perusahaan &amp; pendaftaran: industri, bentuk badan usaha, syarat dokumen, profil kompresi, dan kebijakan verifikasi. Data yang dipakai tenant hanya bisa dinonaktifkan — tidak pernah dihapus permanen.
-        </p>
       </div>
 
       {/* Tab jenis master data */}

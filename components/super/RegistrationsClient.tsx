@@ -126,7 +126,7 @@ export function RegistrationsClient() {
         <div>
           <h1 className="text-xl font-bold text-ink">Verifikasi Pendaftaran</h1>
           <p className="mt-1 text-sm text-muted">
-            Antrean pendaftaran tenant baru (Jalur B). {totalPending > 0 ? `${totalPending} pendaftaran menunggu verifikasi.` : 'Tidak ada pendaftaran yang menunggu verifikasi.'}
+            {totalPending > 0 ? `${totalPending} pendaftaran menunggu verifikasi.` : 'Tidak ada pendaftaran yang menunggu verifikasi.'}
           </p>
         </div>
         <Link href="/admin/master-data" className="btn-primary inline-flex items-center gap-1.5 !py-2 text-[13px] shrink-0">

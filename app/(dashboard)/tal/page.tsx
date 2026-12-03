@@ -537,9 +537,6 @@ export default function TalHubPage() {
             <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
               Dashboard To Achieve List (TAL)
             </h1>
-            <p className="text-[11px] text-blue-200/80 truncate">
-              Manajemen komitmen target, kedisiplinan pelaporan, dan pencapaian kinerja
-            </p>
           </div>
         </div>
 

@@ -305,9 +305,6 @@ export default function KalenderKerjaPage() {
           <CalendarIcon size={20} className="text-blue-600 shrink-0" />
           <h1 className="text-lg font-bold text-slate-900">Kalender Kerja</h1>
         </div>
-        <p className="text-sm text-slate-500 mt-1">
-          Kalender kerja tim: hari libur, cuti, dan deadline TAL. Klik tanggal untuk menandai cuti Anda.
-        </p>
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white px-2 py-2 flex flex-wrap gap-1">

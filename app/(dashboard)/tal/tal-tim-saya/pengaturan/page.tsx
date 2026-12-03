@@ -191,10 +191,6 @@ export default function TalTimSayaPengaturanPage() {
               <Settings2 size={18} className="text-slate-700" />
               <h1 className="text-lg font-bold text-slate-900">Pengaturan TAL Tim Saya</h1>
             </div>
-            <p className="text-sm text-slate-500 mt-1">
-              Hanya Administrator yang bisa membuka halaman ini. Setiap perubahan dicatat di audit log TAL beserta
-              alasannya.
-            </p>
           </>
         )}
       </div>

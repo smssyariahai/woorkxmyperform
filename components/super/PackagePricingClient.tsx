@@ -586,12 +586,6 @@ export function PackagePricingClient() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Paket &amp; Harga</h1>
-        <p className="text-sm text-muted">
-          Katalog paket tenant: batas pengguna, batas storage, dan harga modul berbayar.
-          Harga baru hanya berlaku untuk langganan dan perpanjangan baru — harga
-          langganan yang sudah berjalan tidak berubah. Paket yang dihentikan tetap
-          berlaku untuk pelanggan lama sampai masa berlakunya habis.
-        </p>
       </div>
 
       <div className="flex flex-wrap gap-2">

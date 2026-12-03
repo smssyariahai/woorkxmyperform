@@ -21,10 +21,6 @@ export default async function SubscriptionMonitoringPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Pemantauan Langganan</h1>
-        <p className="text-sm text-muted">
-          Status langganan semua tenant, log tindakan otomatis §7.7, invoice perpanjangan,
-          dan tindakan manual Master.
-        </p>
       </div>
       <SubscriptionMonitoringClient />
     </div>

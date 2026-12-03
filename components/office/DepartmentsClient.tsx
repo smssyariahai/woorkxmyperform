@@ -146,7 +146,6 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Divisi</h1>
-          <p className="text-sm text-muted">Struktur divisi di kantor ini — lantai, ruangan, dan penempatan agent AI.</p>
         </div>
         {canManage && (
           <button onClick={openAdd} className="btn-primary !py-2 text-[13px]">

@@ -166,9 +166,6 @@ export default function WebsiteDashboardPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-ink">Website Builder</h1>
-          <p className="text-[13.5px] text-muted mt-1">
-            Situs publik kantor Anda — {site.site.name}. Kelola tampilan lewat editor visual, lalu terbitkan.
-          </p>
         </div>
         <div className="flex gap-2">
           <Link href="/website/preview" className="btn-secondary inline-flex">

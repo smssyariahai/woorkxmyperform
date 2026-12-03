@@ -222,12 +222,6 @@ export function PenggunaClient() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Pengguna</h1>
-          <p className="text-sm text-muted">
-            Daftar pengguna yang bisa masuk ke Administrator Pusat (/admin): Super Admin
-            dan pemegang peran platform. Pengguna kantor biasa tidak ada di sini.
-            Tombol &ldquo;Jadikan Super Admin&rdquo; memberi pengguna akses penuh Administrator
-            Pusat (pengguna harus login ulang lewat pintu admin /admin).
-          </p>
         </div>
         <button onClick={openCreate} className="btn-primary inline-flex items-center gap-1.5 !py-2 text-[13px] shrink-0">
           <Plus className="h-4 w-4" /> Tambah Administrator

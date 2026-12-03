@@ -494,7 +494,6 @@ function TenantsClientInner() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">List Tenant</h1>
-        <p className="text-sm text-muted">Kelola seluruh perusahaan, kantor, paket berlangganan, pengguna, dan database tenant yang terdaftar di WOORK.</p>
       </div>
 
       {/* Kartu ringkasan — pola SuperDashboard, angka dari GET /api/super/tenants/summary */}

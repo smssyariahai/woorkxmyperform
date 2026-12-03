@@ -428,10 +428,6 @@ export function PublicCompanyWizard({
         <Logo />
       </div>
       <h1 className="text-[24px] font-bold text-ink">Daftarkan Perusahaan Anda</h1>
-      <p className="mt-1 text-sm text-muted">
-        Lima langkah: akun Master, perusahaan, dokumen, paket, lalu review —
-        Master akan memverifikasi pendaftaran Anda.
-      </p>
 
       {/* Indikator langkah */}
       <div className="mt-6">

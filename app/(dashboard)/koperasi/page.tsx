@@ -64,9 +64,6 @@ export default function KoperasiHubPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-bold text-slate-800">Form Keanggotaan Koperasi</h1>
-        <p className="text-xs text-slate-500">
-          Kelola keanggotaan koperasi: pendaftaran anggota baru, daftar anggota, rekening simpanan, dan pembiayaan.
-        </p>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3">

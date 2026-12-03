@@ -122,9 +122,6 @@ export default function TalBadgesPage() {
                 Musim {selectedYear}
               </span>
             </div>
-            <p className="text-[11px] text-slate-300 truncate">
-              Gamifikasi Kinerja: Milestone bertingkat, rekor disiplin, dan pengakuan performa.
-            </p>
           </div>
         </div>
 

@@ -522,16 +522,10 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       {mode === 'create' ? (
         <>
           <h1 className="text-[24px] font-bold text-ink">Daftarkan Perusahaan Anda</h1>
-          <p className="mt-1 text-sm text-muted">
-            Isi formulir, unggah dokumen, lalu periksa kembali sebelum dikirim — Master akan memverifikasi pendaftaran Anda.
-          </p>
         </>
       ) : (
         <>
           <h1 className="text-[24px] font-bold text-ink">Perbaiki Pendaftaran</h1>
-          <p className="mt-1 text-sm text-muted">
-            Master meminta perbaikan pada pendaftaran Anda. Perbaiki data di bawah ini, lalu kirim ulang — pendaftaran kembali menunggu verifikasi.
-          </p>
         </>
       )}
 

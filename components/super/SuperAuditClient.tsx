@@ -61,7 +61,6 @@ export function SuperAuditClient() {
         <h1 className="text-[22px] font-bold text-ink flex items-center gap-2">
           <ShieldCheck className="h-6 w-6 text-brand" /> Audit Global
         </h1>
-        <p className="text-sm text-muted">Seluruh aktivitas penting di semua kantor. Log bersifat immutable.</p>
       </div>
 
       <div className="flex flex-wrap gap-2">

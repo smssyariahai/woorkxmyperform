@@ -89,7 +89,6 @@ export default function AsmaulHusnaPage() {
                   Asmaul Husna
                 </h1>
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-500 hidden sm:block">99 Nama-Nama Agung & Sifat Mulia Allah SWT</p>
             </div>
           </div>
 

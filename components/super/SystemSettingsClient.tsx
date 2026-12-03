@@ -116,7 +116,6 @@ export function SystemSettingsClient() {
         <h1 className="text-[22px] font-bold text-ink flex items-center gap-2">
           <ShieldCheck className="h-6 w-6 text-brand" /> Pengaturan Sistem
         </h1>
-        <p className="text-sm text-muted">Konfigurasi global platform — hanya Administrator Pusat.</p>
       </div>
 
       <Card>

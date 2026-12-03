@@ -61,7 +61,6 @@ export function OfficesClient() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Kantor</h1>
-        <p className="text-sm text-muted">Kelola seluruh kantor Woork.id beserta adminnya.</p>
       </div>
 
       <div className="relative max-w-sm">

@@ -282,7 +282,6 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Staff Residence Management</h1>
-          <p className="text-sm text-muted">Mess karyawan — kamar, kasur, penempatan agent, dan jadwal istirahat.</p>
         </div>
         {residence && (
           <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${residence.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-danger'}`}>

@@ -129,9 +129,6 @@ export default function EarsipKategoriPage() {
         <div>
           <Link href="/earsip" className="text-xs text-brand hover:underline">← Kembali ke E-Arsip</Link>
           <h1 className="mt-1 text-lg font-bold text-slate-800">Kategori Arsip</h1>
-          <p className="text-xs text-slate-500">
-            Kelompokkan dokumen arsip ke dalam kategori dan subkategori.
-          </p>
         </div>
         {canManage && (
           <button onClick={() => openCreate()} className="btn-primary inline-flex items-center gap-1.5">

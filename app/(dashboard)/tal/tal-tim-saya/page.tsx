@@ -76,10 +76,6 @@ export default function TalTimSayaPage() {
             <Users size={20} className="text-blue-600 shrink-0" />
             <h1 className="text-lg font-bold text-slate-900">TAL Tim Saya</h1>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Lihat TAL diri sendiri dan tim Anda. TAL anggota tim hanya bisa dilihat (HANYA LIHAT), tidak bisa diubah
-            dari sini.
-          </p>
         </div>
         {canManage && (
           <Link

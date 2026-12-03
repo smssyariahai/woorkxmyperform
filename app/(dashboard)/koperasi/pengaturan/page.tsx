@@ -249,9 +249,6 @@ export default function KoperasiPengaturanPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-bold text-slate-800">Pengaturan Kirim JSON</h1>
-        <p className="text-xs text-slate-500">
-          Atur daftar cabang untuk form pendaftaran anggota, dan URL server tujuan kirim JSON.
-        </p>
       </div>
 
       {!canWrite && (

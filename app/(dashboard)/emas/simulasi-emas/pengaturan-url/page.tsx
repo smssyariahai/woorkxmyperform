@@ -107,10 +107,6 @@ export default function SimulasiPengaturanUrlPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-bold text-ink">Pengaturan URL Json</h1>
-        <p className="text-xs text-muted">
-          Satu daftar URL server tujuan kirim JSON yang dipakai bersama oleh Kalkulator Gadai Emas dan PKE.
-          Daftar ini akan dipakai saat fitur Kirim JSON tersedia.
-        </p>
       </div>
       <div className="bg-white rounded-xl border border-line p-4 sm:p-6 space-y-4 max-w-2xl">
         <h2 className="text-sm font-bold text-ink">Daftar URL Server</h2>

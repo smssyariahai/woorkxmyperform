@@ -84,9 +84,6 @@ export default function SimulasiEmasPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-bold text-ink">Simulasi Emas</h1>
-        <p className="text-xs text-muted">
-          Simulasi gadai emas dan kepemilikan emas, tarif, tabel harga &amp; taksir, serta pengaturan URL kirim JSON.
-        </p>
       </div>
       <div className="space-y-5">
         {GROUPS.map((g) => (
