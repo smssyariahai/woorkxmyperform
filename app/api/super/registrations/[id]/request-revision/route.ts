@@ -22,8 +22,8 @@ export async function POST(
       reason?: unknown;
     } | null;
     const reason = typeof body?.reason === 'string' ? body.reason : '';
-    await requestRegistrationRevision(params.id, ctx.userId, reason);
-    return apiOk({ id: params.id, status: 'NEEDS_REVISION' });
+    const email = await requestRegistrationRevision(params.id, ctx.userId, reason);
+    return apiOk({ id: params.id, status: 'NEEDS_REVISION', email });
   } catch (e: any) {
     if (e instanceof Response) return e;
     if (e instanceof RegistrationError) {

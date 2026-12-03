@@ -20,14 +20,18 @@ export async function POST(
       req,
     );
     const result = await approveRegistration(params.id, ctx.userId);
+    const emailNote = result.email?.ok
+      ? `Email pemberitahuan disetujui sudah dikirim ke ${result.email.to}.`
+      : `Email pemberitahuan disetujui TIDAK terkirim (${result.email?.reason === 'not_configured' ? 'SMTP belum diatur di Pengaturan Sistem' : 'gagal dikirim'}) — beri tahu PIC secara manual.`;
     return apiOk({
       ...result,
       // Fase 6 (perbaikan pasca-verifikasi): catatan menyesuaikan fakta —
       // bila pendaftar membuat password dan password itu benar-benar dipakai,
       // admin bisa langsung masuk; bila tidak, tetap jalur lupa-password.
+      // Email keputusan kini dikirim ke PIC (lihat result.email).
       invitationNote: result.passwordReady
-        ? `Akun Client Admin ${result.adminEmail} dibuat dengan kata sandi yang dibuat saat pendaftaran — admin bisa langsung masuk dengan kata sandi itu (atau atur ulang lewat /forgot-password bila lupa).`
-        : `Akun Client Admin ${result.adminEmail} dibuat tanpa password. Email undangan belum bisa dikirim otomatis — minta admin mengatur password lewat /forgot-password.`,
+        ? `Akun Client Admin ${result.adminEmail} dibuat dengan kata sandi yang dibuat saat pendaftaran — admin bisa langsung masuk dengan kata sandi itu (atau atur ulang lewat /forgot-password bila lupa). ${emailNote}`
+        : `Akun Client Admin ${result.adminEmail} dibuat tanpa password — petunjuk mengatur password lewat /forgot-password sudah dikirim lewat email ke PIC. ${emailNote}`,
     });
   } catch (e: any) {
     if (e instanceof Response) return e;

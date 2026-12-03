@@ -6,9 +6,12 @@
 // adminPasswordHash (kata sandi dibuat di wizard publik), hash itu
 // diteruskan ke registerCompany menjadi PlatformUser.passwordHash — admin
 // bisa langsung masuk setelah disetujui. Tanpa hash, tetap jalur OAuth
-// (admin mengatur password lewat /forgot-password). Email undangan TIDAK
-// bisa dikirim (mailer tak punya pengirim generik — batas yang sama seperti
-// Fase 2); UI menampilkan instruksi ini ke Master setelah persetujuan.
+// (admin mengatur password lewat /forgot-password).
+// Email keputusan (disetujui / perlu perbaikan / ditolak) DIKIRIM ke
+// picEmail pendaftar via lib/mailer.ts — best-effort SETELAH transaksi
+// keputusan commit, tidak pernah menggagalkan keputusan (bila SMTP belum
+// diatur, hasilnya { ok:false, reason:'not_configured' } dan Master
+// diberitahu lewat respons API supaya bisa memberi tahu PIC manual).
 // Subscription bawaan registerCompany (FREE, trial 14 hari, kuota 10)
 // ditimpa sesudahnya dengan paket pendaftaran (satu transaksi master).
 import { rm } from 'fs/promises';
@@ -31,6 +34,45 @@ import {
 import { slugify } from '@/lib/utils';
 import { syncPackageModulesToTenant } from './package-sync';
 import { ensureOfficeDns } from '@/lib/cloudflare';
+import {
+  sendRegistrationApprovedEmail,
+  sendRegistrationRejectedEmail,
+  sendRegistrationRevisionEmail,
+  type MailSendResult,
+} from '@/lib/mailer';
+
+/** Hasil pengiriman email keputusan (best-effort, tidak pernah melempar). */
+export type RegistrationDecisionEmailResult =
+  | { ok: true; to: string; messageId?: string }
+  | { ok: false; to?: string; reason: 'not_configured' | 'send_failed'; error?: string };
+
+function toDecisionEmailResult(
+  to: string,
+  r: MailSendResult & { messageId?: string },
+): RegistrationDecisionEmailResult {
+  if (r.ok) return { ok: true, to, messageId: r.messageId };
+  return { ok: false, to, reason: r.reason, error: r.error };
+}
+
+/** URL dasar aplikasi publik (dipakai tautan di email keputusan). */
+function appUrl(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'https://woork.id';
+  return raw.replace(/\/+$/, '');
+}
+
+function registrationPublicLinks(registrationId: string, statusToken: string) {
+  const base = appUrl();
+  const ref = encodeURIComponent(registrationId);
+  const token = encodeURIComponent(statusToken);
+  return {
+    statusUrl: `${base}/register/status?ref=${ref}&token=${token}`,
+    resubmitUrl: `${base}/register/resubmit?ref=${ref}&token=${token}`,
+    registerUrl: `${base}/register`,
+    loginUrl: `${base}/login`,
+    forgotPasswordUrl: `${base}/forgot-password`,
+  };
+}
 import {
   deriveBusinessType,
   normalizeLegalEntityType,
@@ -63,6 +105,8 @@ export interface ApproveRegistrationResult {
    *  tenant yang diadopsi (sudah ACTIVE dari sebelum Fase 7) — persetujuan
    *  TETAP berhasil; hubungkan ulang manual / laporkan. */
   documentLinkWarning?: string;
+  /** Hasil pengiriman email persetujuan ke picEmail (best-effort). */
+  email?: RegistrationDecisionEmailResult;
 }
 
 function parseSelfAssessment(raw: string): SelfAssessmentInput {
@@ -395,7 +439,42 @@ export async function approveRegistration(
     }
   }
 
-  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning, passwordReady, documentLinkWarning };
+  // Email persetujuan ke PIC — best-effort SETELAH semua langkah di atas
+  // (keputusan sudah commit; email yang sudah terkirim tidak bisa
+  // dibatalkan, dan kegagalannya tidak boleh menggagalkan persetujuan).
+  let email: RegistrationDecisionEmailResult | undefined;
+  try {
+    const tenant = await masterPrisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { companySlug: true },
+    });
+    const links = registrationPublicLinks(reg.id, reg.statusToken);
+    const officeUrl = tenant?.companySlug
+      ? `https://${tenant.companySlug}.${OFFICE_DOMAIN}`
+      : links.statusUrl;
+    const sent = await sendRegistrationApprovedEmail({
+      to: reg.picEmail,
+      picName: reg.picName,
+      companyName: reg.companyName,
+      adminEmail,
+      officeUrl,
+      loginUrl: links.loginUrl,
+      forgotPasswordUrl: links.forgotPasswordUrl,
+      statusUrl: links.statusUrl,
+      passwordReady,
+      startChoice: reg.startChoice,
+      trialEndsAt: isTrial ? trialEndsAt : null,
+    });
+    email = toDecisionEmailResult(reg.picEmail, sent);
+    if (!email.ok) {
+      console.error('[approveRegistration] email persetujuan gagal:', email.reason, email.error ?? '');
+    }
+  } catch (e) {
+    email = { ok: false, to: reg.picEmail, reason: 'send_failed', error: (e as Error)?.message ?? String(e) };
+    console.error('[approveRegistration] email persetujuan gagal:', email.error);
+  }
+
+  return { tenantId, tenantCode, adminEmail, startChoice: reg.startChoice, packageSyncWarning, dnsWarning, passwordReady, documentLinkWarning, email };
 }
 
 async function decideRegistration(
@@ -404,7 +483,7 @@ async function decideRegistration(
   reason: string,
   status: 'NEEDS_REVISION' | 'REJECTED',
   auditAction: 'REGISTRATION_REVISION_REQUESTED' | 'REGISTRATION_REJECTED',
-): Promise<void> {
+): Promise<RegistrationDecisionEmailResult> {
   if (!reason || reason.trim().length < 10) {
     throw new RegistrationError(
       'Alasan wajib diisi minimal 10 karakter.',
@@ -412,7 +491,7 @@ async function decideRegistration(
   }
   const reg = await masterPrisma.tenantRegistration.findUnique({
     where: { id: registrationId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, picName: true, picEmail: true, companyName: true, statusToken: true },
   });
   if (!reg) {
     throw new RegistrationError('Pendaftaran tidak ditemukan.', 404);
@@ -443,6 +522,45 @@ async function decideRegistration(
       },
     });
   });
+
+  // Email keputusan ke PIC — best-effort SETELAH transaksi commit
+  // (email yang sudah terkirim tidak bisa dibatalkan, dan kegagalannya
+  // tidak boleh menggagalkan keputusan).
+  const links = registrationPublicLinks(reg.id, reg.statusToken);
+  try {
+    const sent =
+      status === 'NEEDS_REVISION'
+        ? await sendRegistrationRevisionEmail({
+            to: reg.picEmail,
+            picName: reg.picName,
+            companyName: reg.companyName,
+            reason: cleanReason,
+            resubmitUrl: links.resubmitUrl,
+            statusUrl: links.statusUrl,
+          })
+        : await sendRegistrationRejectedEmail({
+            to: reg.picEmail,
+            picName: reg.picName,
+            companyName: reg.companyName,
+            reason: cleanReason,
+            statusUrl: links.statusUrl,
+            registerUrl: links.registerUrl,
+          });
+    const result = toDecisionEmailResult(reg.picEmail, sent);
+    if (!result.ok) {
+      console.error('[decideRegistration] email keputusan gagal:', result.reason, result.error ?? '');
+    }
+    return result;
+  } catch (e) {
+    const result: RegistrationDecisionEmailResult = {
+      ok: false,
+      to: reg.picEmail,
+      reason: 'send_failed',
+      error: (e as Error)?.message ?? String(e),
+    };
+    console.error('[decideRegistration] email keputusan gagal:', result.error);
+    return result;
+  }
 }
 
 /** Minta Perbaikan: status → NEEDS_REVISION + alasan (≥10 karakter). */
@@ -450,8 +568,8 @@ export async function requestRegistrationRevision(
   registrationId: string,
   decidedByUserId: string,
   reason: string,
-): Promise<void> {
-  await decideRegistration(
+): Promise<RegistrationDecisionEmailResult> {
+  return decideRegistration(
     registrationId,
     decidedByUserId,
     reason,
@@ -465,8 +583,8 @@ export async function rejectRegistration(
   registrationId: string,
   decidedByUserId: string,
   reason: string,
-): Promise<void> {
-  await decideRegistration(
+): Promise<RegistrationDecisionEmailResult> {
+  return decideRegistration(
     registrationId,
     decidedByUserId,
     reason,

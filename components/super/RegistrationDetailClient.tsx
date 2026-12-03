@@ -125,6 +125,14 @@ interface ApproveResult {
   invitationNote: string;
   packageSyncWarning?: string;
   dnsWarning?: string;
+  email?: { ok: boolean; to?: string; reason?: string };
+}
+
+function emailStatusText(email: { ok: boolean; to?: string; reason?: string } | undefined, fallbackTo: string): string {
+  if (!email) return '';
+  if (email.ok) return ` Email keputusan terkirim ke ${email.to ?? fallbackTo}.`;
+  const why = email.reason === 'not_configured' ? 'SMTP belum diatur di Pengaturan Sistem' : 'pengiriman email gagal';
+  return ` Email keputusan TIDAK terkirim (${why}) — beri tahu PIC (${fallbackTo}) secara manual.`;
 }
 
 function fmtDate(v: string | null | undefined): string {
@@ -204,11 +212,11 @@ export function RegistrationDetailClient({ id }: { id: string }) {
       });
       if (path === 'approve') {
         setApproveResult(res as ApproveResult);
-        setActionOk('Pendaftaran disetujui — tenant baru dibuat.');
+        setActionOk('Pendaftaran disetujui — tenant baru dibuat.' + emailStatusText((res as ApproveResult)?.email, data?.picEmail ?? ''));
       } else if (path === 'request-revision') {
-        setActionOk('Permintaan perbaikan dikirim — pendaftaran kembali ke pemohon.');
+        setActionOk('Permintaan perbaikan dikirim — pendaftaran kembali ke pemohon.' + emailStatusText(res?.email, data?.picEmail ?? ''));
       } else {
-        setActionOk('Pendaftaran ditolak.');
+        setActionOk('Pendaftaran ditolak.' + emailStatusText(res?.email, data?.picEmail ?? ''));
       }
       setReason('');
       await load();
@@ -422,12 +430,19 @@ export function RegistrationDetailClient({ id }: { id: string }) {
               <div className="rounded-input bg-canvas px-4 py-3">
                 <p className="font-bold text-ink">Undangan Client Admin</p>
                 <p className="mt-1 text-muted">{approveResult.invitationNote}</p>
+                {approveResult.email && (
+                  <p className="mt-1 text-muted">
+                    {approveResult.email.ok
+                      ? `Email keputusan terkirim ke ${approveResult.email.to ?? data.picEmail}.`
+                      : `Email keputusan TIDAK terkirim (${approveResult.email.reason === 'not_configured' ? 'SMTP belum diatur di Pengaturan Sistem' : 'pengiriman email gagal'}) — beri tahu PIC (${data.picEmail}) secara manual.`}
+                  </p>
+                )}
               </div>
             )}
             {!approveResult?.invitationNote && (
               <div className="rounded-input bg-canvas px-4 py-3">
                 <p className="text-muted">
-                  Akun Client Admin dibuat tanpa password. Email undangan belum bisa dikirim otomatis — minta admin mengatur password lewat /forgot-password.
+                  Akun Client Admin dibuat saat persetujuan — bila tanpa password, admin mengatur password lewat /forgot-password. Email pemberitahuan disetujui dikirim ke {data.picEmail} saat persetujuan (bila SMTP sudah diatur).
                 </p>
               </div>
             )}

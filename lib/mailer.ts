@@ -299,6 +299,187 @@ export async function sendTestEmail(to: string): Promise<MailSendResult> {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Email keputusan pendaftaran Jalur B (ke PIC pendaftar)              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Pengirim generik untuk email keputusan pendaftaran. TIDAK PERNAH
+ * melempar — bila SMTP belum dikonfigurasi atau kirim gagal, kembalikan
+ * { ok: false } supaya keputusan Master tetap tersimpan (pola yang sama
+ * seperti pengumuman & invoice: kegagalan email tidak menggagalkan alur).
+ */
+async function sendSimpleEmail(
+  to: string,
+  subject: string,
+  html: string,
+  text: string,
+): Promise<MailSendResult & { messageId?: string }> {
+  const cfg = await getSmtpConfig();
+  const transport = cfg ? await getSmtpTransporter() : null;
+  if (!transport || !cfg) return { ok: false, reason: 'not_configured' };
+  try {
+    const info = await transport.sendMail({ from: cfg.from, to, subject, html, text });
+    return { ok: true, messageId: (info as any)?.messageId };
+  } catch (e: any) {
+    const message = e?.message ? String(e.message) : 'Gagal mengirim email.';
+    console.error('[mailer] sendSimpleEmail gagal:', message);
+    return { ok: false, reason: 'send_failed', error: message };
+  }
+}
+
+/** Cangkang HTML yang sama untuk ketiga email keputusan pendaftaran. */
+function registrationEmailShell(opts: {
+  subject: string;
+  greetingName?: string;
+  title: string;
+  htmlBody: string;
+  textBody: string;
+  button?: { label: string; url: string };
+}): { subject: string; html: string; text: string } {
+  const greeting = opts.greetingName ? `Halo ${escapeHtml(opts.greetingName)},` : 'Halo,';
+  const buttonHtml = opts.button
+    ? `<p style="margin:0 0 8px;"><a href="${escapeHtml(opts.button.url)}" style="display:inline-block;background:#007AFD;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:8px;">${escapeHtml(opts.button.label)}</a></p><p style="margin:16px 0 0;font-size:13px;color:#6b7280;">Atau buka tautan ini: <a href="${escapeHtml(opts.button.url)}" style="color:#007AFD;">${escapeHtml(opts.button.url)}</a></p>`
+    : '';
+  const buttonText = opts.button ? `\n\n${opts.button.label}: ${opts.button.url}` : '';
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${escapeHtml(opts.subject)}</title></head><body style="margin:0;padding:24px 0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:28px 24px;">
+<p style="margin:0 0 12px;font-size:15px;">${greeting}</p>
+<h1 style="margin:0 0 12px;font-size:20px;line-height:1.4;color:#111827;">${escapeHtml(opts.title)}</h1>
+${opts.htmlBody}
+${buttonHtml}
+</div>
+<p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#9ca3af;text-align:center;">Email ini dikirim otomatis oleh WOORK. Alamat ini hanya untuk mengirim dan tidak menerima balasan.</p>
+</body></html>`;
+  const text = `${opts.greetingName ? `Halo ${opts.greetingName},` : 'Halo,'}\n\n${opts.title}\n\n${opts.textBody}${buttonText}\n\n—\nEmail ini dikirim otomatis oleh WOORK. Alamat ini hanya untuk mengirim dan tidak menerima balasan.`;
+  return { subject: opts.subject, html, text };
+}
+
+export interface RegistrationApprovedEmailOpts {
+  to: string;
+  picName: string;
+  companyName: string;
+  adminEmail: string;
+  officeUrl: string;
+  loginUrl: string;
+  forgotPasswordUrl: string;
+  statusUrl: string;
+  passwordReady: boolean;
+  startChoice: string;
+  trialEndsAt?: Date | null;
+}
+
+/** Bangun subjek + html + text email persetujuan pendaftaran (murni). */
+export function buildRegistrationApprovedEmail(opts: RegistrationApprovedEmailOpts): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const subject = `[WOORK] Pendaftaran ${opts.companyName} disetujui — workspace Anda sudah aktif`;
+  const trialNote =
+    opts.startChoice === 'TRIAL'
+      ? `Masa trial Anda berjalan 30 hari${opts.trialEndsAt ? ` sampai ${formatTanggalWIB(opts.trialEndsAt)}` : ''}.`
+      : 'Langganan Anda langsung aktif sesuai paket yang dipilih.';
+  const passwordHtml = opts.passwordReady
+    ? `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Masuk dengan email <strong>${escapeHtml(opts.adminEmail)}</strong> dan kata sandi yang Anda buat saat mendaftar. Bila lupa kata sandi, atur ulang lewat <a href="${escapeHtml(opts.forgotPasswordUrl)}" style="color:#007AFD;">lupa password</a>.</p>`
+    : `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Akun Client Admin Anda dibuat tanpa kata sandi. Atur kata sandi Anda dulu lewat <a href="${escapeHtml(opts.forgotPasswordUrl)}" style="color:#007AFD;">lupa password</a> (masukkan email <strong>${escapeHtml(opts.adminEmail)}</strong>), lalu masuk dengan kata sandi baru itu.</p>`;
+  const passwordText = opts.passwordReady
+    ? `Masuk dengan email ${opts.adminEmail} dan kata sandi yang Anda buat saat mendaftar. Bila lupa kata sandi, atur ulang lewat lupa password: ${opts.forgotPasswordUrl}`
+    : `Akun Client Admin Anda dibuat tanpa kata sandi. Atur kata sandi Anda dulu lewat lupa password (${opts.forgotPasswordUrl}) dengan email ${opts.adminEmail}, lalu masuk dengan kata sandi baru itu.`;
+  return registrationEmailShell({
+    subject,
+    greetingName: opts.picName,
+    title: `Pendaftaran ${opts.companyName} disetujui`,
+    htmlBody: `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Selamat! Workspace perusahaan Anda sudah dibuat dan siap dipakai. ${escapeHtml(trialNote)}</p>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Situs kantor Anda: <a href="${escapeHtml(opts.officeUrl)}" style="color:#007AFD;">${escapeHtml(opts.officeUrl)}</a></p>
+${passwordHtml}
+<p style="margin:0;font-size:13px;color:#6b7280;">Status pendaftaran Anda juga bisa dicek kapan saja di: <a href="${escapeHtml(opts.statusUrl)}" style="color:#007AFD;">${escapeHtml(opts.statusUrl)}</a></p>`,
+    textBody: `Selamat! Workspace perusahaan Anda sudah dibuat dan siap dipakai. ${trialNote}\n\nSitus kantor Anda: ${opts.officeUrl}\n\n${passwordText}\n\nStatus pendaftaran Anda juga bisa dicek kapan saja di: ${opts.statusUrl}`,
+    button: { label: 'Masuk ke WOORK', url: opts.loginUrl },
+  });
+}
+
+/** Kirim email persetujuan pendaftaran ke PIC. TIDAK PERNAH melempar. */
+export async function sendRegistrationApprovedEmail(
+  opts: RegistrationApprovedEmailOpts,
+): Promise<MailSendResult & { messageId?: string }> {
+  const { subject, html, text } = buildRegistrationApprovedEmail(opts);
+  return sendSimpleEmail(opts.to, subject, html, text);
+}
+
+export interface RegistrationRevisionEmailOpts {
+  to: string;
+  picName: string;
+  companyName: string;
+  reason: string;
+  resubmitUrl: string;
+  statusUrl: string;
+}
+
+/** Bangun subjek + html + text email permintaan perbaikan (murni). */
+export function buildRegistrationRevisionEmail(opts: RegistrationRevisionEmailOpts): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const subject = `[WOORK] Pendaftaran ${opts.companyName} perlu diperbaiki`;
+  return registrationEmailShell({
+    subject,
+    greetingName: opts.picName,
+    title: `Pendaftaran ${opts.companyName} perlu diperbaiki`,
+    htmlBody: `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Administrator Pusat meminta perbaikan pada pendaftaran Anda. Data yang sudah Anda isi tetap tersimpan — perbaiki bagian di bawah ini, lalu kirim ulang.</p>
+<div style="margin:0 0 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:12px 14px;"><p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#92400e;">Yang perlu diperbaiki</p><p style="margin:0;font-size:15px;line-height:1.7;color:#374151;">${escapeHtml(opts.reason)}</p></div>
+<p style="margin:0;font-size:13px;color:#6b7280;">Status pendaftaran Anda juga bisa dicek kapan saja di: <a href="${escapeHtml(opts.statusUrl)}" style="color:#007AFD;">${escapeHtml(opts.statusUrl)}</a></p>`,
+    textBody: `Administrator Pusat meminta perbaikan pada pendaftaran Anda. Data yang sudah Anda isi tetap tersimpan — perbaiki bagian di bawah ini, lalu kirim ulang.\n\nYang perlu diperbaiki:\n${opts.reason}\n\nStatus pendaftaran Anda juga bisa dicek kapan saja di: ${opts.statusUrl}`,
+    button: { label: 'Perbaiki & Kirim Ulang', url: opts.resubmitUrl },
+  });
+}
+
+/** Kirim email permintaan perbaikan ke PIC. TIDAK PERNAH melempar. */
+export async function sendRegistrationRevisionEmail(
+  opts: RegistrationRevisionEmailOpts,
+): Promise<MailSendResult & { messageId?: string }> {
+  const { subject, html, text } = buildRegistrationRevisionEmail(opts);
+  return sendSimpleEmail(opts.to, subject, html, text);
+}
+
+export interface RegistrationRejectedEmailOpts {
+  to: string;
+  picName: string;
+  companyName: string;
+  reason: string;
+  statusUrl: string;
+  registerUrl: string;
+}
+
+/** Bangun subjek + html + text email penolakan pendaftaran (murni). */
+export function buildRegistrationRejectedEmail(opts: RegistrationRejectedEmailOpts): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const subject = `[WOORK] Pendaftaran ${opts.companyName} ditolak`;
+  return registrationEmailShell({
+    subject,
+    greetingName: opts.picName,
+    title: `Pendaftaran ${opts.companyName} ditolak`,
+    htmlBody: `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Mohon maaf, Administrator Pusat menolak pendaftaran ini dengan alasan berikut:</p>
+<div style="margin:0 0 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px 14px;"><p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#991b1b;">Alasan penolakan</p><p style="margin:0;font-size:15px;line-height:1.7;color:#374151;">${escapeHtml(opts.reason)}</p></div>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Anda dapat mendaftar ulang dari awal dengan data yang sudah diperbaiki.</p>
+<p style="margin:0;font-size:13px;color:#6b7280;">Status pendaftaran ini bisa dicek di: <a href="${escapeHtml(opts.statusUrl)}" style="color:#007AFD;">${escapeHtml(opts.statusUrl)}</a></p>`,
+    textBody: `Mohon maaf, Administrator Pusat menolak pendaftaran ini dengan alasan berikut:\n\nAlasan penolakan:\n${opts.reason}\n\nAnda dapat mendaftar ulang dari awal dengan data yang sudah diperbaiki.\n\nStatus pendaftaran ini bisa dicek di: ${opts.statusUrl}`,
+    button: { label: 'Daftar Ulang', url: opts.registerUrl },
+  });
+}
+
+/** Kirim email penolakan pendaftaran ke PIC. TIDAK PERNAH melempar. */
+export async function sendRegistrationRejectedEmail(
+  opts: RegistrationRejectedEmailOpts,
+): Promise<MailSendResult & { messageId?: string }> {
+  const { subject, html, text } = buildRegistrationRejectedEmail(opts);
+  return sendSimpleEmail(opts.to, subject, html, text);
+}
+
 /** Kirim email berisi tautan reset password (berlaku 1 jam). TIDAK PERNAH melempar. */
 export async function sendPasswordResetEmail(to: string, link: string): Promise<MailSendResult> {
   const cfg = await getSmtpConfig();
