@@ -407,6 +407,57 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
           (token as any).pendingRegistrationStatus =
             (user as any).pendingRegistrationStatus ?? null;
         }
+        // Login-lihat-status (2026-12-03): sesi pendaftar pending dicek
+        // ulang di SETIAP pemanggilan jwt callback — SENGAJA DI LUAR
+        // gerbang umur 5 menit di bawah. Sebelumnya pengecekan ini ada
+        // di dalam gerbang itu, sehingga pendaftar yang baru disetujui
+        // Master tetap membawa flag pending di cookie-nya dan middleware
+        // terus mengembalikan /dashboard ke /register/status sampai
+        // token berumur > 5 menit. Sesi pending tidak punya tenantCode
+        // DAN bukan user legacy — jangan jatuhkan ke refresh legacy
+        // (token.sub adalah id PlatformUser, tidak ada di woork_saas)
+        // maupun ke pemeriksaan membership tenant.
+        if ((token as any).pendingRegistrationId) {
+          const reg = await masterPrisma.tenantRegistration.findUnique({
+            where: { id: (token as any).pendingRegistrationId },
+            select: { id: true, status: true, platformUserId: true },
+          });
+          const stillPending =
+            reg &&
+            reg.platformUserId === token.sub &&
+            ['PENDING_VERIFICATION', 'NEEDS_REVISION', 'REJECTED'].includes(reg.status);
+          if (stillPending) {
+            (token as any).pendingRegistrationStatus = reg.status;
+            (token as any)._permAt = Date.now();
+            return token;
+          }
+          // Disetujui / pendaftaran hilang: bersihkan flag. Bila
+          // disetujui, approve sudah membuat membership ACTIVE —
+          // naikkan sesi ini langsung jadi sesi tenant.
+          (token as any).pendingRegistrationId = null;
+          (token as any).pendingRegistrationStatus = null;
+          if (reg?.status === 'APPROVED' && reg.platformUserId === token.sub) {
+            const m2 = await masterPrisma.tenantMembership.findFirst({
+              where: { userId: token.sub as string, membershipStatus: 'ACTIVE' },
+              include: {
+                tenant: { select: { id: true, tenantCode: true, companyName: true, tenantStatus: true } },
+              },
+              orderBy: { createdAt: 'asc' },
+            });
+            if (m2) {
+              (token as any).tenantCode = m2.tenant.tenantCode;
+              (token as any).tenantId = m2.tenant.id;
+              (token as any).tenantStatus = m2.tenant.tenantStatus;
+              token.organizationId = m2.tenant.id;
+              token.organizationName = m2.tenant.companyName;
+              token.role = m2.roleReference;
+              (token as any)._permAt = Date.now();
+              return token;
+            }
+          }
+          // Bila membership belum ada (tepi yang tidak seharusnya
+          // terjadi), biarkan jatuh ke refresh normal di bawah.
+        }
         // Refresh berkala agar pencabutan akses / penonaktifan cepat berlaku.
         // LAPISAN D: token tenant (punya tenantCode) di-refresh dari MASTER,
         // BUKAN dari prisma.user legacy — token.sub di sini adalah id
@@ -416,52 +467,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
         if (token.sub && (token as any)._permAt) {
           const age = Date.now() - (token as any)._permAt;
           if (age > 5 * 60_000) {
-            // Login-lihat-status (2026-12-03): sesi pendaftar pending
-            // tidak punya tenantCode DAN bukan user legacy — jangan
-            // jatuhkan ke refresh legacy (token.sub adalah id PlatformUser,
-            // tidak ada di woork_saas) maupun ke pemeriksaan membership
-            // tenant. Cek ulang status pendaftarannya di sini.
-            if ((token as any).pendingRegistrationId) {
-              const reg = await masterPrisma.tenantRegistration.findUnique({
-                where: { id: (token as any).pendingRegistrationId },
-                select: { id: true, status: true, platformUserId: true },
-              });
-              const stillPending =
-                reg &&
-                reg.platformUserId === token.sub &&
-                ['PENDING_VERIFICATION', 'NEEDS_REVISION', 'REJECTED'].includes(reg.status);
-              if (stillPending) {
-                (token as any).pendingRegistrationStatus = reg.status;
-                (token as any)._permAt = Date.now();
-                return token;
-              }
-              // Disetujui / pendaftaran hilang: bersihkan flag. Bila
-              // disetujui, approve sudah membuat membership ACTIVE —
-              // naikkan sesi ini langsung jadi sesi tenant.
-              (token as any).pendingRegistrationId = null;
-              (token as any).pendingRegistrationStatus = null;
-              if (reg?.status === 'APPROVED' && reg.platformUserId === token.sub) {
-                const m2 = await masterPrisma.tenantMembership.findFirst({
-                  where: { userId: token.sub as string, membershipStatus: 'ACTIVE' },
-                  include: {
-                    tenant: { select: { id: true, tenantCode: true, companyName: true, tenantStatus: true } },
-                  },
-                  orderBy: { createdAt: 'asc' },
-                });
-                if (m2) {
-                  (token as any).tenantCode = m2.tenant.tenantCode;
-                  (token as any).tenantId = m2.tenant.id;
-                  (token as any).tenantStatus = m2.tenant.tenantStatus;
-                  token.organizationId = m2.tenant.id;
-                  token.organizationName = m2.tenant.companyName;
-                  token.role = m2.roleReference;
-                  (token as any)._permAt = Date.now();
-                  return token;
-                }
-              }
-              // Bila membership belum ada (tepi yang tidak seharusnya
-              // terjadi), biarkan jatuh ke refresh normal di bawah.
-            }
             if ((token as any).tenantCode) {
               const pu = await masterPrisma.platformUser.findUnique({
                 where: { id: token.sub as string },

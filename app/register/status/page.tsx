@@ -75,7 +75,7 @@ function formatDate(iso: string | null): string {
 function StatusInner() {
   const params = useSearchParams();
   const router = useRouter();
-  const { data: session, status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus, update } = useSession();
   const ref = params.get('ref') ?? '';
   const token = params.get('token') ?? '';
   // Mode login (2026-12-03): tanpa ref/token, pendaftar yang login memakai
@@ -181,11 +181,13 @@ function StatusInner() {
                 <Button className="w-full !py-3">Masuk ke WOORK</Button>
               </Link>
             )}
-            {/* Mode login + disetujui: akun ini sudah Owner — navigasi penuh
-                ke dashboard (cookie sesi sudah diperbarui saat status
-                diambil, jadi gerbang middleware meloloskan). */}
+            {/* Mode login + disetujui: akun ini sudah Owner. Sebelum
+                navigasi, paksa update sesi dulu — update() menjalankan
+                jwt callback yang menaikkan sesi pending jadi sesi tenant
+                dan memperbarui cookie; tanpa ini middleware masih
+                membaca flag pending lama dan mengembalikan ke sini. */}
             {data.status === 'APPROVED' && loginMode && (
-              <Button className="w-full !py-3" onClick={() => { window.location.href = '/dashboard'; }}>
+              <Button className="w-full !py-3" onClick={async () => { try { await update(); } catch { /* lanjut saja — middleware yang menilai */ } window.location.href = '/dashboard'; }}>
                 Masuk ke Dashboard
               </Button>
             )}
