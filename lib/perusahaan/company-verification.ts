@@ -18,6 +18,9 @@
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import { computeCompleteness } from './completeness';
 import { getActiveVerificationPolicy } from '@/lib/super/master-data-admin';
+import { masterPrisma } from '@/lib/tenant/master';
+import { OFFICE_DOMAIN } from '@/lib/office-domain';
+import { sendCompanyVerificationEmail } from '@/lib/mailer';
 import {
   COMPANY_VERIFICATION_LABEL,
   DEFAULT_VERIFICATION_RULES,
@@ -198,10 +201,14 @@ export async function submitCompanyVerification(
 
 export type ReviewAction = 'approve' | 'reject' | 'request-revision';
 
+export type CompanyVerificationEmailStatus = 'sent' | 'not_configured' | 'failed' | 'skipped';
+
 export interface ReviewResult {
   verificationStatus: CompanyVerificationStatus;
   reviewedDocumentIds: string[];
   remainingPending: number;
+  /** Status pengiriman email keputusan ke pemilik perusahaan. */
+  emailStatus: CompanyVerificationEmailStatus;
 }
 
 /**
@@ -258,7 +265,7 @@ export async function reviewCompanyVerification(
   }
   const pending = await client.companyDocument.findMany({
     where: { organizationId, status: 'DIAJUKAN' },
-    select: { id: true, docType: true },
+    select: { id: true, docType: true, label: true },
   });
   let targets = pending;
   if (documentIds && documentIds.length > 0) {
@@ -341,10 +348,61 @@ export async function reviewCompanyVerification(
       : `${org.name}: ${cleanNote}`;
   await notifyCompanyOwner(client, organizationId, title, body);
 
+  // Email keputusan ke pemilik perusahaan — best-effort SETELAH commit
+  // (pola yang sama seperti keputusan registrasi Jalur B: kegagalan email
+  // TIDAK PERNAH me-rollback keputusan; status dicatat di emailStatus).
+  let emailStatus: CompanyVerificationEmailStatus = 'skipped';
+  try {
+    const ownerId = await getOwnerUserId(client, organizationId);
+    const owner = ownerId
+      ? await client.user.findUnique({
+          where: { id: ownerId },
+          select: { email: true, name: true },
+        })
+      : null;
+    if (owner?.email) {
+      const tenant = await masterPrisma.tenant.findUnique({
+        where: { id: organizationId },
+        select: { companySlug: true },
+      });
+      const verificationUrl = tenant?.companySlug
+        ? `https://${tenant.companySlug}.${OFFICE_DOMAIN}/perusahaan`
+        : `https://${OFFICE_DOMAIN}/perusahaan`;
+      const sent = await sendCompanyVerificationEmail({
+        to: owner.email,
+        ownerName: owner.name ?? undefined,
+        companyName: org.name,
+        action,
+        verificationStatus: result.verificationStatus,
+        reviewedLabels: targets.map((d) => d.label ?? d.docType),
+        remainingPending: result.remainingPending,
+        note: cleanNote || null,
+        decidedAt: now,
+        verificationUrl,
+      });
+      emailStatus = sent.ok ? 'sent' : sent.reason === 'not_configured' ? 'not_configured' : 'failed';
+      if (!sent.ok) {
+        console.error(
+          '[company-verification] email keputusan gagal:',
+          sent.reason,
+          (sent as { error?: string }).error ?? '',
+        );
+      }
+    } else {
+      console.warn(
+        '[company-verification] email keputusan dilewati: pemilik tidak ditemukan / tidak punya email.',
+      );
+    }
+  } catch (e) {
+    emailStatus = 'failed';
+    console.error('[company-verification] email keputusan gagal:', e);
+  }
+
   return {
     verificationStatus: result.verificationStatus,
     reviewedDocumentIds: targetIds,
     remainingPending: result.remainingPending,
+    emailStatus,
   };
 }
 

@@ -147,14 +147,25 @@ export function CompanyVerificationDetailClient({
       const j = await r.json();
       if (!j.success) throw new Error(j.message || 'Keputusan gagal diproses.');
       const status = j.data?.verificationStatus as string | undefined;
+      const emailStatus = j.data?.emailStatus as string | undefined;
+      const emailNote =
+        emailStatus === 'sent'
+          ? ' Email pemberitahuan terkirim ke pemilik.'
+          : emailStatus === 'not_configured'
+            ? ' Keputusan tersimpan, tapi email tidak terkirim — SMTP belum dikonfigurasi.'
+            : emailStatus === 'failed'
+              ? ' Keputusan tersimpan, tapi email gagal terkirim.'
+              : emailStatus === 'skipped'
+                ? ' Keputusan tersimpan (email pemilik tidak ditemukan).'
+                : '';
       toast.success(
-        action === 'approve'
+        (action === 'approve'
           ? status === 'TERVERIFIKASI'
             ? 'Perusahaan disetujui — status kini TERVERIFIKASI.'
             : `Sebagian disetujui — ${j.data?.remainingPending ?? 0} dokumen masih menunggu.`
           : action === 'reject'
             ? 'Verifikasi ditolak.'
-            : 'Permintaan perbaikan dikirim.',
+            : 'Permintaan perbaikan dikirim.') + emailNote,
       );
       setNoteModal(null);
       setNote('');

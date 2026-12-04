@@ -498,6 +498,92 @@ export async function sendRegistrationRejectedEmail(
   return sendSimpleEmail(opts.to, subject, html, text);
 }
 
+/* ------------------------------------------------------------------ */
+/* Email keputusan verifikasi perusahaan aktif (ke pemilik perusahaan) */
+/* ------------------------------------------------------------------ */
+
+export interface CompanyVerificationEmailOpts {
+  to: string;
+  ownerName?: string;
+  companyName: string;
+  action: 'approve' | 'reject' | 'request-revision';
+  /** Status perusahaan HASIL keputusan (TERVERIFIKASI / MENUNGGU_VERIFIKASI / PERLU_PERBAIKAN / DITOLAK). */
+  verificationStatus: string;
+  /** Label dokumen yang diputuskan pada aksi ini. */
+  reviewedLabels: string[];
+  /** Sisa dokumen DIAJUKAN setelah keputusan (hanya relevan untuk approve sebagian). */
+  remainingPending: number;
+  /** Alasan/catatan Master (wajib tampil untuk revisi & tolak). */
+  note?: string | null;
+  decidedAt: Date;
+  /** Tautan ke halaman verifikasi tenant (https://<slug>.woork.id/perusahaan). */
+  verificationUrl: string;
+}
+
+/** Bangun subjek + html + text email keputusan verifikasi perusahaan (murni). */
+export function buildCompanyVerificationEmail(opts: CompanyVerificationEmailOpts): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const fullApprove = opts.action === 'approve' && opts.verificationStatus === 'TERVERIFIKASI';
+  const partialApprove = opts.action === 'approve' && opts.verificationStatus !== 'TERVERIFIKASI';
+  const subject = fullApprove
+    ? `[WOORK] Verifikasi perusahaan ${opts.companyName} disetujui`
+    : partialApprove
+      ? `[WOORK] Verifikasi perusahaan ${opts.companyName} sebagian disetujui`
+      : opts.action === 'reject'
+        ? `[WOORK] Verifikasi perusahaan ${opts.companyName} ditolak`
+        : `[WOORK] Verifikasi perusahaan ${opts.companyName} perlu diperbaiki`;
+  const title = fullApprove
+    ? `Verifikasi ${opts.companyName} disetujui`
+    : partialApprove
+      ? `Verifikasi ${opts.companyName} sebagian disetujui`
+      : opts.action === 'reject'
+        ? `Verifikasi ${opts.companyName} ditolak`
+        : `Verifikasi ${opts.companyName} perlu diperbaiki`;
+  const intro = fullApprove
+    ? 'Selamat! Seluruh dokumen perusahaan Anda telah terverifikasi oleh Administrator Pusat. Perusahaan Anda kini berstatus Terverifikasi.'
+    : partialApprove
+      ? `${opts.reviewedLabels.length} dokumen Anda disetujui oleh Administrator Pusat. ${opts.remainingPending} dokumen masih menunggu penilaian — perusahaan Anda akan berstatus Terverifikasi setelah seluruh dokumen disetujui.`
+      : opts.action === 'reject'
+        ? 'Mohon maaf, Administrator Pusat menolak verifikasi perusahaan Anda dengan alasan berikut. Anda dapat mengajukan ulang setelah memperbaiki dokumen.'
+        : 'Administrator Pusat meminta perbaikan pada dokumen perusahaan Anda. Dokumen yang sudah disetujui tetap tersimpan — perbaiki dokumen di bawah ini, lalu ajukan ulang verifikasi.';
+  const docsHtml =
+    opts.reviewedLabels.length > 0
+      ? `<div style="margin:0 0 12px;"><p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#374151;">Dokumen yang diputuskan:</p><ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.7;color:#374151;">${opts.reviewedLabels.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul></div>`
+      : '';
+  const docsText =
+    opts.reviewedLabels.length > 0
+      ? `\n\nDokumen yang diputuskan:\n${opts.reviewedLabels.map((l) => `- ${l}`).join('\n')}`
+      : '';
+  const noteBox =
+    opts.note && opts.action !== 'approve'
+      ? `<div style="margin:0 0 12px;background:${opts.action === 'reject' ? '#fef2f2;border:1px solid #fecaca' : '#fffbeb;border:1px solid #fde68a'};border-radius:8px;padding:12px 14px;"><p style="margin:0 0 4px;font-size:13px;font-weight:700;color:${opts.action === 'reject' ? '#991b1b' : '#92400e'};">${opts.action === 'reject' ? 'Alasan penolakan' : 'Yang perlu diperbaiki'}</p><p style="margin:0;font-size:15px;line-height:1.7;color:#374151;">${escapeHtml(opts.note)}</p></div>`
+      : '';
+  const noteText =
+    opts.note && opts.action !== 'approve'
+      ? `\n\n${opts.action === 'reject' ? 'Alasan penolakan' : 'Yang perlu diperbaiki'}:\n${opts.note}`
+      : '';
+  const decidedLine = `Keputusan ini dibuat pada ${formatTanggalJamWIB(opts.decidedAt)} WIB.`;
+  return registrationEmailShell({
+    subject,
+    greetingName: opts.ownerName,
+    title,
+    htmlBody: `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">${escapeHtml(intro)}</p>\n${docsHtml}${noteBox}\n<p style="margin:0;font-size:13px;color:#6b7280;">${escapeHtml(decidedLine)}</p>`,
+    textBody: `${intro}${docsText}${noteText}\n\n${decidedLine}`,
+    button: { label: 'Lihat Verifikasi Perusahaan', url: opts.verificationUrl },
+  });
+}
+
+/** Kirim email keputusan verifikasi perusahaan ke pemilik. TIDAK PERNAH melempar. */
+export async function sendCompanyVerificationEmail(
+  opts: CompanyVerificationEmailOpts,
+): Promise<MailSendResult & { messageId?: string }> {
+  const { subject, html, text } = buildCompanyVerificationEmail(opts);
+  return sendSimpleEmail(opts.to, subject, html, text);
+}
+
 /** Kirim email berisi tautan reset password (berlaku 1 jam). TIDAK PERNAH melempar. */
 export async function sendPasswordResetEmail(to: string, link: string): Promise<MailSendResult> {
   const cfg = await getSmtpConfig();

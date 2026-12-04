@@ -74,8 +74,10 @@ export async function GET(
         securityStatus: d.securityStatus,
         uploadedByName: peopleById.get(d.uploadedById)?.name ?? 'Pengguna',
         uploadedAt: d.uploadedAt.toISOString(),
+        // Penilai HANYA Master (PlatformUser admin@woork.id tidak punya
+        // baris User di DB tenant) — jangan tampilkan ID mentah.
         verifiedByName: d.verifiedById
-          ? (peopleById.get(d.verifiedById)?.name ?? d.verifiedById)
+          ? (peopleById.get(d.verifiedById)?.name ?? 'Administrator Pusat')
           : null,
         verifiedAt: d.verifiedAt ? d.verifiedAt.toISOString() : null,
         verifyNote: d.verifyNote,
