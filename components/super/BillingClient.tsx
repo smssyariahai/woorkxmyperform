@@ -5,8 +5,9 @@ import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
-import { Pencil, CheckCircle2, RefreshCw, XCircle, Download, Settings2 } from 'lucide-react';
+import { Pencil, CheckCircle2, RefreshCw, XCircle, Download, Eye, Settings2 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Modal } from '@/components/ui/modal';
 
 // ---------------------------------------------------------------------------
 // Halaman Billing & Rekonsiliasi Master (Fase 6 §9.5).
@@ -209,6 +210,7 @@ export default function BillingClient() {
   const [createdInvoice, setCreatedInvoice] = useState<any>(null);
 
   // Laporan tenant.
+  const [previewReport, setPreviewReport] = useState<any | null>(null);
   const [reportResolveId, setReportResolveId] = useState<string | null>(null);
   const [reportDecision, setReportDecision] = useState<'settle' | 'reject'>('settle');
   const [reportInvoiceId, setReportInvoiceId] = useState('');
@@ -1309,6 +1311,7 @@ export default function BillingClient() {
                           {(r.proofPath || r.status === 'PENDING') && (
                             <ActionMenu
                               items={[
+                                { label: 'Preview bukti', icon: Eye, hidden: !r.proofPath, onClick: () => setPreviewReport(r) },
                                 { label: 'Unduh bukti', icon: Download, hidden: !r.proofPath, onClick: () => window.open(`/api/super/billing/queue/reports/${r.id}/proof`, '_blank') },
                                 {
                                   label: 'Proses', icon: Settings2, hidden: r.status !== 'PENDING',
@@ -1402,6 +1405,41 @@ export default function BillingClient() {
                 </div>
               </div>
             )}
+
+            {/* Preview bukti transfer (PDF/gambar) di modal — tanpa mengunduh. */}
+            <Modal
+              open={!!previewReport}
+              onClose={() => setPreviewReport(null)}
+              title={previewReport ? `Bukti transfer — ${tenantName(previewReport.tenantId)}` : 'Bukti transfer'}
+              wide
+            >
+              {previewReport && (() => {
+                const url = `/api/super/billing/queue/reports/${previewReport.id}/proof?preview=1`;
+                const ext = String(previewReport.proofPath ?? '').replace(/\\/g, '/').split('.').pop()?.toLowerCase();
+                const isPdf = ext === 'pdf';
+                return (
+                  <div className="space-y-3">
+                    <p className="text-[13px] text-muted">
+                      {BANK_NAMES[previewReport.bankCode] ?? previewReport.bankCode} · {fmtDate(previewReport.transferDate)} ·{' '}
+                      <span className="font-medium text-ink">{formatIDR(previewReport.amount ?? 0)}</span>
+                    </p>
+                    {isPdf ? (
+                      <iframe src={url} className="h-[65vh] w-full rounded border border-line bg-white" title="Preview bukti transfer" />
+                    ) : (
+                      <img src={url} className="max-h-[65vh] w-full rounded border border-line object-contain bg-white" alt="Bukti transfer" />
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => window.open(`/api/super/billing/queue/reports/${previewReport.id}/proof`, '_blank')} className={BTN_PRIMARY}>
+                        Unduh bukti
+                      </button>
+                      <button type="button" onClick={() => setPreviewReport(null)} className={BTN_GHOST}>
+                        Tutup
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+            </Modal>
           </Card>
         </div>
       )}

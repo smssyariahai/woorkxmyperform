@@ -13,6 +13,8 @@ export const dynamic = 'force-dynamic';
  * Fase 3). storedPath divalidasi: harus di bawah
  * uploads/payment-proofs/<tenantId>/ dan basename saja (tolak traversal).
  * File TIDAK pernah disajikan lewat rute publik/statis.
+ * `?preview=1` — sajikan inline (Content-Disposition: inline) supaya
+ * browser menampilkan PDF/gambar di dalam modal preview, bukan mengunduh.
  */
 export async function GET(
   req: Request,
@@ -53,10 +55,15 @@ export async function GET(
         : ext === '.png'
           ? 'image/png'
           : 'image/jpeg';
+    // Preview (?preview=1): tampilkan inline di browser (modal preview);
+    // tanpa itu: unduh sebagai attachment seperti sebelumnya.
+    const preview = new URL(req.url).searchParams.get('preview') === '1';
     return new Response(new Uint8Array(buf), {
       headers: {
         'content-type': mime,
-        'content-disposition': `attachment; filename="bukti-${report.id}${ext}"`,
+        'content-disposition': preview
+          ? 'inline'
+          : `attachment; filename="bukti-${report.id}${ext}"`,
         'content-length': String(buf.length),
       },
     });
