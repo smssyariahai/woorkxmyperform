@@ -7,6 +7,7 @@ import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
 import { Plus, Pencil, Trash2, Sparkles } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 
 interface RoleItem {
@@ -56,6 +57,11 @@ export function RolesClient({ perms }: { perms: string[] }) {
     setSelPerms(r.permissions);
     setEditing(r);
     setCreating(false);
+  }
+
+  function closeEditor() {
+    setCreating(false);
+    setEditing(null);
   }
 
   function togglePerm(key: string) {
@@ -152,10 +158,13 @@ export function RolesClient({ perms }: { perms: string[] }) {
         </Card>
       )}
 
-      {editor ? (
-        <Card>
-          <CardTitle>{creating ? 'Buat Role Baru' : `Edit Role — ${editing?.name}`}</CardTitle>
-          <div className="mt-4 grid sm:grid-cols-2 gap-4">
+      {/* Editor role — popup Modal (ganti Card inline di bawah daftar) */}
+      <Modal
+        open={!!editor}
+        onClose={closeEditor}
+        title={creating ? 'Buat Role Baru' : `Edit Role — ${editing?.name ?? ''}`}
+      >
+          <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Nama role *">
               <Input
                 value={form.name}
@@ -198,14 +207,14 @@ export function RolesClient({ perms }: { perms: string[] }) {
             </div>
           </div>
           <div className="mt-5 flex justify-end gap-2">
-            <button onClick={() => { setCreating(false); setEditing(null); }} className="btn-ghost !py-2 text-[13px]">Batal</button>
+            <button onClick={closeEditor} className="btn-ghost !py-2 text-[13px]">Batal</button>
             <button onClick={creating ? submitCreate : submitEdit} disabled={busy || (!canEditPerms && !creating)} className="btn-primary !py-2 text-[13px]">
               {busy ? 'Menyimpan…' : creating ? 'Buat Role' : 'Simpan Perubahan'}
             </button>
           </div>
-        </Card>
-      ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      </Modal>
+
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {roles.map((r) => (
             <Card key={r.id} className="!p-6">
               <div className="flex items-start justify-between gap-3">
@@ -231,7 +240,6 @@ export function RolesClient({ perms }: { perms: string[] }) {
             </Card>
           ))}
         </div>
-      )}
     </div>
   );
 }

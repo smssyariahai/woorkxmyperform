@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, Card, CardTitle } from '@/components/ui/primitives';
+import { Modal } from '@/components/ui/modal';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { formatTanggalJam } from '@/lib/pengumuman/client';
@@ -155,6 +156,10 @@ export function AdminPengumumanClient() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const expandedBatch = expanded
+    ? (batches.find((b) => b.batchId === expanded) ?? null)
+    : null;
 
   const selectedCount = useMemo(
     () =>
@@ -586,81 +591,96 @@ export function AdminPengumumanClient() {
                         {formatTanggalJam(b.createdAt)}
                       </p>
                     </div>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-muted transition-transform ${
-                        isOpen ? 'rotate-180' : ''
-                      }`}
-                    />
+                    <ChevronDown className="h-4 w-4 shrink-0 text-muted" />
                   </button>
-                  {isOpen && (
-                    <div className="border-t border-line px-4 py-3">
-                      {b.summary && (
-                        <p className="mb-3 text-sm text-muted">{b.summary}</p>
-                      )}
-                      <ul className="space-y-1.5">
-                        {b.orgs.map((o) => (
-                          <li
-                            key={o.tenantId}
-                            className="flex flex-wrap items-center gap-2 text-sm"
-                          >
-                            {o.status === 'published' ? (
-                              <Check className="h-4 w-4 text-green-600" />
-                            ) : o.status === 'skipped' ? (
-                              <span className="h-4 w-4 text-center text-muted">
-                                –
-                              </span>
-                            ) : (
-                              <span className="h-4 w-4 text-center text-amber-600">
-                                !
-                              </span>
-                            )}
-                            <span className="font-medium text-ink">
-                              {o.tenantName}
-                            </span>
-                            <span className="text-xs text-muted">
-                              {o.tenantCode}
-                            </span>
-                            {o.status === 'published' ? (
-                              <>
-                                <Badge tone="green">Terkirim</Badge>
-                                <span className="text-xs text-muted">
-                                  {formatTanggalJam(o.sentAt)} ·{' '}
-                                  {o.recipientCount} penerima
-                                  {o.emailStatus !== 'not_requested'
-                                    ? ` · email: ${o.emailStatus}`
-                                    : ''}
-                                </span>
-                              </>
-                            ) : o.status === 'skipped' ? (
-                              <>
-                                <Badge tone="gray">Dilewati</Badge>
-                                {o.error && (
-                                  <span className="text-xs text-muted">
-                                    {o.error}
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                <Badge tone="amber">Belum terkirim</Badge>
-                                {o.error && (
-                                  <span className="text-xs text-red-600">
-                                    {o.error}
-                                  </span>
-                                )}
-                              </>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
                 </div>
               );
             })}
           </div>
         )}
       </Card>
+
+      {/* Detail pengumuman — popup Modal (ganti accordion inline) */}
+      <Modal
+        wide
+        open={!!expandedBatch}
+        onClose={() => setExpanded(null)}
+        title={expandedBatch ? expandedBatch.title : 'Detail Pengumuman'}
+      >
+        {expandedBatch && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={PRIORITY_TONE[expandedBatch.priority as Priority] ?? 'gray'}>
+                {PRIORITY_LABEL[expandedBatch.priority as Priority] ?? expandedBatch.priority}
+              </Badge>
+              <Badge tone="gray">
+                {expandedBatch.targetType === 'ALL'
+                  ? 'Semua tenant'
+                  : expandedBatch.targetType === 'PACKAGE'
+                    ? 'Paket tertentu'
+                    : 'Tenant tertentu'}
+              </Badge>
+              {expandedBatch.dilewati > 0 && (
+                <Badge tone="amber">{expandedBatch.dilewati} dilewati</Badge>
+              )}
+              <Badge tone={expandedBatch.gagal > 0 ? 'amber' : 'green'}>
+                {expandedBatch.terkirim}/{expandedBatch.totalKantor} terkirim
+              </Badge>
+            </div>
+            <p className="text-xs text-muted">
+              oleh {expandedBatch.authorName || '-'} ·{' '}
+              {formatTanggalJam(expandedBatch.createdAt)}
+            </p>
+            {expandedBatch.summary && (
+              <p className="text-sm text-muted">{expandedBatch.summary}</p>
+            )}
+            <ul className="space-y-1.5">
+              {expandedBatch.orgs.map((o) => (
+                <li
+                  key={o.tenantId}
+                  className="flex flex-wrap items-center gap-2 text-sm"
+                >
+                  {o.status === 'published' ? (
+                    <Check className="h-4 w-4 text-green-600" />
+                  ) : o.status === 'skipped' ? (
+                    <span className="h-4 w-4 text-center text-muted">–</span>
+                  ) : (
+                    <span className="h-4 w-4 text-center text-amber-600">!</span>
+                  )}
+                  <span className="font-medium text-ink">{o.tenantName}</span>
+                  <span className="text-xs text-muted">{o.tenantCode}</span>
+                  {o.status === 'published' ? (
+                    <>
+                      <Badge tone="green">Terkirim</Badge>
+                      <span className="text-xs text-muted">
+                        {formatTanggalJam(o.sentAt)} · {o.recipientCount}{' '}
+                        penerima
+                        {o.emailStatus !== 'not_requested'
+                          ? ` · email: ${o.emailStatus}`
+                          : ''}
+                      </span>
+                    </>
+                  ) : o.status === 'skipped' ? (
+                    <>
+                      <Badge tone="gray">Dilewati</Badge>
+                      {o.error && (
+                        <span className="text-xs text-muted">{o.error}</span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <Badge tone="amber">Belum terkirim</Badge>
+                      {o.error && (
+                        <span className="text-xs text-red-600">{o.error}</span>
+                      )}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   AlertTriangle, PauseCircle, Settings2, Pencil,
 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Modal } from '@/components/ui/modal';
 
 // ---------------------------------------------------------------------------
 // Modul Pemantauan Langganan Master (Fase 5 §7.7) — redesign 2026-12-01:
@@ -342,16 +343,12 @@ export default function SubscriptionMonitoringClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail, pendingPanel, selectedId]);
 
-  // Tutup pop-up aksi dengan tombol Esc.
-  useEffect(() => {
-    if (!panel) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPanel(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [panel]);
-
+  function closeDetail() {
+    setSelectedId(null);
+    setDetail(null);
+    setPanel(null);
+    setPendingPanel(null);
+  }
 
   function requireReason(): boolean {
     if (reason.trim().length < 10) {
@@ -746,18 +743,16 @@ export default function SubscriptionMonitoringClient() {
             </tbody>
           </table>
         )}
-        <p className="px-4 py-3 text-[12.5px] text-muted">
-          Klik baris untuk melihat detail, riwayat, log otomasi, dan invoice. Menu ⋮ di tiap baris berisi aksi cepat untuk tenant tersebut.
-        </p>
       </Card>
 
-      {/* Detail per tenant */}
-      {selectedId && (
-        <Card>
+      {/* Detail per tenant — tampil sebagai popup Modal */}
+      <Modal
+        wide
+        open={!!selectedId}
+        onClose={closeDetail}
+        title={`Detail — ${selected?.companyName ?? detail?.tenant?.companyName ?? selectedId ?? ''}`}
+      >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-ink">
-              Detail — {selected?.companyName ?? detail?.tenant?.companyName ?? selectedId}
-            </h2>
             <div className="flex items-center gap-2">
               {sub && <Badge tone={subLb.tone}>{subLb.label}</Badge>}
               <Link
@@ -768,11 +763,7 @@ export default function SubscriptionMonitoringClient() {
               </Link>
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedId(null);
-                  setDetail(null);
-                  setPanel(null);
-                }}
+                onClick={closeDetail}
                 className="rounded-btn border border-line px-3 py-1.5 text-[13px] text-ink"
               >
                 Tutup
@@ -859,6 +850,137 @@ export default function SubscriptionMonitoringClient() {
                   </button>
                 </div>
 
+                {/* Form aksi manual — di dalam Modal detail, bukan pop-up terpisah */}
+                {panel && (
+                  <div className="mt-4 rounded-btn border border-line bg-canvas p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-[15px] font-semibold text-ink">
+                          {panel === 'cancel-suspension' && 'Batalkan Penangguhan'}
+                          {panel === 'extend-grace' && 'Perpanjang Tenggang'}
+                          {panel === 'change-end-date' && 'Ubah Tanggal Berakhir'}
+                          {panel === 'mark-paid' && 'Tandai Lunas'}
+                        </h3>
+                        <p className="text-[12.5px] text-muted mt-0.5">
+                          {selected?.companyName ?? detail?.tenant?.companyName ?? ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPanel(null)}
+                        className="rounded-btn border border-line px-2.5 py-1 text-[13px] text-ink"
+                        aria-label="Tutup"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div className="mt-4 space-y-3">
+                      {panel === 'extend-grace' && (
+                        <label className="block">
+                          <span className="text-[12px] text-muted">Tambahan hari (1–30)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={30}
+                            value={graceDaysExtra}
+                            onChange={(e) => setGraceDaysExtra(Number(e.target.value))}
+                            className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                          />
+                        </label>
+                      )}
+                      {panel === 'change-end-date' && (
+                        <label className="block">
+                          <span className="text-[12px] text-muted">
+                            Tanggal berakhir baru{' '}
+                            {sub?.lifecycleStatus === 'TRIAL' ? '(trialEndsAt)' : '(currentPeriodEndsAt)'}
+                          </span>
+                          <input
+                            type="date"
+                            value={endDate}
+                            onChange={(e) => setEndDate(e.target.value)}
+                            className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                          />
+                        </label>
+                      )}
+                      {panel === 'mark-paid' && (
+                        <>
+                          <label className="block">
+                            <span className="text-[12px] text-muted">Invoice</span>
+                            <select
+                              value={markInvoiceId}
+                              onChange={(e) => {
+                                const id = e.target.value;
+                                setMarkInvoiceId(id);
+                                const inv = unpaidInvoices.find((x: any) => x.id === id);
+                                if (inv) setMarkAmount(String(invoiceTotal(inv)));
+                              }}
+                              className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                            >
+                              <option value="">Tanpa invoice (pembayaran manual)</option>
+                              {unpaidInvoices.map((inv: any) => (
+                                <option key={inv.id} value={inv.id}>
+                                  {inv.number} — {formatIDR(invoiceTotal(inv))}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="block">
+                            <span className="text-[12px] text-muted">Jumlah dibayar (Rp)</span>
+                            <input
+                              type="number"
+                              min={1}
+                              value={markAmount}
+                              onChange={(e) => setMarkAmount(e.target.value)}
+                              className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                            />
+                            {selectedInvoice && (
+                              <span className="text-[12px] text-muted">
+                                Total tagihan: {formatIDR(invoiceTotal(selectedInvoice))} — jumlah
+                                harus ≥ total tagihan.
+                              </span>
+                            )}
+                          </label>
+                          <label className="block">
+                            <span className="text-[12px] text-muted">Tanggal bayar</span>
+                            <input
+                              type="date"
+                              value={markPaidAt}
+                              onChange={(e) => setMarkPaidAt(e.target.value)}
+                              className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                            />
+                          </label>
+                        </>
+                      )}
+                      <label className="block">
+                        <span className="text-[12px] text-muted">Alasan (wajib, min. 10 karakter)</span>
+                        <textarea
+                          value={reason}
+                          onChange={(e) => setReason(e.target.value)}
+                          rows={3}
+                          className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+                          placeholder="Tulis alasan tindakan manual ini…"
+                        />
+                      </label>
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={submitManual}
+                          disabled={!!busy}
+                          className="rounded-btn bg-brand px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+                        >
+                          {busy ? 'Memproses…' : 'Jalankan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPanel(null)}
+                          className="rounded-btn border border-line px-4 py-2 text-[13.5px] text-ink"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Tabel invoice */}
@@ -982,142 +1104,7 @@ export default function SubscriptionMonitoringClient() {
               </div>
             </div>
           )}
-        </Card>
-      )}
-
-      {/* Pop-up aksi manual — form muncul di atas halaman, bukan di dalam kartu detail */}
-      {panel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPanel(null)}>
-          <div className="card w-full max-w-md p-5 shadow-pop max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-[15px] font-semibold text-ink">
-                  {panel === 'cancel-suspension' && 'Batalkan Penangguhan'}
-                  {panel === 'extend-grace' && 'Perpanjang Tenggang'}
-                  {panel === 'change-end-date' && 'Ubah Tanggal Berakhir'}
-                  {panel === 'mark-paid' && 'Tandai Lunas'}
-                </h3>
-                <p className="text-[12.5px] text-muted mt-0.5">
-                  {selected?.companyName ?? detail?.tenant?.companyName ?? ''}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPanel(null)}
-                className="rounded-btn border border-line px-2.5 py-1 text-[13px] text-ink"
-                aria-label="Tutup"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="mt-4 space-y-3">
-              {panel === 'extend-grace' && (
-                <label className="block">
-                  <span className="text-[12px] text-muted">Tambahan hari (1–30)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={graceDaysExtra}
-                    onChange={(e) => setGraceDaysExtra(Number(e.target.value))}
-                    className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-                  />
-                </label>
-              )}
-              {panel === 'change-end-date' && (
-                <label className="block">
-                  <span className="text-[12px] text-muted">
-                    Tanggal berakhir baru{' '}
-                    {sub?.lifecycleStatus === 'TRIAL' ? '(trialEndsAt)' : '(currentPeriodEndsAt)'}
-                  </span>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-                  />
-                </label>
-              )}
-              {panel === 'mark-paid' && (
-                <>
-                  <label className="block">
-                    <span className="text-[12px] text-muted">Invoice</span>
-                    <select
-                      value={markInvoiceId}
-                      onChange={(e) => {
-                        const id = e.target.value;
-                        setMarkInvoiceId(id);
-                        const inv = unpaidInvoices.find((x: any) => x.id === id);
-                        if (inv) setMarkAmount(String(invoiceTotal(inv)));
-                      }}
-                      className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-                    >
-                      <option value="">Tanpa invoice (pembayaran manual)</option>
-                      {unpaidInvoices.map((inv: any) => (
-                        <option key={inv.id} value={inv.id}>
-                          {inv.number} — {formatIDR(invoiceTotal(inv))}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="text-[12px] text-muted">Jumlah dibayar (Rp)</span>
-                    <input
-                      type="number"
-                      min={1}
-                      value={markAmount}
-                      onChange={(e) => setMarkAmount(e.target.value)}
-                      className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-                    />
-                    {selectedInvoice && (
-                      <span className="text-[12px] text-muted">
-                        Total tagihan: {formatIDR(invoiceTotal(selectedInvoice))} — jumlah
-                        harus ≥ total tagihan.
-                      </span>
-                    )}
-                  </label>
-                  <label className="block">
-                    <span className="text-[12px] text-muted">Tanggal bayar</span>
-                    <input
-                      type="date"
-                      value={markPaidAt}
-                      onChange={(e) => setMarkPaidAt(e.target.value)}
-                      className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-                    />
-                  </label>
-                </>
-              )}
-              <label className="block">
-                <span className="text-[12px] text-muted">Alasan (wajib, min. 10 karakter)</span>
-                <textarea
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  rows={3}
-                  className="mt-1 w-full rounded-btn border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-                  placeholder="Tulis alasan tindakan manual ini…"
-                />
-              </label>
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={submitManual}
-                  disabled={!!busy}
-                  className="rounded-btn bg-brand px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
-                >
-                  {busy ? 'Memproses…' : 'Jalankan'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPanel(null)}
-                  className="rounded-btn border border-line px-4 py-2 text-[13.5px] text-ink"
-                >
-                  Batal
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 }

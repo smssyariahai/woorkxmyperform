@@ -1334,77 +1334,83 @@ export default function BillingClient() {
               </div>
             )}
 
-            {reportResolveId && (
-              <div className="mt-4 rounded-btn border border-line bg-canvas px-4 py-3 space-y-3">
-                <p className="text-[13.5px] font-semibold text-ink">Proses laporan tenant</p>
-                <div>
-                  <label className={LABEL}>Keputusan</label>
-                  <select
-                    className={INPUT}
-                    value={reportDecision}
-                    onChange={(e) => setReportDecision(e.target.value as 'settle' | 'reject')}
-                  >
-                    <option value="settle">Lunaskan invoice dari laporan ini</option>
-                    <option value="reject">Tolak laporan</option>
-                  </select>
+            {/* Proses laporan tenant — popup Modal (ganti form inline di bawah tabel) */}
+            <Modal
+              open={!!reportResolveId}
+              onClose={() => setReportResolveId(null)}
+              title="Proses laporan tenant"
+            >
+              {reportResolveId && (
+                <div className="space-y-3">
+                  <div>
+                    <label className={LABEL}>Keputusan</label>
+                    <select
+                      className={INPUT}
+                      value={reportDecision}
+                      onChange={(e) => setReportDecision(e.target.value as 'settle' | 'reject')}
+                    >
+                      <option value="settle">Lunaskan invoice dari laporan ini</option>
+                      <option value="reject">Tolak laporan</option>
+                    </select>
+                  </div>
+                  {reportDecision === 'settle' && (
+                    <>
+                      <div>
+                        <label className={LABEL}>Invoice yang dilunaskan</label>
+                        <input
+                          className={INPUT}
+                          value={reportInvoiceId}
+                          onChange={(e) => setReportInvoiceId(e.target.value)}
+                          placeholder="ID invoice (terisi dari laporan bila ada)"
+                        />
+                        <p className="mt-1 text-[12.5px] text-muted">
+                          Kosongkan bila laporan tidak menautkan invoice — isi dengan ID invoice
+                          Belum Dibayar tenant itu.
+                        </p>
+                      </div>
+                      <div>
+                        <label className={LABEL}>Nominal yang diterima (Rp)</label>
+                        <input
+                          className={INPUT}
+                          value={reportAmount}
+                          onChange={(e) => setReportAmount(e.target.value.replace(/[^0-9]/g, ''))}
+                          inputMode="numeric"
+                        />
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <label className={LABEL}>
+                      Catatan {reportDecision === 'reject' ? '(wajib, minimal 10 karakter)' : '(opsional)'}
+                    </label>
+                    <textarea
+                      className={INPUT}
+                      rows={2}
+                      value={reportNote}
+                      onChange={(e) => setReportNote(e.target.value)}
+                      placeholder={
+                        reportDecision === 'reject'
+                          ? 'Contoh: Bukti transfer tidak terbaca dan nominal tidak cocok dengan invoice mana pun.'
+                          : 'Contoh: Bukti transfer cocok dengan mutasi BCA tanggal 24 November 2026.'
+                      }
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={submitResolveReport}
+                      disabled={busy === `report-${reportResolveId}`}
+                      className={BTN_PRIMARY}
+                    >
+                      Simpan keputusan
+                    </button>
+                    <button type="button" onClick={() => setReportResolveId(null)} className={BTN_GHOST}>
+                      Batal
+                    </button>
+                  </div>
                 </div>
-                {reportDecision === 'settle' && (
-                  <>
-                    <div>
-                      <label className={LABEL}>Invoice yang dilunaskan</label>
-                      <input
-                        className={INPUT}
-                        value={reportInvoiceId}
-                        onChange={(e) => setReportInvoiceId(e.target.value)}
-                        placeholder="ID invoice (terisi dari laporan bila ada)"
-                      />
-                      <p className="mt-1 text-[12.5px] text-muted">
-                        Kosongkan bila laporan tidak menautkan invoice — isi dengan ID invoice
-                        Belum Dibayar tenant itu.
-                      </p>
-                    </div>
-                    <div>
-                      <label className={LABEL}>Nominal yang diterima (Rp)</label>
-                      <input
-                        className={INPUT}
-                        value={reportAmount}
-                        onChange={(e) => setReportAmount(e.target.value.replace(/[^0-9]/g, ''))}
-                        inputMode="numeric"
-                      />
-                    </div>
-                  </>
-                )}
-                <div>
-                  <label className={LABEL}>
-                    Catatan {reportDecision === 'reject' ? '(wajib, minimal 10 karakter)' : '(opsional)'}
-                  </label>
-                  <textarea
-                    className={INPUT}
-                    rows={2}
-                    value={reportNote}
-                    onChange={(e) => setReportNote(e.target.value)}
-                    placeholder={
-                      reportDecision === 'reject'
-                        ? 'Contoh: Bukti transfer tidak terbaca dan nominal tidak cocok dengan invoice mana pun.'
-                        : 'Contoh: Bukti transfer cocok dengan mutasi BCA tanggal 24 November 2026.'
-                    }
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={submitResolveReport}
-                    disabled={busy === `report-${reportResolveId}`}
-                    className={BTN_PRIMARY}
-                  >
-                    Simpan keputusan
-                  </button>
-                  <button type="button" onClick={() => setReportResolveId(null)} className={BTN_GHOST}>
-                    Batal
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
+            </Modal>
 
             {/* Preview bukti transfer (PDF/gambar) di modal — tanpa mengunduh. */}
             <Modal
