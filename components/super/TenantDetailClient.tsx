@@ -4,11 +4,22 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
-import { Activity, ArrowLeft, Database, Download, Pause, Play, RotateCcw, Package, CalendarPlus, Ban, Trash2, History, Building2, UserRound, Users, FileText, ScrollText } from 'lucide-react';
+import { Field, Input } from '@/components/ui/input';
+import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
+import { Activity, ArrowLeft, Database, Download, Pause, Play, RotateCcw, Package, CalendarPlus, Ban, Trash2, History, Building2, UserRound, Users, FileText, ScrollText, Pencil } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
+import {
+  BUSINESS_TYPE_LABEL,
+  BUSINESS_TYPES,
+  ENTITY_FORMS,
+  INDUSTRY_KEYS,
+  entityFormLabelFor,
+  industryLabelFor,
+} from '@/lib/perusahaan/constants';
+import { useMasterData } from '@/lib/perusahaan/master-data';
 
 function fmtDateTime(v: string | null | undefined): string {
   if (!v) return '—';
@@ -139,49 +150,287 @@ function RegEmptyState({ regState }: { regState: RegState }) {
   );
 }
 
-function InfoTab({ data, reg, regState }: { data: any; reg: any; regState: RegState }) {
+/* ------------------------------------------------------------------ */
+/* Edit profil perusahaan oleh Master (Jenis Usaha + Bentuk Badan Usaha */
+/* + Industri) — dicerminkan dari form tenant /perusahaan            */
+/* (CompanyInfoTab) + validasi PUT profil tenant. Ditulis ke          */
+/* Organization di DB tenant via PUT /api/super/tenants/[id]/profile; */
+/* verificationStatus TIDAK disentuh.                                */
+/* ------------------------------------------------------------------ */
+
+type OrgProfileForm = {
+  businessType: string;
+  entityForm: string;
+  industry: string;
+  customIndustryName: string;
+};
+
+/** Validasi client-side — sama dengan server (PUT profil tenant). */
+function validateOrgProfile(v: OrgProfileForm): string | null {
+  if (!(BUSINESS_TYPES as readonly string[]).includes(v.businessType)) return 'Jenis usaha wajib dipilih.';
+  if (v.businessType === 'BADAN_USAHA' && !(ENTITY_FORMS as readonly string[]).includes(v.entityForm)) {
+    return 'Bentuk badan usaha wajib dipilih untuk jenis usaha Badan Usaha.';
+  }
+  if (!v.industry || !(INDUSTRY_KEYS.includes(v.industry) || v.industry === 'LAINNYA')) {
+    return 'Industri wajib dipilih.';
+  }
+  if (v.industry === 'LAINNYA' && v.customIndustryName.trim().length < 2) {
+    return 'Nama industri wajib diisi bila memilih Lainnya.';
+  }
+  return null;
+}
+
+function OrgProfileEditor({
+  tenantId,
+  organization,
+  onSaved,
+  onCancel,
+}: {
+  tenantId: string;
+  organization: any;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [businessType, setBusinessType] = useState(organization?.businessType ?? '');
+  const [entityForm, setEntityForm] = useState(organization?.entityForm ?? '');
+  const [industry, setIndustry] = useState(organization?.industry ?? '');
+  const [customIndustryName, setCustomIndustryName] = useState(organization?.customIndustryName ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const industryData = useMasterData('industries');
+  const entityData = useMasterData('entity-types');
+
+  const form: OrgProfileForm = { businessType, entityForm, industry, customIndustryName };
+  const validationError = validateOrgProfile(form);
+
+  async function save() {
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const r = await fetch(`/api/super/tenants/${tenantId}/profile`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessType,
+          entityForm: businessType === 'BADAN_USAHA' ? entityForm : null,
+          industry,
+          customIndustryName: industry === 'LAINNYA' ? customIndustryName.trim() : null,
+        }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message || 'Gagal menyimpan profil perusahaan.');
+      toast.success('Profil perusahaan diperbarui.');
+      onSaved();
+    } catch (e: any) {
+      setError(e.message || 'Gagal menyimpan profil perusahaan.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 space-y-5">
+      <Field label="Jenis Usaha *">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(['UMKM', 'BADAN_USAHA'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setBusinessType(t)}
+              disabled={saving}
+              aria-pressed={businessType === t}
+              className={`rounded-card border p-4 text-left transition-colors ${
+                businessType === t
+                  ? 'border-brand bg-brand-50 dark:bg-brand-900/20'
+                  : 'border-line bg-white dark:bg-slate-900 hover:border-brand/50'
+              }`}
+            >
+              <span className="block text-sm font-semibold text-ink">
+                {BUSINESS_TYPE_LABEL[t]}
+              </span>
+              <span className="mt-0.5 block text-[12px] text-muted">
+                {t === 'UMKM'
+                  ? 'Usaha perorangan, UMKM, dan usaha kecil.'
+                  : 'PT, PT Perorangan, CV, Yayasan, Koperasi, dan sejenisnya.'}
+              </span>
+            </button>
+          ))}
+        </div>
+        {organization?.businessType && businessType !== organization.businessType && (
+          <p className="mt-1 text-[12px] text-amber-700 dark:text-amber-300">
+            Jenis usaha berubah — dokumen yang sudah diunggah tidak dihapus, hanya disesuaikan
+            daftar wajibnya.
+          </p>
+        )}
+      </Field>
+
+      {businessType === 'BADAN_USAHA' && (
+        <Field label="Bentuk Badan Usaha *">
+          <SmartAutocomplete
+            options={entityData.options}
+            value={entityForm}
+            onChange={(v) => setEntityForm(v)}
+            placeholder="— Pilih bentuk badan usaha —"
+            searchPlaceholder="Ketik untuk mencari bentuk badan usaha…"
+            loading={entityData.loading}
+            error={entityData.error}
+            onRetry={entityData.retry}
+            disabled={saving}
+            aria-label="Bentuk badan usaha"
+          />
+        </Field>
+      )}
+
+      <Field label="Industri *">
+        <SmartAutocomplete
+          options={industryData.options}
+          value={industry === 'LAINNYA' ? CUSTOM_OPTION_VALUE : industry}
+          customValue={customIndustryName}
+          onChange={(v, prefill) => {
+            if (v === CUSTOM_OPTION_VALUE) {
+              setIndustry('LAINNYA');
+              setCustomIndustryName(prefill ?? '');
+            } else {
+              setIndustry(v);
+              setCustomIndustryName('');
+            }
+          }}
+          placeholder="Ketik untuk mencari industri…"
+          searchPlaceholder="Ketik untuk mencari industri…"
+          allowCustom
+          loading={industryData.loading}
+          error={industryData.error}
+          onRetry={industryData.retry}
+          disabled={saving}
+          aria-label="Industri"
+        />
+        <p className="mt-1 text-[12px] text-muted">
+          Coba ketik alias, mis. “KSPPS” untuk Koperasi Simpan Pinjam Syariah.
+        </p>
+      </Field>
+
+      {industry === 'LAINNYA' && (
+        <Field label="Nama Industri (Lainnya) *">
+          <Input
+            value={customIndustryName}
+            onChange={(e) => setCustomIndustryName(e.target.value)}
+            placeholder="Tulis nama industri"
+            disabled={saving}
+            maxLength={200}
+          />
+        </Field>
+      )}
+
+      {error && <p className="text-sm text-danger">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving || validationError !== null}
+          className="btn-primary !py-2 text-[13px] disabled:opacity-50"
+        >
+          {saving ? 'Menyimpan…' : 'Simpan Perubahan'}
+        </button>
+        <button type="button" onClick={onCancel} disabled={saving} className="btn-ghost !py-2 text-[13px]">
+          Batal
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function InfoTab({ data, reg, regState, organization, canManage, onSaved }: { data: any; reg: any; regState: RegState; organization: any; canManage: boolean; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const canEdit = canManage && organization != null && !editing;
+  // Nilai ASLI dari Organization (DB tenant). Bila DB tenant tidak
+  // terjangkau (organization null), jatuh kembali ke turunan registrasi
+  // (Perseorangan -> UMKM, lainnya -> Badan Usaha).
+  const derivedBusinessType = !reg ? '—' : reg.legalEntityType === 'Perseorangan' ? 'UMKM' : 'Badan Usaha';
+  const businessTypeLabel = organization?.businessType
+    ? (BUSINESS_TYPE_LABEL[organization.businessType as keyof typeof BUSINESS_TYPE_LABEL] ?? organization.businessType)
+    : derivedBusinessType;
+  const entityFormLabel = organization?.entityForm
+    ? (entityFormLabelFor(organization.entityForm) ?? organization.entityForm)
+    : (reg?.legalEntityType ?? '—');
+  const industryLabel = organization?.industry
+    ? (industryLabelFor(organization.industry, organization.customIndustryName) ?? organization.industry)
+    : 'data belum tersedia';
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><Building2 className="h-4 w-4 text-muted" /> Informasi Perusahaan</h2>
+      {canEdit && (
+        <button type="button" onClick={() => setEditing(true)} className="btn-ghost !py-1.5 !px-3 text-[12px]">
+          <Pencil className="h-3.5 w-3.5" /> Ubah
+        </button>
+      )}
+    </div>
+  );
+  const editor = editing ? (
+    <OrgProfileEditor
+      tenantId={data.id}
+      organization={organization}
+      onSaved={() => { setEditing(false); onSaved(); }}
+      onCancel={() => setEditing(false)}
+    />
+  ) : null;
   if (regState !== 'found' || !reg) {
     return (
       <Card className="!p-5">
-        <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><Building2 className="h-4 w-4 text-muted" /> Informasi Perusahaan</h2>
+        {header}
         <RegEmptyState regState={regState} />
-        <div className="mt-4 grid sm:grid-cols-2 gap-4">
-          <Fact label="Nama Perusahaan" value={data.companyName} />
-          <Fact label="Slug" value={data.companySlug} />
-          <Fact label="Kode Tenant" value={<code className="text-[12.5px]">{data.tenantCode}</code>} />
-          <Fact label="Tanggal Daftar" value={fmtDateTime(data.createdAt)} />
-        </div>
+        {editor ?? (
+          <div className="mt-4 grid sm:grid-cols-2 gap-4">
+            <Fact label="Nama Perusahaan" value={data.companyName} />
+            <Fact label="Jenis Usaha" value={businessTypeLabel} />
+            <Fact label="Bentuk Badan Usaha" value={entityFormLabel} />
+            <Fact label="Industri" value={industryLabel} />
+            <Fact label="Slug" value={data.companySlug} />
+            <Fact label="Kode Tenant" value={<code className="text-[12.5px]">{data.tenantCode}</code>} />
+            <Fact label="Tanggal Daftar" value={fmtDateTime(data.createdAt)} />
+          </div>
+        )}
+        {!organization && (
+          <p className="mt-3 text-[12px] text-muted">
+            Data profil dari database tenant tidak tersedia — Jenis Usaha di atas diturunkan dari pendaftaran.
+          </p>
+        )}
       </Card>
     );
   }
-  // Jenis usaha diturunkan dari bentuk badan usaha (Perseorangan -> UMKM,
-  // lainnya -> Badan Usaha) sesuai pemetaan Phase 2 — API detail tenant
-  // belum mengembalikan businessType / legalEntityType.
-  const businessType = reg.legalEntityType === 'Perseorangan' ? 'UMKM' : 'Badan Usaha';
   return (
     <Card className="!p-5">
-      <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><Building2 className="h-4 w-4 text-muted" /> Informasi Perusahaan</h2>
-      <div className="mt-4 grid sm:grid-cols-2 gap-4">
-        <Fact label="Nama Perusahaan" value={reg.companyName} />
-        <Fact label="Bentuk Badan Usaha" value={reg.legalEntityType} />
-        <Fact label="Jenis Usaha" value={businessType} />
-        <Fact label="Bidang Usaha" value={reg.businessField} />
-        <Fact label="Telepon Perusahaan" value={reg.companyPhone} />
-        <Fact label="Kota" value={reg.city} />
-        <Fact label="Alamat Perusahaan" value={reg.companyAddress} />
-        <Fact label="NIB" value={reg.nib || '—'} />
-        <Fact label="Kode Tenant" value={<code className="text-[12.5px]">{data.tenantCode}</code>} />
-        <Fact label="Slug" value={data.companySlug} />
-        <Fact label="Tanggal Daftar" value={fmtDateTime(data.createdAt)} />
-        <Fact label="Status Pendaftaran" value={`${reg.status}${reg.decidedAt ? ` · diputuskan ${fmtDateTime(reg.decidedAt)}` : ''}`} />
-      </div>
-      {reg.decisionReason && (
-        <p className="mt-3 text-[13px] text-muted">Alasan keputusan: <span className="text-ink">{reg.decisionReason}</span></p>
+      {header}
+      {editor ?? (
+        <>
+          <div className="mt-4 grid sm:grid-cols-2 gap-4">
+            <Fact label="Nama Perusahaan" value={reg.companyName} />
+            <Fact label="Bentuk Badan Usaha" value={entityFormLabel} />
+            <Fact label="Jenis Usaha" value={businessTypeLabel} />
+            <Fact label="Industri" value={industryLabel} />
+            <Fact label="Bidang Usaha" value={reg.businessField} />
+            <Fact label="Telepon Perusahaan" value={reg.companyPhone} />
+            <Fact label="Kota" value={reg.city} />
+            <Fact label="Alamat Perusahaan" value={reg.companyAddress} />
+            <Fact label="NIB" value={reg.nib || '—'} />
+            <Fact label="Kode Tenant" value={<code className="text-[12.5px]">{data.tenantCode}</code>} />
+            <Fact label="Slug" value={data.companySlug} />
+            <Fact label="Tanggal Daftar" value={fmtDateTime(data.createdAt)} />
+            <Fact label="Status Pendaftaran" value={`${reg.status}${reg.decidedAt ? ` · diputuskan ${fmtDateTime(reg.decidedAt)}` : ''}`} />
+          </div>
+          {reg.decisionReason && (
+            <p className="mt-3 text-[13px] text-muted">Alasan keputusan: <span className="text-ink">{reg.decisionReason}</span></p>
+          )}
+          <p className="mt-3 text-[12px] text-muted">
+            {organization
+              ? 'Jenis Usaha, Bentuk Badan Usaha, dan Industri dibaca dari profil perusahaan di database tenant — Master dapat mengubahnya lewat tombol Ubah. Data lain bersumber dari TenantRegistration (pendaftaran Jalur B).'
+              : '* Jenis usaha diturunkan dari bentuk badan usaha (Perseorangan → UMKM, lainnya → Badan Usaha). Data profil dari database tenant tidak tersedia.'}
+          </p>
+        </>
       )}
-      <p className="mt-3 text-[12px] text-muted">
-        * Jenis usaha diturunkan dari bentuk badan usaha (Perseorangan → UMKM, lainnya → Badan Usaha).
-        Data bersumber dari TenantRegistration (pendaftaran Jalur B).
-      </p>
     </Card>
   );
 }
@@ -1364,7 +1613,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
         <SubscriptionSection tenantId={tenantId} tenantCode={data.tenantCode} companyName={data.companyName} onTenantChanged={load} />
       )}
 
-      {tab === 'info' && <InfoTab data={data} reg={reg} regState={regState} />}
+      {tab === 'info' && <InfoTab data={data} reg={reg} regState={regState} organization={data.organization ?? null} canManage={data.canManageProfile === true} onSaved={load} />}
       {tab === 'master' && <MasterTab reg={reg} regState={regState} />}
       {tab === 'pengguna' && <UsersTab data={data} />}
       {tab === 'dokumen' && <DocumentsTab reg={reg} regState={regState} />}

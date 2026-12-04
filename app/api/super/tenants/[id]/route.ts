@@ -1,6 +1,7 @@
-import { requirePlatformPermission } from '@/lib/auth-helpers';
+import { requirePlatformPermission, getUserPlatformPermissions } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
+import { getTenantClientForCode } from '@/lib/tenant/resolver';
 import { decryptSecret } from '@/lib/tenant/crypto';
 import { latestTenantMigrationVersion, runPsql, tenantConnectionString } from '@/lib/tenant/tenant-db';
 import { listTenantBackups } from '@/lib/tenant/backup';
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   try {
-    await requirePlatformPermission('PLATFORM_TENANTS_VIEW', req);
+    const ctx = await requirePlatformPermission('PLATFORM_TENANTS_VIEW', req);
     const tenant = await masterPrisma.tenant.findUnique({
       where: { id: params.id },
       include: {
@@ -48,6 +49,50 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         // detail tetap tampil (kesehatan bisa dicek lewat POST health).
       }
     }
+    // Profil perusahaan dari database tenant (Organization) — sumber
+    // kebenaran Jenis Usaha / Bentuk Badan Usaha / Industri. Best-effort:
+    // bila DB tenant tidak terjangkau, organization null dan halaman
+    // detail tetap tampil (bukan 500).
+    let organization: {
+      businessType: string | null;
+      entityForm: string | null;
+      industry: string | null;
+      customIndustryName: string | null;
+      profileStatus: string | null;
+    } | null = null;
+    try {
+      const client = await getTenantClientForCode(tenant.tenantCode);
+      const org = await client.organization.findUnique({
+        where: { id: tenant.id },
+        select: {
+          businessType: true,
+          entityForm: true,
+          industry: true,
+          customIndustryName: true,
+          profileStatus: true,
+        },
+      });
+      if (org) {
+        organization = {
+          businessType: org.businessType ?? null,
+          entityForm: org.entityForm ?? null,
+          industry: org.industry ?? null,
+          customIndustryName: org.customIndustryName ?? null,
+          profileStatus: org.profileStatus ?? null,
+        };
+      }
+    } catch {
+      organization = null;
+    }
+    // Apakah penampil boleh mengedit profil (tombol Ubah)? Sama dengan
+    // guard aksi edit tenant lain di halaman ini (PLATFORM_TENANTS_MANAGE).
+    let canManageProfile = false;
+    try {
+      const keys = await getUserPlatformPermissions(ctx);
+      canManageProfile = keys.has('*') || keys.has('PLATFORM_TENANTS_MANAGE');
+    } catch {
+      canManageProfile = false;
+    }
     const latestMigrationVersion = latestTenantMigrationVersion();
     const migrationVersion = tenant.registry?.migrationVersion ?? '';
     return apiOk({
@@ -79,6 +124,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
           }
         : null,
       membershipCount,
+      organization,
+      canManageProfile,
       userMirrorCount,
       tableCount,
       latestMigrationVersion,
