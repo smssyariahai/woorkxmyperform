@@ -104,9 +104,19 @@ async function sayaBayarFetch(
   if (!res.ok) {
     // Pesan aman: status + pesan API saja. TIDAK PERNAH key/header.
     const msg = safeApiMessage(body);
-    if (res.status === 401 || res.status === 403) {
+    if (res.status === 401) {
       throw new SayaBayarError(
         'API key SayaBayar ditolak (401). Periksa API key di Pengaturan Master.',
+        res.status,
+      );
+    }
+    if (res.status === 403) {
+      // Penolakan akses (mis. channel tidak tersedia di paket akun) BUKAN
+      // key yang salah — jangan samakan pesannya dengan 401.
+      throw new SayaBayarError(
+        msg
+          ? `SayaBayar menolak akses (403): ${msg}`
+          : 'SayaBayar menolak akses (403). Akun SayaBayar mungkin tidak punya akses ke channel/metode ini — periksa paket & channel di dashboard SayaBayar.',
         res.status,
       );
     }
@@ -149,7 +159,6 @@ export async function createSayaBayarInvoice(
       customer_email: input.customerEmail,
       amount: Math.round(input.amount),
       description: input.description,
-      channel_preference: 'client',
       payment_method: 'qris',
       redirect_url: input.redirectUrl,
     }),
