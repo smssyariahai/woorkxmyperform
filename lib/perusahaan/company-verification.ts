@@ -228,10 +228,20 @@ export async function reviewCompanyVerification(
     select: { id: true, name: true, verificationStatus: true },
   });
   if (!org) throw new CompanyVerificationError('Perusahaan tidak ditemukan.', 404);
-  if ((org.verificationStatus ?? 'BELUM_DIAJUKAN') !== 'MENUNGGU_VERIFIKASI') {
+  // Master boleh menilai bila perusahaan MENUNGGU_VERIFIKASI, ATAU masih
+  // BELUM_DIAJUKAN tapi sudah ada dokumen DIAJUKAN (perusahaan mengunggah
+  // dokumen tanpa klik ajukan formal). Syarat ≥1 dokumen DIAJUKAN
+  // ditegakkan oleh pemeriksaan `targets` di bawah (409 bila kosong).
+  // Status lain (TERVERIFIKASI / PERLU_PERBAIKAN / DITOLAK) tetap ditolak.
+  const currentStatus = (org.verificationStatus ??
+    'BELUM_DIAJUKAN') as CompanyVerificationStatus;
+  if (
+    currentStatus !== 'MENUNGGU_VERIFIKASI' &&
+    currentStatus !== 'BELUM_DIAJUKAN'
+  ) {
     throw new CompanyVerificationError(
       'Perusahaan ini tidak sedang menunggu verifikasi (status saat ini: ' +
-        COMPANY_VERIFICATION_LABEL[org.verificationStatus ?? 'BELUM_DIAJUKAN'] +
+        COMPANY_VERIFICATION_LABEL[currentStatus] +
         ').',
       409,
     );

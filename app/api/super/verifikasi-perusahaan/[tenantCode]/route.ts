@@ -79,6 +79,8 @@ export async function GET(
           : null,
         verifiedAt: d.verifiedAt ? d.verifiedAt.toISOString() : null,
         verifyNote: d.verifyNote,
+        previewUrl: `/api/super/verifikasi-perusahaan/${encodeURIComponent(tenant.tenantCode)}/documents/${encodeURIComponent(d.id)}?preview=1`,
+        downloadUrl: `/api/super/verifikasi-perusahaan/${encodeURIComponent(tenant.tenantCode)}/documents/${encodeURIComponent(d.id)}`,
       })),
       verification,
     });

@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Modal } from '@/components/ui/modal';
-import { CheckCircle2, XCircle, AlertTriangle, ArrowLeft, FileText } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertTriangle, ArrowLeft, FileText, Eye, Download } from 'lucide-react';
 import { COMPANY_VERIFICATION_LABEL } from '@/lib/perusahaan/company-verification-constants';
 import { formatBytes } from '@/lib/perusahaan/constants';
 import { cn } from '@/lib/utils';
@@ -32,6 +32,8 @@ type Doc = {
   verifiedByName: string | null;
   verifiedAt: string | null;
   verifyNote: string | null;
+  previewUrl?: string;
+  downloadUrl?: string;
 };
 
 type Detail = {
@@ -90,6 +92,7 @@ export function CompanyVerificationDetailClient({
   const [noteModal, setNoteModal] = useState<'reject' | 'request-revision' | null>(null);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState('');
+  const [previewDoc, setPreviewDoc] = useState<Doc | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -113,7 +116,11 @@ export function CompanyVerificationDetailClient({
 
   const pendingDocs = detail?.documents.filter((d) => d.status === 'DIAJUKAN') ?? [];
   const isWaiting = detail?.organization.verificationStatus === 'MENUNGGU_VERIFIKASI';
-  const canAct = canReview && isWaiting;
+  // Perusahaan yang mengunggah dokumen tapi belum klik ajukan formal
+  // (BELUM_DIAJUKAN) tetap bisa dinilai Master selama ada dokumen DIAJUKAN
+  // — backend mengizinkannya (lihat reviewCompanyVerification).
+  const isNotSubmitted = detail?.organization.verificationStatus === 'BELUM_DIAJUKAN';
+  const canAct = canReview && pendingDocs.length > 0 && (isWaiting || isNotSubmitted);
 
   function toggleSelect(id: string) {
     setSelected((prev) => {
@@ -257,6 +264,12 @@ export function CompanyVerificationDetailClient({
             {pendingDocs.length} dokumen menunggu penilaian. Centang dokumen untuk keputusan sebagian;
             tanpa centang, keputusan berlaku untuk semua dokumen yang diajukan. Pemilik perusahaan menerima notifikasi in-app.
           </p>
+          {isNotSubmitted && (
+            <p className="text-[13px] text-amber-700 dark:text-amber-400 mb-3">
+              Perusahaan belum mengajukan verifikasi secara formal — keputusan Master tetap dicatat
+              dan status perusahaan akan diperbarui sesuai hasil penilaian.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <button onClick={approveAll} disabled={busy !== '' || pendingDocs.length === 0} className="btn-primary !py-2 text-[13px] inline-flex items-center gap-1.5 disabled:opacity-50">
               <CheckCircle2 className="h-4 w-4" /> {busy === 'approve' ? 'Memproses…' : 'Setujui Semua'}
@@ -273,13 +286,18 @@ export function CompanyVerificationDetailClient({
           </div>
         </Card>
       )}
-      {!canReview && isWaiting && (
+      {!canReview && (isWaiting || isNotSubmitted) && pendingDocs.length > 0 && (
         <p className="text-[13px] text-muted">Anda hanya bisa melihat antrean ini — keputusan verifikasi butuh PLATFORM_REGISTRATIONS_MANAGE.</p>
       )}
-      {!isWaiting && (
+      {!isWaiting && !isNotSubmitted && (
         <p className="text-[13px] text-muted">
           Perusahaan ini tidak sedang menunggu verifikasi (status: {COMPANY_VERIFICATION_LABEL[status] ?? status}).
           Keputusan baru bisa diambil setelah pemilik mengajukan (ulang) verifikasi.
+        </p>
+      )}
+      {isNotSubmitted && pendingDocs.length === 0 && (
+        <p className="text-[13px] text-muted">
+          Perusahaan belum mengajukan verifikasi dan belum ada dokumen yang menunggu penilaian.
         </p>
       )}
 
@@ -296,7 +314,7 @@ export function CompanyVerificationDetailClient({
         {detail.documents.length === 0 ? (
           <p className="text-sm text-muted text-center py-8 px-4">Belum ada dokumen yang diunggah perusahaan ini.</p>
         ) : (
-          <table className="w-full min-w-[900px] text-left text-[13px]">
+          <table className="w-full min-w-[1000px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line text-muted">
                 <th className="w-11 px-4 py-3 text-center font-semibold">No</th>
@@ -307,6 +325,7 @@ export function CompanyVerificationDetailClient({
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold">Diunggah</th>
                 <th className="px-4 py-3 font-semibold">Dinilai</th>
+                <th className="px-4 py-3 font-semibold">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -355,6 +374,14 @@ export function CompanyVerificationDetailClient({
                       ) : (
                         <span className="text-muted">—</span>
                       )}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <button
+                        onClick={() => setPreviewDoc(d)}
+                        className="btn-ghost !py-1.5 text-[12.5px] inline-flex items-center gap-1"
+                      >
+                        <Eye className="h-4 w-4" /> Preview
+                      </button>
                     </td>
                   </tr>
                 );
@@ -415,6 +442,46 @@ export function CompanyVerificationDetailClient({
             </button>
           </div>
         </div>
+      </Modal>
+
+      {/* Preview dokumen (PDF/gambar) di modal — tanpa mengunduh. */}
+      <Modal
+        open={!!previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        title={previewDoc ? `Preview — ${previewDoc.label}` : 'Preview dokumen'}
+        wide
+      >
+        {previewDoc && (() => {
+          const url = previewDoc.previewUrl ?? `/api/super/verifikasi-perusahaan/${tenantCode}/documents/${previewDoc.id}?preview=1`;
+          const download = previewDoc.downloadUrl ?? `/api/super/verifikasi-perusahaan/${tenantCode}/documents/${previewDoc.id}`;
+          const ext = String(previewDoc.originalName ?? '').split('.').pop()?.toLowerCase() ?? '';
+          const mime = previewDoc.mimeType ?? '';
+          const isPdf = mime === 'application/pdf' || ext === 'pdf';
+          const isImage = mime.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp'].includes(ext);
+          return (
+            <div className="space-y-3">
+              <p className="text-[13px] text-muted">
+                {previewDoc.label} · {previewDoc.originalName} ·{' '}
+                <Badge tone={docTone(previewDoc.status)}>{DOC_STATUS_LABEL[previewDoc.status] ?? previewDoc.status}</Badge>
+              </p>
+              {isPdf ? (
+                <iframe src={url} className="h-[65vh] w-full rounded border border-line bg-white" title={`Preview ${previewDoc.label}`} />
+              ) : isImage ? (
+                <img src={url} className="max-h-[65vh] w-full rounded border border-line object-contain bg-white" alt={previewDoc.label} />
+              ) : (
+                <p className="text-sm text-muted">
+                  Pratinjau tidak tersedia untuk tipe file ini — silakan unduh dokumennya untuk memeriksa isinya.
+                </p>
+              )}
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => window.open(download, '_blank')} className="btn-primary !py-2 text-[13px] inline-flex items-center gap-1.5">
+                  <Download className="h-4 w-4" /> Unduh
+                </button>
+                <button type="button" onClick={() => setPreviewDoc(null)} className="btn-ghost !py-2 text-[13px]">Tutup</button>
+              </div>
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );
