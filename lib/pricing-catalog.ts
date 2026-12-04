@@ -55,14 +55,35 @@ export async function getBillingSettings(): Promise<BillingSettings> {
   });
 }
 
+/** Bentuk BillingSettings yang aman dikirim ke client / endpoint publik:
+ *  API key SayaBayar TIDAK PERNAH keluar — hanya flag sudah-terisi.
+ *  WAJIB dipakai di semua respons API yang memuat settings (GET
+ *  /api/public/pricing tanpa auth ikut memakai ini lewat
+ *  getCatalogForRegistration). */
+export function publicBillingSettings(
+  s: BillingSettings,
+): Record<string, unknown> {
+  return {
+    id: s.id,
+    ppnRateBps: s.ppnRateBps,
+    invoiceValidityHours: s.invoiceValidityHours,
+    trialEnabled: s.trialEnabled,
+    qrisEnabled: s.qrisEnabled,
+    sayaBayarKeyConfigured:
+      typeof s.sayaBayarApiKey === 'string' &&
+      s.sayaBayarApiKey.trim().length > 0,
+  };
+}
+
 export interface RegistrationCatalog {
   userTiers: PackageUserTier[];
   storageTiers: PackageStorageTier[];
   modules: PackageModulePrice[];
-  settings: BillingSettings;
+  settings: Record<string, unknown>;
 }
 
-/** Gabungan katalog untuk formulir pendaftaran (Fase 2). */
+/** Gabungan katalog untuk formulir pendaftaran (Fase 2). Settings
+ *  dikirim dalam bentuk publik (tanpa API key SayaBayar). */
 export async function getCatalogForRegistration(): Promise<RegistrationCatalog> {
   const [userTiers, storageTiers, modules, settings] = await Promise.all([
     getActiveUserTiers(),
@@ -70,7 +91,7 @@ export async function getCatalogForRegistration(): Promise<RegistrationCatalog> 
     getActiveModulePrices(),
     getBillingSettings(),
   ]);
-  return { userTiers, storageTiers, modules, settings };
+  return { userTiers, storageTiers, modules, settings: publicBillingSettings(settings) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -334,6 +355,11 @@ export function summarizeBillingSettings(
     ppnRateBps: s.ppnRateBps,
     invoiceValidityHours: s.invoiceValidityHours,
     trialEnabled: s.trialEnabled,
+    qrisEnabled: s.qrisEnabled,
+    // Sengaja tanpa sayaBayarApiKey (rahasia — jangan masuk log audit).
+    sayaBayarKeyConfigured:
+      typeof s.sayaBayarApiKey === 'string' &&
+      s.sayaBayarApiKey.trim().length > 0,
   };
 }
 

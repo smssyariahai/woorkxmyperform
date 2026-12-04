@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
+import { QrisPayButton } from '@/components/billing/QrisPayButton';
 
 // ---------------------------------------------------------------------------
 // Halaman Tagihan tenant (Fase 6 §9.5).
@@ -112,6 +113,10 @@ export default function TagihanClient({ isOwner }: { isOwner: boolean }) {
   const [reportInvoiceId, setReportInvoiceId] = useState('');
   const [reportFile, setReportFile] = useState<File | null>(null);
 
+  // Kembali dari halaman pembayaran SayaBayar (?qris=<invoiceId>):
+  // cek status sekali, lalu bersihkan param dari URL.
+  const qrisCheckedRef = useRef(false);
+
   const load = useCallback(async () => {
     try {
       const j = await apiJson<any>('/api/tenant/subscription/invoices');
@@ -128,6 +133,45 @@ export default function TagihanClient({ isOwner }: { isOwner: boolean }) {
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  useEffect(() => {
+    if (qrisCheckedRef.current) return;
+    let qrisId = '';
+    try {
+      qrisId = new URLSearchParams(window.location.search).get('qris') ?? '';
+    } catch {
+      qrisId = '';
+    }
+    if (!qrisId) return;
+    qrisCheckedRef.current = true;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('qris');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      /* abaikan */
+    }
+    (async () => {
+      try {
+        const j = await apiJson<any>(
+          `/api/tenant/subscription/invoices/${encodeURIComponent(qrisId)}/check-qris`,
+          { method: 'POST' },
+        );
+        if (j?.paid) {
+          toast.success('Pembayaran QRIS terkonfirmasi — invoice lunas.');
+        } else if (j?.expired) {
+          toast.error('Pembayaran QRIS sudah kedaluwarsa/gagal. Buat pembayaran QRIS baru dari invoice.');
+        } else {
+          toast.message(
+            `Status pembayaran QRIS: ${j?.status ?? 'pending'}. Belum lunas — bila Anda sudah bayar, cek lagi dari tombol QRIS di invoice.`,
+          );
+        }
+        await load();
+      } catch (e: any) {
+        toast.error(e.message || 'Gagal mengecek status QRIS.');
+      }
+    })();
   }, [load]);
 
   const unpaidInvoices = useMemo(
@@ -319,6 +363,21 @@ export default function TagihanClient({ isOwner }: { isOwner: boolean }) {
                     <p className="mt-2 text-[13px] text-muted">
                       Transfer ke {bankAccounts.map((a: any) => `${BANK_NAMES[a.bankCode] ?? a.bankCode} ${a.accountNumber}`).join(' · ')}.
                     </p>
+                  )}
+                  {inv.status === 'Belum Dibayar' && isOwner && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <QrisPayButton
+                        invoiceId={inv.id}
+                        invoiceNumber={inv.number}
+                        total={invoiceTotal(inv)}
+                        onPaid={load}
+                      />
+                      {inv.sayaBayarInvoiceId && (
+                        <span className="text-[12.5px] text-muted">
+                          QRIS: {inv.sayaBayarStatus ?? 'menunggu'} · ID {inv.sayaBayarInvoiceId}
+                        </span>
+                      )}
+                    </div>
                   )}
                   {inv.status === 'Kedaluwarsa' && isOwner && (
                     <div className="mt-3">

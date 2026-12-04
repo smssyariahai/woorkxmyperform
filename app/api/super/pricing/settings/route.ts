@@ -4,6 +4,7 @@ import { masterPrisma } from '@/lib/tenant/master';
 import {
   bodyInt,
   getBillingSettings,
+  publicBillingSettings,
   readJsonBody,
   recordPackageAudit,
   summarizeBillingSettings,
@@ -14,16 +15,27 @@ export const dynamic = 'force-dynamic';
 /**
  * PATCH /api/super/pricing/settings — ubah pengaturan billing
  * (ppnRateBps 0–10000, invoiceValidityHours 1–168 jam, trialEnabled
- * boolean). Buat default bila belum ada. Berlaku hanya untuk invoice
+ * boolean, qrisEnabled boolean, sayaBayarApiKey string).
+ * Buat default bila belum ada. Berlaku hanya untuk invoice
  * yang terbit setelah perubahan; trialEnabled berlaku untuk pendaftaran
  * baru setelah perubahan.
+ *
+ * Keamanan API key SayaBayar: field sayaBayarApiKey HANYA ditulis bila
+ * dikirim (string kosong = hapus key); respons TIDAK PERNAH memuat key
+ * utuh — hanya flag sayaBayarKeyConfigured (lihat publicBillingSettings).
  */
 export async function PATCH(req: Request) {
   try {
     const ctx = await requirePlatformPermission('PLATFORM_PACKAGES_MANAGE', req);
     const body = await readJsonBody(req);
 
-    const data: { ppnRateBps?: number; invoiceValidityHours?: number; trialEnabled?: boolean } = {};
+    const data: {
+      ppnRateBps?: number;
+      invoiceValidityHours?: number;
+      trialEnabled?: boolean;
+      qrisEnabled?: boolean;
+      sayaBayarApiKey?: string | null;
+    } = {};
     if (body.ppnRateBps !== undefined) {
       const v = bodyInt(body.ppnRateBps, 'Tarif PPN', { min: 0 });
       if (v === null || v === undefined) {
@@ -46,6 +58,23 @@ export async function PATCH(req: Request) {
       }
       data.trialEnabled = body.trialEnabled;
     }
+    if (body.qrisEnabled !== undefined) {
+      if (typeof body.qrisEnabled !== 'boolean') {
+        throw apiErr('qrisEnabled harus boolean.', 400);
+      }
+      data.qrisEnabled = body.qrisEnabled;
+    }
+    if (body.sayaBayarApiKey !== undefined) {
+      if (typeof body.sayaBayarApiKey !== 'string') {
+        throw apiErr('sayaBayarApiKey harus string.', 400);
+      }
+      const key = body.sayaBayarApiKey.trim();
+      if (key.length > 0 && key.length < 8) {
+        throw apiErr('API key SayaBayar terlalu pendek.', 400);
+      }
+      // String kosong = hapus key yang tersimpan.
+      data.sayaBayarApiKey = key.length > 0 ? key : null;
+    }
     if (Object.keys(data).length === 0) {
       return apiErr('Tidak ada perubahan yang dikirim.', 400);
     }
@@ -59,7 +88,8 @@ export async function PATCH(req: Request) {
       before: summarizeBillingSettings(before),
       after: summarizeBillingSettings(updated),
     });
-    return apiOk(updated);
+    // Jangan kembalikan objek settings mentah — key tidak boleh bocor.
+    return apiOk(publicBillingSettings(updated));
   } catch (e: any) {
     if (e instanceof Response) return e;
     return apiErr('Gagal mengubah pengaturan billing.', 500);

@@ -1227,7 +1227,28 @@ export default function BillingClient() {
                       {tenantInvoices.map((inv: any, idx: number) => (
                         <tr key={inv.id} className="border-b border-line">
                           <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
-                          <td className="py-2 pr-3 font-medium">{inv.number}</td>
+                          <td className="py-2 pr-3 font-medium">
+                            {inv.number}
+                            {inv.sayaBayarInvoiceId && (
+                              <span className="block text-[12px] text-muted font-normal">
+                                QRIS (SayaBayar): {inv.sayaBayarInvoiceId}
+                                {inv.sayaBayarStatus ? ` · ${inv.sayaBayarStatus}` : ''}
+                                {inv.sayaBayarPaymentUrl ? (
+                                  <>
+                                    {' · '}
+                                    <a
+                                      href={inv.sayaBayarPaymentUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-brand hover:underline"
+                                    >
+                                      halaman bayar
+                                    </a>
+                                  </>
+                                ) : null}
+                              </span>
+                            )}
+                          </td>
                           <td className="py-2 pr-3">
                             {purposeLabel(inv.purpose ?? 'RENEWAL')}
                             {inv.isManual ? ' (manual)' : ''}

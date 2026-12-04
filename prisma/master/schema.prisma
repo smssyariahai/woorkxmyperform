@@ -172,6 +172,15 @@ model SubscriptionInvoice {
   emailSentAt         DateTime?
   emailTo             String?
   emailError          String?
+  // Pembayaran QRIS via SayaBayar (2026-12-04): tautan invoice SayaBayar
+  // untuk invoice WOORK ini. sayaBayarStatus = status mentah dari
+  // SayaBayar (paid/pending/expired/…); sayaBayarAmount = nominal yang
+  // dikembalikan SayaBayar bila ada. Lunas ditentukan STATUS SayaBayar,
+  // bukan kecocokan nominal (SayaBayar menambah kode unik 1–999).
+  sayaBayarInvoiceId  String?
+  sayaBayarPaymentUrl String?
+  sayaBayarStatus     String?
+  sayaBayarAmount     Int?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -448,6 +457,11 @@ model BillingSettings {
   // Toggle sistem trial (2026-11-25): false = pendaftaran baru tidak bisa
   // memilih trial (Jalur B dipaksa PAID; Jalur A langsung AKTIF).
   trialEnabled         Boolean  @default(true)
+  // Pembayaran QRIS via SayaBayar (2026-12-04): default OFF. API key
+  // diisi Master lewat /admin/pengaturan; TIDAK PERNAH dikembalikan
+  // ke client (lihat publicBillingSettings di lib/pricing-catalog.ts).
+  qrisEnabled          Boolean  @default(false)
+  sayaBayarApiKey      String?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 }

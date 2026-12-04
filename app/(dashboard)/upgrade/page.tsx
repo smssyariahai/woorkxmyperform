@@ -15,6 +15,7 @@ import { getPendingPackageChangeRequest } from '@/lib/tenant/package-change-requ
 import { getBillingSettings } from '@/lib/pricing-catalog';
 import { RenewButton } from '@/components/billing/RenewButton';
 import { UpgradeModulesClient } from '@/components/billing/UpgradeModulesClient';
+import { QrisPayButton } from '@/components/billing/QrisPayButton';
 
 export const metadata = { title: 'Langganan & Tagihan — WOORK' };
 
@@ -278,10 +279,15 @@ export default async function SubscriptionPage() {
                 {new Date(masterUnpaid.periodStart).toLocaleDateString('id-ID')} –{' '}
                 {new Date(masterUnpaid.periodEnd).toLocaleDateString('id-ID')}
               </p>
-              <div>
+              <div className="flex flex-wrap items-center gap-2">
                 <Link href="/langganan" className="btn-primary !py-2 text-[13px] inline-flex items-center gap-2">
                   Lihat Tagihan &amp; Laporkan Pembayaran
                 </Link>
+                <QrisPayButton
+                  invoiceId={masterUnpaid.id}
+                  invoiceNumber={masterUnpaid.number}
+                  total={masterUnpaid.transferTotal}
+                />
               </div>
             </Card>
           )}

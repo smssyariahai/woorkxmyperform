@@ -295,6 +295,11 @@ export function shapeInvoice(inv: SubscriptionInvoice) {
     creditApplied: inv.creditApplied,
     paidBank: inv.paidBank,
     replacedByInvoiceId: inv.replacedByInvoiceId,
+    // QRIS SayaBayar (2026-12-04).
+    sayaBayarInvoiceId: inv.sayaBayarInvoiceId,
+    sayaBayarPaymentUrl: inv.sayaBayarPaymentUrl,
+    sayaBayarStatus: inv.sayaBayarStatus,
+    sayaBayarAmount: inv.sayaBayarAmount,
   };
 }
 

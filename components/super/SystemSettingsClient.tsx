@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Card, CardTitle } from '@/components/ui/primitives';
 import { Input, Field, PasswordInput } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { ShieldCheck, KeyRound, Save, Loader2, Timer, Mail, Send } from 'lucide-react';
+import { ShieldCheck, KeyRound, Save, Loader2, Timer, Mail, Send, QrCode } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const EMPTY = {
@@ -27,6 +27,14 @@ export function SystemSettingsClient() {
   const [trialEnabled, setTrialEnabled] = useState(true);
   const [trialSaving, setTrialSaving] = useState(false);
   const [testSending, setTestSending] = useState(false);
+  // Pembayaran QRIS via SayaBayar (2026-12-04). API key TIDAK PERNAH
+  // dikembalikan server — hanya flag sudah-terisi; input kosong = key
+  // tidak diubah saat simpan.
+  const [qrisEnabled, setQrisEnabled] = useState(false);
+  const [qrisSaving, setQrisSaving] = useState(false);
+  const [sayaBayarKey, setSayaBayarKey] = useState('');
+  const [sayaBayarKeyConfigured, setSayaBayarKeyConfigured] = useState(false);
+  const [keySaving, setKeySaving] = useState(false);
 
   useEffect(() => {
     fetch('/api/super/system-settings')
@@ -40,7 +48,11 @@ export function SystemSettingsClient() {
     fetch('/api/public/pricing')
       .then((r) => r.json())
       .then((j) => {
-        if (j.success && j.data?.settings) setTrialEnabled(j.data.settings.trialEnabled ?? true);
+        if (j.success && j.data?.settings) {
+          setTrialEnabled(j.data.settings.trialEnabled ?? true);
+          setQrisEnabled(j.data.settings.qrisEnabled ?? false);
+          setSayaBayarKeyConfigured(j.data.settings.sayaBayarKeyConfigured ?? false);
+        }
       })
       .catch(() => {});
   }, []);
@@ -63,6 +75,72 @@ export function SystemSettingsClient() {
       toast.error(e.message || 'Gagal mengubah sistem trial.');
     } finally {
       setTrialSaving(false);
+    }
+  }
+
+  async function saveQris(next: boolean) {
+    const prev = qrisEnabled;
+    setQrisEnabled(next);
+    setQrisSaving(true);
+    try {
+      const r = await fetch('/api/super/pricing/settings', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ qrisEnabled: next }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      toast.success(next ? 'Pembayaran QRIS diaktifkan.' : 'Pembayaran QRIS dinonaktifkan.');
+    } catch (e: any) {
+      setQrisEnabled(prev);
+      toast.error(e.message || 'Gagal mengubah pembayaran QRIS.');
+    } finally {
+      setQrisSaving(false);
+    }
+  }
+
+  async function saveSayaBayarKey() {
+    if (!sayaBayarKey.trim()) {
+      toast.error('Isi API key SayaBayar dulu (atau pakai tombol Hapus untuk menghapus key tersimpan).');
+      return;
+    }
+    setKeySaving(true);
+    try {
+      const r = await fetch('/api/super/pricing/settings', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sayaBayarApiKey: sayaBayarKey.trim() }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setSayaBayarKey('');
+      setSayaBayarKeyConfigured(true);
+      toast.success('API key SayaBayar disimpan.');
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal menyimpan API key.');
+    } finally {
+      setKeySaving(false);
+    }
+  }
+
+  async function clearSayaBayarKey() {
+    if (!confirm('Hapus API key SayaBayar yang tersimpan? Pembayaran QRIS akan nonaktif sampai key baru diisi.')) return;
+    setKeySaving(true);
+    try {
+      const r = await fetch('/api/super/pricing/settings', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sayaBayarApiKey: '' }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setSayaBayarKey('');
+      setSayaBayarKeyConfigured(false);
+      toast.success('API key SayaBayar dihapus.');
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal menghapus API key.');
+    } finally {
+      setKeySaving(false);
     }
   }
 
@@ -248,6 +326,73 @@ export function SystemSettingsClient() {
             <p className="text-[12.5px] text-muted">
               Email uji dikirim ke alamat email akun admin Anda. Simpan dulu bila baru mengubah pengaturan.
             </p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle className="flex items-center gap-2">
+          <QrCode className="h-5 w-5 text-brand" /> Pembayaran QRIS (SayaBayar)
+        </CardTitle>
+        <div className="mt-4 space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="text-[13.5px] leading-relaxed">
+              <p className="font-semibold text-ink">{qrisEnabled ? 'QRIS aktif' : 'QRIS nonaktif'}</p>
+              <p className="mt-1 text-muted">
+                Bila aktif dan API key terisi, tenant melihat tombol &ldquo;Bayar dengan
+                QRIS&rdquo; di invoice yang belum dibayar (/langganan dan /upgrade).
+                Pembayaran lunas otomatis tanpa menunggu Master. Nominal yang dikirim
+                ke SayaBayar adalah total invoice WOORK apa adanya; SayaBayar
+                menambahkan kode unik 1–999 di sisinya.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={qrisEnabled}
+              aria-label="Pembayaran QRIS"
+              disabled={qrisSaving}
+              onClick={() => saveQris(!qrisEnabled)}
+              className={cn(
+                'relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50',
+                qrisEnabled ? 'bg-brand' : 'bg-line'
+              )}
+            >
+              <span
+                className={cn(
+                  'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all',
+                  qrisEnabled ? 'left-[22px]' : 'left-0.5'
+                )}
+              />
+            </button>
+          </div>
+          <Field label="API Key SayaBayar">
+            <PasswordInput
+              value={sayaBayarKey}
+              onChange={(e) => setSayaBayarKey(e.target.value)}
+              placeholder={sayaBayarKeyConfigured ? '•••••••••••••••• (sudah tersimpan — isi untuk mengganti)' : 'Tempel API key dari dashboard SayaBayar'}
+              autoComplete="new-password"
+              spellCheck={false}
+            />
+            <p className="mt-1.5 text-[12.5px] text-muted">
+              Key hanya tersimpan di server dan tidak pernah ditampilkan kembali.
+              {sayaBayarKeyConfigured ? ' Key sudah tersimpan.' : ' Belum ada key tersimpan.'}
+            </p>
+          </Field>
+          <div className="flex items-center gap-3">
+            <Button onClick={saveSayaBayarKey} loading={keySaving} className="!py-2 !px-4">
+              <Save className="h-4 w-4" /> Simpan API Key
+            </Button>
+            {sayaBayarKeyConfigured && (
+              <button
+                type="button"
+                onClick={clearSayaBayarKey}
+                disabled={keySaving}
+                className="text-[13px] font-medium text-danger hover:underline disabled:opacity-50"
+              >
+                Hapus key tersimpan
+              </button>
+            )}
           </div>
         </div>
       </Card>
