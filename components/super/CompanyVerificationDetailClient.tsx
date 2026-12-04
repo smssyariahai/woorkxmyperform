@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Modal } from '@/components/ui/modal';
-import { CheckCircle2, XCircle, AlertTriangle, ArrowLeft, FileText, Eye, Download } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertTriangle, ArrowLeft, FileText, Eye, Download, Mail } from 'lucide-react';
 import { COMPANY_VERIFICATION_LABEL } from '@/lib/perusahaan/company-verification-constants';
 import { formatBytes } from '@/lib/perusahaan/constants';
 import { cn } from '@/lib/utils';
@@ -38,6 +38,7 @@ type Doc = {
 
 type Detail = {
   tenant: { id: string; tenantCode: string; companyName: string; tenantStatus: string };
+  ownerEmail?: string | null;
   organization: {
     id: string; name: string; businessType: string | null; entityForm: string | null;
     industry: string | null; customIndustryName: string | null; verificationStatus: string;
@@ -77,6 +78,14 @@ function fmtDate(v: string | null | undefined): string {
   return new Date(v).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+/** Sembunyikan sebagian alamat email di tampilan (halaman Master). */
+function maskEmail(email: string | null | undefined): string {
+  if (!email) return '—';
+  const at = email.indexOf('@');
+  if (at <= 1) return email;
+  return `${email[0]}***${email.slice(at)}`;
+}
+
 export function CompanyVerificationDetailClient({
   tenantCode,
   canReview,
@@ -93,6 +102,7 @@ export function CompanyVerificationDetailClient({
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState('');
   const [previewDoc, setPreviewDoc] = useState<Doc | null>(null);
+  const [resendOpen, setResendOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -121,6 +131,24 @@ export function CompanyVerificationDetailClient({
   // — backend mengizinkannya (lihat reviewCompanyVerification).
   const isNotSubmitted = detail?.organization.verificationStatus === 'BELUM_DIAJUKAN';
   const canAct = canReview && pendingDocs.length > 0 && (isWaiting || isNotSubmitted);
+
+  // Keputusan Master TERAKHIR — satu keputusan ditulis createMany dalam
+  // satu transaksi sehingga baris-barisnya berbagi createdAt yang sama
+  // (jendela 10 detik sebagai pengaman). Dipakai tombol "Kirim ulang email".
+  // Syarat tampil tombol: Master berhak menilai (canReview) + ada keputusan.
+  // Sengaja TIDAK memakai canAct: canAct butuh dokumen DIAJUKAN, padahal
+  // kasus yang diminta (Rahayu: semua dokumen sudah PERLU_PERBAIKAN)
+  // justru tidak punya dokumen DIAJUKAN.
+  const DECISION_ACTIONS = new Set(['APPROVE', 'REJECT', 'REQUEST_REVISION']);
+  const decisionReviews = detail?.verification.reviews.filter((r) => DECISION_ACTIONS.has(r.action)) ?? [];
+  const latestDecisionAt = decisionReviews.length > 0
+    ? Math.max(...decisionReviews.map((r) => new Date(r.createdAt).getTime()))
+    : 0;
+  const latestDecisionAction = decisionReviews.find((r) => new Date(r.createdAt).getTime() === latestDecisionAt)?.action ?? null;
+  const latestDecisionGroup = latestDecisionAt > 0
+    ? decisionReviews.filter((r) => r.action === latestDecisionAction && new Date(r.createdAt).getTime() >= latestDecisionAt - 10_000)
+    : [];
+  const latestDecisionNote = latestDecisionGroup[0]?.note ?? null;
 
   function toggleSelect(id: string) {
     setSelected((prev) => {
@@ -173,6 +201,33 @@ export function CompanyVerificationDetailClient({
     } catch (e: any) {
       if (noteModal) setNoteError(e.message || 'Keputusan gagal diproses.');
       else toast.error(e.message || 'Keputusan gagal diproses.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function doResend() {
+    setBusy('resend');
+    try {
+      const r = await fetch(`/api/super/verifikasi-perusahaan/${tenantCode}/resend-email`, {
+        method: 'POST',
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message || 'Gagal mengirim ulang email.');
+      const emailStatus = j.data?.emailStatus as string | undefined;
+      const target = maskEmail(j.data?.sentTo ?? detail?.ownerEmail ?? null);
+      toast.success(
+        emailStatus === 'sent'
+          ? `Email keputusan terkirim ulang ke ${target}.`
+          : emailStatus === 'not_configured'
+            ? 'Email tidak terkirim — SMTP belum dikonfigurasi.'
+            : emailStatus === 'failed'
+              ? 'Email gagal terkirim.'
+              : 'Email pemilik tidak ditemukan.',
+      );
+      setResendOpen(false);
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal mengirim ulang email.');
     } finally {
       setBusy('');
     }
@@ -404,9 +459,16 @@ export function CompanyVerificationDetailClient({
 
       {/* Riwayat review */}
       <Card>
-        <h2 className="text-[15px] font-semibold text-ink mb-3 flex items-center gap-2">
-          <FileText className="h-4 w-4" /> Riwayat Review ({detail.verification.reviews.length})
-        </h2>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-[15px] font-semibold text-ink flex items-center gap-2">
+            <FileText className="h-4 w-4" /> Riwayat Review ({detail.verification.reviews.length})
+          </h2>
+          {canReview && latestDecisionGroup.length > 0 && (
+            <button onClick={() => setResendOpen(true)} disabled={busy !== ''} className="btn-ghost !py-1.5 text-[12.5px] inline-flex items-center gap-1.5 disabled:opacity-50">
+              <Mail className="h-4 w-4" /> Kirim ulang email
+            </button>
+          )}
+        </div>
         {detail.verification.reviews.length === 0 ? (
           <p className="text-sm text-muted">Belum ada riwayat keputusan.</p>
         ) : (
@@ -424,6 +486,46 @@ export function CompanyVerificationDetailClient({
           </ul>
         )}
       </Card>
+
+      {/* Konfirmasi kirim ulang email keputusan terakhir */}
+      <Modal
+        open={resendOpen}
+        onClose={() => setResendOpen(false)}
+        title="Kirim ulang email keputusan"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            Email keputusan terakhir akan dikirim ulang ke pemilik perusahaan. Status dokumen dan riwayat tidak berubah.
+          </p>
+          <div className="text-[13px] space-y-1.5">
+            <p>
+              <span className="text-muted">Keputusan: </span>
+              <strong>{REVIEW_ACTION_LABEL[latestDecisionAction ?? ''] ?? latestDecisionAction}</strong>
+              {' — '}{latestDecisionGroup.length} dokumen
+            </p>
+            <p>
+              <span className="text-muted">Tanggal: </span>
+              {latestDecisionAt > 0 ? fmtDate(new Date(latestDecisionAt).toISOString()) : '—'}
+            </p>
+            {latestDecisionNote && (
+              <p>
+                <span className="text-muted">Catatan: </span>
+                {latestDecisionNote}
+              </p>
+            )}
+            <p>
+              <span className="text-muted">Email tujuan: </span>
+              {maskEmail(detail?.ownerEmail)}
+            </p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setResendOpen(false)} className="btn-ghost !py-2 text-[13px]">Batal</button>
+            <button onClick={() => void doResend()} disabled={busy !== ''} className="btn-primary !py-2 text-[13px] inline-flex items-center gap-1.5 disabled:opacity-50">
+              <Mail className="h-4 w-4" /> {busy === 'resend' ? 'Mengirim…' : 'Kirim Email'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Modal alasan revisi/tolak */}
       <Modal

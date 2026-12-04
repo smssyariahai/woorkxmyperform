@@ -108,6 +108,21 @@ export async function notifyCompanyOwner(
   }
 }
 
+/** Kontak email pemilik perusahaan (OWNER) — untuk email keputusan / kirim ulang. */
+export async function getCompanyOwnerContact(
+  client: TenantPrismaClient,
+  organizationId: string,
+): Promise<{ email: string; name: string | null } | null> {
+  const ownerId = await getOwnerUserId(client, organizationId);
+  if (!ownerId) return null;
+  const owner = await client.user.findUnique({
+    where: { id: ownerId },
+    select: { email: true, name: true },
+  });
+  if (!owner?.email) return null;
+  return { email: owner.email, name: owner.name ?? null };
+}
+
 export interface SubmitResult {
   verificationStatus: CompanyVerificationStatus;
   resubmitted: boolean;
@@ -403,6 +418,146 @@ export async function reviewCompanyVerification(
     reviewedDocumentIds: targetIds,
     remainingPending: result.remainingPending,
     emailStatus,
+  };
+}
+
+export interface ResendVerificationEmailResult {
+  emailStatus: CompanyVerificationEmailStatus;
+  action: ReviewAction;
+  documentCount: number;
+  sentTo: string | null;
+  decidedAt: string;
+}
+
+const DECISION_REVIEW_ACTIONS = ['APPROVE', 'REJECT', 'REQUEST_REVISION'];
+
+/**
+ * Kirim ulang email keputusan verifikasi TERAKHIR ke pemilik perusahaan.
+ * MURNI pengiriman email: TIDAK membuat baris CompanyDocumentReview baru,
+ * TIDAK mengubah status dokumen / organisasi, TIDAK membuat notifikasi
+ * in-app. Dipakai bila keputusan dibuat sebelum fitur email ada (mis.
+ * keputusan 2026-12-04 15:42 yang tidak terkirim) atau bila email pertama
+ * gagal terkirim.
+ *
+ * Keputusan terakhir = kelompok baris review keputusan dengan createdAt
+ * terbaru. Satu keputusan ditulis createMany dalam satu transaksi sehingga
+ * seluruh barisnya berbagi createdAt yang sama (now() transaksi); sebagai
+ * pengaman, kelompok diambil dalam jendela 10 detik sebelum maksimum.
+ * Isi email direkonstruksi dari keputusan itu + kondisi SAAT INI: catatan
+ * Master dari baris review, label dokumen dari CompanyDocument, sisa
+ * dokumen DIAJUKAN saat ini, dan status organisasi saat ini (untuk
+ * approve, status saat ini == status hasil keputusan selama tenant belum
+ * mengajukan ulang — bila sudah mengajukan ulang, email memakai angka
+ * saat ini, itu rekonstruksi yang jujur).
+ */
+export async function resendCompanyVerificationEmail(
+  client: TenantPrismaClient,
+  organizationId: string,
+): Promise<ResendVerificationEmailResult> {
+  const org = await client.organization.findUnique({
+    where: { id: organizationId },
+    select: { id: true, name: true, verificationStatus: true },
+  });
+  if (!org) throw new CompanyVerificationError('Perusahaan tidak ditemukan.', 404);
+
+  const latest = await client.companyDocumentReview.findFirst({
+    where: {
+      organizationId,
+      action: { in: DECISION_REVIEW_ACTIONS },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true, action: true },
+  });
+  if (!latest) {
+    throw new CompanyVerificationError(
+      'Belum ada keputusan verifikasi untuk dikirim ulang.',
+      409,
+    );
+  }
+  const windowStart = new Date(latest.createdAt.getTime() - 10_000);
+  const group = await client.companyDocumentReview.findMany({
+    where: {
+      organizationId,
+      action: latest.action,
+      createdAt: { gte: windowStart, lte: latest.createdAt },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  const action: ReviewAction =
+    latest.action === 'APPROVE'
+      ? 'approve'
+      : latest.action === 'REJECT'
+        ? 'reject'
+        : 'request-revision';
+  const note = group[0]?.note ?? null;
+  const docIds = [
+    ...new Set(group.map((r) => r.documentId).filter((x): x is string => !!x)),
+  ];
+  const docs =
+    docIds.length > 0
+      ? await client.companyDocument.findMany({
+          where: { id: { in: docIds } },
+          select: { id: true, docType: true, label: true },
+        })
+      : [];
+  const reviewedLabels = docs.map((d) => d.label ?? d.docType);
+  const remainingPending = await client.companyDocument.count({
+    where: { organizationId, status: 'DIAJUKAN' },
+  });
+
+  let emailStatus: CompanyVerificationEmailStatus = 'skipped';
+  let sentTo: string | null = null;
+  try {
+    const owner = await getCompanyOwnerContact(client, organizationId);
+    if (owner) {
+      sentTo = owner.email;
+      const tenant = await masterPrisma.tenant.findUnique({
+        where: { id: organizationId },
+        select: { companySlug: true },
+      });
+      const verificationUrl = tenant?.companySlug
+        ? `https://${tenant.companySlug}.${OFFICE_DOMAIN}/perusahaan`
+        : `https://${OFFICE_DOMAIN}/perusahaan`;
+      const sent = await sendCompanyVerificationEmail({
+        to: owner.email,
+        ownerName: owner.name ?? undefined,
+        companyName: org.name,
+        action,
+        verificationStatus: org.verificationStatus ?? 'BELUM_DIAJUKAN',
+        reviewedLabels,
+        remainingPending,
+        note,
+        decidedAt: latest.createdAt,
+        verificationUrl,
+      });
+      emailStatus = sent.ok
+        ? 'sent'
+        : sent.reason === 'not_configured'
+          ? 'not_configured'
+          : 'failed';
+      if (!sent.ok) {
+        console.error(
+          '[company-verification] kirim ulang email keputusan gagal:',
+          sent.reason,
+          (sent as { error?: string }).error ?? '',
+        );
+      }
+    } else {
+      console.warn(
+        '[company-verification] kirim ulang email dilewati: pemilik tidak ditemukan / tidak punya email.',
+      );
+    }
+  } catch (e) {
+    emailStatus = 'failed';
+    console.error('[company-verification] kirim ulang email keputusan gagal:', e);
+  }
+
+  return {
+    emailStatus,
+    action,
+    documentCount: group.length,
+    sentTo,
+    decidedAt: latest.createdAt.toISOString(),
   };
 }
 

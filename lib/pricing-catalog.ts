@@ -2,6 +2,7 @@
 // Semua harga/tier berasal dari Database Master (bukan konstanta di kode),
 // sesuai Bab 9.1–9.4. Master mengubahnya lewat /api/super/pricing/*.
 import { masterPrisma } from '@/lib/tenant/master';
+import { PACKAGE_GATED_KEYS } from './subscription';
 import { apiErr } from '@/lib/utils';
 import type {
   BillingSettings,
@@ -267,6 +268,18 @@ export async function validatePackageSelection(
     });
     const foundMap = new Map(found.map((m) => [m.moduleKey, m]));
     for (const key of uniqueKeys) {
+      // Modul yang mengikuti paket (PACKAGE_GATED_KEYS: pengumuman, tiket,
+      // esign, earsip, meet, perusahaan, kalender, daily, absensi, website)
+      // GRATIS — "Termasuk paket" — dan tidak punya baris harga di
+      // PackageModulePrice. Kunci itu valid apa adanya; hanya modul berbayar
+      // yang wajib punya baris harga AKTIF. (Bug 2026-12-04: picker Modul
+      // Paket /admin/langganan menawarkan 15 kunci, tapi validasi ini
+      // menolak semua kunci gated — Master tidak bisa menambah "Manajemen
+      // Perusahaan": toast 'Modul "perusahaan" tidak ditemukan.'.
+      // Jalur upgrade tenant punya lubang yang sama: ALLOWED_UPGRADE_KEYS
+      // mengizinkan kunci gated, tapi changePackage saat pelunasan
+      // memanggil validasi ini.)
+      if ((PACKAGE_GATED_KEYS as readonly string[]).includes(key)) continue;
       const m = foundMap.get(key);
       if (!m) errors.push(`Modul "${key}" tidak ditemukan.`);
       else if (m.status !== 'ACTIVE')

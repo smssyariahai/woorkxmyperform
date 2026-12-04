@@ -5,7 +5,10 @@ import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
 import { getTenantClientForCode } from '@/lib/tenant/resolver';
-import { getCompanyVerification } from '@/lib/perusahaan/company-verification';
+import {
+  getCompanyVerification,
+  getCompanyOwnerContact,
+} from '@/lib/perusahaan/company-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,13 +24,15 @@ export async function GET(
     });
     if (!tenant) return apiErr('Tenant tidak ditemukan.', 404);
     const client = await getTenantClientForCode(tenant.tenantCode);
-    const [org, docs, verification] = await Promise.all([
+    const [org, docs, verification, owner] = await Promise.all([
       client.organization.findUnique({ where: { id: tenant.id } }),
       client.companyDocument.findMany({
         where: { organizationId: tenant.id },
         orderBy: { uploadedAt: 'desc' },
       }),
       getCompanyVerification(client, tenant.id),
+      // Email pemilik — dipakai dialog "Kirim ulang email" (Master saja).
+      getCompanyOwnerContact(client, tenant.id),
     ]);
     if (!org || !verification) return apiErr('Perusahaan tidak ditemukan.', 404);
     const personIds = [
@@ -51,6 +56,7 @@ export async function GET(
         companyName: tenant.companyName,
         tenantStatus: tenant.tenantStatus,
       },
+      ownerEmail: owner?.email ?? null,
       organization: {
         id: org.id,
         name: org.name,
