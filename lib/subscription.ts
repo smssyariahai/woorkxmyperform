@@ -102,7 +102,7 @@ export function isSubscriptionActive(sub: SubscriptionInfo | null): boolean {
  * Selalu aktif hanya Dashboard, Setting, Administrator Pusat.
  * Modul berbayar Bab 9 + chat/hris/audit diatur cabang di bawah.
  */
-const PACKAGE_GATED_KEYS: readonly string[] = [
+export const PACKAGE_GATED_KEYS: readonly string[] = [
   'pengumuman',
   'tiket',
   'esign',

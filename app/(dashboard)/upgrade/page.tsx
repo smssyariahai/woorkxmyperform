@@ -4,10 +4,17 @@ import { ArrowLeft, CreditCard, CalendarClock, Users, CheckCircle2, Clock, Alert
 import { Card, Badge } from '@/components/ui/primitives';
 import { getAuthContext } from '@/lib/auth-helpers';
 import { prisma } from '@/lib/db';
-import { MODULAR_MODULE_MAP, formatIDR } from '@/lib/modular';
-import { effectiveSubscriptionStatus } from '@/lib/subscription';
+import { masterPrisma } from '@/lib/tenant/master';
+import { MODULAR_MODULE_MAP, PAID_MODULE_KEYS, formatIDR } from '@/lib/modular';
+import {
+  PACKAGE_GATED_KEYS,
+  effectiveSubscriptionStatus,
+} from '@/lib/subscription';
 import { getLatestUnpaidInvoice } from '@/lib/tenant/subscription-automation';
+import { getPendingPackageChangeRequest } from '@/lib/tenant/package-change-requests';
+import { getBillingSettings } from '@/lib/pricing-catalog';
 import { RenewButton } from '@/components/billing/RenewButton';
+import { UpgradeModulesClient } from '@/components/billing/UpgradeModulesClient';
 
 export const metadata = { title: 'Langganan & Tagihan — WOORK' };
 
@@ -58,6 +65,100 @@ export default async function SubscriptionPage() {
 
   const status = sub ? effectiveSubscriptionStatus(sub as any) : 'ACTIVE';
   const hasPendingInvoice = invoices.some((i) => i.status === 'PENDING');
+
+  // Upgrade modul bayar-dulu (2026-12-04): katalog modul + status upgrade
+  // tenant. Gagal dimuat -> picker disembunyikan/dinonaktifkan.
+  const cycle = sub?.billingCycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
+  let masterSub: {
+    lifecycleStatus: string;
+    moduleKeys: string[];
+  } | null = null;
+  let catalogModules: Array<{
+    moduleKey: string;
+    name: string;
+    monthlyPrice: number | null;
+    yearlyPrice: number | null;
+  }> = [];
+  let pendingUpgradeRequest: Awaited<
+    ReturnType<typeof getPendingPackageChangeRequest>
+  > = null;
+  let unpaidUpgradeInvoice: Awaited<
+    ReturnType<typeof getLatestUnpaidInvoice>
+  > = null;
+  let ppnRateBps = 1100;
+  try {
+    const [mSub, catalog, pending, unpaidUpg, settings] = await Promise.all([
+      masterPrisma.subscription.findUnique({
+        where: { tenantId: ctx.organizationId },
+        select: { lifecycleStatus: true, moduleKeys: true },
+      }),
+      masterPrisma.packageModulePrice.findMany({
+        where: { status: 'ACTIVE' },
+        orderBy: { sortOrder: 'asc' },
+        select: {
+          moduleKey: true,
+          name: true,
+          monthlyPrice: true,
+          yearlyPrice: true,
+        },
+      }),
+      getPendingPackageChangeRequest(ctx.organizationId),
+      masterPrisma.subscriptionInvoice.findFirst({
+        where: {
+          tenantId: ctx.organizationId,
+          purpose: 'UPGRADE',
+          status: 'Belum Dibayar',
+        },
+        orderBy: { issuedAt: 'desc' },
+      }),
+      getBillingSettings(),
+    ]);
+    masterSub = mSub;
+    catalogModules = catalog;
+    pendingUpgradeRequest = pending;
+    unpaidUpgradeInvoice = unpaidUpg ? (unpaidUpg as any) : null;
+    ppnRateBps = settings.ppnRateBps;
+  } catch {
+    /* picker dinonaktifkan di bawah bila data tidak lengkap */
+  }
+  const allowedUpgradeKeys = new Set<string>([
+    ...(PAID_MODULE_KEYS as readonly string[]),
+    ...PACKAGE_GATED_KEYS,
+  ]);
+  const ownedKeys = new Set<string>(masterSub?.moduleKeys ?? []);
+  const upgradeOptions = catalogModules
+    .filter(
+      (m) =>
+        allowedUpgradeKeys.has(m.moduleKey) && !ownedKeys.has(m.moduleKey),
+    )
+    .map((m) => ({
+      key: m.moduleKey,
+      label:
+        m.name ??
+        MODULAR_MODULE_MAP.get(m.moduleKey as any)?.label ??
+        m.moduleKey,
+      price: cycle === 'YEARLY' ? m.yearlyPrice : m.monthlyPrice,
+    }))
+    .filter(
+      (m): m is { key: string; label: string; price: number } =>
+        typeof m.price === 'number',
+    );
+  const upgradeDisabledReason =
+    status === 'PENDING_PAYMENT'
+      ? 'Masih ada invoice pertama yang menunggu pembayaran — selesaikan dulu sebelum upgrade.'
+      : masterSub?.lifecycleStatus === 'TRIAL'
+        ? 'Upgrade tersedia setelah masa trial berakhir dan langganan aktif.'
+        : masterSub && masterSub.lifecycleStatus !== 'AKTIF'
+          ? 'Upgrade modul hanya bisa diajukan saat langganan aktif.'
+          : status !== 'ACTIVE'
+            ? 'Upgrade modul hanya bisa diajukan saat langganan aktif.'
+            : unpaidUpgradeInvoice
+              ? 'Ada tagihan upgrade yang menunggu pembayaran.'
+              : pendingUpgradeRequest
+                ? 'Masih ada permintaan perubahan paket yang menunggu keputusan Master.'
+                : null;
+  const upgradeDisabled =
+    !sub || upgradeDisabledReason !== null || !masterSub;
   const billableModules = sub?.modules?.filter((m) => m.status === 'ACTIVE') ?? [];
   const daysLeft =
     sub?.endDate && status === 'ACTIVE'
@@ -151,10 +252,22 @@ export default async function SubscriptionPage() {
             )}
           </Card>
 
+          {masterSub && (
+            <UpgradeModulesClient
+              modules={upgradeOptions}
+              billingCycleLabel={cycle === 'YEARLY' ? 'tahun' : 'bulan'}
+              ppnRateBps={ppnRateBps}
+              disabled={upgradeDisabled}
+              disabledReason={upgradeDisabledReason}
+              hasUnpaidUpgradeInvoice={!!unpaidUpgradeInvoice}
+              hasPendingRequest={!!pendingUpgradeRequest}
+            />
+          )}
+
           {masterUnpaid && (
             <Card className="!p-6 space-y-3">
               <p className="text-[15px] font-bold text-ink">
-                {masterUnpaid.purpose === 'FIRST' ? 'Tagihan Pertama' : 'Tagihan'} — {masterUnpaid.number}
+                {masterUnpaid.purpose === 'FIRST' ? 'Tagihan Pertama' : masterUnpaid.purpose === 'UPGRADE' ? 'Tagihan Upgrade' : 'Tagihan'} — {masterUnpaid.number}
               </p>
               <p className="text-[13.5px] text-muted">
                 Total transfer{' '}

@@ -47,6 +47,9 @@ const INVOICE_TONES: Record<string, 'green' | 'amber' | 'blue' | 'red' | 'gray'>
   Lunas: 'green',
   Kedaluwarsa: 'gray',
   'Dibatalkan-Diganti': 'gray',
+  // Upgrade bayar-dulu (2026-12-04): invoice upgrade yang permintaannya
+  // ditolak Master dibatalkan (status 'Dibatalkan').
+  Dibatalkan: 'gray',
 };
 
 const INPUT =

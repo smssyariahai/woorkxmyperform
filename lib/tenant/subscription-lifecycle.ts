@@ -30,6 +30,7 @@ import {
   type BillingCycle,
 } from '@/lib/pricing-catalog';
 import { syncPackageModulesToTenant } from './package-sync';
+import { resolvePackageChangeRequest } from './package-change-requests';
 
 /** Error dengan status HTTP (pola RegistrationError Fase 2/3). */
 export class LifecycleError extends Error {
@@ -581,7 +582,15 @@ export async function applyPayment(
     ? 'YEARLY'
     : 'MONTHLY') as BillingCycle;
   const baseDate = wasSuspended ? paidAt : (dueAt ?? paidAt);
-  const newEnd = addBillingCycle(baseDate, cycle);
+  // Upgrade bayar-dulu (2026-12-04): invoice UPGRADE TIDAK memperpanjang
+  // periode — modul baru aktif sampai akhir periode berjalan, dan renewal
+  // berikutnya memakai harga paket baru. newEnd = akhir periode berjalan
+  // (atau paidAt bila langganan tanpa periode — hanya nilai kembalian;
+  // kolom DB di bawah TIDAK diubah untuk upgrade).
+  const isUpgrade = invoice?.purpose === 'UPGRADE';
+  const newEnd = isUpgrade
+    ? (dueAt ?? paidAt)
+    : addBillingCycle(baseDate, cycle);
   const now = new Date();
 
   const updated = await masterPrisma.$transaction(async (tx) => {
@@ -608,7 +617,9 @@ export async function applyPayment(
         lifecycleChangedAt: now,
         lifecycleChangedByUserId: opts.actorId,
         trialEndsAt: null,
-        currentPeriodEndsAt: newEnd,
+        currentPeriodEndsAt: isUpgrade
+          ? subscription.currentPeriodEndsAt
+          : newEnd,
         graceEndsAt: null,
       },
     });
@@ -652,7 +663,9 @@ export async function applyPayment(
       subscriptionId: subscription.id,
       action: 'PAYMENT_APPLIED',
       detail: invoice
-        ? `Invoice ${invoice.number} lunas, periode baru sampai ${newEnd.toISOString().slice(0, 10)}`
+        ? isUpgrade
+          ? `Invoice upgrade ${invoice.number} lunas, periode tetap sampai ${newEnd.toISOString().slice(0, 10)}`
+          : `Invoice ${invoice.number} lunas, periode baru sampai ${newEnd.toISOString().slice(0, 10)}`
         : `Pembayaran tanpa invoice, periode baru sampai ${newEnd.toISOString().slice(0, 10)}`,
       reason,
       actorType: opts.actorType ?? 'MASTER',
@@ -700,6 +713,87 @@ export async function applyPayment(
     } catch (e) {
       console.error(
         '[applyPayment] pembukaan modul pembayaran pertama gagal:',
+        (e as Error)?.message ?? String(e),
+      );
+    }
+  }
+
+  // Upgrade bayar-dulu (2026-12-04): invoice UPGRADE yang lunas membuka
+  // modul baru via changePackage (paket master + sync ke DB tenant) lalu
+  // permintaan upgrade ditandai APPLIED. Semua jalur validasi Master
+  // (mark-paid, settleManually, resolve laporan, rekonsiliasi otomatis)
+  // bermuara di sini, jadi satu tempat ini cukup. Best-effort SETELAH
+  // pembayaran commit — kegagalan unlock TIDAK boleh membatalkan
+  // pembayaran yang sudah lunas. HANYA bila permintaan masih PENDING:
+  // request yang sudah REJECTED/APPLIED (mis. Master terapkan manual
+  // sebelum bayar) tidak dibuka lagi; Master bisa terapkan manual.
+  if (isUpgrade && invoice) {
+    try {
+      let requestId: string | null = null;
+      try {
+        const snap = JSON.parse(invoice.packageSnapshotJson ?? '');
+        requestId =
+          typeof snap?.upgradeRequestId === 'string'
+            ? snap.upgradeRequestId
+            : null;
+      } catch {
+        requestId = null;
+      }
+      if (!requestId) {
+        console.warn(
+          `[applyPayment] invoice UPGRADE ${invoice.number} tanpa upgradeRequestId — modul tidak dibuka otomatis.`,
+        );
+      } else {
+        const req = await masterPrisma.packageChangeRequest.findUnique({
+          where: { id: requestId },
+        });
+        if (!req) {
+          console.warn(
+            `[applyPayment] permintaan upgrade ${requestId} tidak ditemukan — modul tidak dibuka otomatis.`,
+          );
+        } else if (req.status !== 'PENDING') {
+          console.warn(
+            `[applyPayment] permintaan upgrade ${requestId} sudah ${req.status} — modul tidak dibuka otomatis.`,
+          );
+        } else {
+          await changePackage(
+            subscription.tenantId,
+            {
+              userTierId: req.userTierId,
+              storageTierId: req.storageTierId,
+              moduleKeys: req.moduleKeys,
+              billingCycle: (req.billingCycle === 'YEARLY'
+                ? 'YEARLY'
+                : 'MONTHLY') as BillingCycle,
+            },
+            opts.actorId,
+          );
+          await resolvePackageChangeRequest(req.id, {
+            status: 'APPLIED',
+            decidedByUserId: opts.actorId,
+            reason: `Pembayaran invoice ${invoice.number} divalidasi — modul upgrade dibuka.`,
+          });
+          await masterPrisma.subscriptionAutoActionLog.create({
+            data: {
+              tenantId: subscription.tenantId,
+              subscriptionId: subscription.id,
+              action: 'UPGRADE_UNLOCKED',
+              detail: `Invoice upgrade ${invoice.number} lunas — modul ${req.moduleKeys.join(', ')} dibuka.`,
+              reason,
+              actorType: opts.actorType ?? 'MASTER',
+              actorUserId: opts.actorId,
+              metadataJson: JSON.stringify({
+                invoiceId: invoice.id,
+                requestId: req.id,
+                moduleKeys: req.moduleKeys,
+              }),
+            },
+          });
+        }
+      }
+    } catch (e) {
+      console.error(
+        '[applyPayment] pembukaan modul upgrade gagal:',
         (e as Error)?.message ?? String(e),
       );
     }

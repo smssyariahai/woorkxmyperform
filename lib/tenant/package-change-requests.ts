@@ -145,6 +145,50 @@ export async function resolvePackageChangeRequest(
       decisionReason: reason,
     },
   });
+  // Upgrade bayar-dulu (2026-12-04): permintaan upgrade yang DITOLAK
+  // membatalkan invoice UPGRADE-nya yang masih Belum Dibayar, supaya
+  // tenant tidak bisa membayar upgrade yang sudah ditolak (dan invoice
+  // batal otomatis hilang dari daftar bayar: getLatestUnpaidInvoice,
+  // TagihanClient, dan payment-report semua memfilter 'Belum Dibayar').
+  // Best-effort: kegagalan di sini tidak menggagalkan penolakan.
+  if (input.status === 'REJECTED') {
+    try {
+      const unpaidUpgrades =
+        await masterPrisma.subscriptionInvoice.findMany({
+          where: {
+            tenantId: row.tenantId,
+            purpose: 'UPGRADE',
+            status: 'Belum Dibayar',
+          },
+          select: { id: true, number: true, packageSnapshotJson: true },
+        });
+      for (const inv of unpaidUpgrades) {
+        let linked = false;
+        try {
+          const snap = JSON.parse(inv.packageSnapshotJson ?? '');
+          linked = snap?.upgradeRequestId === row.id;
+        } catch {
+          linked = false;
+        }
+        if (linked) {
+          await masterPrisma.subscriptionInvoice.update({
+            where: { id: inv.id },
+            data: { status: 'Dibatalkan' },
+          });
+          await recordPackageAudit(
+            input.decidedByUserId,
+            'UPGRADE_INVOICE_VOIDED',
+            { tenantId: row.tenantId, requestId: row.id, invoiceNumber: inv.number, reason },
+          ).catch(() => undefined);
+        }
+      }
+    } catch (e) {
+      console.error(
+        '[resolvePackageChangeRequest] gagal membatalkan invoice upgrade:',
+        (e as Error)?.message ?? String(e),
+      );
+    }
+  }
   await recordPackageAudit(input.decidedByUserId, `PACKAGE_CHANGE_${input.status}`, {
     tenantId: row.tenantId,
     requestId: row.id,

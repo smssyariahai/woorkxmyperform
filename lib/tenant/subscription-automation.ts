@@ -61,6 +61,9 @@ export const AUTO_ACTIONS = [
   // Bayar-dulu (2026-12-03): invoice pertama + pembukaan modul.
   'FIRST_INVOICE_ISSUED',
   'FIRST_PAYMENT_UNLOCKED',
+  // Upgrade modul bayar-dulu (2026-12-04): invoice upgrade + pembukaan modul.
+  'UPGRADE_INVOICE_ISSUED',
+  'UPGRADE_UNLOCKED',
 ] as const;
 export type AutoAction = (typeof AUTO_ACTIONS)[number];
 
@@ -450,7 +453,7 @@ export async function logAutoAction(
  * YEARLY -> yearlyPrice. Harga khusus (null) -> tolak: invoice harus
  * dibuat manual oleh Master.
  */
-function baseFromSnapshot(subscription: Subscription): {
+export function baseFromSnapshot(subscription: Subscription): {
   base: number;
   cycle: BillingCycle;
 } {
@@ -672,6 +675,133 @@ export async function issueFirstInvoice(
         number,
         total,
         periodEnd: periodEnd.toISOString(),
+      },
+    });
+    return { invoice, created: true };
+  });
+  // Email invoice (best-effort, DI LUAR transaksi — invoice sudah commit).
+  if (result.created) {
+    try {
+      await sendInvoiceIssuedEmail(result.invoice.id);
+    } catch {
+      /* helper tidak pernah melempar; pengaman saja */
+    }
+  }
+  return result;
+}
+
+export const UPGRADE_INVOICE_VALIDITY_HOURS = 168;
+
+/**
+ * Terbitkan invoice UPGRADE untuk penambahan modul (upgrade bayar-dulu,
+ * 2026-12-04). Cerminan issueFirstInvoice: idempotensi, PPN dari
+ * pengaturan, kode unik, nomor invoice, validitas 168 jam, log + email
+ * best-effort setelah commit.
+ *
+ * Harga dasar = selisih SATU SIKLUS PENUH (harga paket baru − harga paket
+ * lama yang disepakati di snapshot; dihitung pemanggil via computeBasePrice
+ * + baseFromSnapshot). Modul aktif sampai akhir periode BERJALAN
+ * (periodEnd = currentPeriodEndsAt; TIDAK diperpanjang di sini — renewal
+ * berikutnya memakai harga paket baru dari snapshot yang diterapkan saat
+ * pembayaran divalidasi). purpose 'UPGRADE'. upgradeRequestId +
+ * addedModuleKeys disimpan di packageSnapshotJson (tanpa migrasi) supaya
+ * applyPayment bisa membuka modul yang benar saat invoice lunas.
+ * Idempotensi: bila SUDAH ADA invoice UPGRADE Belum Dibayar untuk
+ * langganan ini yang menunjuk requestId yang sama, kembalikan yang sudah
+ * ada (created: false). Selisih <= 0 ditolak (upgrade hanya tambah modul).
+ */
+export async function issueUpgradeInvoice(
+  subscription: Subscription,
+  input: {
+    addedModuleKeys: string[];
+    newModuleKeys: string[];
+    requestId: string;
+    baseDifference: number;
+    newBase: number;
+    items: Array<{ label: string; amount: number }>;
+  },
+): Promise<{ invoice: SubscriptionInvoice; created: boolean }> {
+  if (!Number.isFinite(input.baseDifference) || input.baseDifference <= 0) {
+    throw new Error(
+      'Selisih harga harus lebih dari 0 — upgrade hanya menambah modul.',
+    );
+  }
+  const settings = await getBillingSettings();
+  const cycle = (subscription.billingCycle === 'YEARLY'
+    ? 'YEARLY'
+    : 'MONTHLY') as BillingCycle;
+  const periodStart = new Date();
+  const periodEnd =
+    subscription.currentPeriodEndsAt ?? addBillingCycle(periodStart, cycle);
+  const now = new Date();
+
+  const result = await masterPrisma.$transaction(async (tx) => {
+    const unpaidUpgrades = await tx.subscriptionInvoice.findMany({
+      where: {
+        subscriptionId: subscription.id,
+        purpose: 'UPGRADE',
+        status: 'Belum Dibayar',
+      },
+      orderBy: { issuedAt: 'desc' },
+    });
+    const existing = unpaidUpgrades.find((inv) => {
+      try {
+        const snap = JSON.parse(inv.packageSnapshotJson ?? '');
+        return snap?.upgradeRequestId === input.requestId;
+      } catch {
+        return false;
+      }
+    });
+    if (existing) return { invoice: existing, created: false };
+
+    const ppnAmount = Math.round(
+      (input.baseDifference * settings.ppnRateBps) / 10000,
+    );
+    const uniqueCode = await generateUniqueCode(tx);
+    const number = await nextInvoiceNumber(tx);
+
+    const validUntil = new Date(
+      now.getTime() + UPGRADE_INVOICE_VALIDITY_HOURS * 60 * 60 * 1000,
+    );
+    const invoice = await tx.subscriptionInvoice.create({
+      data: {
+        tenantId: subscription.tenantId,
+        subscriptionId: subscription.id,
+        number,
+        periodStart,
+        periodEnd,
+        billingCycle: cycle,
+        baseAmount: input.baseDifference,
+        ppnAmount,
+        uniqueCode,
+        status: 'Belum Dibayar',
+        validUntil,
+        purpose: 'UPGRADE',
+        itemsJson: JSON.stringify(input.items),
+        packageSnapshotJson: JSON.stringify({
+          moduleKeys: [...new Set(input.newModuleKeys)],
+          billingCycle: cycle,
+          basePrice: input.newBase,
+          upgradeRequestId: input.requestId,
+          addedModuleKeys: [...new Set(input.addedModuleKeys)],
+        }),
+      },
+    });
+    const total = input.baseDifference + ppnAmount + uniqueCode;
+    await logAutoAction(tx, {
+      tenantId: subscription.tenantId,
+      subscriptionId: subscription.id,
+      action: 'UPGRADE_INVOICE_ISSUED',
+      reason: `Invoice upgrade ${number} diterbitkan (tambah modul: ${input.addedModuleKeys.join(', ')}, berlaku 7 hari).`,
+      detail: `Invoice ${number}, total Rp${total.toLocaleString('id-ID')}`,
+      actorType: 'MASTER',
+      actorUserId: null,
+      metadata: {
+        invoiceId: invoice.id,
+        number,
+        total,
+        requestId: input.requestId,
+        addedModuleKeys: input.addedModuleKeys,
       },
     });
     return { invoice, created: true };
