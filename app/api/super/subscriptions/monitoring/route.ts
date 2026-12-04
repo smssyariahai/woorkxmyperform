@@ -48,13 +48,19 @@ function packageSummaryFromSnapshot(snapshotJson: string): {
   for (const m of modules) {
     parts.push(typeof m.monthlyPrice === 'number' ? m.monthlyPrice : null);
   }
+  // Snapshot kosong (tenant grandfathered tanpa paket) BUKAN harga Rp 0:
+  // kembalikan null supaya UI menampilkan "belum diatur", bukan angka karangan.
+  const hasPackage =
+    !!snap.userTier || !!snap.storageTier || modules.length > 0;
   return {
     userTierName: snap.userTier?.name ?? null,
     storageTierName: snap.storageTier?.name ?? null,
     moduleNames: modules.map((m) => m.name).filter(Boolean),
-    monthlyPrice: parts.some((p) => p === null)
+    monthlyPrice: !hasPackage
       ? null
-      : parts.reduce<number>((a, b) => a + (b ?? 0), 0),
+      : parts.some((p) => p === null)
+        ? null
+        : parts.reduce<number>((a, b) => a + (b ?? 0), 0),
   };
 }
 
@@ -111,6 +117,9 @@ export async function GET(req: Request) {
         companyName: sub.tenant.companyName,
         lifecycleStatus: sub.lifecycleStatus,
         packageSummary: packageSummaryFromSnapshot(sub.packageSnapshotJson),
+        // Kunci modul master (dipakai kolom Paket: jumlah modul aktif bila
+        // tanpa paket; snapshot saja tidak cukup untuk tenant grandfathered).
+        moduleKeys: Array.isArray(sub.moduleKeys) ? sub.moduleKeys : [],
         dueAt: getDueAt(sub),
         paymentStatus: payment,
         graceDaysRemaining,

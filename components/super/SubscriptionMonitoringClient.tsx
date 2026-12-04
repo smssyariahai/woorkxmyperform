@@ -5,15 +5,44 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
-import { formatIDR } from '@/lib/modular';
+import { formatIDR, MODULAR_MODULE_MAP, PAID_MODULE_KEYS } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
 import {
   Undo2, Clock, CalendarClock, CheckCircle2, Trash2,
   Search, ChevronDown, Eye, ArrowUpRight, Users, Hourglass,
-  AlertTriangle, PauseCircle, Settings2, Pencil,
+  AlertTriangle, Settings2, Pencil, Banknote, Package, Plus,
 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
-import { Modal } from '@/components/ui/modal';
+import { Modal, ConfirmDialog } from '@/components/ui/modal';
+
+// Modul paket yang bisa dikelola Master di sini: modul berbayar Bab 9 +
+// modul yang mengikuti paket (opsi A). chat/hris/audit BUKAN modul paket.
+// Daftar ini WAJIB sama dengan PAID_MODULE_KEYS (lib/modular.ts) +
+// PACKAGE_GATED_KEYS (lib/subscription.ts — server-only, tidak bisa
+// di-import komponen client) dan dengan ALLOWED_UPGRADE_KEYS di
+// app/api/tenant/subscription/request-upgrade/route.ts.
+const MANAGEABLE_MODULE_KEYS: readonly string[] = [
+  ...(PAID_MODULE_KEYS as readonly string[]),
+  'pengumuman',
+  'tiket',
+  'esign',
+  'earsip',
+  'meet',
+  'perusahaan',
+  'kalender',
+  'daily',
+  'absensi',
+  'website',
+];
+
+// Status yang mengunci pengaturan modul (alasan tertulis di UI). NONAKTIF =
+// 'Nonaktif (Berhenti)' — padanan CANCELLED di siklus hidup (tidak ada
+// status CANCELLED di sistem ini).
+const MODULE_LOCKED_STATUSES: Record<string, string> = {
+  DITANGGUHKAN: 'Langganan ditangguhkan — modul tidak dapat diubah.',
+  NONAKTIF: 'Langganan nonaktif (berhenti) — modul tidak dapat diubah.',
+  DIHAPUS: 'Langganan sudah dihapus — modul tidak dapat diubah.',
+};
 
 // ---------------------------------------------------------------------------
 // Modul Pemantauan Langganan Master (Fase 5 §7.7) — redesign 2026-12-01:
@@ -24,13 +53,19 @@ import { Modal } from '@/components/ui/modal';
 //   GET  /api/super/subscriptions/monitoring
 //        → { items: [{ tenantId, tenantCode, companyName, lifecycleStatus,
 //            packageSummary { userTierName, storageTierName, moduleNames,
-//            monthlyPrice }, dueAt, paymentStatus { status, label,
+//            monthlyPrice }, moduleKeys, dueAt, paymentStatus { status, label,
 //            unpaidInvoice? }, graceDaysRemaining,
 //            aiDeposit { available: false, reason },
 //            lastAutoAction { action, detail, createdAt } | null }], settings }
 //   GET  /api/super/subscriptions/monitoring/[tenantId]
 //        → { subscription, history (log status, 50), autoActions (50),
 //            invoices (10 terbaru), settings }
+//   GET  /api/super/pricing/catalog — katalog modul (nama + harga) untuk
+//        seksi Modul Paket di Modal detail (dipakai juga TenantDetailClient).
+//   POST /api/super/tenants/[id]/subscription/change-package
+//        ← { userTierId, storageTierId, moduleKeys, billingCycle?,
+//            allowEmptyModules? } — dipakai simpan modul (tier/storage/
+//            cycle SAAT INI; allowEmptyModules=true membolehkan paket kosong).
 //   GET  /api/super/subscriptions/settings → settings
 //   PATCH /api/super/subscriptions/settings
 //        ← { graceDays 1–30, invoiceLeadDays 1–30,
@@ -77,6 +112,39 @@ function fmtDate(v: string | null | undefined): string {
 function fmtDateTime(v: string | null | undefined): string {
   if (!v) return '—';
   return new Date(v).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** Waktu relatif id-ID ("5 menit lalu", "3 hari lalu") untuk kolom aksi terakhir. */
+function fmtRelative(v: string | null | undefined): string {
+  if (!v) return '—';
+  const ms = Date.now() - new Date(v).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return fmtDateTime(v);
+  const menit = Math.floor(ms / 60000);
+  if (menit < 1) return 'baru saja';
+  if (menit < 60) return `${menit} menit lalu`;
+  const jam = Math.floor(menit / 60);
+  if (jam < 24) return `${jam} jam lalu`;
+  const hari = Math.floor(jam / 24);
+  if (hari < 30) return `${hari} hari lalu`;
+  const bulan = Math.floor(hari / 30);
+  if (bulan < 12) return `${bulan} bulan lalu`;
+  return `${Math.floor(bulan / 12)} tahun lalu`;
+}
+
+/** Harga satu komponen katalog/snapshot untuk siklus tenant (bulan/tahun). */
+function cyclePrice(row: any, yearly: boolean): number | null {
+  if (!row) return null;
+  const p = yearly ? row.yearlyPrice : row.monthlyPrice;
+  return typeof p === 'number' ? p : null;
+}
+
+/** Nama tampil modul paket: dari katalog bila ada, else label MODULAR_MODULE_MAP. */
+function moduleLabel(key: string, catalogByKey?: Map<string, any>): string {
+  return (
+    catalogByKey?.get(key)?.name ??
+    MODULAR_MODULE_MAP.get(key as any)?.label ??
+    key
+  );
 }
 
 function toDateInput(v: string | null | undefined): string {
@@ -135,6 +203,15 @@ export default function SubscriptionMonitoringClient() {
   const [detail, setDetail] = useState<any>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState('');
+  const [page, setPage] = useState(1);
+  // Katalog paket & harga (endpoint Master yang sudah ada — dipakai juga
+  // editor paket di TenantDetailClient) untuk seksi Modul Paket di Modal.
+  const [catalog, setCatalog] = useState<any>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState('');
+  // Draf modul paket di Modal: null = belum diubah (== modul saat ini).
+  const [draftKeys, setDraftKeys] = useState<string[] | null>(null);
+  const [confirmModules, setConfirmModules] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingPanel, setPendingPanel] = useState<DetailPanel>(null);
 
@@ -195,13 +272,37 @@ export default function SubscriptionMonitoringClient() {
     }
   }, []);
 
+  const loadCatalog = useCallback(async () => {
+    if (catalog || catalogLoading) return;
+    setCatalogLoading(true);
+    try {
+      const c = await apiJson<any>('/api/super/pricing/catalog');
+      setCatalog(c);
+      setCatalogError('');
+    } catch (e: any) {
+      setCatalogError(e.message || 'Gagal memuat katalog paket & harga.');
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, [catalog, catalogLoading]);
+
   useEffect(() => {
     loadMonitoring();
   }, [loadMonitoring]);
 
   useEffect(() => {
-    if (selectedId) loadDetail(selectedId);
-  }, [selectedId, loadDetail]);
+    if (selectedId) {
+      loadDetail(selectedId);
+      loadCatalog();
+    }
+    setDraftKeys(null);
+    setConfirmModules(false);
+  }, [selectedId, loadDetail, loadCatalog]);
+
+  // Ganti filter/search -> kembali ke halaman 1.
+  useEffect(() => {
+    setPage(1);
+  }, [q, lifecycleFilter]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -215,15 +316,28 @@ export default function SubscriptionMonitoringClient() {
   const summary = useMemo(() => {
     const in7 = Date.now() + 7 * 24 * 60 * 60 * 1000;
     let aktif = 0;
-    let trial = 0;
     let menunggak = 0;
-    let ditangguhkan = 0;
+    let dalamTenggang = 0;
     let dueSoon = 0;
+    // Estimasi pendapatan/bulan: jumlah harga dasar bulanan langganan AKTIF
+    // yang punya snapshot harga. Tenant tanpa harga (snapshot kosong /
+    // harga khusus) TIDAK dihitung — jangan mengarang angka.
+    let monthlyRevenue = 0;
     for (const it of items) {
-      if (it.lifecycleStatus === 'AKTIF') aktif++;
-      else if (it.lifecycleStatus === 'TRIAL') trial++;
-      else if (it.lifecycleStatus === 'MENUNGGAK') menunggak++;
-      else if (it.lifecycleStatus === 'DITANGGUHKAN') ditangguhkan++;
+      if (it.lifecycleStatus === 'AKTIF') {
+        aktif++;
+        if (typeof it.packageSummary?.monthlyPrice === 'number') {
+          monthlyRevenue += it.packageSummary.monthlyPrice;
+        }
+      } else if (it.lifecycleStatus === 'MENUNGGAK') {
+        menunggak++;
+      }
+      if (
+        typeof it.graceDaysRemaining === 'number' &&
+        it.graceDaysRemaining >= 0
+      ) {
+        dalamTenggang++;
+      }
       if (it.dueAt) {
         const d = new Date(it.dueAt).getTime();
         if (
@@ -236,19 +350,24 @@ export default function SubscriptionMonitoringClient() {
         }
       }
     }
-    return { total: items.length, aktif, trial, menunggak, ditangguhkan, dueSoon };
+    return { total: items.length, aktif, menunggak, dalamTenggang, dueSoon, monthlyRevenue };
   }, [items]);
 
   const statCards = [
     { label: 'Total Tenant', value: loading ? '…' : summary.total, icon: Users, tone: 'bg-brand-50 text-brand dark:bg-brand-900/30' },
     { label: 'Aktif', value: loading ? '…' : summary.aktif, icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30' },
-    { label: 'Trial', value: loading ? '…' : summary.trial, icon: Hourglass, tone: 'bg-sky-50 text-sky-600 dark:bg-sky-900/30' },
     { label: 'Menunggak', value: loading ? '…' : summary.menunggak, icon: AlertTriangle, tone: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30' },
-    { label: 'Ditangguhkan', value: loading ? '…' : summary.ditangguhkan, icon: PauseCircle, tone: 'bg-red-50 text-red-600 dark:bg-red-900/30' },
-    { label: 'Jatuh tempo ≤ 7 hari', value: loading ? '…' : summary.dueSoon, icon: CalendarClock, tone: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30' },
+    { label: 'Dalam tenggang', value: loading ? '…' : summary.dalamTenggang, icon: Hourglass, tone: 'bg-sky-50 text-sky-600 dark:bg-sky-900/30' },
+    { label: 'Berakhir ≤ 7 hari', value: loading ? '…' : summary.dueSoon, icon: CalendarClock, tone: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30' },
+    { label: 'Estimasi pendapatan/bln', value: loading ? '…' : formatIDR(summary.monthlyRevenue), icon: Banknote, tone: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30' },
   ];
 
   const filtersActive = lifecycleFilter !== '' || q.trim() !== '';
+
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   function markDirty() {
     setSettingsDirty(true);
@@ -348,6 +467,8 @@ export default function SubscriptionMonitoringClient() {
     setDetail(null);
     setPanel(null);
     setPendingPanel(null);
+    setDraftKeys(null);
+    setConfirmModules(false);
   }
 
   function requireReason(): boolean {
@@ -436,6 +557,145 @@ export default function SubscriptionMonitoringClient() {
   const subLb = lifecycleBadge(sub?.lifecycleStatus ?? '');
   const unpaidInvoices: any[] = (detail?.invoices ?? []).filter((inv: any) => inv.status === 'Belum Dibayar');
   const selectedInvoice = unpaidInvoices.find((inv: any) => inv.id === markInvoiceId);
+
+  // ---- Seksi Modul Paket di Modal detail (2026-12-04) ----
+  // Draf modul: hapus/tambah hanya mengubah draf; "Simpan perubahan modul"
+  // -> konfirmasi -> POST change-package dengan tier/storage/cycle SAAT INI.
+  const currentKeys: string[] = Array.isArray(sub?.moduleKeys) ? sub.moduleKeys : [];
+  const effectiveKeys = draftKeys ?? currentKeys;
+  const modulesDirty =
+    draftKeys !== null &&
+    (draftKeys.length !== currentKeys.length ||
+      draftKeys.some((k) => !currentKeys.includes(k)));
+  const moduleLockReason = MODULE_LOCKED_STATUSES[sub?.lifecycleStatus ?? ''] ?? null;
+  const hasTiers = !!(sub?.userTierId && sub?.storageTierId);
+  const cycleIsYearly = sub?.billingCycle === 'YEARLY';
+  const cycleLabel = cycleIsYearly ? '/thn' : '/bln';
+
+  // Katalog: nama + harga per modul (GET /api/super/pricing/catalog — hanya
+  // baris ACTIVE). Modul paket tanpa baris harga = "Termasuk paket".
+  const catalogByKey = useMemo(() => {
+    const map = new Map<string, any>();
+    const rows: any[] = Array.isArray(catalog?.modules) ? catalog.modules : [];
+    for (const m of rows) {
+      if (typeof m?.moduleKey === 'string') map.set(m.moduleKey, m);
+    }
+    return map;
+  }, [catalog]);
+
+  function modulePriceLabel(key: string): string {
+    const row = catalogByKey.get(key);
+    if (row) {
+      const p = cyclePrice(row, cycleIsYearly);
+      return typeof p === 'number' ? `${formatIDR(p)}${cycleLabel}` : 'Harga khusus';
+    }
+    if ((PAID_MODULE_KEYS as readonly string[]).includes(key)) return 'Harga tidak tersedia';
+    return 'Termasuk paket';
+  }
+
+  // Harga tier saat ini dari snapshot (otoritatif untuk paket berjalan).
+  const tierTotal = useMemo(() => {
+    const snap = sub?.packageSnapshot ?? null;
+    if (!snap) return null;
+    const u = cyclePrice(snap.userTier, cycleIsYearly);
+    const s = cyclePrice(snap.storageTier, cycleIsYearly);
+    if (snap.userTier && u === null) return null;
+    if (snap.storageTier && s === null) return null;
+    return (u ?? 0) + (s ?? 0);
+  }, [sub?.packageSnapshot, cycleIsYearly]);
+
+  const totalForKeys = useCallback(
+    (keys: string[]): number | null => {
+      if (tierTotal === null || !catalog) return null;
+      let total = tierTotal;
+      for (const k of keys) {
+        if ((PAID_MODULE_KEYS as readonly string[]).includes(k)) {
+          const row = catalogByKey.get(k);
+          if (!row) return null;
+          const p = cyclePrice(row, cycleIsYearly);
+          if (p === null) return null;
+          total += p;
+        }
+        // Modul paket tanpa harga: +Rp 0.
+      }
+      return total;
+    },
+    [tierTotal, catalog, catalogByKey, cycleIsYearly],
+  );
+  const currentTotal = totalForKeys(currentKeys);
+  const newTotal = totalForKeys(effectiveKeys);
+
+  // Picker hanya menawarkan modul yang belum dimiliki: modul berbayar hanya
+  // bila ada baris ACTIVE di katalog (yang diskontinu tidak bisa ditambah);
+  // modul paket selalu bisa ditambah (tanpa baris harga). Berbasis
+  // currentKeys (bukan draf) supaya modul yang baru dicentang tetap tampil
+  // tercawang di picker sampai disimpan.
+  const availableKeys = MANAGEABLE_MODULE_KEYS.filter((k) => {
+    if (currentKeys.includes(k)) return false;
+    if ((PAID_MODULE_KEYS as readonly string[]).includes(k)) return catalogByKey.has(k);
+    return true;
+  });
+
+  function toggleDraftKey(key: string) {
+    setDraftKeys((prev) => {
+      const base = prev ?? currentKeys;
+      return base.includes(key) ? base.filter((k) => k !== key) : [...base, key];
+    });
+  }
+
+  function moduleConfirmMessage(): string {
+    const before = currentKeys.length
+      ? currentKeys.map((k) => moduleLabel(k, catalogByKey)).join(', ')
+      : 'tanpa modul';
+    const after = effectiveKeys.length
+      ? effectiveKeys.map((k) => moduleLabel(k, catalogByKey)).join(', ')
+      : 'tanpa modul';
+    const lines = [
+      `Modul sebelum: ${before}`,
+      `Modul sesudah: ${after}`,
+      newTotal !== null
+        ? `Total ${cycleIsYearly ? 'tahunan' : 'bulanan'} baru: ${formatIDR(newTotal)}${cycleLabel}${
+            currentTotal !== null ? ` (sebelumnya ${formatIDR(currentTotal)}${cycleLabel})` : ''
+          }`
+        : 'Total baru: tidak dapat dihitung otomatis (ada harga khusus) — harga resmi mengikuti respons server.',
+    ];
+    if (effectiveKeys.length === 0) {
+      lines.push('', 'PERHATIAN: semua modul akan dihapus — paket menjadi kosong.');
+    }
+    return lines.join('\n');
+  }
+
+  async function saveModules() {
+    if (!selectedId || !sub || !modulesDirty) return;
+    setBusy('modules');
+    try {
+      const r = await fetch(`/api/super/tenants/${selectedId}/subscription/change-package`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userTierId: sub.userTierId,
+          storageTierId: sub.storageTierId,
+          moduleKeys: effectiveKeys,
+          billingCycle: sub.billingCycle,
+          allowEmptyModules: true,
+        }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!j?.success) throw new Error(j?.message || 'Gagal mengubah modul paket.');
+      toast.success('Modul paket diubah.');
+      if (j?.data?.packageSyncWarning) {
+        toast.warning(`Sinkronisasi modul ke DB tenant gagal: ${j.data.packageSyncWarning}`);
+      }
+      setDraftKeys(null);
+      setConfirmModules(false);
+      await loadDetail(selectedId);
+      await loadMonitoring();
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal mengubah modul paket.');
+    } finally {
+      setBusy('');
+    }
+  }
 
   const manualButtons = [
     { key: 'cancel-suspension' as DetailPanel, label: 'Batalkan Penangguhan', icon: Undo2, hidden: sub?.lifecycleStatus !== 'DITANGGUHKAN' },
@@ -648,7 +908,9 @@ export default function SubscriptionMonitoringClient() {
             </button>
           )}
           <span className="ml-auto text-[12.5px] text-muted">
-            Menampilkan {filtered.length} dari {items.length} tenant
+            {filtered.length === 0
+              ? 'Menampilkan 0 tenant'
+              : `Menampilkan ${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)} dari ${filtered.length} tenant`}
           </span>
         </div>
 
@@ -659,12 +921,13 @@ export default function SubscriptionMonitoringClient() {
         ) : filtered.length === 0 ? (
           <p className="px-4 pb-4 text-[13.5px] text-muted">Tidak ada tenant yang cocok.</p>
         ) : (
-          <table className="w-full min-w-[980px] text-left text-[13px]">
+          <table className="w-full min-w-[1150px] text-left text-[13px]">
             <thead>
               <tr className="border-y border-line text-muted">
                 <th className="w-11 px-3 py-3 text-center font-medium">No</th>
                 <th className="px-4 py-3 font-medium">Perusahaan</th>
                 <th className="px-3 py-3 font-medium">Paket</th>
+                <th className="px-3 py-3 font-medium">Harga/bln</th>
                 <th className="px-3 py-3 font-medium">Berakhir</th>
                 <th className="px-3 py-3 font-medium">Pembayaran</th>
                 <th className="px-3 py-3 font-medium">Sisa tenggang</th>
@@ -673,11 +936,19 @@ export default function SubscriptionMonitoringClient() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((it: any, idx: number) => {
+              {pagedItems.map((it: any, idx: number) => {
                 const lb = lifecycleBadge(it.lifecycleStatus ?? '');
                 const ps = it.paymentStatus ?? {};
                 const unpaid = ps.unpaidInvoice;
                 const last = it.lastAutoAction;
+                const pkg = it.packageSummary ?? {};
+                const tierLine = [pkg.userTierName, pkg.storageTierName].filter(Boolean).join(' · ');
+                const rowModuleKeys: string[] = Array.isArray(it.moduleKeys) ? it.moduleKeys : [];
+                const hasPkg = !!(
+                  pkg.userTierName ||
+                  pkg.storageTierName ||
+                  (pkg.moduleNames?.length ?? 0) > 0
+                );
                 return (
                   <tr
                     key={it.tenantId}
@@ -686,7 +957,7 @@ export default function SubscriptionMonitoringClient() {
                       selectedId === it.tenantId ? 'bg-canvas' : ''
                     }`}
                   >
-                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
+                    <td className="px-3 py-3 text-center text-muted">{(safePage - 1) * PAGE_SIZE + idx + 1}</td>
                     <td className="px-4 py-3">
                       <span className="font-semibold text-ink">{it.companyName}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
@@ -695,16 +966,62 @@ export default function SubscriptionMonitoringClient() {
                       </span>
                     </td>
                     <td className="px-3 py-3 text-ink">
-                      {it.packageSummary
-                        ? `${it.packageSummary.userTierName ?? '—'} · ${it.packageSummary.storageTierName ?? '—'}${it.packageSummary.moduleNames?.length ? ` · ${it.packageSummary.moduleNames.join(', ')}` : ''}`
-                        : '—'}
-                      {typeof it.packageSummary?.monthlyPrice === 'number' && (
-                        <span className="block text-[12px] text-muted">
-                          {formatIDR(it.packageSummary.monthlyPrice)}/bln
-                        </span>
+                      {hasPkg ? (
+                        <>
+                          {tierLine || 'Paket'}
+                          <span className="block text-[12px] text-muted">
+                            {pkg.moduleNames?.length
+                              ? pkg.moduleNames.join(', ')
+                              : rowModuleKeys.length > 0
+                                ? `${rowModuleKeys.length} modul aktif`
+                                : 'Tanpa modul'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-muted">Tanpa paket</span>
+                          <span className="block text-[12px] text-muted">
+                            {rowModuleKeys.length > 0
+                              ? `${rowModuleKeys.length} modul aktif`
+                              : it.lifecycleStatus === 'AKTIF'
+                                ? 'Paket lama — tanpa harga & periode'
+                                : it.lifecycleStatus === 'TRIAL'
+                                  ? 'Paket belum dipilih'
+                                  : 'Belum ada paket'}
+                          </span>
+                        </>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-ink">{fmtDate(it.dueAt)}</td>
+                    <td className="px-3 py-3 text-ink">
+                      {hasPkg ? (
+                        typeof pkg.monthlyPrice === 'number' ? (
+                          <>
+                            {formatIDR(pkg.monthlyPrice)}
+                            <span className="text-[12px] text-muted">/bln</span>
+                          </>
+                        ) : (
+                          <>
+                            Harga khusus
+                            <span className="block text-[12px] text-muted">dinego dengan Master</span>
+                          </>
+                        )
+                      ) : (
+                        <>
+                          Rp 0
+                          <span className="block text-[12px] text-muted">belum diatur</span>
+                        </>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-ink">
+                      {it.dueAt ? (
+                        fmtDate(it.dueAt)
+                      ) : (
+                        <>
+                          —
+                          <span className="block text-[12px] text-muted">tanpa periode</span>
+                        </>
+                      )}
+                    </td>
                     <td className="px-3 py-3 text-ink">
                       {ps.label ?? ps.status ?? '—'}
                       {unpaid && (
@@ -728,12 +1045,12 @@ export default function SubscriptionMonitoringClient() {
                         <>
                           {autoActionLabel(last.action)}
                           <span className="block text-[12px] text-muted">
-                            {last.detail ?? ''}
-                            {last.createdAt ? ` · ${fmtDateTime(last.createdAt)}` : ''}
+                            {last.detail ? `${last.detail} · ` : ''}
+                            {fmtRelative(last.createdAt)}
                           </span>
                         </>
                       ) : (
-                        <span className="text-muted">—</span>
+                        <span className="text-muted">Belum ada aksi</span>
                       )}
                     </td>
                     <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions(it)}</td>
@@ -743,13 +1060,39 @@ export default function SubscriptionMonitoringClient() {
             </tbody>
           </table>
         )}
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-end gap-2 px-4 py-3 text-[12.5px] text-muted">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage(safePage - 1)}
+              className="btn-ghost !py-1.5 text-[12.5px] disabled:opacity-50"
+            >
+              ‹ Sebelumnya
+            </button>
+            <span>Halaman {safePage} dari {totalPages}</span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage(safePage + 1)}
+              className="btn-ghost !py-1.5 text-[12.5px] disabled:opacity-50"
+            >
+              Berikutnya ›
+            </button>
+          </div>
+        )}
       </Card>
 
       {/* Detail per tenant — tampil sebagai popup Modal */}
       <Modal
         wide
         open={!!selectedId}
-        onClose={closeDetail}
+        onClose={() => {
+          // Selama dialog konfirmasi modul terbuka, Esc/klik backdrop/X
+          // jangan ikut menutup detail di bawahnya.
+          if (!confirmModules) closeDetail();
+        }}
         title={`Detail — ${selected?.companyName ?? detail?.tenant?.companyName ?? selectedId ?? ''}`}
       >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -781,9 +1124,13 @@ export default function SubscriptionMonitoringClient() {
                 <div className="rounded-btn border border-line bg-canvas p-3">
                   <p className="text-[12px] text-muted">Paket</p>
                   <p className="font-medium text-ink mt-0.5 break-words">
-                    {sub?.packageSnapshot
-                      ? `${sub.packageSnapshot.userTier?.name ?? '—'} · ${sub.packageSnapshot.storageTier?.name ?? '—'}${sub.packageSnapshot.modules?.length ? ` · ${sub.packageSnapshot.modules.map((m: any) => m.name).join(', ')}` : ''}`
-                      : '—'}
+                    {sub?.packageSnapshot?.userTier ||
+                    sub?.packageSnapshot?.storageTier ||
+                    (sub?.packageSnapshot?.modules?.length ?? 0) > 0 ? (
+                      `${sub.packageSnapshot.userTier?.name ?? '—'} · ${sub.packageSnapshot.storageTier?.name ?? '—'}${sub.packageSnapshot.modules?.length ? ` · ${sub.packageSnapshot.modules.map((m: any) => m.name).join(', ')}` : ''}`
+                    ) : (
+                      <span className="text-muted">Tanpa paket</span>
+                    )}
                   </p>
                 </div>
                 <div className="rounded-btn border border-line bg-canvas p-3">
@@ -793,7 +1140,11 @@ export default function SubscriptionMonitoringClient() {
                 <div className="rounded-btn border border-line bg-canvas p-3">
                   <p className="text-[12px] text-muted">Periode berakhir</p>
                   <p className="font-medium text-ink mt-0.5 flex items-center gap-2">
-                    {fmtDateTime(sub?.currentPeriodEndsAt)}
+                    {sub?.currentPeriodEndsAt ? (
+                      fmtDateTime(sub.currentPeriodEndsAt)
+                    ) : (
+                      <span className="text-muted">— tanpa periode</span>
+                    )}
                     {sub?.lifecycleStatus !== 'DIHAPUS' && (
                       <button
                         type="button"
@@ -817,6 +1168,137 @@ export default function SubscriptionMonitoringClient() {
                   {sub.lifecycleReason}
                 </p>
               )}
+
+              {/* Modul Paket — kelola modul paket tenant; perubahan Master
+                  berlaku langsung (tanpa invoice), via change-package. */}
+              <div>
+                <h3 className="flex flex-wrap items-center gap-2 text-[14px] font-bold text-ink">
+                  <Package className="h-4 w-4" />
+                  Modul Paket
+                  <span className="text-[12px] font-medium text-muted">
+                    Siklus: {cycleIsYearly ? 'Tahunan' : 'Bulanan'}
+                  </span>
+                </h3>
+
+                {moduleLockReason ? (
+                  <p className="mt-2 rounded-btn border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+                    {moduleLockReason}
+                  </p>
+                ) : !hasTiers ? (
+                  <p className="mt-2 rounded-btn border border-line bg-canvas px-3 py-2 text-[13px] text-muted">
+                    Tenant ini belum memiliki paket (tanpa tier pengguna/storage) — modul tidak
+                    dapat diubah dari sini. Atur paket lewat Detail Tenant.
+                  </p>
+                ) : null}
+
+                {/* Modul saat ini (draf: modul yang baru ditambah ikut tampil di sini) */}
+                <div className="mt-2 divide-y divide-line rounded-btn border border-line">
+                  {effectiveKeys.length === 0 ? (
+                    <p className="px-3 py-2.5 text-[13px] text-muted">Belum ada modul paket.</p>
+                  ) : (
+                    effectiveKeys.map((k) => (
+                      <div key={k} className="flex items-center justify-between gap-2 px-3 py-2">
+                        <span className="text-[13.5px] font-medium text-ink">
+                          {moduleLabel(k, catalogByKey)}
+                        </span>
+                        <span className="flex items-center gap-2">
+                          <span className="text-[12.5px] text-muted">{modulePriceLabel(k)}</span>
+                          <button
+                            type="button"
+                            disabled={!!moduleLockReason || !hasTiers || busy === 'modules'}
+                            onClick={() => toggleDraftKey(k)}
+                            className="inline-flex items-center gap-1 rounded-btn border border-line px-2 py-1 text-[12px] font-medium text-danger hover:bg-canvas disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Hapus
+                          </button>
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Tambah modul */}
+                {!moduleLockReason && hasTiers && (
+                  <div className="mt-3">
+                    <p className="text-[12px] font-semibold text-muted">Tambah modul</p>
+                    {catalogLoading ? (
+                      <p className="mt-1 text-[13px] text-muted">Memuat katalog…</p>
+                    ) : catalogError ? (
+                      <p className="mt-1 text-[13px] text-danger">
+                        Katalog gagal dimuat: {catalogError} Penambahan modul tidak tersedia —
+                        penghapusan tetap bisa disimpan.
+                      </p>
+                    ) : availableKeys.length === 0 ? (
+                      <p className="mt-1 text-[13px] text-muted">Semua modul paket sudah dimiliki.</p>
+                    ) : (
+                      <div className="mt-1 grid sm:grid-cols-2 gap-2">
+                        {availableKeys.map((k) => (
+                          <label
+                            key={k}
+                            className="flex cursor-pointer items-center gap-2 rounded-btn border border-line px-3 py-2 text-[13px] text-ink hover:bg-canvas"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={effectiveKeys.includes(k)}
+                              onChange={() => toggleDraftKey(k)}
+                            />
+                            <span className="min-w-0 flex-1 font-medium">{moduleLabel(k, catalogByKey)}</span>
+                            <span className="shrink-0 text-[12px] text-muted">{modulePriceLabel(k)}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Ringkasan total + simpan */}
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <p className="text-[13.5px] text-ink">
+                    Total baru:{' '}
+                    {!catalog && !catalogError ? (
+                      <span className="text-muted">memuat katalog…</span>
+                    ) : newTotal !== null ? (
+                      <span className="font-semibold">
+                        {formatIDR(newTotal)}
+                        {cycleLabel}
+                      </span>
+                    ) : (
+                      <span className="text-muted">tidak dapat dihitung otomatis (ada harga khusus)</span>
+                    )}
+                    {currentTotal !== null && newTotal !== null && (
+                      <span className="text-muted">
+                        {' '}
+                        (sebelumnya {formatIDR(currentTotal)}
+                        {cycleLabel})
+                      </span>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!modulesDirty || !!moduleLockReason || !hasTiers || busy === 'modules'}
+                    onClick={() => setConfirmModules(true)}
+                    className="inline-flex items-center gap-1.5 rounded-btn bg-brand px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+                  >
+                    <Plus className="h-4 w-4" />
+                    {busy === 'modules' ? 'Menyimpan…' : 'Simpan perubahan modul'}
+                  </button>
+                  {modulesDirty && (
+                    <button
+                      type="button"
+                      onClick={() => setDraftKeys(null)}
+                      className="rounded-btn border border-line px-3 py-2 text-[13.5px] text-ink"
+                    >
+                      Batalkan perubahan
+                    </button>
+                  )}
+                </div>
+                {modulesDirty && (
+                  <p className="mt-1 text-[12.5px] text-muted">
+                    Perubahan belum tersimpan — klik “Simpan perubahan modul” untuk menerapkannya
+                    langsung (tanpa invoice).
+                  </p>
+                )}
+              </div>
 
               {/* Tombol aksi manual — terlihat langsung, bukan tersembunyi */}
               <div>
@@ -1105,6 +1587,18 @@ export default function SubscriptionMonitoringClient() {
             </div>
           )}
       </Modal>
+
+      {/* Konfirmasi simpan modul — sibling Modal detail (bukan bersarang),
+          supaya overlay-nya selalu di atas dan Esc tidak menutup keduanya. */}
+      <ConfirmDialog
+        open={confirmModules}
+        onClose={() => setConfirmModules(false)}
+        onConfirm={saveModules}
+        title="Simpan perubahan modul?"
+        message={moduleConfirmMessage()}
+        confirmLabel="Ya, simpan modul"
+        loading={busy === 'modules'}
+      />
     </div>
   );
 }

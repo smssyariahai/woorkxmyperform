@@ -330,6 +330,10 @@ export async function changePackage(
     /** Siklus penagihan baru (Fase 6, perbaikan pasca-verifikasi). Bila
      *  tidak diisi, siklus lama dipertahankan. */
     billingCycle?: 'MONTHLY' | 'YEARLY';
+    /** true = Master boleh mengosongkan paket (pengaturan modul Master di
+     *  /admin/langganan). Default false — jalur lain tetap wajib ≥1 modul
+     *  untuk langganan berbayar. */
+    allowEmptyModules?: boolean;
   },
   actorId: string,
 ): Promise<{ subscription: Subscription; packageSyncWarning?: string }> {
@@ -340,6 +344,7 @@ export async function changePackage(
     storageTierId: input.storageTierId,
     moduleKeys: input.moduleKeys,
     isPaid,
+    allowEmptyModules: input.allowEmptyModules,
   });
   if (!validation.ok) {
     throw new LifecycleError(validation.errors.join(' '), 400);

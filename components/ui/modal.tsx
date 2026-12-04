@@ -75,7 +75,7 @@ export function ConfirmDialog({
 }) {
   return (
     <Modal open={open} onClose={onClose} title={title}>
-      <p className="text-sm text-muted">{message}</p>
+      <p className="text-sm text-muted whitespace-pre-line">{message}</p>
       <div className="mt-6 flex justify-end gap-2">
         <button className="btn-secondary" onClick={onClose} disabled={loading}>
           Batal

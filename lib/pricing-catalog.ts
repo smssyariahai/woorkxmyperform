@@ -206,6 +206,10 @@ export interface PackageSelectionInput {
   moduleKeys: string[];
   /** true = langganan berbayar (wajib ≥1 modul berbayar aktif). */
   isPaid: boolean;
+  /** true = Master boleh mengosongkan paket (perubahan modul Master di
+   *  /admin/langganan; paket boleh kosong). Default false — jalur tenant
+   *  (pendaftaran / permintaan upgrade) tetap wajib ≥1 modul. */
+  allowEmptyModules?: boolean;
 }
 
 export async function validatePackageSelection(
@@ -269,7 +273,7 @@ export async function validatePackageSelection(
         errors.push(`Modul "${m.name}" sudah tidak aktif.`);
     }
   }
-  if (input.isPaid) {
+  if (input.isPaid && !input.allowEmptyModules) {
     const activeCount = await masterPrisma.packageModulePrice.count({
       where: { moduleKey: { in: uniqueKeys }, status: 'ACTIVE' },
     });
