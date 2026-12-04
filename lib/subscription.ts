@@ -6,6 +6,7 @@
 // yang ada sudah punya Subscription.
 
 import { prisma, legacyPrisma } from './db';
+import { masterPrisma } from './tenant/master';
 import { apiErr } from './utils';
 import {
   DEFAULT_MODULE_PRICES,
@@ -33,6 +34,12 @@ export interface SubscriptionInfo {
   startDate: Date | null;
   endDate: Date | null;
   modules: SubscriptionModuleRow[];
+  /**
+   * Daftar modul paket tenant dari master Subscription.moduleKeys
+   * (organizationId == id Tenant master). null = tidak ditemukan di master
+   * (konteks legacy / data lama) -> dianggap grandfathered.
+   */
+  packageModuleKeys?: string[] | null;
 }
 
 export async function getSubscription(organizationId: string): Promise<SubscriptionInfo | null> {
@@ -41,6 +48,21 @@ export async function getSubscription(organizationId: string): Promise<Subscript
     include: { modules: true },
   });
   if (!sub) return null;
+  // Kunci modul paket dari master (untuk gerbang modul yang dulu selalu
+  // aktif — opsi A 2026-12-04, ketat: hanya modul dalam paket yang tampil).
+  // Best-effort: bila master tidak bisa dibaca / tidak ada barisnya ->
+  // null (grandfathered, perilaku lama) supaya gerbang tidak pernah
+  // menyembunyikan semua modul karena gangguan baca.
+  let packageModuleKeys: string[] | null = null;
+  try {
+    const masterSub = await masterPrisma.subscription.findUnique({
+      where: { tenantId: organizationId },
+      select: { moduleKeys: true },
+    });
+    packageModuleKeys = masterSub?.moduleKeys ?? null;
+  } catch {
+    packageModuleKeys = null;
+  }
   return {
     id: sub.id,
     status: sub.status,
@@ -53,6 +75,7 @@ export async function getSubscription(organizationId: string): Promise<Subscript
       pricePerUserSnapshot: m.pricePerUserSnapshot,
       status: m.status,
     })),
+    packageModuleKeys,
   };
 }
 
@@ -72,7 +95,26 @@ export function isSubscriptionActive(sub: SubscriptionInfo | null): boolean {
   return effectiveSubscriptionStatus(sub) === 'ACTIVE';
 }
 
-/** Modul non-billable (Dashboard, Setting, Administrator Pusat, Pengumuman, Tiket, E-Sign, E-Arsip, WOORK MEET, Manajemen Perusahaan, Work Calendar, Daily Workspace, Attendance, Website Builder) selalu aktif. Modul berbayar Bab 9 diatur cabang di bawah. */
+/**
+ * Modul yang dulu selalu aktif dan kini mengikuti paket (opsi A 2026-12-04,
+ * ketat): Pengumuman, Tiket, E-Sign, E-Arsip, WOORK MEET, Manajemen
+ * Perusahaan, Work Calendar, Daily Workspace, Attendance, Website Builder.
+ * Selalu aktif hanya Dashboard, Setting, Administrator Pusat.
+ * Modul berbayar Bab 9 + chat/hris/audit diatur cabang di bawah.
+ */
+const PACKAGE_GATED_KEYS: readonly string[] = [
+  'pengumuman',
+  'tiket',
+  'esign',
+  'earsip',
+  'meet',
+  'perusahaan',
+  'kalender',
+  'daily',
+  'absensi',
+  'website',
+];
+
 export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: ModularKey): boolean {
   // Bayar-dulu (2026-12-03): tenant yang langganannya masih
   // PENDING_PAYMENT (menunggu pembayaran pertama) hanya boleh membuka
@@ -87,7 +129,18 @@ export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: Modu
   if (sub && sub.status === 'PENDING_PAYMENT') {
     return moduleKey === 'dashboard' || moduleKey === 'setting';
   }
-  if (moduleKey === 'dashboard' || moduleKey === 'setting' || moduleKey === 'pusat' || moduleKey === 'pengumuman' || moduleKey === 'tiket' || moduleKey === 'esign' || moduleKey === 'earsip' || moduleKey === 'meet' || moduleKey === 'perusahaan' || moduleKey === 'kalender' || moduleKey === 'daily' || moduleKey === 'absensi' || moduleKey === 'website') return true;
+  if (moduleKey === 'dashboard' || moduleKey === 'setting' || moduleKey === 'pusat') return true;
+  // Opsi A (2026-12-04): modul yang dulu selalu aktif kini mengikuti
+  // paket — tampil hanya bila kuncinya ada di `packageModuleKeys` master,
+  // atau bila tenant grandfathered (paket lama tanpa moduleKeys / tanpa
+  // baris langganan master). Tanpa baris Subscription = data lama
+  // (grandfathering, semua aktif).
+  if ((PACKAGE_GATED_KEYS as readonly string[]).includes(moduleKey)) {
+    if (!sub) return true;
+    const keys = sub.packageModuleKeys;
+    if (!keys || keys.length === 0) return true;
+    return keys.includes(moduleKey);
+  }
   if ((PAID_MODULE_KEYS as readonly string[]).includes(moduleKey)) {
     // Fase 7 (Bab 8): paket menegakkan modul berbayar. Tanpa baris
     // Subscription = data lama (grandfathering, semua aktif). Tetapi

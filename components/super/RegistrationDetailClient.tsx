@@ -22,18 +22,6 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   POWER_OF_ATTORNEY: 'Surat Kuasa Pendaftaran',
 };
 
-const DATA_DIGITIZED_LABELS: Record<string, string> = {
-  ALL: 'Sudah semua',
-  PARTIAL: 'Sebagian',
-  NONE: 'Belum sama sekali',
-};
-
-const DOC_VOLUME_LABELS: Record<string, string> = {
-  LOW: 'Sedikit',
-  MEDIUM: 'Sedang',
-  HIGH: 'Banyak',
-};
-
 interface SelfAssessment {
   employeeCount3mo?: number;
   neededModules?: string[];
@@ -252,7 +240,6 @@ export function RegistrationDetailClient({ id }: { id: string }) {
   }
 
   const meta = STATUS_META[data.status] ?? { tone: 'gray' as const, label: data.status };
-  const sa = data.selfAssessment ?? {};
   const snap = data.packageSnapshot ?? {};
   const isPending = data.status === 'PENDING_VERIFICATION';
 
@@ -335,16 +322,6 @@ export function RegistrationDetailClient({ id }: { id: string }) {
         {snap.total !== undefined && snap.total !== null && (
           <Row label={`Total ${data.billingCycle === 'YEARLY' ? 'per tahun' : 'per bulan'} (termasuk PPN)`} value={formatIDR(snap.total)} />
         )}
-      </Section>
-
-      <Section title="Self Assessment">
-        <Row label="1. Pengguna 3 bulan pertama" value={sa.employeeCount3mo !== undefined ? `${sa.employeeCount3mo} orang` : '—'} />
-        <Row label="2. Modul paling dibutuhkan" value={(sa.neededModules?.length ?? 0) > 0 ? sa.neededModules!.join(', ') : '—'} />
-        <Row label="3. Data sudah terdigitalisasi" value={sa.dataDigitized ? (DATA_DIGITIZED_LABELS[sa.dataDigitized] ?? sa.dataDigitized) : '—'} />
-        <Row label="4. Calon Administrator" value={sa.adminName ? `${sa.adminName}${sa.adminPosition ? ` (${sa.adminPosition})` : ''} — ${sa.adminEmail ?? ''} — ${sa.adminPhone ?? ''}` : '—'} />
-        <Row label="5. Logo & warna sendiri" value={sa.wantsBranding === true ? 'Ya' : sa.wantsBranding === false ? 'Tidak' : '—'} />
-        <Row label="6. Volume dokumen / bulan" value={sa.docVolume ? (DOC_VOLUME_LABELS[sa.docVolume] ?? sa.docVolume) : '—'} />
-        <Row label="7. Mengenal WOORK dari" value={sa.heardFrom ? `${sa.heardFrom}${sa.heardFromDetail ? ` — ${sa.heardFromDetail}` : ''}` : '—'} />
       </Section>
 
       <Section title="Dokumen">
