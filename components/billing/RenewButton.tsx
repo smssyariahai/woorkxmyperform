@@ -16,7 +16,19 @@ export function RenewButton({ disabled, reason }: { disabled?: boolean; reason?:
       const r = await fetch('/api/billing/renew', { method: 'POST' });
       const j = await r.json();
       if (!j.success) throw new Error(j.message);
-      toast.success(`Invoice perpanjangan ${j.data.invoice.number} dibuat. Silakan lakukan pembayaran.`);
+      // Respons route (2026-12-04): invoice perpanjangan MASTER
+      // (shapeInvoice) + flag created. Bila invoice sudah ada (created
+      // false), jangan klaim "dibuat" — arahkan langsung membayarnya.
+      const inv = j.data.invoice;
+      const total =
+        typeof inv?.transferTotal === 'number'
+          ? ` (total transfer Rp${inv.transferTotal.toLocaleString('id-ID')})`
+          : '';
+      toast.success(
+        j.data.created === false
+          ? `Invoice perpanjangan ${inv.number} sudah ada${total}. Silakan lakukan pembayaran.`
+          : `Invoice perpanjangan ${inv.number} dibuat${total}. Silakan lakukan pembayaran.`,
+      );
       router.refresh();
     } catch (e: any) {
       toast.error(e.message || 'Gagal membuat invoice perpanjangan.');

@@ -503,7 +503,9 @@ export function baseFromSnapshot(subscription: Subscription): {
  */
 export async function issueRenewalInvoice(
   subscription: Subscription,
-  opts: { actorType?: 'SYSTEM' | 'MASTER'; actorUserId?: string | null } = {},
+  // 'TENANT': diminta manual oleh tenant lewat tombol Perpanjang Langganan
+  // (POST /api/billing/renew, 2026-12-04). Log tetap mencatat actorUserId.
+  opts: { actorType?: 'SYSTEM' | 'MASTER' | 'TENANT'; actorUserId?: string | null } = {},
 ): Promise<{ invoice: SubscriptionInvoice; created: boolean }> {
   const dueAt = getDueAt(subscription);
   if (!dueAt) {
