@@ -323,7 +323,6 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
       { href: '/admin-kantor/users', label: 'Pengguna', perms: ['USERS_VIEW'] },
       { href: '/admin-kantor/roles', label: 'Role & Permission', perms: ['ROLES_VIEW'] },
       { href: '/admin-kantor/catalog', label: 'Katalog Agent', perms: ['DEPARTMENTS_VIEW'] },
-      { href: '/settings', label: 'Pengaturan' },
       { href: '/settings/profile', label: 'Profil' },
       { href: '/settings/team', label: 'Tim' },
       { href: '/settings/help', label: 'Bantuan' },
