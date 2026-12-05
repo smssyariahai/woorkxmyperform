@@ -231,6 +231,23 @@ export async function runTenantMigrateResolve(tenantUrl: string, migration: stri
   );
 }
 
+/** Ambil nama-nama migrasi yang tercatat GAGAL dari pesan error Prisma
+ *  (cabang P3009). Nama migrasi berformat `<14 digit timestamp>_<nama>`,
+ *  mis. `20261205110000_sidebar_favorites`. Pesan P3009 mencantumkan nama
+ *  migrasi yang gagal, tapi formatnya bisa berbeda antar versi Prisma dan
+ *  berbeda dari prefix `Migration name: ` pada P3018 — jadi dipakai pola
+ *  generik atas seluruh pesan (urut kemunculan, tanpa duplikat). Bila
+ *  tidak ada yang cocok, fallback ke migrasi target (perilaku lama).
+ *  (Insiden PC 2026-12-05: resolve memakai migrasi target
+ *  `20261205113000_sidebar_favorites_nullable` yang belum pernah
+ *  diterapkan → P3011; yang tercatat gagal justru
+ *  `20261205110000_sidebar_favorites`.) Di-export agar bisa diuji unit
+ *  (tidak dipakai di luar file ini selain untuk tes). */
+export function parseFailedMigrationNames(msg: string, fallback: string): string[] {
+  const found = [...new Set(msg.match(/\b\d{14}_[a-z0-9_]+\b/g) ?? [])];
+  return found.length > 0 ? found : [fallback];
+}
+
 /**
  * Deploy satu migrasi tenant dengan jalur adaptif kepemilikan tabel
  * (insiden PC 2026-12-02 — migrasi Fase 1 gagal 42501 "permission denied
@@ -254,14 +271,22 @@ export async function runTenantMigrateResolve(tenantUrl: string, migration: stri
  *   boleh saja milik role tenant sementara `Membership` milik `woork`.)
  *
  * Bila deploy gagal P3009 (migrasi tercatat GAGAL di _prisma_migrations),
- * jalankan `migrate resolve --rolled-back` untuk migrasi target lalu coba
- * deploy sekali lagi dengan URL yang sama. Bila deploy gagal P3018/42501
- * (role deploy bukan pemilik salah satu tabel — kepemilikan campuran),
- * resolve migrasi YANG GAGAL itu (nama di-parse dari pesan error, bisa
- * berbeda dari migrasi target) lalu coba deploy sekali lagi SEBAGAI ADMIN
- * (sekaligus menjalankan grant admin-path). Mengembalikan URL yang dipakai
- * deploy (pemilik tabel) + apakah migrasi diterapkan — pemanggil memakai
- * URL itu untuk langkah lanjutan (grant backup reader, hitung tabel).
+ * jalankan `migrate resolve --rolled-back` untuk migrasi YANG GAGAL itu
+ * (nama di-parse dari pesan error — bisa lebih dari satu, dan bisa
+ * berbeda dari migrasi target) lalu coba deploy sekali lagi dengan URL
+ * yang sama. Bila deploy ulang sesudah resolve itu gagal lagi P3018/42501
+ * (jalur tenant, tabel milik peran lain), resolve dulu migrasi yang BARU
+ * gagal dalam percobaan itu (nama di-parse dari pesan P3018 — percobaan
+ * deploy yang gagal MENCATAT baris GAGAL BARU di _prisma_migrations,
+ * jadi tanpa resolve ini admin deploy akan P3009 lagi; ini BUKAN resolve
+ * kedua atas baris lama yang sudah rolled_back), lalu deploy sebagai
+ * admin. Bila deploy gagal P3018/42501 (role deploy bukan pemilik salah
+ * satu tabel — kepemilikan campuran), resolve migrasi YANG GAGAL itu
+ * (nama di-parse dari pesan error, bisa berbeda dari migrasi target)
+ * lalu coba deploy sekali lagi SEBAGAI ADMIN (sekaligus menjalankan
+ * grant admin-path). Mengembalikan URL yang dipakai deploy (pemilik
+ * tabel) + apakah migrasi diterapkan — pemanggil memakai URL itu untuk
+ * langkah lanjutan (grant backup reader, hitung tabel).
  */
 export async function deployTenantMigrationAdaptive(args: {
   code: string;
@@ -304,9 +329,48 @@ export async function deployTenantMigrationAdaptive(args: {
   } catch (e: any) {
     const msg = String(e?.message ?? e);
     if (msg.includes('P3009')) {
-      console.log(`[deploy] ${args.code}: P3009 — migrasi tercatat gagal, resolve --rolled-back ${args.migration} lalu coba deploy lagi`);
-      await runTenantMigrateResolve(deployUrl, args.migration);
-      out = await runTenantMigrateDeploy(deployUrl);
+      // Ada migrasi yang tercatat GAGAL di _prisma_migrations. Resolve
+      // migrasi YANG GAGAL itu — namanya di-parse dari pesan error
+      // (bisa lebih dari satu, urut kemunculan), karena bisa berbeda
+      // dari args.migration yang bernilai migrasi terbaru yang belum
+      // pernah diterapkan; resolve terhadapnya selalu P3011 (insiden PC
+      // 2026-12-05: yang gagal 20261205110000_sidebar_favorites,
+      // sementara args.migration 20261205113000_sidebar_favorites_nullable).
+      const failedMigrations = parseFailedMigrationNames(msg, args.migration);
+      console.log(
+        `[deploy] ${args.code}: P3009 — migrasi tercatat gagal, resolve --rolled-back ${failedMigrations.join(', ')} lalu coba deploy lagi`,
+      );
+      for (const m of failedMigrations) {
+        await runTenantMigrateResolve(deployUrl, m);
+      }
+      try {
+        out = await runTenantMigrateDeploy(deployUrl);
+      } catch (e2: any) {
+        const msg2 = String(e2?.message ?? e2);
+        if (msg2.includes('P3018') || msg2.includes('42501') || msg2.includes('must be owner of table')) {
+          // Deploy ulang sesudah resolve gagal lagi karena kepemilikan
+          // (jalur tenant, tabel milik peran lain). Percobaan deploy
+          // yang gagal itu MENCATAT baris GAGAL BARU di
+          // _prisma_migrations untuk migrasi yang sedang diterapkan —
+          // terbukti di simulasi scratch: tanpa resolve atas baris baru
+          // ini, admin deploy langsung P3009 lagi (hanya atas migrasi
+          // itu). Jadi resolve dulu migrasi yang BARU gagal itu (nama
+          // di-parse dari pesan P3018, fallback ke migrasi pertama yang
+          // di-resolve tadi) sebagai admin, lalu deploy sebagai admin.
+          // Ini BUKAN resolve kedua atas baris lama (yang sudah
+          // rolled_back dan tidak akan P3011) — ini resolve atas baris
+          // gagal baru hasil percobaan deploy barusan.
+          const freshMatch = msg2.match(/Migration name: (\S+)/);
+          const freshFailed = freshMatch?.[1] ?? failedMigrations[0];
+          console.log(`[deploy] ${args.code}: P3018 sesudah resolve — resolve --rolled-back ${freshFailed} lalu deploy sebagai admin`);
+          await runTenantMigrateResolve(adminUrl, freshFailed);
+          deployUrl = adminUrl;
+          adminPath = true;
+          out = await runTenantMigrateDeploy(deployUrl);
+        } else {
+          throw e2;
+        }
+      }
     } else if (msg.includes('P3018') || msg.includes('42501') || msg.includes('must be owner of table')) {
       // Role deploy bukan pemilik salah satu tabel (kepemilikan campuran
       // di PC — insiden 2026-12-05). Migrasi yang gagal kini tercatat
