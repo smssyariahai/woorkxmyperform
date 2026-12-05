@@ -8,6 +8,7 @@
 // Pengguna & audit tetap dari legacy (metrik platform).
 import { legacyPrisma as prisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
+import { countTenantUsers } from '@/lib/super/tenant-user-count';
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 
@@ -30,22 +31,26 @@ export async function GET(req: Request) {
       where: { tenantStatus: { not: 'DELETED' } },
       orderBy: { createdAt: 'desc' },
       // Tanpa batas: dashboard menampilkan SEMUA kantor (bukan 5 terbaru).
-      select: { id: true, companyName: true, companySlug: true, tenantStatus: true, createdAt: true },
+      select: { id: true, companyName: true, companySlug: true, tenantCode: true, tenantStatus: true, createdAt: true },
     });
+    // Jumlah pengguna aktif per tenant (Membership ACTIVE di DB tenant,
+    // lihat lib/super/tenant-user-count.ts) — paralel; helper tidak pernah
+    // throw, tenant yang DB-nya tidak terbaca mendapat null ('—' di UI).
+    const userCounts = await Promise.all(
+      recentOffices.map((o) => countTenantUsers(o.tenantCode, o.id)),
+    );
     return apiOk({
       offices,
       activeOffices,
       users,
       activeMemberships: memberships,
       auditToday,
-      recentOffices: recentOffices.map((o) => ({
+      recentOffices: recentOffices.map((o, i) => ({
         id: o.id,
         name: o.companyName,
         slug: o.companySlug,
         isActive: o.tenantStatus === 'ACTIVE',
-        // Jumlah pengguna per tenant belum tersedia di master (sisa program
-        // Master Admin) — UI menampilkan '—' sampai ada endpoint hitungannya.
-        userCount: null,
+        userCount: userCounts[i],
         createdAt: o.createdAt,
       })),
     });

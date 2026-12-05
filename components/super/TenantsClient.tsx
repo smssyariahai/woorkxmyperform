@@ -706,7 +706,7 @@ function TenantsClientInner() {
                         <span className="text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-muted" title="Jumlah pengguna belum tersedia di API list tenant — lihat detail tenant.">—</td>
+                    <td className="px-4 py-3" title={typeof t.userCount === 'number' ? 'Jumlah pengguna aktif (Membership AKTIF di database tenant)' : 'Jumlah pengguna tidak terbaca — database tenant tidak dapat diakses saat ini.'}>{typeof t.userCount === 'number' ? t.userCount : '—'}</td>
                     <td className="px-4 py-3 text-muted">{masaAktifCell(t)}</td>
                     <td className="px-4 py-3 text-muted whitespace-nowrap">{fmtDate(t.createdAt)}</td>
                     <td className="px-4 py-3 sticky right-0 bg-white dark:bg-slate-900">
@@ -739,8 +739,8 @@ function TenantsClientInner() {
       )}
 
       <p className="text-[12px] text-muted">
-        Catatan: kolom Jumlah Pengguna menampilkan “—” karena API list tenant belum mengembalikan jumlah pengguna per tenant —
-        jumlah membership dan user mirror tersedia di halaman detail tenant.
+        Catatan: kolom Jumlah Pengguna menampilkan jumlah pengguna aktif (Membership AKTIF di database tenant). Tanda “—” berarti database
+        tenant tidak dapat dibaca saat halaman dimuat.
       </p>
     </div>
   );

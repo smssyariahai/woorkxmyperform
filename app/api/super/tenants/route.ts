@@ -10,6 +10,7 @@ import {
   type OrgFilter,
   type TenantOrgFields,
 } from '@/lib/super/tenant-org-filters';
+import { countTenantUsers } from '@/lib/super/tenant-user-count';
 
 export const dynamic = 'force-dynamic';
 
@@ -171,6 +172,7 @@ export async function GET(req: Request) {
       t: any,
       pic: { picName: string; picEmail: string } | undefined,
       org: TenantOrgFields | null,
+      userCount: number | null,
     ) {
       return {
         id: t.id,
@@ -196,6 +198,9 @@ export async function GET(req: Request) {
         entityForm: org?.entityForm ?? null,
         verificationStatus: org?.verificationStatus ?? null,
         profileStatus: org?.profileStatus ?? null,
+        // Jumlah pengguna aktif (Membership ACTIVE di DB tenant; null bila
+        // DB tenant tidak terbaca — UI menampilkan '—').
+        userCount: userCount ?? null,
         subscription: t.subscription
           ? {
               userTierId: t.subscription.userTierId,
@@ -260,9 +265,16 @@ export async function GET(req: Request) {
       const totalPages = Math.max(1, Math.ceil(total / perPage));
       const pageRows = matched.slice((page - 1) * perPage, page * perPage);
       const pics = await picByTenantId(pageRows.map((t: any) => t.id));
+      // Jumlah pengguna aktif — hanya untuk baris halaman ini.
+      const userCountById = new Map<string, number | null>();
+      await Promise.all(
+        pageRows.map(async (t: any) => {
+          userCountById.set(t.id, await countTenantUsers(t.tenantCode, t.id));
+        }),
+      );
       return apiOk({
         items: pageRows.map((t: any) =>
-          toItem(t, pics.get(t.id), orgById.get(t.id) ?? null),
+          toItem(t, pics.get(t.id), orgById.get(t.id) ?? null, userCountById.get(t.id) ?? null),
         ),
         page,
         perPage,
@@ -291,11 +303,18 @@ export async function GET(req: Request) {
         orgById.set(t.id, await getTenantOrgFields(t.tenantCode, t.id));
       }),
     );
+    // Jumlah pengguna aktif — hanya untuk baris halaman ini.
+    const userCountById = new Map<string, number | null>();
+    await Promise.all(
+      tenants.map(async (t: any) => {
+        userCountById.set(t.id, await countTenantUsers(t.tenantCode, t.id));
+      }),
+    );
     const totalPages = Math.max(1, Math.ceil(total / perPage));
 
     return apiOk({
       items: tenants.map((t: any) =>
-        toItem(t, pics.get(t.id), orgById.get(t.id) ?? null),
+        toItem(t, pics.get(t.id), orgById.get(t.id) ?? null, userCountById.get(t.id) ?? null),
       ),
       page,
       perPage,
