@@ -34,6 +34,7 @@ export function AppShell({
   unread,
   trial,
   subscriptionNotice,
+  favoriteModuleKeys,
 }: {
   children: React.ReactNode;
   orgName: string;
@@ -53,6 +54,8 @@ export function AppShell({
   unread: number;
   trial?: TrialStatus | null;
   subscriptionNotice?: SubscriptionNotice | null;
+  /** Modul favorit tersimpan (null = belum pernah disimpan = default). */
+  favoriteModuleKeys: string[] | null;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -179,6 +182,7 @@ export function AppShell({
           platformPermissions={platformPermissions}
           activeModules={liveActiveModules}
           moduleLevels={liveModuleLevels}
+          favoriteModuleKeys={favoriteModuleKeys}
           memberships={memberships}
           unread={unread}
           collapsed={collapsed}
@@ -202,6 +206,7 @@ export function AppShell({
               platformPermissions={platformPermissions}
               activeModules={liveActiveModules}
               moduleLevels={liveModuleLevels}
+              favoriteModuleKeys={favoriteModuleKeys}
               memberships={memberships}
               unread={unread}
               collapsed={false}

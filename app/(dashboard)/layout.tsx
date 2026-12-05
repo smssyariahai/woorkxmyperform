@@ -8,6 +8,7 @@ import { prisma } from '@/lib/db';
 import { AppShell } from '@/components/layout/AppShell';
 import { activeModulesOf, effectiveSubscriptionStatus, getSubscription, getUserModuleLevels } from '@/lib/subscription';
 import { MODULAR_MODULES, type ModularKey } from '@/lib/modular';
+import { getSidebarFavorites } from '@/lib/sidebar-favorites';
 
 /**
  * Gerbang rute modul (bayar-dulu, 2026-12-03): halaman modul adalah
@@ -63,6 +64,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // handler). Terbukti live: dashboard tenant membaca tenant DB tanpa
   // blok ini (lihat laporan perbaikan resolver 2026-11-23).
 
+  // Modul favorit sidebar (2026-12-05): best-effort — bila gagal dibaca,
+  // sidebar menampilkan semua modul yang diizinkan (default), jangan sampai
+  // layout ikut rusak.
+  const favoritesPromise = (async (): Promise<string[] | null> => {
+    try {
+      return await getSidebarFavorites(ctx);
+    } catch {
+      return null;
+    }
+  })();
+
   const [unread, permSet, platformPermSet, trial, memberships, moduleLevels, subscription, me] = await Promise.all([
     prisma.customer.count({
       where: { organizationId: ctx.organizationId, unreadCount: { gt: 0 } },
@@ -105,6 +117,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
 
   const activeModules = activeModulesOf(subscription);
+  const favoriteModuleKeys = await favoritesPromise;
 
   // Gerbang rute modul (bayar-dulu, 2026-12-03): tolak rute yang modulnya
   // tidak aktif dalam langganan tenant. Administrator Pusat bypass
@@ -150,6 +163,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       platformPermissions={[...platformPermSet]}
       activeModules={activeModules}
       moduleLevels={moduleLevels}
+      favoriteModuleKeys={favoriteModuleKeys}
       memberships={memberships
         .filter((m) => m.organization.isActive || ctx.isSuperAdmin)
         .map((m) => ({

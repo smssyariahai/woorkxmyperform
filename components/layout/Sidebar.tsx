@@ -43,6 +43,7 @@ import {
   HandCoins,
   UserPlus,
   Sparkles,
+  Star,
   ScrollText,
   Moon,
   Sun,
@@ -73,10 +74,12 @@ import {
   BedDouble,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { LucideIcon } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import { MODULAR_MODULES, type ModularKey, type ModularPageDef, type ModuleAccessLevel } from '@/lib/modular';
+import { MODULE_ICONS } from '@/components/layout/module-icons';
+import { SidebarFavoritesModal } from '@/components/layout/SidebarFavoritesModal';
+import { resolveFavorites } from '@/lib/sidebar-favorites-order';
 
 /** Ikon per halaman (kunci = href). */
 const ICONS: Record<string, any> = {
@@ -170,34 +173,6 @@ const ICONS: Record<string, any> = {
   '/koperasi/pengaturan': Settings2,
 };
 
-/** Ikon header tiap modul di sidebar (satu ikon per seksi, bukan per halaman). */
-const MODULE_ICONS: Record<ModularKey, LucideIcon> = {
-  dashboard: LayoutDashboard,
-  tal: ListChecks,
-  koperasi: Landmark,
-  emas: Coins,
-  islami: BookOpen,
-  pengumuman: Megaphone,
-  tiket: Ticket,
-  kantor: Building2,
-  meet: Video,
-  chat: Inbox,
-  hris: Users,
-  esign: FileSignature,
-  earsip: Archive,
-  perusahaan: Briefcase,
-  kalender: CalendarDays,
-  daily: Sun,
-  absensi: Clock,
-  // Placeholder ikon — modul 'website' belum punya entri MODULAR_MODULES
-  // (dibuat agen editor beserta halamannya), jadi ikon ini belum tampil
-  // di mana pun. Wajib ada karena map ini Record<ModularKey, ...>.
-  website: Globe2,
-  audit: ScrollText,
-  setting: Settings,
-  pusat: Crown,
-};
-
 /** Urutan kelompok di sidebar: modul harian di "Menu Utama", admin di "Sistem". */
 const SIDEBAR_GROUPS = [
   { key: 'utama' as const, label: 'Menu Utama' },
@@ -242,6 +217,7 @@ export function Sidebar({
   unread,
   collapsed,
   onNavigate,
+  favoriteModuleKeys,
 }: {
   orgName: string;
   orgId: string;
@@ -261,6 +237,9 @@ export function Sidebar({
   unread: number;
   collapsed: boolean;
   onNavigate?: () => void;
+  /** Modul favorit tersimpan user ini di kantor ini (null = belum pernah
+   *  disimpan = semua modul yang diizinkan, urutan default). */
+  favoriteModuleKeys: string[] | null;
 }) {
   const pathname = usePathname();
   /** Area /admin (bukan /admin-kantor): sidebar hanya menampilkan modul
@@ -280,6 +259,8 @@ export function Sidebar({
   const router = useRouter();
   const { update } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Modal Pengaturan Modul Favorit (hanya sidebar tenant). */
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
 
@@ -726,6 +707,19 @@ export function Sidebar({
     );
   };
 
+  // Modul Favorit Sidebar: modul yang terlihat di navigasi tenant (di luar
+  // area /admin; modul 'pusat' tidak tampil di sini) dibagi favorit + lainnya.
+  // Favorit yang tersimpan tapi saat ini tidak terlihat TIDAK tampil (tetap
+  // tersimpan di array). Bila favorit = semua modul terlihat (default) atau
+  // kosong, sidebar tampil persis seperti sebelumnya (tanpa seksi Favorit).
+  const visibleModuleKeys: ModularKey[] = MODULAR_MODULES.filter(
+    (m) => m.key !== 'pusat' && m.pages.some((p) => canItem(p, m.key))
+  ).map((m) => m.key);
+  const { favorites, others } = resolveFavorites(favoriteModuleKeys, visibleModuleKeys);
+  const hasCustomFavorites = favorites.length > 0 && favorites.length < visibleModuleKeys.length;
+  // Bila ada favorit kustom, grup Menu Utama/Sistem hanya menampilkan sisanya.
+  const groupModuleKeys = hasCustomFavorites ? others : visibleModuleKeys;
+
   return (
     <aside
       className={cn(
@@ -838,10 +832,27 @@ export function Sidebar({
             )}
           </div>
         ) : (
-          SIDEBAR_GROUPS.map((group, gi) => {
+          <>
+          {hasCustomFavorites && (
+            <div>
+              {!collapsed && (
+                <p className={cn('flex items-center gap-1.5 px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-widest', isNavy ? 'text-amber-300/90' : 'text-amber-600')}>
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> Favorit
+                </p>
+              )}
+              <div className="space-y-1">
+                {favorites.map((key) => {
+                  const mod = MODULAR_MODULES.find((m) => m.key === key)!;
+                  return section(mod.key, mod.label, mod.pages);
+                })}
+              </div>
+              <div className={cn('mx-2 my-2 border-t', isNavy ? 'border-white/10' : 'border-line')} />
+            </div>
+          )}
+          {SIDEBAR_GROUPS.map((group, gi) => {
           // Modul Administrator Pusat tidak tampil di halaman kantor —
           // lihat catatan di `isAdminArea` di atas.
-          const mods = MODULAR_MODULES.filter((m) => (m.group ?? 'utama') === group.key && m.key !== 'pusat');
+          const mods = MODULAR_MODULES.filter((m) => (m.group ?? 'utama') === group.key && m.key !== 'pusat' && groupModuleKeys.includes(m.key));
           const rendered = mods.map((mod) => section(mod.key, mod.label, mod.pages));
           if (rendered.every((r) => r === null)) return null;
           return (
@@ -855,7 +866,26 @@ export function Sidebar({
               <div className="space-y-1">{rendered}</div>
             </div>
           );
-          })
+          })}
+          {/* Titik masuk Pengaturan Modul Favorit — di bawah daftar modul. */}
+          <div className="mt-2">
+            <button
+              type="button"
+              onClick={() => setFavoritesOpen(true)}
+              title="Pengaturan Modul Favorit"
+              className={cn(
+                'flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[12.5px] font-medium transition-colors',
+                isNavy
+                  ? 'text-white/60 hover:bg-white/10 hover:text-white'
+                  : 'text-muted hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
+                collapsed && 'justify-center px-0'
+              )}
+            >
+              <Star className="h-4 w-4 shrink-0" />
+              {!collapsed && <span className="flex-1 text-left">Pengaturan Modul Favorit</span>}
+            </button>
+          </div>
+          </>
         )}
       </nav>
 
@@ -906,6 +936,20 @@ export function Sidebar({
           </>
         )}
       </div>
+
+      {/* Modal Pengaturan Modul Favorit — hanya sidebar tenant. */}
+      {!isAdminArea && (
+        <SidebarFavoritesModal
+          open={favoritesOpen}
+          onClose={() => setFavoritesOpen(false)}
+          favorites={favoriteModuleKeys}
+          allowed={visibleModuleKeys}
+          onSaved={() => {
+            setFavoritesOpen(false);
+            router.refresh();
+          }}
+        />
+      )}
     </aside>
   );
 }

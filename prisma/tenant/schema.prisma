@@ -373,6 +373,14 @@ model Membership {
   joinedAt       DateTime           @default(now())
   departmentId   String?
   jobTitle       String?
+  // Modul Favorit Sidebar (2026-12-05): array terurut kunci modul (ModularKey)
+  // yang difavoritkan pengguna ini di kantor ini. NULL = belum pernah diatur —
+  // sidebar menampilkan SEMUA modul yang diizinkan dalam urutan default.
+  // [] = pengguna sengaja mengosongkan favorit (sidebar juga tampil default,
+  // tapi modal mengingat pilihannya). Kunci yang tidak lagi diizinkan tetap
+  // tersimpan (muncul lagi bila izin kembali); modul baru yang belum ada di
+  // array masuk "Lainnya".
+  favoriteModuleKeys Json?
   department     Department?        @relation(fields: [departmentId], references: [id])
   role           Role               @relation(fields: [roleId], references: [id])
   employment     UserEmployment?
