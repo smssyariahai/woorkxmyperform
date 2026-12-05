@@ -36,8 +36,32 @@ export function Badge({
 
 export function Logo({ size = 40, withText = true }: { size?: number; withText?: boolean }) {
   // Logo resmi woork.id (wordmark + maskot, sudah ber-teks). withText dipertahankan
-  // agar API pemanggil tidak berubah; saat false (sidebar collapsed) logo
-  // ditampilkan lebih kecil.
+  // agar API pemanggil tidak berubah.
+  if (!withText) {
+    // Sidebar menciut: wordmark yang lebar (rasio 4:1) tidak muat di rel ikon —
+    // dipaksa maxWidth malah gepeng. Sebagai gantinya tampilkan hanya jendela
+    // maskot (dua mata) dari logo.png yang sama, via background-position:
+    // maskot berada di x 520–1108 (lebar 588) dari logo 2081×509, jadi pada
+    // ukuran `size` jendelanya diskalakan dengan s = size/588. Tanpa file
+    // biner baru — logo-mark.png terpisah tidak bisa ikut snapshot push
+    // GitHub (hanya UTF-8), jadi mark-nya diturunkan dari logo.png langsung.
+    const s = size / 588;
+    return (
+      <span
+        aria-label="woork.id"
+        role="img"
+        className="inline-block shrink-0 overflow-hidden"
+        style={{
+          width: size,
+          height: size,
+          backgroundImage: 'url(/logo.png)',
+          backgroundRepeat: 'no-repeat',
+          backgroundSize: `${2081 * s}px ${509 * s}px`,
+          backgroundPosition: `${-520 * s}px ${(size - 509 * s) / 2}px`,
+        }}
+      />
+    );
+  }
   return (
     <span className="inline-flex items-center justify-center rounded-lg bg-white px-2 py-1.5 shadow-sm">
       <Image
@@ -46,11 +70,7 @@ export function Logo({ size = 40, withText = true }: { size?: number; withText?:
         width={2081}
         height={509}
         priority
-        style={
-          withText
-            ? { height: size, width: 'auto' }
-            : { height: Math.round(size * 0.6), width: 'auto', maxWidth: 64 }
-        }
+        style={{ height: size, width: 'auto' }}
       />
     </span>
   );

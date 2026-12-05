@@ -468,7 +468,7 @@ export function Sidebar({
         onClick={onNavigate}
         title={page.label}
         className={cn(
-          'flex items-center gap-2.5 rounded-btn px-3 py-2 text-[12.5px] font-medium transition-colors',
+          'flex items-center gap-2.5 rounded-btn text-[12.5px] font-medium transition-colors',
           active
             ? isNavy
               ? 'bg-white/15 text-white'
@@ -476,7 +476,7 @@ export function Sidebar({
             : isNavy
               ? 'text-white/70 hover:bg-white/10 hover:text-white'
               : 'text-muted hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
-          collapsed && 'justify-center px-0'
+          collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2'
         )}
       >
         <Icon className="h-4 w-4 shrink-0" />
@@ -518,7 +518,7 @@ export function Sidebar({
           onClick={onNavigate}
           title={p.label}
           className={cn(
-            'flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[13px] font-semibold transition-colors',
+            'flex w-full items-center gap-2.5 rounded-btn text-[13px] font-semibold transition-colors',
             active
               ? isNavy
                 ? 'bg-white/15 text-white'
@@ -526,7 +526,7 @@ export function Sidebar({
               : isNavy
                 ? 'text-white/85 hover:bg-white/10 hover:text-white'
                 : 'text-ink/85 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
-            collapsed && 'justify-center px-0'
+            collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2'
           )}
         >
           <ModuleIcon className="h-[18px] w-[18px] shrink-0" />
@@ -562,7 +562,7 @@ export function Sidebar({
               <span className="flex-1 text-left">{title}</span>
             </div>
           )}
-          <div className={cn('mt-1 space-y-0.5 pb-1', !collapsed && 'pl-5')}>
+          <div className={cn('mt-1 pb-1', collapsed ? 'space-y-1' : 'space-y-0.5', !collapsed && 'pl-5')}>
             {groups.map((group) => {
               // Grup tanpa header: tampilkan langsung (tidak ada di pusat saat ini).
               if (!group.section) {
@@ -698,10 +698,10 @@ export function Sidebar({
           )
         )}
         {!isCollapsed && (
-          <div className={cn('mt-1 space-y-0.5 pb-1', !collapsed && 'pl-5')}>
+          <div className={cn('mt-1 pb-1', collapsed ? 'space-y-1' : 'space-y-0.5', !collapsed && 'pl-5')}>
             {groupedPages(listPages).map((group) => (
               <div key={group.section ?? ''}>
-                {group.section && (
+                {group.section && !collapsed && (
                   <p className={cn('px-3 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-widest', isNavy ? 'text-white/50' : 'text-muted/70')}>
                     {group.section}
                   </p>
@@ -733,7 +733,7 @@ export function Sidebar({
       className={cn(
         'flex h-full flex-col transition-all',
         isNavy ? 'bg-brand-900 border-r border-white/10' : 'bg-white dark:bg-slate-900 border-r border-line',
-        collapsed ? 'w-[68px]' : 'w-[248px]'
+        collapsed ? 'w-[76px]' : 'w-[248px]'
       )}
     >
       <div className={cn('flex items-center px-4 h-16 border-b', isNavy ? 'border-white/10' : 'border-line', collapsed && 'justify-center px-0')}>
@@ -742,15 +742,19 @@ export function Sidebar({
         </Link>
       </div>
 
-      {/* Pemilih kantor (multi-kantor) */}
-      <div className="px-3 pt-3 relative">
+      {/* Pemilih kantor (multi-kantor) — saat menciut hanya avatar polos di tengah,
+          tanpa kotak berbingkai (kotaknya yang membuat blok atas terlihat berat). */}
+      <div className={cn('relative', collapsed ? 'px-0 pt-2' : 'px-3 pt-3')}>
         <div
           className={cn(
-            'w-full flex items-center gap-2.5 rounded-btn border px-3 py-2.5 text-left transition-colors',
-            isNavy
-              ? 'border-white/15 bg-white/10 hover:border-white/40'
-              : 'border-line bg-canvas hover:border-brand/40',
-            collapsed && 'justify-center px-0'
+            'w-full flex items-center gap-2.5 rounded-btn text-left transition-colors',
+            collapsed
+              ? 'justify-center px-0 py-1'
+              : 'border px-3 py-2.5',
+            !collapsed &&
+              (isNavy
+                ? 'border-white/15 bg-white/10 hover:border-white/40'
+                : 'border-line bg-canvas hover:border-brand/40')
           )}
           title={orgName}
         >
@@ -830,7 +834,7 @@ export function Sidebar({
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Navigasi utama">
+      <nav className="flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1" aria-label="Navigasi utama">
         {isAdminArea ? (
           <div className="space-y-1">
             {section(
@@ -882,11 +886,11 @@ export function Sidebar({
               onClick={() => setFavoritesOpen(true)}
               title="Pengaturan Modul Favorit"
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[12.5px] font-medium transition-colors',
+                'flex w-full items-center gap-2.5 rounded-btn text-[12.5px] font-medium transition-colors',
                 isNavy
                   ? 'text-white/60 hover:bg-white/10 hover:text-white'
                   : 'text-muted hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
-                collapsed && 'justify-center px-0'
+                collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2'
               )}
             >
               <Star className="h-4 w-4 shrink-0" />
