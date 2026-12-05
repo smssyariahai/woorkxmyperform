@@ -234,24 +234,34 @@ export async function runTenantMigrateResolve(tenantUrl: string, migration: stri
 /**
  * Deploy satu migrasi tenant dengan jalur adaptif kepemilikan tabel
  * (insiden PC 2026-12-02 — migrasi Fase 1 gagal 42501 "permission denied
- * for table Agent" di 7 tenant lama):
+ * for table Agent" di 7 tenant lama; insiden PC 2026-12-05 — migrasi
+ * sidebar-favorites gagal P3018 42501 "must be owner of table
+ * Membership" di 7 tenant):
  *
- * - Bila tabel `Agent` dimiliki role tenant (VM staging + tenant hasil
- *   provisioning — perilaku normal) → deploy sebagai role tenant, seperti
- *   selama ini.
- * - Bila dimiliki admin (`woork` di PC — DB hasil restore, semua tabel
- *   dimiliki user restore) → deploy sebagai admin, karena role tenant
- *   tidak punya REFERENCES (untuk FK) maupun ALTER atas tabel milik
- *   admin. Setelah deploy, beri hak CRUD+REFERENCES atas semua tabel +
- *   USAGE sequence ke role tenant, supaya runtime aplikasi (yang jalan
- *   sebagai role tenant) tetap bisa baca/tulis tabel baru; plus default
- *   privileges agar tabel yang dibuat admin belakangan ikut tercakup.
+ * - Bila SEMUA tabel di skema public dimiliki role tenant (VM staging +
+ *   tenant hasil provisioning — perilaku normal) → deploy sebagai role
+ *   tenant, seperti selama ini.
+ * - Bila ADA SATU tabel pun yang pemiliknya bukan role tenant (`woork`
+ *   di PC — DB hasil restore) → deploy sebagai admin, karena role
+ *   tenant tidak punya REFERENCES (untuk FK) maupun ALTER atas tabel
+ *   milik admin. Setelah deploy, beri hak CRUD+REFERENCES atas semua
+ *   tabel + USAGE sequence ke role tenant, supaya runtime aplikasi
+ *   (yang jalan sebagai role tenant) tetap bisa baca/tulis tabel baru;
+ *   plus default privileges agar tabel yang dibuat admin belakangan
+ *   ikut tercakup.
+ *   (Pelajaran 2026-12-05: kepemilikan di PC bisa CAMPURAN per tabel —
+ *   cek pemilik satu tabel `Agent` saja tidak cukup, karena `Agent`
+ *   boleh saja milik role tenant sementara `Membership` milik `woork`.)
  *
  * Bila deploy gagal P3009 (migrasi tercatat GAGAL di _prisma_migrations),
  * jalankan `migrate resolve --rolled-back` untuk migrasi target lalu coba
- * deploy sekali lagi. Mengembalikan URL yang dipakai deploy (pemilik
- * tabel) + apakah migrasi diterapkan — pemanggil memakai URL itu untuk
- * langkah lanjutan (grant backup reader, hitung tabel).
+ * deploy sekali lagi dengan URL yang sama. Bila deploy gagal P3018/42501
+ * (role deploy bukan pemilik salah satu tabel — kepemilikan campuran),
+ * resolve migrasi YANG GAGAL itu (nama di-parse dari pesan error, bisa
+ * berbeda dari migrasi target) lalu coba deploy sekali lagi SEBAGAI ADMIN
+ * (sekaligus menjalankan grant admin-path). Mengembalikan URL yang dipakai
+ * deploy (pemilik tabel) + apakah migrasi diterapkan — pemanggil memakai
+ * URL itu untuk langkah lanjutan (grant backup reader, hitung tabel).
  */
 export async function deployTenantMigrationAdaptive(args: {
   code: string;
@@ -263,18 +273,30 @@ export async function deployTenantMigrationAdaptive(args: {
   let deployUrl = args.tenantUrl;
   let adminPath = false;
   try {
-    const owner = await runPsql(
+    // Kepemilikan tabel di PC bisa CAMPURAN per tabel (tabel hasil
+    // restore dimiliki `woork`, tabel baru milik role tenant) — cek
+    // pemilik satu tabel saja tidak cukup. Bila ADA SATU tabel pun di
+    // skema public yang pemiliknya bukan role tenant → deploy sebagai
+    // admin (murah: satu query hitung).
+    const escapedCode = args.code.replace(/'/g, "''");
+    const foreignOwned = await runPsql(
       adminUrl,
-      `SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'Agent'`,
+      `SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner <> '${escapedCode}'`,
     );
-    if (owner && owner !== args.code) {
+    if (Number(foreignOwned) > 0) {
       deployUrl = adminUrl;
       adminPath = true;
-      console.log(`[deploy] ${args.code}: tabel dimiliki '${owner}' (bukan role tenant) — deploy sebagai admin`);
+      console.log(`[deploy] ${args.code}: ${foreignOwned} tabel dimiliki peran lain (bukan role tenant) — deploy sebagai admin`);
     }
-  } catch {
-    // Bila pengecekan gagal (mis. admin tak bisa konek ke DB tenant),
-    // pakai jalur lama (deploy sebagai role tenant) apa adanya.
+  } catch (e: any) {
+    // Bila pengecekan gagal (mis. admin tak bisa konek ke DB tenant,
+    // atau psql tidak ada di PATH), pakai jalur lama (deploy sebagai
+    // role tenant) apa adanya — tapi JANGAN diam-diam: koneksi admin
+    // yang rusak harus terlihat di log, kalau tidak deploy bisa gagal
+    // 42501 tanpa petunjuk.
+    console.warn(
+      `[deploy] ${args.code}: PERINGATAN — cek pemilik tabel gagal (${String(e?.message ?? e).slice(0, 200)}); lanjut deploy sebagai role tenant`,
+    );
   }
   let out: string;
   try {
@@ -284,6 +306,21 @@ export async function deployTenantMigrationAdaptive(args: {
     if (msg.includes('P3009')) {
       console.log(`[deploy] ${args.code}: P3009 — migrasi tercatat gagal, resolve --rolled-back ${args.migration} lalu coba deploy lagi`);
       await runTenantMigrateResolve(deployUrl, args.migration);
+      out = await runTenantMigrateDeploy(deployUrl);
+    } else if (msg.includes('P3018') || msg.includes('42501') || msg.includes('must be owner of table')) {
+      // Role deploy bukan pemilik salah satu tabel (kepemilikan campuran
+      // di PC — insiden 2026-12-05). Migrasi yang gagal kini tercatat
+      // GAGAL di _prisma_migrations, jadi resolve dulu migrasi YANG
+      // GAGAL itu — namanya di-parse dari pesan error, karena bisa
+      // berbeda dari args.migration yang bernilai migrasi terbaru —
+      // lalu deploy ulang sebagai admin (adminPath = true supaya grant
+      // admin-path di bawah tetap jalan).
+      const failedMatch = msg.match(/Migration name: (\S+)/);
+      const failedMigration = failedMatch?.[1] ?? args.migration;
+      console.log(`[deploy] ${args.code}: P3018/42501 — bukan pemilik tabel, resolve --rolled-back ${failedMigration} lalu coba deploy lagi sebagai admin`);
+      await runTenantMigrateResolve(adminUrl, failedMigration);
+      deployUrl = adminUrl;
+      adminPath = true;
       out = await runTenantMigrateDeploy(deployUrl);
     } else {
       throw e;
