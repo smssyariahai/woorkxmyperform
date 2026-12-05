@@ -42,10 +42,10 @@ export async function getSidebarFavorites(ctx: AuthContext): Promise<string[] | 
 /**
  * Modul yang diizinkan user ini — CERMINAN server-side dari visibilitas menu
  * di Sidebar (`canItem`/`pageLevel` di components/layout/Sidebar.tsx).
- * Sengaja memakai default level 'WRITE' seperti Sidebar, BUKAN
- * `effectiveModuleLevel` (yang memberi 'NONE' untuk modul sensitif tanpa
- * baris): sidebar-lah kebenaran untuk apa yang user LIHAT, dan favorit
- * adalah subset dari yang terlihat itu.
+ * Aturan fallback-nya SAMA dengan Sidebar: tanpa baris, hanya 'koperasi'
+ * yang NONE (modul sensitif); 'setting' tetap WRITE — Profil saya dkk.
+ * tidak menegakkan level setting di API, jadi tetap terlihat untuk semua
+ * anggota aktif. Favorit adalah subset dari yang terlihat itu.
  */
 export async function getAllowedModuleKeys(ctx: AuthContext): Promise<ModularKey[]> {
   const [levels, subscription, perms, platformPerms] = await Promise.all([
@@ -55,11 +55,12 @@ export async function getAllowedModuleKeys(ctx: AuthContext): Promise<ModularKey
     getUserPlatformPermissions(ctx),
   ]);
   const active = activeModulesOf(subscription);
-  // Level satu halaman — cerminan `pageLevel` di Sidebar.
+  // Level satu halaman — cerminan `pageLevel` di Sidebar (termasuk fallback
+  // NONE hanya untuk 'koperasi'; lihat komentar di Sidebar).
   const pageLevel = (page: ModularPageDef, moduleKey: ModularKey): string => {
     if (levels[moduleKey]) return levels[moduleKey];
     if (page.legacyKey && levels[page.legacyKey]) return levels[page.legacyKey];
-    return 'WRITE';
+    return moduleKey === 'koperasi' ? 'NONE' : 'WRITE';
   };
   const canPage = (page: ModularPageDef, moduleKey: ModularKey): boolean => {
     if (page.superOnly) return ctx.isSuperAdmin;

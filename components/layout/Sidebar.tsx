@@ -397,11 +397,19 @@ export function Sidebar({
     return perms.some((p) => set.has(p));
   };
 
-  /** Level efektif satu halaman: baris modul baru diutamakan, lalu baris kunci lama. */
+  /**
+   * Level efektif satu halaman: baris modul baru diutamakan, lalu baris kunci lama.
+   * Tanpa baris apa pun: samakan dengan API (effectiveModuleLevel) — modul
+   * sensitif = NONE. Dibatasi ke 'koperasi' saja: 'setting' TIDAK ikut karena
+   * Profil saya/Tim/Bantuan/Upgrade tidak menegakkan level setting di API
+   * (GET/PUT /api/settings hanya requireAuth), jadi menyembunyikannya akan
+   * merusak halaman yang hari ini berfungsi untuk semua anggota aktif;
+   * 'pusat' sudah digating superOnly/platformPerms di canItem.
+   */
   const pageLevel = (page: ModularPageDef, moduleKey: ModularKey): ModuleAccessLevel => {
     if (moduleLevels[moduleKey]) return moduleLevels[moduleKey];
     if (page.legacyKey && moduleLevels[page.legacyKey]) return moduleLevels[page.legacyKey];
-    return 'WRITE';
+    return moduleKey === 'koperasi' ? 'NONE' : 'WRITE';
   };
 
   /** Visibilitas satu item menu: langganan > level pengguna > platformPerms > perms tenant. */

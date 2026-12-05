@@ -154,8 +154,13 @@ export function AppShell({
     if (!hit) return;
     const { module, page } = hit;
     const orgOff = !liveActiveModules.includes(module);
+    // Fallback sama seperti pageLevel di Sidebar: tanpa baris, hanya
+    // 'koperasi' yang NONE (modul sensitif); 'setting' tetap WRITE agar
+    // Profil saya dkk. tidak ter-redirect (API-nya tidak menegakkan level).
     const level =
-      liveModuleLevels[module] ?? (page.legacyKey ? liveModuleLevels[page.legacyKey] : undefined) ?? 'WRITE';
+      liveModuleLevels[module] ??
+      (page.legacyKey ? liveModuleLevels[page.legacyKey] : undefined) ??
+      (module === 'koperasi' ? 'NONE' : 'WRITE');
     if (orgOff || level === 'NONE') router.replace('/dashboard');
   }, [liveModuleLevels, liveActiveModules, pathname, isSuperAdmin, router]);
 
