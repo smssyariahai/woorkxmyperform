@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, CardTitle } from '@/components/ui/primitives';
-import { SearchInput, Pagination } from '@/components/ui/search';
+import { Pagination } from '@/components/ui/search';
 import { Skeleton } from '@/components/ui/states';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { formatDateTime } from '@/lib/utils';
 import { ShieldCheck } from 'lucide-react';
 
@@ -53,6 +54,45 @@ export function SuperAuditClient() {
     return () => clearTimeout(t);
   }, [load]);
 
+  // Bar filter "Tambah filter..." (ListFilter) — semantik SAMA (q +
+  // organizationId, server-side). PERHATIAN: ganti kantor me-reset halaman,
+  // tapi ganti teks search TIDAK me-reset halaman — dipertahankan.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+    else if (key === 'office') { setOfficeId(value as string); setPage(1); }
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'q') setQ('');
+    else if (key === 'office') { setOfficeId(''); setPage(1); }
+  }
+
+  function resetFilters() {
+    setQ('');
+    setOfficeId('');
+    setPage(1);
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari aksi / deskripsi…',
+      value: q,
+    },
+    {
+      key: 'office',
+      label: 'Kantor',
+      type: 'select',
+      options: [
+        { value: '', label: 'Semua kantor' },
+        ...offices.map((o) => ({ value: String(o.id), label: o.name })),
+      ],
+      value: officeId,
+    },
+  ];
+
   const rowStart = (page - 1) * 20;
 
   return (
@@ -63,21 +103,12 @@ export function SuperAuditClient() {
         </h1>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="max-w-sm flex-1 min-w-[220px]">
-          <SearchInput value={q} onChange={setQ} placeholder="Cari aksi / deskripsi…" />
-        </div>
-        <select
-          value={officeId}
-          onChange={(e) => { setOfficeId(e.target.value); setPage(1); }}
-          className="input !w-auto"
-        >
-          <option value="">Semua kantor</option>
-          {offices.map((o) => (
-            <option key={o.id} value={o.id}>{o.name}</option>
-          ))}
-        </select>
-      </div>
+      <ListFilter
+        kinds={filterKinds}
+        onApply={applyFilter}
+        onRemove={removeFilter}
+        onReset={resetFilters}
+      />
 
       {loading ? (
         <Skeleton className="h-64" />

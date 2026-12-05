@@ -9,10 +9,11 @@ import { formatIDR, MODULAR_MODULE_MAP, PAID_MODULE_KEYS } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
 import {
   Undo2, Clock, CalendarClock, CheckCircle2, Trash2,
-  Search, ChevronDown, Eye, ArrowUpRight, Users, Hourglass,
+  ChevronDown, Eye, ArrowUpRight, Users, Hourglass,
   AlertTriangle, Settings2, Pencil, Banknote, Package, Plus,
 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { Modal, ConfirmDialog } from '@/components/ui/modal';
 
 // Modul paket yang bisa dikelola Master di sini: modul berbayar Bab 9 +
@@ -362,7 +363,26 @@ export default function SubscriptionMonitoringClient() {
     { label: 'Estimasi pendapatan/bln', value: loading ? '…' : formatIDR(summary.monthlyRevenue), icon: Banknote, tone: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30' },
   ];
 
-  const filtersActive = lifecycleFilter !== '' || q.trim() !== '';
+  // Filter bar ListFilter ("Tambah filter...") — reset ke halaman 1 tetap
+  // lewat useEffect [q, lifecycleFilter] di atas.
+  const filterKinds: ListFilterKind[] = [
+    { key: 'q', label: 'Pencarian', type: 'search', placeholder: 'Cari perusahaan / kode tenant…', value: q },
+    {
+      key: 'lifecycle', label: 'Status Langganan', type: 'select', value: lifecycleFilter,
+      options: LIFECYCLES.map((s) => ({ value: s, label: lifecycleBadge(s).label })),
+    },
+  ];
+
+  function applyListFilter(key: string, value: ListFilterValue) {
+    const v = typeof value === 'string' ? value : '';
+    if (key === 'q') setQ(v);
+    else if (key === 'lifecycle') setLifecycleFilter(v);
+  }
+
+  function resetListFilters() {
+    setQ('');
+    setLifecycleFilter('');
+  }
 
   const PAGE_SIZE = 10;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -872,41 +892,9 @@ export default function SubscriptionMonitoringClient() {
       <Card className="!p-0 overflow-x-auto">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3">
           <h2 className="text-[15px] font-bold text-ink mr-1">Langganan Tenant</h2>
-          <div className="relative w-full max-w-sm shrink-0">
-            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari perusahaan / kode tenant…"
-              className="input pl-9"
-            />
+          <div className="min-w-[240px] flex-1">
+            <ListFilter kinds={filterKinds} onApply={applyListFilter} onRemove={(key) => applyListFilter(key, '')} onReset={resetListFilters} />
           </div>
-          <select
-            value={lifecycleFilter}
-            onChange={(e) => setLifecycleFilter(e.target.value)}
-            className="input !w-auto shrink-0"
-            aria-label="Filter status langganan"
-          >
-            <option value="">Semua status</option>
-            {LIFECYCLES.map((s) => (
-              <option key={s} value={s}>
-                {lifecycleBadge(s).label}
-              </option>
-            ))}
-          </select>
-          {filtersActive && (
-            <button
-              type="button"
-              onClick={() => {
-                setLifecycleFilter('');
-                setQ('');
-              }}
-              className="rounded-btn border border-line px-3 py-1.5 text-[13px] text-ink"
-            >
-              Reset Filter
-            </button>
-          )}
           <span className="ml-auto text-[12.5px] text-muted">
             {filtered.length === 0
               ? 'Menampilkan 0 tenant'

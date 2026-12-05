@@ -9,8 +9,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
-import { Input } from '@/components/ui/input';
-import { Search, Clock, AlertTriangle, CheckCircle2, FileText, XCircle, Eye } from 'lucide-react';
+import { Clock, AlertTriangle, CheckCircle2, FileText, XCircle, Eye } from 'lucide-react';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { COMPANY_VERIFICATION_LABEL, COMPANY_VERIFICATION_STATUSES } from '@/lib/perusahaan/company-verification-constants';
 import { cn } from '@/lib/utils';
 import { Suspense } from 'react';
@@ -118,6 +118,48 @@ function CompanyVerificationClientInner() {
     syncUrl(status, qDebounced, next);
   }
 
+  // Bar filter "Tambah filter..." (ListFilter) — semantik SAMA (q debounce
+  // 400 ms + status, server-side + sinkronisasi URL via changeStatus /
+  // efek qDebounced yang sudah ada, seperti tombol Reset Filter lama).
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQInput(value as string);
+    else if (key === 'status') changeStatus(value as string);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'q') { setQInput(''); setQDebounced(''); }
+    else if (key === 'status') changeStatus('');
+  }
+
+  function resetFilters() {
+    setQInput('');
+    setQDebounced('');
+    changeStatus('');
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari nama perusahaan, kode tenant…',
+      value: qInput,
+    },
+    {
+      key: 'status',
+      label: 'Status Verifikasi',
+      type: 'select',
+      options: [
+        { value: '', label: 'Semua Status' },
+        ...COMPANY_VERIFICATION_STATUSES.map((s) => ({
+          value: s,
+          label: COMPANY_VERIFICATION_LABEL[s],
+        })),
+      ],
+      value: status,
+    },
+  ];
+
   const summaryCards = [
     { label: 'Menunggu Verifikasi', value: counts.MENUNGGU_VERIFIKASI ?? 0, icon: Clock, tone: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30' },
     { label: 'Perlu Perbaikan', value: counts.PERLU_PERBAIKAN ?? 0, icon: AlertTriangle, tone: 'bg-orange-50 text-orange-600 dark:bg-orange-900/30' },
@@ -125,8 +167,6 @@ function CompanyVerificationClientInner() {
     { label: 'Belum Diajukan', value: counts.BELUM_DIAJUKAN ?? 0, icon: FileText, tone: 'bg-slate-100 text-slate-600 dark:bg-slate-800' },
     { label: 'Ditolak', value: counts.DITOLAK ?? 0, icon: XCircle, tone: 'bg-rose-50 text-rose-600 dark:bg-rose-900/30' },
   ];
-
-  const selectCls = 'rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px] text-ink';
 
   const rowStart = (page - 1) * PAGE_SIZE;
 
@@ -153,25 +193,12 @@ function CompanyVerificationClientInner() {
       </div>
 
       <Card>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="relative min-w-[220px] max-w-sm flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-            <Input
-              value={qInput}
-              onChange={(e) => setQInput(e.target.value)}
-              placeholder="Cari nama perusahaan, kode tenant…"
-              className="!pl-9"
-              aria-label="Cari perusahaan"
-            />
-          </div>
-          <select value={status} onChange={(e) => changeStatus(e.target.value)} className={selectCls} aria-label="Filter status verifikasi">
-            <option value="">Semua Status</option>
-            {COMPANY_VERIFICATION_STATUSES.map((s) => (
-              <option key={s} value={s}>{COMPANY_VERIFICATION_LABEL[s]}</option>
-            ))}
-          </select>
-          <button onClick={() => { setQInput(''); setQDebounced(''); changeStatus(''); }} className="btn-ghost !py-2 text-[13px]">Reset Filter</button>
-        </div>
+        <ListFilter
+          kinds={filterKinds}
+          onApply={applyFilter}
+          onRemove={removeFilter}
+          onReset={resetFilters}
+        />
         <p className="mt-3 text-[12.5px] text-muted">
           Menampilkan {items.length} dari {total} perusahaan
           {totalPages > 1 ? ` · Halaman ${page} dari ${totalPages}` : ''}

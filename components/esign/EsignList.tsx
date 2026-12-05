@@ -7,7 +7,8 @@ import { Card } from '@/components/ui/primitives';
 import { Badge } from '@/components/ui/primitives';
 import { toast } from 'sonner';
 import { friendlyFetchError } from '@/lib/fetch-error';
-import { FileSignature, FileText, Plus, Search, Settings, History, ChevronRight, RefreshCw } from 'lucide-react';
+import { FileSignature, FileText, Plus, Settings, History, ChevronRight, RefreshCw } from 'lucide-react';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { ESIGN_STATUS_META, ESIGN_STATUS_FILTERS } from './status';
 import { EsignClient } from './EsignClient';
 import { cn } from '@/lib/utils';
@@ -162,6 +163,33 @@ export function EsignList() {
     </div>
   );
 
+  // Filter via ListFilter ("Tambah filter…") — status + pencarian.
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      value: status,
+      options: ESIGN_STATUS_FILTERS.map((f) => ({ value: f.id, label: f.label })),
+    },
+    { key: 'q', label: 'Pencarian', type: 'search', value: q, placeholder: 'Cari judul / nomor…' },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'status') setStatus(typeof value === 'string' ? value : '');
+    if (key === 'q') setQ(typeof value === 'string' ? value : '');
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'status') setStatus('');
+    if (key === 'q') setQ('');
+  }
+
+  function resetFilters() {
+    setStatus('');
+    setQ('');
+  }
+
   return (
     <div className="w-full space-y-5">
       <EsignClient onEvent={() => refetch()} />
@@ -195,36 +223,7 @@ export function EsignList() {
       </div>
 
       {/* Filter + cari */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {ESIGN_STATUS_FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setStatus(f.id)}
-              aria-pressed={status === f.id}
-              className={cn(
-                'shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors',
-                status === f.id
-                  ? 'border-brand-600 bg-brand-600 text-white'
-                  : 'border-line bg-white text-muted hover:border-brand/50 hover:text-ink dark:bg-slate-900'
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <span className="relative w-full sm:ml-auto sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-          <input
-            className="input !w-full !pl-9"
-            placeholder="Cari judul / nomor…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            aria-label="Cari dokumen"
-          />
-        </span>
-      </div>
+      <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
 
       {/* Daftar — tabel di desktop */}
       <Card className="!p-0 hidden overflow-hidden md:block">

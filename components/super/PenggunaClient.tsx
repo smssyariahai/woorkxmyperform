@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
-import { Search, KeyRound, X, Crown, Plus, Pencil } from 'lucide-react';
+import { KeyRound, X, Crown, Plus, Pencil } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 
 /**
  * Satu baris = satu akun yang bisa masuk Administrator Pusat (/admin):
@@ -87,6 +88,45 @@ export function PenggunaClient() {
   }, [qDebounced, statusFilter]);
 
   useEffect(() => { load(1); }, [load]);
+
+  // Bar filter "Tambah filter..." (ListFilter) — semantik SAMA (q debounce
+  // 400 ms + status, server-side). Reset ke hal. 1 tetap implisit via
+  // load(1) di efek di atas, seperti sebelumnya.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+    else if (key === 'status') setStatusFilter(value as string);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'q') setQ('');
+    else if (key === 'status') setStatusFilter('');
+  }
+
+  function resetFilters() {
+    setQ('');
+    setStatusFilter('');
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari nama / email…',
+      value: q,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: [
+        { value: '', label: 'Semua status' },
+        { value: 'ACTIVE', label: 'Aktif' },
+        { value: 'INACTIVE', label: 'Nonaktif' },
+      ],
+      value: statusFilter,
+    },
+  ];
 
   async function toggleSuperAdmin(u: PenggunaItem) {
     const makeSuper = !u.isSuperAdmin;
@@ -228,29 +268,12 @@ export function PenggunaClient() {
         </button>
       </div>
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="relative min-w-[220px] max-w-sm flex-1">
-            <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari nama / email…"
-              className="!pl-9"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px]"
-            aria-label="Filter status"
-          >
-            <option value="">Semua status</option>
-            <option value="ACTIVE">Aktif</option>
-            <option value="INACTIVE">Nonaktif</option>
-          </select>
-        </div>
-      </Card>
+      <ListFilter
+        kinds={filterKinds}
+        onApply={applyFilter}
+        onRemove={removeFilter}
+        onReset={resetFilters}
+      />
 
       <Card>
         <CardTitle>

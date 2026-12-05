@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { History } from 'lucide-react';
 import { Card } from '@/components/ui/primitives';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { MeetingCard } from '@/components/meet/MeetingCard';
 import { listMeetings, type MeetingItem } from '@/components/meet/client';
@@ -45,6 +46,30 @@ export default function MeetHistoryPage() {
     return true;
   });
 
+  // Filter via ListFilter ("Tambah filter…") — status riwayat.
+  // Nilai '' = 'semua' agar chip tidak tampil saat tidak ada filter.
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      value: filter === 'semua' ? '' : filter,
+      options: FILTER_TABS.map((t) => ({ value: t.key === 'semua' ? '' : t.key, label: t.label })),
+    },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'status') setFilter(typeof value === 'string' && value ? (value as HistoryFilter) : 'semua');
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'status') setFilter('semua');
+  }
+
+  function resetFilters() {
+    setFilter('semua');
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3">
@@ -57,21 +82,7 @@ export default function MeetHistoryPage() {
       </div>
 
       <Card>
-        <div className="flex flex-wrap gap-2">
-          {FILTER_TABS.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setFilter(t.key)}
-              className={
-                filter === t.key
-                  ? 'rounded-full bg-slate-800 px-3 py-1.5 text-xs font-medium text-white'
-                  : 'rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300'
-              }
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
 
         {loading ? (
           <div className="mt-4 space-y-2">

@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import {
   Bot,
   Download,
-  Search,
   X,
   ExternalLink,
   AlertTriangle,
@@ -20,6 +19,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 
 const FLOOR_LABEL: Record<string, string> = {
   '1': 'Lantai 1',
@@ -139,6 +139,41 @@ export function CatalogClient({ canManage }: { canManage: boolean }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // Bar filter "Tambah filter..." (ListFilter): nilai + semantik SAMA seperti
+  // kontrol lama (q / category, via GET /api/admin/kantor/catalog);
+  // hanya tampilannya yang diganti. Dropdown lantai/divisi di modal install
+  // adalah FORM penugasan agent — tidak disentuh.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+    else if (key === 'category') setCategory(value as string);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
+  }
+
+  function resetFilters() {
+    setQ('');
+    setCategory('');
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Nama atau deskripsi…',
+      value: q,
+    },
+    {
+      key: 'category',
+      label: 'Kategori',
+      type: 'select',
+      options: categories.map((c) => ({ value: c.id, label: `${c.id} (${c.count})` })),
+      value: category,
+    },
+  ];
+
   useEffect(() => {
     fetchJson<Department[]>('/api/admin/departments')
       .then((d) => setDepartments(Array.isArray(d) ? d : []))
@@ -240,31 +275,7 @@ export function CatalogClient({ canManage }: { canManage: boolean }) {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-3 items-end">
-        <div className="flex-1 min-w-[220px]">
-          <Field label="Cari template">
-            <div className="relative">
-              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Nama atau deskripsi…"
-                className="!pl-9"
-              />
-            </div>
-          </Field>
-        </div>
-        <div className="w-[220px]">
-          <Field label="Kategori">
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className="input">
-              <option value="">Semua kategori</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.id} ({c.count})</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-      </div>
+      <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
 
       <p className="text-[13px] text-muted">
         {loading ? 'Memuat…' : `${templates.length} template ditampilkan dari ${total} hasil.`}

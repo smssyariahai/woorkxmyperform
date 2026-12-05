@@ -11,7 +11,8 @@ import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
 import { Modal, ConfirmDialog } from '@/components/ui/modal';
-import { Search, Plus, Pencil, Ban, CheckCircle2, MapPin } from 'lucide-react';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
+import { Plus, Pencil, Ban, CheckCircle2, MapPin } from 'lucide-react';
 import {
   MASTER_DATA_KINDS,
   type FieldDef,
@@ -162,6 +163,44 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
       .catch(() => setRegionsFailed(true));
   }, []);
 
+  // Filter bar ListFilter ("Tambah filter..."). Perilaku halaman per jalur
+  // dipertahankan: pencarian (debounce 400 ms) TIDAK mereset halaman,
+  // sedangkan perubahan dropdown status selalu kembali ke halaman 1.
+  const filterKinds: ListFilterKind[] = [
+    { key: 'q', label: 'Pencarian', type: 'search', placeholder: `Cari ${kindDef.labelSingular.toLowerCase()}…`, value: qInput },
+    {
+      key: 'status', label: 'Status', type: 'select', value: statusFilter === 'all' ? '' : statusFilter,
+      options: [
+        { value: 'true', label: 'Aktif' },
+        { value: 'false', label: 'Nonaktif' },
+      ],
+    },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    const v = typeof value === 'string' ? value : '';
+    if (key === 'q') {
+      setQInput(v);
+      return;
+    }
+    setStatusFilter(v === '' ? 'all' : (v as 'true' | 'false'));
+    setPage(1);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
+  }
+
+  function resetListFilters() {
+    setQInput('');
+    // Reset status mengikuti jalur dropdown lama (halaman 1) hanya bila
+    // status memang berubah; pencarian saja tidak mereset halaman.
+    if (statusFilter !== 'all') {
+      setStatusFilter('all');
+      setPage(1);
+    }
+  }
+
   function changeKind(kind: MasterDataKind) {
     setActiveKind(kind);
     setPage(1);
@@ -229,8 +268,6 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
       setBusy('');
     }
   }
-
-  const selectCls = 'rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px] text-ink';
 
   const rowStart = (page - 1) * PAGE_SIZE;
 
@@ -306,21 +343,9 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
         <>
           <Card>
             <div className="flex flex-wrap items-end gap-2">
-              <div className="relative min-w-[220px] max-w-sm flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-                <Input
-                  value={qInput}
-                  onChange={(e) => setQInput(e.target.value)}
-                  placeholder={`Cari ${kindDef.labelSingular.toLowerCase()}…`}
-                  className="!pl-9"
-                  aria-label={`Cari ${kindDef.labelSingular}`}
-                />
+              <div className="min-w-[240px] flex-1">
+                <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetListFilters} />
               </div>
-              <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'all' | 'true' | 'false'); setPage(1); }} className={selectCls} aria-label="Filter status">
-                <option value="all">Semua Status</option>
-                <option value="true">Aktif</option>
-                <option value="false">Nonaktif</option>
-              </select>
               {canManage && (
                 <button onClick={openCreate} className="btn-primary inline-flex items-center gap-1.5 !py-2 text-[13px]">
                   <Plus className="h-4 w-4" /> Tambah {kindDef.labelSingular}

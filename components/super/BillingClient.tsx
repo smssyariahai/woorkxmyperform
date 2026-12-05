@@ -7,6 +7,7 @@ import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
 import { Pencil, CheckCircle2, RefreshCw, XCircle, Download, Eye, Settings2 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { Modal } from '@/components/ui/modal';
 
 // ---------------------------------------------------------------------------
@@ -181,6 +182,29 @@ export default function BillingClient() {
   const [uploadSummary, setUploadSummary] = useState<any>(null);
   const [queueStatusFilter, setQueueStatusFilter] = useState('');
   const [queueBankFilter, setQueueBankFilter] = useState('');
+
+  // Filter antrean rekonsiliasi (ListFilter) — server-side via loadQueue.
+  const queueFilterKinds: ListFilterKind[] = [
+    {
+      key: 'status', label: 'Status Mutasi', type: 'select', value: queueStatusFilter,
+      options: Object.keys(MUTATION_LABELS).map((k) => ({ value: k, label: MUTATION_LABELS[k] })),
+    },
+    {
+      key: 'bank', label: 'Bank', type: 'select', value: queueBankFilter,
+      options: BANK_CODES.map((code) => ({ value: code, label: BANK_NAMES[code] })),
+    },
+  ];
+
+  function applyQueueFilter(key: string, value: ListFilterValue) {
+    const v = typeof value === 'string' ? value : '';
+    if (key === 'status') setQueueStatusFilter(v);
+    else if (key === 'bank') setQueueBankFilter(v);
+  }
+
+  function resetQueueFilters() {
+    setQueueStatusFilter('');
+    setQueueBankFilter('');
+  }
   // Form selesaikan mutasi.
   const [resolveMutationId, setResolveMutationId] = useState<string | null>(null);
   const [resolveMutationAmount, setResolveMutationAmount] = useState(0);
@@ -858,23 +882,8 @@ export default function BillingClient() {
           <Card className="!p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-[15px] font-bold text-ink">Antrean Rekonsiliasi Manual</h3>
-              <div className="flex gap-2">
-                <select className={INPUT + ' !w-auto !text-[13px]'} value={queueStatusFilter} onChange={(e) => setQueueStatusFilter(e.target.value)}>
-                  <option value="">Semua status</option>
-                  {Object.keys(MUTATION_LABELS).map((k) => (
-                    <option key={k} value={k}>
-                      {MUTATION_LABELS[k]}
-                    </option>
-                  ))}
-                </select>
-                <select className={INPUT + ' !w-auto !text-[13px]'} value={queueBankFilter} onChange={(e) => setQueueBankFilter(e.target.value)}>
-                  <option value="">Semua bank</option>
-                  {BANK_CODES.map((code) => (
-                    <option key={code} value={code}>
-                      {BANK_NAMES[code]}
-                    </option>
-                  ))}
-                </select>
+              <div className="min-w-[260px] flex-1">
+                <ListFilter kinds={queueFilterKinds} onApply={applyQueueFilter} onRemove={(key) => applyQueueFilter(key, '')} onReset={resetQueueFilters} />
               </div>
             </div>
             {queueMutations.length === 0 ? (

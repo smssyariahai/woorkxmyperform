@@ -13,12 +13,11 @@ import {
   Clock,
   Eye,
   Play,
-  Search,
   Ticket as TicketIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, Card } from '@/components/ui/primitives';
-import { Input } from '@/components/ui/input';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { TicketDetail } from '@/components/tiket/TicketDetail';
@@ -118,6 +117,41 @@ export default function AdminTiketPage() {
     setStatusFilter('');
     setCategoryFilter('');
     setPriorityFilter('');
+  }
+
+  // Filter bar ListFilter ("Tambah filter...") — pencarian tetap debounce
+  // 300 ms lewat setQInput -> q; tanpa pagination (cap 100 terbaru).
+  const filterKinds: ListFilterKind[] = [
+    { key: 'q', label: 'Pencarian', type: 'search', placeholder: 'Cari judul atau deskripsi tiket…', value: qInput },
+    {
+      key: 'org', label: 'Kantor', type: 'select', value: orgFilter,
+      options: organizations.map((o) => ({ value: o.id, label: o.name })),
+    },
+    {
+      key: 'status', label: 'Status', type: 'select', value: statusFilter,
+      options: TICKET_STATUSES.map((s) => ({ value: s, label: TICKET_STATUS_LABEL[s] })),
+    },
+    {
+      key: 'category', label: 'Kategori', type: 'select', value: categoryFilter,
+      options: TICKET_CATEGORIES.map((c) => ({ value: c, label: c })),
+    },
+    {
+      key: 'priority', label: 'Prioritas', type: 'select', value: priorityFilter,
+      options: TICKET_PRIORITIES.map((p) => ({ value: p, label: TICKET_PRIORITY_LABEL[p] })),
+    },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    const v = typeof value === 'string' ? value : '';
+    if (key === 'q') setQInput(v);
+    else if (key === 'org') setOrgFilter(v);
+    else if (key === 'status') setStatusFilter(v);
+    else if (key === 'category') setCategoryFilter(v);
+    else if (key === 'priority') setPriorityFilter(v);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
   }
 
   async function openDetail(id: string) {
@@ -237,52 +271,7 @@ export default function AdminTiketPage() {
       </div>
 
       <Card>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full max-w-sm shrink-0">
-            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              className="pl-9 !text-[13px]"
-              value={qInput}
-              onChange={(e) => setQInput(e.target.value)}
-              placeholder="Cari judul atau deskripsi tiket…"
-            />
-          </div>
-          <select className="input !w-auto shrink-0 !text-[13px]" value={orgFilter} onChange={(e) => setOrgFilter(e.target.value)}>
-            <option value="">Semua kantor</option>
-            {organizations.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-          <select className="input !w-auto shrink-0 !text-[13px]" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">Semua status</option>
-            {TICKET_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {TICKET_STATUS_LABEL[s]}
-              </option>
-            ))}
-          </select>
-          <select className="input !w-auto shrink-0 !text-[13px]" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
-            <option value="">Semua kategori</option>
-            {TICKET_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <select className="input !w-auto shrink-0 !text-[13px]" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
-            <option value="">Semua prioritas</option>
-            {TICKET_PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {TICKET_PRIORITY_LABEL[p]}
-              </option>
-            ))}
-          </select>
-          <button onClick={resetFilters} disabled={!hasActiveFilters && !loading} className="btn-ghost !py-2 text-[13px] disabled:opacity-50">
-            Reset Filter
-          </button>
-        </div>
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
         <p className="mt-3 text-[12.5px] text-muted">
           Menampilkan {items.length}
           {summary ? ` dari ${summary.total} tiket` : ' tiket'}

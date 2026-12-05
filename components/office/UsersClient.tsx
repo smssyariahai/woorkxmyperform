@@ -7,7 +7,8 @@ import { toast } from 'sonner';
 import { Card, CardTitle, Badge, Avatar } from '@/components/ui/primitives';
 import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
-import { SearchInput, Pagination } from '@/components/ui/search';
+import { Pagination } from '@/components/ui/search';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { Plus, Pencil, Power, KeyRound, UserCog, ShieldCheck, Trash2 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
@@ -67,6 +68,54 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [load]);
+
+  // Bar filter "Tambah filter..." (ListFilter): nilai + semantik SAMA seperti
+  // kontrol lama (q / roleId / status, via GET /api/admin/users);
+  // hanya tampilannya yang diganti. Semua kontrol lama me-reset ke hal. 1.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+    else if (key === 'roleId') setRoleId(value as string);
+    else if (key === 'status') setStatus(value as string);
+    setPage(1);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
+  }
+
+  function resetFilters() {
+    setQ('');
+    setRoleId('');
+    setStatus('');
+    setPage(1);
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari nama / email…',
+      value: q,
+    },
+    {
+      key: 'roleId',
+      label: 'Role',
+      type: 'select',
+      options: roles.map((r: any) => ({ value: r.id, label: r.name })),
+      value: roleId,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: [
+        { value: 'ACTIVE', label: 'Aktif' },
+        { value: 'INACTIVE', label: 'Nonaktif' },
+      ],
+      value: status,
+    },
+  ];
 
   async function toggleActive(m: Member) {
     const active = m.status !== 'ACTIVE';
@@ -182,18 +231,7 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="w-full max-w-sm"><SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Cari nama / email…" /></div>
-        <select value={roleId} onChange={(e) => { setRoleId(e.target.value); setPage(1); }} className="input !w-auto text-[13px]">
-          <option value="">Semua role</option>
-          {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-        </select>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input !w-auto text-[13px]">
-          <option value="">Semua status</option>
-          <option value="ACTIVE">Aktif</option>
-          <option value="INACTIVE">Nonaktif</option>
-        </select>
-      </div>
+      <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
 
       <Card className="!p-0 overflow-x-auto">
         <table className="table">

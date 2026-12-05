@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { cn, timeAgo } from '@/lib/utils';
 import { channelMeta } from './channel-meta';
 import { Avatar, Badge } from '@/components/ui/primitives';
-import { SearchInput } from '@/components/ui/search';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { ChatThread } from './ChatThread';
 import { CustomerPanel } from './CustomerPanel';
@@ -205,6 +205,34 @@ export function InboxClient() {
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
 
+  // Filter via ListFilter ("Tambah filter…") — status percakapan + pencarian.
+  // Nilai '' = 'all' (semua) agar chip tidak tampil saat tidak ada filter.
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'filter',
+      label: 'Status',
+      type: 'select',
+      value: filter === 'all' ? '' : filter,
+      options: FILTERS.map((f) => ({ value: f.key === 'all' ? '' : f.key, label: f.label })),
+    },
+    { key: 'q', label: 'Pencarian', type: 'search', value: q, placeholder: 'Cari nama atau pesan' },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'filter') setFilter(typeof value === 'string' && value ? value : 'all');
+    if (key === 'q') setQ(typeof value === 'string' ? value : '');
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'filter') setFilter('all');
+    if (key === 'q') setQ('');
+  }
+
+  function resetFilters() {
+    setFilter('all');
+    setQ('');
+  }
+
   return (
     <div className="flex h-[calc(100vh-4rem)]">
       {/* Kolom daftar percakapan */}
@@ -268,26 +296,8 @@ export function InboxClient() {
             </button>
           </div>
         )}
-        <div className="px-4 pb-2">
-          <SearchInput placeholder="Cari nama atau pesan" onChange={setQ} />
-        </div>
-        <div className="flex gap-1.5 px-4 pb-3 overflow-x-auto" role="tablist" aria-label="Filter percakapan">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              role="tab"
-              aria-selected={filter === f.key}
-              onClick={() => setFilter(f.key)}
-              className={cn(
-                'rounded-full px-3.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors',
-                filter === f.key
-                  ? 'bg-brand text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-muted hover:text-ink'
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
+        <div className="px-4 pb-3">
+          <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
         </div>
         <div className="flex-1 overflow-y-auto px-2 pb-4">
           {loading && (

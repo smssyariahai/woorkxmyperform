@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
-import { Input } from '@/components/ui/input';
-import { Search, Power, Globe2, Trash2, Settings } from 'lucide-react';
+import { Power, Globe2, Trash2, Settings } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 
 export function OfficesClient() {
   const router = useRouter();
@@ -24,6 +24,30 @@ export function OfficesClient() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [load]);
+
+  // Bar filter "Tambah filter..." (ListFilter) — hanya pencarian teks,
+  // semantik SAMA (q, server-side).
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'q') setQ('');
+  }
+
+  function resetFilters() {
+    setQ('');
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari kantor…',
+      value: q,
+    },
+  ];
 
   async function toggleActive(o: any) {
     if (!confirm(`${o.isActive ? 'Nonaktifkan' : 'Aktifkan'} kantor "${o.name}"?`)) return;
@@ -63,10 +87,12 @@ export function OfficesClient() {
         <h1 className="text-[22px] font-bold text-ink">Kantor</h1>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kantor…" className="!pl-9" />
-      </div>
+      <ListFilter
+        kinds={filterKinds}
+        onApply={applyFilter}
+        onRemove={removeFilter}
+        onReset={resetFilters}
+      />
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {items.map((o) => (

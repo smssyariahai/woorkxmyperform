@@ -28,13 +28,13 @@ import {
   Maximize,
   Pencil,
   Plus,
-  Search,
   Send,
   Table2,
   Trash2,
   X,
 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import KirimJsonModal from '@/components/koperasi/KirimJsonModal';
 import { buildAnggotaJson } from '@/lib/koperasi/kirimJson';
 import {
@@ -214,6 +214,54 @@ export default function KoperasiAnggotaListPage() {
       localStorage.setItem('koperasi-anggota-view', v);
     } catch {}
   };
+
+  // Bar filter "Tambah filter..." (ListFilter): nilai + semantik SAMA seperti
+  // kontrol lama; hanya tampilannya yang diganti. Mekanisme campuran
+  // DIPERTAHANKAN: search + cabang server-side (me-reset halaman), tujuan
+  // client-side atas halaman yang dimuat (tidak me-reset halaman).
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'search') { setSearch(value as string); setPage(1); }
+    else if (key === 'cabang') { setCabangFilter(value as string); setPage(1); }
+    else if (key === 'tujuan') setTujuanFilter(value as string);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
+  }
+
+  function resetFilters() {
+    setSearch('');
+    setCabangFilter('');
+    setTujuanFilter('');
+    setPage(1);
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'search',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari nama atau NIK…',
+      value: search,
+    },
+    {
+      key: 'cabang',
+      label: 'Cabang',
+      type: 'select',
+      options: cabangOptions.map((c) => ({ value: c, label: c })),
+      value: cabangFilter,
+    },
+    {
+      key: 'tujuan',
+      label: 'Tujuan Keanggotaan',
+      type: 'select',
+      options: [
+        { value: 'Simpanan / Tabungan', label: 'Simpanan / Tabungan' },
+        { value: 'Pembiayaan / Pinjaman', label: 'Pembiayaan / Pinjaman' },
+      ],
+      value: tujuanFilter,
+    },
+  ];
 
   // Filter tujuan + urutan di sisi klien (dalam halaman yang dimuat).
   const filtered = useMemo(() => {
@@ -416,37 +464,9 @@ export default function KoperasiAnggotaListPage() {
       )}
 
       <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-2">
-        <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white flex-1 min-w-[200px] max-w-sm">
-          <Search size={14} className="ml-2.5 text-slate-400 shrink-0" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Cari nama atau NIK..."
-            className="w-full px-2 py-2 text-[13px] outline-none"
-          />
+        <div className="flex-1 min-w-[220px]">
+          <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
         </div>
-        <select
-          value={cabangFilter}
-          onChange={(e) => { setCabangFilter(e.target.value); setPage(1); }}
-          className="px-3 py-2 text-[13px] border border-slate-300 rounded-xl bg-white outline-none"
-          aria-label="Filter cabang"
-        >
-          <option value="">Semua Cabang</option>
-          {cabangOptions.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-        <select
-          value={tujuanFilter}
-          onChange={(e) => setTujuanFilter(e.target.value)}
-          className="px-3 py-2 text-[13px] border border-slate-300 rounded-xl bg-white outline-none"
-          aria-label="Filter tujuan keanggotaan"
-        >
-          <option value="">Semua Tujuan</option>
-          <option value="Simpanan / Tabungan">Simpanan / Tabungan</option>
-          <option value="Pembiayaan / Pinjaman">Pembiayaan / Pinjaman</option>
-        </select>
         <div className="relative">
           <button
             type="button"

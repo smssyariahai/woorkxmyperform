@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import {
   apiJson,
   formatTimeId,
@@ -88,6 +89,51 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
   const summary = data?.summary;
   const rowStart = (page - 1) * 20;
 
+  // Filter via ListFilter ("Tambah filter…") — rentang tanggal + status + user ID.
+  const defaultFrom = shiftDateKey(today, -30);
+  const defaultTo = today;
+  const filterKinds: ListFilterKind[] = [
+    { key: 'period', label: 'Periode', type: 'date-range', value: { from, to } },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      value: statusFilter,
+      options: STATUS_OPTIONS,
+    },
+    ...(canManage
+      ? [{ key: 'userId', label: 'User ID', type: 'search' as const, value: userId, placeholder: 'ID pengguna…' }]
+      : []),
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'period' && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      setFrom(value.from);
+      setTo(value.to);
+    }
+    if (key === 'status') setStatusFilter(typeof value === 'string' ? value : '');
+    if (key === 'userId') setUserId(typeof value === 'string' ? value : '');
+    setPage(1);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'period') {
+      setFrom(defaultFrom);
+      setTo(defaultTo);
+    }
+    if (key === 'status') setStatusFilter('');
+    if (key === 'userId') setUserId('');
+    setPage(1);
+  }
+
+  function resetFilters() {
+    setFrom(defaultFrom);
+    setTo(defaultTo);
+    setStatusFilter('');
+    setUserId('');
+    setPage(1);
+  }
+
   return (
     <section className="rounded-btn border border-line bg-white p-4 dark:bg-slate-900">
       <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
@@ -95,69 +141,8 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
       </h2>
 
       {/* Filter */}
-      <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="text-[12.5px] text-muted">
-          Dari
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 block rounded-btn border border-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
-          />
-        </label>
-        <label className="text-[12.5px] text-muted">
-          Sampai
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => {
-              setTo(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 block rounded-btn border border-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
-          />
-        </label>
-        <label className="text-[12.5px] text-muted">
-          Status
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 block rounded-btn border border-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
-          >
-            {STATUS_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {canManage && (
-          <label className="text-[12.5px] text-muted">
-            User ID (opsional)
-            <input
-              value={userId}
-              onChange={(e) => {
-                setUserId(e.target.value);
-                setPage(1);
-              }}
-              placeholder="ID pengguna…"
-              className="mt-1 block w-44 rounded-btn border border-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
-            />
-          </label>
-        )}
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="rounded-btn bg-brand px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90"
-        >
-          Tampilkan
-        </button>
+      <div className="mt-3">
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
       </div>
 
       {/* Ringkasan */}

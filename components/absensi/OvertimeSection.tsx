@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { MoonStar, Send, Check, X, CalendarDays } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { cn } from '@/lib/utils';
 import {
   apiJson,
@@ -53,6 +54,37 @@ export function OvertimeSection({ canManage }: { canManage: boolean }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Filter via ListFilter ("Tambah filter…") — status pengajuan.
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      value: statusFilter,
+      options: [
+        { value: '', label: 'Semua' },
+        { value: 'PENDING', label: 'Menunggu' },
+        { value: 'APPROVED', label: 'Disetujui' },
+        { value: 'REJECTED', label: 'Ditolak' },
+      ],
+    },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'status') setStatusFilter(typeof value === 'string' ? value : '');
+    setPage(1);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'status') setStatusFilter('');
+    setPage(1);
+  }
+
+  function resetFilters() {
+    setStatusFilter('');
+    setPage(1);
+  }
 
   async function submitRequest() {
     if (!date) {
@@ -175,23 +207,8 @@ export function OvertimeSection({ canManage }: { canManage: boolean }) {
       </div>
 
       {/* Filter + daftar */}
-      <div className="mt-4 flex items-center gap-2">
-        <label className="text-[12px] text-muted">
-          Status
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="ml-2 rounded-btn border border-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
-          >
-            <option value="">Semua</option>
-            <option value="PENDING">Menunggu</option>
-            <option value="APPROVED">Disetujui</option>
-            <option value="REJECTED">Ditolak</option>
-          </select>
-        </label>
+      <div className="mt-4">
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
       </div>
 
       {loading ? (

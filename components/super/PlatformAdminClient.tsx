@@ -7,6 +7,7 @@ import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
 import { Plus, Pencil, Trash2, UserPlus, Search, UserX } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { cn } from '@/lib/utils';
 
 interface PlatformRole {
@@ -179,6 +180,27 @@ export function PlatformAdminClient() {
   const editor = creating || editing;
   const visibleRoles = roles.filter((r) => r.name.toLowerCase().includes(roleQuery.trim().toLowerCase()));
   const filteredAdmins = admins.filter((a) => !adminRoleFilter || a.roleId === adminRoleFilter);
+
+  // Filter daftar "Admin WOORK Aktif" (ListFilter) — hanya Role; dua search
+  // penugasan (query / roleQuery) bukan filter daftar dan tidak diubah.
+  const adminFilterKinds: ListFilterKind[] = [
+    {
+      key: 'role', label: 'Role', type: 'select', value: adminRoleFilter,
+      options: roles.map((r) => ({ value: r.id, label: r.name })),
+    },
+  ];
+
+  function applyAdminFilter(key: string, value: ListFilterValue) {
+    if (key === 'role') {
+      setAdminRoleFilter(typeof value === 'string' ? value : '');
+      setAdminPage(1);
+    }
+  }
+
+  function resetAdminFilters() {
+    setAdminRoleFilter('');
+    setAdminPage(1);
+  }
   const adminPages = Math.max(1, Math.ceil(filteredAdmins.length / ADMIN_PAGE_SIZE));
   const safeAdminPage = Math.min(adminPage, adminPages);
   const pagedAdmins = filteredAdmins.slice((safeAdminPage - 1) * ADMIN_PAGE_SIZE, safeAdminPage * ADMIN_PAGE_SIZE);
@@ -348,16 +370,9 @@ export function PlatformAdminClient() {
       <Card>
         <CardTitle>Admin WOORK Aktif ({filteredAdmins.length})</CardTitle>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <select
-            value={adminRoleFilter}
-            onChange={(e) => { setAdminRoleFilter(e.target.value); setAdminPage(1); }}
-            className="rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-2 text-[13px]"
-          >
-            <option value="">Semua role</option>
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
+          <div className="min-w-[240px] flex-1">
+            <ListFilter kinds={adminFilterKinds} onApply={applyAdminFilter} onRemove={(key) => applyAdminFilter(key, '')} onReset={resetAdminFilters} />
+          </div>
           {adminPages > 1 && (
             <span className="inline-flex items-center gap-2 ml-auto text-[12.5px] text-muted">
               <button disabled={safeAdminPage <= 1} onClick={() => setAdminPage(safeAdminPage - 1)} className="btn-ghost !py-1.5 text-[12.5px] disabled:opacity-50">‹ Sebelumnya</button>

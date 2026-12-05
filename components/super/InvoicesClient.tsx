@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
-import { Input } from '@/components/ui/input';
-import { Search, Receipt } from 'lucide-react';
+import { Receipt } from 'lucide-react';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { formatIDR } from '@/lib/modular';
 
 const STATUS_TONE: Record<string, 'green' | 'amber' | 'red' | 'gray'> = {
@@ -42,24 +42,57 @@ export function InvoicesClient() {
     return () => clearTimeout(t);
   }, [load]);
 
+  // Bar filter "Tambah filter..." (ListFilter) — semantik SAMA (q + status,
+  // server-side, tanpa pagination).
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+    else if (key === 'status') setStatus(value as string);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'q') setQ('');
+    else if (key === 'status') setStatus('');
+  }
+
+  function resetFilters() {
+    setQ('');
+    setStatus('');
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari nomor / nama kantor…',
+      value: q,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: [
+        { value: '', label: 'Semua status' },
+        { value: 'PENDING', label: 'Menunggu Pembayaran' },
+        { value: 'PAID', label: 'Lunas' },
+        { value: 'CANCELLED', label: 'Dibatalkan' },
+      ],
+      value: status,
+    },
+  ];
+
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink">Invoice</h1>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="relative max-w-sm flex-1 min-w-[220px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor / nama kantor…" className="!pl-9" />
-        </div>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className="input w-auto">
-          <option value="">Semua status</option>
-          <option value="PENDING">Menunggu Pembayaran</option>
-          <option value="PAID">Lunas</option>
-          <option value="CANCELLED">Dibatalkan</option>
-        </select>
-      </div>
+      <ListFilter
+        kinds={filterKinds}
+        onApply={applyFilter}
+        onRemove={removeFilter}
+        onReset={resetFilters}
+      />
 
       <Card className="!p-0 overflow-hidden">
         <div className="overflow-x-auto">

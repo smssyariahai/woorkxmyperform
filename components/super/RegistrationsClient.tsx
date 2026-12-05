@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Card, Badge } from '@/components/ui/primitives';
-import { Input } from '@/components/ui/input';
-import { ListChecks, Search } from 'lucide-react';
+import { ListChecks } from 'lucide-react';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 
 const PAGE_SIZE = 20;
 
@@ -118,6 +118,54 @@ export function RegistrationsClient() {
     setPage(1);
   }
 
+  // Bar filter "Tambah filter..." (ListFilter): tab status + pencarian lama
+  // dipindah ke sini — semantik SAMA (status tunggal + q, server-side).
+  // Jumlah per status tetap terlihat di label opsi.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'status') changeTab(value as string);
+    else if (key === 'q') {
+      setQ(value as string);
+      setPage(1);
+    }
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'status') changeTab('');
+    else if (key === 'q') {
+      setQ('');
+      setPage(1);
+    }
+  }
+
+  function resetFilters() {
+    setStatus('');
+    setQ('');
+    setPage(1);
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: TABS.map((t) => {
+        const count =
+          t.value === ''
+            ? Object.values(counts).reduce((a, b) => a + b, 0)
+            : (counts[t.value] ?? 0);
+        return { value: t.value, label: `${t.label} (${count})` };
+      }),
+      value: status,
+    },
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari nama perusahaan, PIC, atau email…',
+      value: q,
+    },
+  ];
+
   const rowStart = (page - 1) * PAGE_SIZE;
 
   return (
@@ -134,37 +182,12 @@ export function RegistrationsClient() {
         </Link>
       </div>
 
-      {/* Filter tab status */}
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => {
-          const count = t.value === '' ? Object.values(counts).reduce((a, b) => a + b, 0) : (counts[t.value] ?? 0);
-          const active = status === t.value;
-          return (
-            <button
-              key={t.value}
-              type="button"
-              onClick={() => changeTab(t.value)}
-              className={
-                'rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors ' +
-                (active ? 'border-brand bg-brand text-white' : 'border-line bg-white text-muted hover:text-ink')
-              }
-            >
-              {t.label} ({count})
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Cari */}
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-        <Input
-          className="pl-9"
-          placeholder="Cari nama perusahaan, PIC, atau email…"
-          value={q}
-          onChange={(e) => { setQ(e.target.value); setPage(1); }}
-        />
-      </div>
+      <ListFilter
+        kinds={filterKinds}
+        onApply={applyFilter}
+        onRemove={removeFilter}
+        onReset={resetFilters}
+      />
 
       {error && (
         <div className="rounded-input border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-danger" role="alert">

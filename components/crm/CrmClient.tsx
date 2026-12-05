@@ -8,7 +8,8 @@ import { toast } from 'sonner';
 import { Avatar, Badge, CardTitle } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
 import { Input, Field } from '@/components/ui/input';
-import { SearchInput, Pagination } from '@/components/ui/search';
+import { Pagination } from '@/components/ui/search';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { EmptyState, ErrorState, Skeleton, NoResults } from '@/components/ui/states';
 import { Modal, ConfirmDialog } from '@/components/ui/modal';
 import { customerSchema } from '@/lib/validation';
@@ -155,6 +156,41 @@ export function CrmClient() {
 
   const hasFilter = q.trim() !== '' || stage !== '';
 
+  // Bar filter "Tambah filter..." (ListFilter): nilai + semantik SAMA seperti
+  // kontrol lama (q / stage); hanya tampilannya yang diganti.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+    else if (key === 'stage') setStage(value as string);
+    setPage(1);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
+  }
+
+  function resetFilters() {
+    setQ('');
+    setStage('');
+    setPage(1);
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari nama, telepon, email…',
+      value: q,
+    },
+    {
+      key: 'stage',
+      label: 'Tahap',
+      type: 'select',
+      options: STAGES.map((s) => ({ value: s, label: s })),
+      value: stage,
+    },
+  ];
+
   const rowStart = (page - 1) * 10;
 
   return (
@@ -178,20 +214,7 @@ export function CrmClient() {
       </div>
 
       <div className="card !p-4">
-        <div className="flex flex-wrap gap-2">
-          <SearchInput placeholder="Cari nama, telepon, email…" onChange={setQ} className="flex-1 min-w-[220px] max-w-sm" />
-          <select
-            value={stage}
-            onChange={(e) => setStage(e.target.value)}
-            className="input !w-auto text-[13px]"
-            aria-label="Filter tahap"
-          >
-            <option value="">Semua tahap</option>
-            {STAGES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-        </div>
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
       </div>
 
       {loading ? (

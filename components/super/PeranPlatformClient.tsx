@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
-import { Input } from '@/components/ui/input';
-import { Search, KeyRound } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 
 interface PlatformRole {
   id: string;
@@ -50,6 +50,30 @@ export function PeranPlatformClient() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Bar filter "Tambah filter..." (ListFilter) — hanya pencarian teks,
+  // semantik SAMA (filter client-side nama role / deskripsi / pemegang).
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQuery(value as string);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'q') setQuery('');
+  }
+
+  function resetFilters() {
+    setQuery('');
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari role / pemegang…',
+      value: query,
+    },
+  ];
+
   const q = query.trim().toLowerCase();
   const visibleRoles = roles.filter(
     (r) =>
@@ -65,15 +89,12 @@ export function PeranPlatformClient() {
         <h1 className="text-[22px] font-bold text-ink">Peran Platform</h1>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari role / pemegang…"
-          className="!pl-9"
-        />
-      </div>
+      <ListFilter
+        kinds={filterKinds}
+        onApply={applyFilter}
+        onRemove={removeFilter}
+        onReset={resetFilters}
+      />
 
       {loading && <p className="text-[13px] text-muted">Memuat…</p>}
 

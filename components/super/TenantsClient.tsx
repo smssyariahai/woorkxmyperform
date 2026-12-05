@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
-import { Input } from '@/components/ui/input';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import {
-  Search, Activity, RefreshCw, Pause, Play, Eye,
+  Activity, RefreshCw, Pause, Play, Eye,
   Building2, CheckCircle2, PauseCircle, Database, CalendarClock,
   CreditCard, ArrowUp, ArrowDown, ArrowUpDown,
 } from 'lucide-react';
@@ -351,6 +351,70 @@ function TenantsClientInner() {
     syncUrl({ q: qDebounced, f: next, page: 1, sortBy, sortDir });
   }
 
+  // Filter bar ListFilter ("Tambah filter...") — nilai dibaca dari state
+  // yang sama (filters + qInput) sehingga kartu ringkasan / URL tetap
+  // tercermin di chip. Semua perubahan lewat changeFilter (setPage(1) +
+  // syncUrl) seperti kontrol lama; pencarian tetap debounce 400 ms lewat
+  // setQInput -> qDebounced.
+  const filterKinds: ListFilterKind[] = [
+    { key: 'q', label: 'Pencarian', type: 'search', placeholder: 'Cari nama perusahaan, Tenant ID, PIC…', value: qInput },
+    {
+      key: 'businessType', label: 'Jenis Usaha', type: 'select', value: filters.businessType,
+      options: [
+        { value: 'UMKM', label: 'UMKM' },
+        { value: 'BADAN_USAHA', label: 'Badan Usaha' },
+      ],
+    },
+    { key: 'legalEntityType', label: 'Bentuk Badan Usaha', type: 'select', value: filters.legalEntityType, options: LEGAL_ENTITY_TYPES },
+    {
+      key: 'userTierId', label: 'Tier Pengguna', type: 'select', value: filters.userTierId,
+      options: (catalog?.userTiers ?? []).map((t: any) => ({
+        value: t.id,
+        label: `${t.name}${t.maxUsers != null ? ` (s.d. ${t.maxUsers} user)` : ''}`,
+      })),
+    },
+    {
+      key: 'module', label: 'Modul', type: 'select', value: filters.module,
+      options: (catalog?.modules ?? []).map((m: any) => ({ value: m.moduleKey, label: m.name })),
+    },
+    { key: 'tenantStatus', label: 'Status Tenant', type: 'select', value: filters.tenantStatus, options: TENANT_STATUSES },
+    {
+      key: 'databaseStatus', label: 'Status Database', type: 'select', value: filters.databaseStatus,
+      options: DB_STATUSES.map((v) => ({
+        value: v,
+        label: v === 'ACTIVE' ? 'Aktif' : v === 'PROVISIONING' ? 'Provisioning' : 'Gagal',
+      })),
+    },
+    {
+      key: 'industry', label: 'Industri', type: 'select', value: filters.industry,
+      options: industries.map((ind: any) => ({ value: ind.code, label: ind.name })),
+    },
+    {
+      key: 'verificationStatus', label: 'Status Verifikasi', type: 'select', value: filters.verificationStatus,
+      options: COMPANY_VERIFICATION_STATUSES.map((s) => ({ value: s, label: COMPANY_VERIFICATION_LABEL[s] })),
+    },
+    {
+      key: 'profileStatus', label: 'Kelengkapan Profil', type: 'select', value: filters.profileStatus,
+      options: [
+        { value: 'LENGKAP', label: 'Profil Lengkap' },
+        { value: 'BELUM_LENGKAP', label: 'Profil Belum Lengkap' },
+      ],
+    },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    const v = typeof value === 'string' ? value : '';
+    if (key === 'q') {
+      setQInput(v);
+      return;
+    }
+    changeFilter({ [key]: v } as Partial<Filters>);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
+  }
+
   function changeSort(col: 'createdAt' | 'companyName') {
     const nextDir = sortBy === col ? (sortDir === 'asc' ? 'desc' : 'asc') : col === 'companyName' ? 'asc' : 'desc';
     setSortBy(col);
@@ -479,8 +543,6 @@ function TenantsClientInner() {
     { label: 'Tenant Berlangganan', value: summary?.subscribed, icon: CreditCard, tone: 'bg-rose-50 text-rose-600 dark:bg-rose-900/30', title: 'Punya langganan dengan lifecycle TRIAL atau AKTIF.' },
   ];
 
-  const selectCls = 'h-8 rounded-btn border border-line bg-white dark:bg-slate-900 px-2 py-1.5 text-[12.5px] text-ink';
-
   function sortIcon(col: 'createdAt' | 'companyName') {
     if (sortBy !== col) return <ArrowUpDown className="inline h-3.5 w-3.5 ml-1 text-muted" />;
     return sortDir === 'asc'
@@ -518,73 +580,7 @@ function TenantsClientInner() {
 
       {/* Filter bar — semua filter AND; dipertahankan di query params */}
       <Card>
-        <div className="flex flex-wrap items-end gap-1.5">
-          <div className="relative min-w-[220px] max-w-sm flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-            <Input
-              value={qInput}
-              onChange={(e) => setQInput(e.target.value)}
-              placeholder="Cari nama perusahaan, Tenant ID, PIC..."
-              className="!pl-9 !h-8 !py-1.5 !text-[12.5px]"
-              aria-label="Cari tenant"
-            />
-          </div>
-          <select value={filters.businessType} onChange={(e) => changeFilter({ businessType: e.target.value })} className={selectCls} aria-label="Filter jenis usaha">
-            <option value="">Semua Jenis Usaha</option>
-            <option value="UMKM">UMKM</option>
-            <option value="BADAN_USAHA">Badan Usaha</option>
-          </select>
-          <select value={filters.legalEntityType} onChange={(e) => changeFilter({ legalEntityType: e.target.value })} className={selectCls} aria-label="Filter bentuk badan usaha">
-            <option value="">Semua Bentuk Badan Usaha</option>
-            {LEGAL_ENTITY_TYPES.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-          <select value={filters.userTierId} onChange={(e) => changeFilter({ userTierId: e.target.value })} className={selectCls} aria-label="Filter tier pengguna" title="Paket: tier pengguna (dari katalog)">
-            <option value="">Semua Tier Pengguna</option>
-            {(catalog?.userTiers ?? []).map((t: any) => (
-              <option key={t.id} value={t.id}>{t.name}{t.maxUsers != null ? ` (s.d. ${t.maxUsers} user)` : ''}</option>
-            ))}
-          </select>
-          <select value={filters.module} onChange={(e) => changeFilter({ module: e.target.value })} className={selectCls} aria-label="Filter modul" title="Paket: modul berbayar (dari katalog)">
-            <option value="">Semua Modul</option>
-            {(catalog?.modules ?? []).map((m: any) => (
-              <option key={m.moduleKey} value={m.moduleKey}>{m.name}</option>
-            ))}
-          </select>
-          <select value={filters.tenantStatus} onChange={(e) => changeFilter({ tenantStatus: e.target.value })} className={selectCls} aria-label="Filter status tenant">
-            <option value="">Semua Status Tenant</option>
-            {TENANT_STATUSES.map((s) => (
-              <option key={s.value} value={s.value}>{s.label}</option>
-            ))}
-          </select>
-          <select value={filters.databaseStatus} onChange={(e) => changeFilter({ databaseStatus: e.target.value })} className={selectCls} aria-label="Filter status database">
-            <option value="">Semua Status Database</option>
-            {DB_STATUSES.map((v) => (
-              <option key={v} value={v}>{v === 'ACTIVE' ? 'Aktif' : v === 'PROVISIONING' ? 'Provisioning' : 'Gagal'}</option>
-            ))}
-          </select>
-          <select value={filters.industry} onChange={(e) => changeFilter({ industry: e.target.value })} className={selectCls} aria-label="Filter industri" title="Industri perusahaan (dari database tenant)">
-            <option value="">Semua Industri</option>
-            {industries.map((ind: any) => (
-              <option key={ind.code} value={ind.code}>{ind.name}</option>
-            ))}
-          </select>
-          <select value={filters.verificationStatus} onChange={(e) => changeFilter({ verificationStatus: e.target.value })} className={selectCls} aria-label="Filter status verifikasi" title="Status verifikasi perusahaan aktif (Fase 5)">
-            <option value="">Semua Status Verifikasi</option>
-            {COMPANY_VERIFICATION_STATUSES.map((s) => (
-              <option key={s} value={s}>{COMPANY_VERIFICATION_LABEL[s]}</option>
-            ))}
-          </select>
-          <select value={filters.profileStatus} onChange={(e) => changeFilter({ profileStatus: e.target.value })} className={selectCls} aria-label="Filter kelengkapan profil" title="Kelengkapan profil perusahaan (dari database tenant)">
-            <option value="">Semua Kelengkapan Profil</option>
-            <option value="LENGKAP">Profil Lengkap</option>
-            <option value="BELUM_LENGKAP">Profil Belum Lengkap</option>
-          </select>
-          <button onClick={resetFilters} disabled={!hasActiveFilters && !loading} className="btn-ghost !h-8 !py-1.5 text-[12.5px] disabled:opacity-50">
-            Reset Filter
-          </button>
-        </div>
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
         <p className="mt-2 text-[12.5px] text-muted">
           Menampilkan {items.length} dari {total} tenant
           {totalPages > 1 ? ` · Halaman ${page} dari ${totalPages}` : ''}

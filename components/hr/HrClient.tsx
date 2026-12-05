@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/primitives';
 import { Modal } from '@/components/ui/modal';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { toast } from 'sonner';
 import { friendlyFetchError } from '@/lib/fetch-error';
 import {
-  Plus, Search, Pencil, Trash2, X, Briefcase, Users, UserCheck,
+  Plus, Pencil, Trash2, X, Briefcase, Users, UserCheck,
   FileText, Star, MapPin, Building, FileDown, Send,
   Eye, Power,
 } from 'lucide-react';
@@ -103,6 +104,10 @@ export function HrClient() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [q, setQ] = useState('');
+  // Filter per tab (dulu state lokal tiap tab; diangkat agar satu bar
+  // ListFilter di atas konten tab bisa mengaturnya).
+  const [stageFilter, setStageFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
 
   const [showVacancy, setShowVacancy] = useState<any>(null); // null | {} | item
   const [showCandidate, setShowCandidate] = useState<any>(null);
@@ -145,6 +150,67 @@ export function HrClient() {
     { id: 'contract', label: 'Kontrak' },
   ] as const;
 
+  // Filter via ListFilter ("Tambah filter…") — kinds mengikuti tab aktif.
+  // Pipeline tidak punya filter (kanban per tahap), jadi bar disembunyikan.
+  // Ganti tab mereset filter per-tab (dulu ikut ter-reset karena unmount).
+  function changeTab(t: typeof tab) {
+    setTab(t);
+    setStageFilter('');
+    setTypeFilter('');
+  }
+
+  const SEARCH_PLACEHOLDER: Record<string, string> = {
+    vacancy: 'Cari lowongan…',
+    candidate: 'Cari nama / telepon…',
+    employee: 'Cari nama / NIK / jabatan…',
+    contract: 'Cari no. kontrak / nama…',
+  };
+
+  const filterKinds: ListFilterKind[] = [
+    { key: 'q', label: 'Pencarian', type: 'search', value: q, placeholder: SEARCH_PLACEHOLDER[tab] ?? 'Cari…' },
+    ...(tab === 'candidate'
+      ? [{
+          key: 'stage',
+          label: 'Tahap',
+          type: 'select' as const,
+          value: stageFilter,
+          options: [{ value: '', label: 'Semua tahap' }, ...STAGES.map((s) => ({ value: s.id, label: s.label }))],
+        }]
+      : []),
+    ...(tab === 'contract'
+      ? [{
+          key: 'type',
+          label: 'Jenis',
+          type: 'select' as const,
+          value: typeFilter,
+          options: [
+            { value: '', label: 'Semua jenis' },
+            { value: 'PKWTT', label: 'PKWTT' },
+            { value: 'PKWT', label: 'PKWT' },
+          ],
+        }]
+      : []),
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    const v = typeof value === 'string' ? value : '';
+    if (key === 'q') setQ(v);
+    if (key === 'stage') setStageFilter(v);
+    if (key === 'type') setTypeFilter(v);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'q') setQ('');
+    if (key === 'stage') setStageFilter('');
+    if (key === 'type') setTypeFilter('');
+  }
+
+  function resetFilters() {
+    setQ('');
+    setStageFilter('');
+    setTypeFilter('');
+  }
+
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center gap-3">
@@ -184,7 +250,7 @@ export function HrClient() {
         {TABS.map((t) => (
           <button
             key={t.id}
-            onClick={() => setTab(t.id)}
+            onClick={() => changeTab(t.id)}
             className={`whitespace-nowrap px-4 py-2.5 text-[13.5px] font-medium border-b-2 -mb-px transition-colors ${
               tab === t.id ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'
             }`}
@@ -194,6 +260,10 @@ export function HrClient() {
         ))}
       </div>
 
+      {tab !== 'pipeline' && (
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
+      )}
+
       {tab === 'pipeline' && (
         <PipelineTab candidates={candidates} onOpen={setDetailCandidate} onAdd={() => setShowCandidate({})} />
       )}
@@ -201,13 +271,13 @@ export function HrClient() {
         <VacancyTab items={vacancies} q={q} setQ={setQ} onAdd={() => setShowVacancy({})} onEdit={setShowVacancy} onReload={load} />
       )}
       {tab === 'candidate' && (
-        <CandidateTab items={candidates} vacancies={vacancies} q={q} setQ={setQ} onAdd={() => setShowCandidate({})} onOpen={setDetailCandidate} />
+        <CandidateTab items={candidates} vacancies={vacancies} q={q} setQ={setQ} stageFilter={stageFilter} setStageFilter={setStageFilter} onAdd={() => setShowCandidate({})} onOpen={setDetailCandidate} />
       )}
       {tab === 'employee' && (
         <EmployeeTab items={employees} q={q} setQ={setQ} onAdd={() => setShowEmployee({})} onEdit={setShowEmployee} onReload={load} />
       )}
       {tab === 'contract' && (
-        <ContractTab items={contracts} q={q} setQ={setQ} onAdd={() => setShowContract({})} onEdit={setShowContract} onReload={load} onLetter={setShowLetter} />
+        <ContractTab items={contracts} q={q} setQ={setQ} typeFilter={typeFilter} setTypeFilter={setTypeFilter} onAdd={() => setShowContract({})} onEdit={setShowContract} onReload={load} onLetter={setShowLetter} />
       )}
 
       <VacancyModal open={showVacancy !== null} initial={showVacancy} onClose={() => setShowVacancy(null)} onSaved={load} />
@@ -298,10 +368,6 @@ function VacancyTab({ items, q, setQ, onAdd, onEdit, onReload }: any) {
   return (
     <div>
       <div className="flex flex-wrap gap-2 mb-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari lowongan…" className="input !pl-9" />
-        </div>
         <button onClick={onAdd} className="btn-primary"><Plus className="h-4 w-4" /> Buat lowongan</button>
       </div>
       {filtered.length === 0 ? (
@@ -402,22 +468,13 @@ function VacancyModal({ open, initial, onClose, onSaved }: any) {
 
 /* ============================== KANDIDAT ============================== */
 
-function CandidateTab({ items, vacancies, q, setQ, onAdd, onOpen }: any) {
-  const [stageFilter, setStageFilter] = useState('');
+function CandidateTab({ items, vacancies, q, setQ, stageFilter, setStageFilter, onAdd, onOpen }: any) {
   const filtered = items.filter((c: any) =>
     (!stageFilter || c.stage === stageFilter) &&
     (!q || c.name.toLowerCase().includes(q.toLowerCase()) || (c.phone || '').includes(q)));
   return (
     <div>
       <div className="flex flex-wrap gap-2 mb-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama / telepon…" className="input !pl-9" />
-        </div>
-        <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className="input !w-auto">
-          <option value="">Semua tahap</option>
-          {STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-        </select>
         <button onClick={downloadCandidateExport} className="btn-secondary"><FileDown className="h-4 w-4" /> Ekspor CSV</button>
         <button onClick={onAdd} className="btn-primary"><Plus className="h-4 w-4" /> Tambah kandidat</button>
       </div>
@@ -642,10 +699,6 @@ function EmployeeTab({ items, q, setQ, onAdd, onEdit, onReload }: any) {
   return (
     <div>
       <div className="flex flex-wrap gap-2 mb-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama / NIK / jabatan…" className="input !pl-9" />
-        </div>
         <button onClick={() => onAdd({})} className="btn-primary"><Plus className="h-4 w-4" /> Tambah karyawan</button>
       </div>
       <Card className="!p-0 overflow-hidden">
@@ -743,8 +796,7 @@ export function EmployeeModal({ open, initial, onClose, onSaved }: any) {
 
 /* ============================== KONTRAK ============================== */
 
-function ContractTab({ items, q, setQ, onAdd, onEdit, onReload, onLetter }: any) {
-  const [typeFilter, setTypeFilter] = useState('');
+function ContractTab({ items, q, setQ, typeFilter, setTypeFilter, onAdd, onEdit, onReload, onLetter }: any) {
   const [busy, setBusy] = useState('');
   const filtered = items.filter((c: any) =>
     (!typeFilter || c.type === typeFilter) &&
@@ -759,13 +811,6 @@ function ContractTab({ items, q, setQ, onAdd, onEdit, onReload, onLetter }: any)
   return (
     <div>
       <div className="flex flex-wrap gap-2 mb-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari no. kontrak / nama…" className="input !pl-9" />
-        </div>
-        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="input !w-auto">
-          <option value="">Semua jenis</option><option value="PKWTT">PKWTT</option><option value="PKWT">PKWT</option>
-        </select>
         <button onClick={() => onAdd({})} className="btn-primary"><Plus className="h-4 w-4" /> Buat kontrak</button>
       </div>
       <Card className="!p-0 overflow-hidden">

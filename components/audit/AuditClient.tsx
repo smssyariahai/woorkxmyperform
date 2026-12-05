@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Avatar, Badge } from '@/components/ui/primitives';
-import { SearchInput, Pagination } from '@/components/ui/search';
+import { Pagination } from '@/components/ui/search';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { Skeleton, ErrorState, NoResults } from '@/components/ui/states';
 import { formatDateTime } from '@/lib/utils';
 import { ShieldCheck } from 'lucide-react';
@@ -59,6 +60,52 @@ export function AuditClient() {
 
   const hasFilter = module !== '' || action.trim() !== '' || date !== '';
 
+  // Bar filter "Tambah filter..." (ListFilter): nilai + semantik SAMA seperti
+  // kontrol lama (module / action / date, via GET /api/audit); hanya
+  // tampilannya yang diganti. Aksi tetap dikirim UPPERCASE (juga ditegaskan
+  // di load()). Tidak ada jenis Pencarian bebas — SearchInput memang tidak
+  // dipakai di halaman ini.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'module') setModule(value as string);
+    else if (key === 'action') setAction((value as string).toUpperCase());
+    else if (key === 'date') setDate(value as string);
+    setPage(1);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
+  }
+
+  function resetFilters() {
+    setModule('');
+    setAction('');
+    setDate('');
+    setPage(1);
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'module',
+      label: 'Modul',
+      type: 'select',
+      options: MODULES.map((m) => ({ value: m, label: m })),
+      value: module,
+    },
+    {
+      key: 'action',
+      label: 'Aksi',
+      type: 'search',
+      placeholder: 'Filter aksi (mis. LOGIN)',
+      value: action,
+    },
+    {
+      key: 'date',
+      label: 'Tanggal',
+      type: 'date',
+      value: date,
+    },
+  ];
+
   const rowStart = (page - 1) * 15;
 
   return (
@@ -68,36 +115,7 @@ export function AuditClient() {
       </div>
 
       <div className="card !p-4">
-        <div className="flex flex-wrap gap-2">
-          <select value={module} onChange={(e) => setModule(e.target.value)} className="input !w-auto" aria-label="Filter modul">
-            <option value="">Semua modul</option>
-            {MODULES.map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
-          </select>
-          <input
-            value={action}
-            onChange={(e) => setAction(e.target.value)}
-            placeholder="Filter aksi (mis. LOGIN)"
-            className="input !w-auto"
-            aria-label="Filter aksi"
-          />
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="input !w-auto"
-            aria-label="Filter tanggal"
-          />
-          {hasFilter && (
-            <button
-              className="btn-secondary !py-2 text-[13px]"
-              onClick={() => { setModule(''); setAction(''); setDate(''); }}
-            >
-              Bersihkan
-            </button>
-          )}
-        </div>
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
       </div>
 
       {loading ? (

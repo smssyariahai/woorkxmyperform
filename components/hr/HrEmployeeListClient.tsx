@@ -12,7 +12,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
-import { Search, Plus, Users, Pencil, Trash2, Eye } from 'lucide-react';
+import { Plus, Users, Pencil, Trash2, Eye } from 'lucide-react';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { toast } from 'sonner';
 import { friendlyFetchError } from '@/lib/fetch-error';
@@ -82,6 +83,53 @@ export function HrEmployeeListClient() {
     [items]
   );
 
+  // Bar filter "Tambah filter..." (ListFilter): nilai + semantik SAMA seperti
+  // kontrol lama (q / status / department, via GET /api/hr/employees);
+  // hanya tampilannya yang diganti.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+    else if (key === 'status') setStatus(value as string);
+    else if (key === 'department') setDepartment(value as string);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, '');
+  }
+
+  function resetFilters() {
+    setQ('');
+    setStatus('');
+    setDepartment('');
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari nama / NIK / no. karyawan / jabatan…',
+      value: q,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: [
+        { value: 'AKTIF', label: 'Aktif' },
+        { value: 'CUTI', label: 'Cuti' },
+        { value: 'NONAKTIF', label: 'Nonaktif' },
+      ],
+      value: status,
+    },
+    {
+      key: 'department',
+      label: 'Departemen',
+      type: 'select',
+      options: departments.map((d) => ({ value: d, label: d })),
+      value: department,
+    },
+  ];
+
   async function remove(e: HrEmployeeItem) {
     if (!confirm(`Hapus karyawan "${e.name}"? Kontrak terkait ikut terhapus.`)) return;
     setBusy(e.id);
@@ -114,29 +162,7 @@ export function HrEmployeeListClient() {
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari nama / NIK / no. karyawan / jabatan…"
-            className="input !pl-9"
-          />
-        </div>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className="input !w-auto">
-          <option value="">Semua status</option>
-          <option value="AKTIF">Aktif</option>
-          <option value="CUTI">Cuti</option>
-          <option value="NONAKTIF">Nonaktif</option>
-        </select>
-        <select value={department} onChange={(e) => setDepartment(e.target.value)} className="input !w-auto">
-          <option value="">Semua departemen</option>
-          {departments.map((d) => (
-            <option key={d} value={d}>{d}</option>
-          ))}
-        </select>
-      </div>
+      <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
 
       {err ? (
         <Card><ErrorState message={err} onRetry={load} /></Card>

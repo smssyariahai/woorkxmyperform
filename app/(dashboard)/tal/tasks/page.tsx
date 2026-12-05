@@ -28,7 +28,6 @@ import {
   Lock,
   Palmtree,
   FileCheck,
-  Search,
   Sparkles,
   CalendarOff,
   Loader2,
@@ -107,6 +106,7 @@ import { TalCopyDateModal } from '@/components/tal/TalCopyDateModal';
 import { TalDeleteConfirmModal } from '@/components/tal/TalDeleteConfirmModal';
 import { TalStageWorkflowBadge } from '@/components/tal/TalStageWorkflowBadge';
 import TalApplyTemplateModal from '@/components/tal/TalApplyTemplateModal';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 
 const STATUS_LABEL: Record<TalStatus, string> = {
   todo: 'Belum Dikerjakan',
@@ -931,6 +931,51 @@ function TalTasksInner() {
     await loadData();
   };
 
+  // Filter via ListFilter ("Tambah filter…") — pencarian + status + prioritas.
+  // Nilai '' = 'all' agar chip tidak tampil saat tidak ada filter.
+  const filterKinds: ListFilterKind[] = [
+    { key: 'q', label: 'Pencarian', type: 'search', value: search, placeholder: 'Cari tugas...' },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      value: statusFilter === 'all' ? '' : statusFilter,
+      options: [
+        { value: '', label: 'Semua Status' },
+        ...Object.entries(STATUS_LABEL).map(([v, l]) => ({ value: v, label: l })),
+      ],
+    },
+    {
+      key: 'priority',
+      label: 'Prioritas',
+      type: 'select',
+      value: priorityFilter === 'all' ? '' : priorityFilter,
+      options: [
+        { value: '', label: 'Semua Prioritas' },
+        ...Object.entries(PRIORITY_LABEL).map(([v, l]) => ({ value: v, label: l })),
+      ],
+    },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    const v = typeof value === 'string' ? value : '';
+    if (key === 'q') setSearch(v);
+    if (key === 'status') setStatusFilter(v || 'all');
+    if (key === 'priority') setPriorityFilter(v || 'all');
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'q') setSearch('');
+    if (key === 'status') setStatusFilter('all');
+    if (key === 'priority') setPriorityFilter('all');
+  }
+
+  function resetFilters() {
+    setSearch('');
+    setStatusFilter('all');
+    setPriorityFilter('all');
+  }
+
   // Label for period
   const periodTitle = useMemo(() => {
     switch (activeTab) {
@@ -1344,27 +1389,9 @@ function TalTasksInner() {
 
       {/* Filter + pencarian (dipertahankan dari halaman WOORK lama) */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[180px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-500"
-            placeholder="Cari tugas..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="min-w-[180px] flex-1">
+          <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
         </div>
-        <select className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs outline-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">Semua Status</option>
-          {Object.entries(STATUS_LABEL).map(([v, l]) => (
-            <option key={v} value={v}>{l}</option>
-          ))}
-        </select>
-        <select className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs outline-none" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
-          <option value="all">Semua Prioritas</option>
-          {Object.entries(PRIORITY_LABEL).map(([v, l]) => (
-            <option key={v} value={v}>{l}</option>
-          ))}
-        </select>
         <div className="flex rounded-lg border border-slate-300 bg-white p-0.5">
           <button type="button" onClick={() => handleChangeViewMode('card')} title="Tampilan kartu" className={`rounded-md p-2 ${viewMode === 'card' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
             <LayoutGrid size={15} />

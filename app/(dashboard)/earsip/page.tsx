@@ -25,7 +25,8 @@ import { Badge, Card } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { Modal, ConfirmDialog } from '@/components/ui/modal';
-import { Pagination, SearchInput } from '@/components/ui/search';
+import { Pagination } from '@/components/ui/search';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { formatTanggal, formatTanggalJam } from '@/lib/pengumuman/client';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
@@ -137,6 +138,76 @@ export default function EarsipPage() {
       setLoading(false);
     }
   }, [q, categoryFilter, uploaderFilter, statusFilter, fromFilter, toFilter, page]);
+
+  // Bar filter "Tambah filter..." (ListFilter): nilai + semantik SAMA seperti
+  // kontrol lama (q / categoryId / uploaderId / status / from-to tanggal
+  // dokumen); hanya tampilannya yang diganti.
+  function applyFilter(key: string, value: ListFilterValue) {
+    if (key === 'q') setQ(value as string);
+    else if (key === 'status') setStatusFilter(value as string);
+    else if (key === 'category') setCategoryFilter(value as string);
+    else if (key === 'uploader') setUploaderFilter(value as string);
+    else if (key === 'date') {
+      const r = value as { from: string; to: string };
+      setFromFilter(r.from);
+      setToFilter(r.to);
+    }
+    setPage(1);
+  }
+
+  function removeFilter(key: string) {
+    applyFilter(key, key === 'date' ? { from: '', to: '' } : '');
+  }
+
+  function resetFilters() {
+    setQ('');
+    setCategoryFilter('');
+    setUploaderFilter('');
+    setStatusFilter('');
+    setFromFilter('');
+    setToFilter('');
+    setPage(1);
+  }
+
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'q',
+      label: 'Pencarian',
+      type: 'search',
+      placeholder: 'Cari judul, nomor, atau deskripsi dokumen…',
+      value: q,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: EARSIP_STATUSES.map((s) => ({ value: s, label: EARSIP_STATUS_LABEL[s] })),
+      value: statusFilter,
+    },
+    {
+      key: 'category',
+      label: 'Kategori',
+      type: 'select',
+      options: categories.map((c) => ({
+        value: c.id,
+        label: c.parentName ? `${c.parentName} / ${c.name}` : c.name,
+      })),
+      value: categoryFilter,
+    },
+    {
+      key: 'uploader',
+      label: 'Pengunggah',
+      type: 'select',
+      options: uploaders.map((u) => ({ value: u.id, label: u.name })),
+      value: uploaderFilter,
+    },
+    {
+      key: 'date',
+      label: 'Tanggal Dokumen',
+      type: 'date-range',
+      value: { from: fromFilter, to: toFilter },
+    },
+  ];
 
   useEffect(() => {
     load();
@@ -333,39 +404,12 @@ export default function EarsipPage() {
       )}
 
       <Card>
-        <div className="flex flex-wrap gap-2">
-          <div className="min-w-[200px] flex-1 max-w-sm">
-            <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Cari judul, nomor, atau deskripsi dokumen…" />
-          </div>
-          <select className="input text-[13px]" value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}>
-            <option value="">Semua kategori</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.parentName ? `${c.parentName} / ${c.name}` : c.name}
-              </option>
-            ))}
-          </select>
-          <select className="input text-[13px]" value={uploaderFilter} onChange={(e) => { setUploaderFilter(e.target.value); setPage(1); }}>
-            <option value="">Semua pengunggah</option>
-            {uploaders.map((u) => (
-              <option key={u.id} value={u.id}>{u.name}</option>
-            ))}
-          </select>
-          <select className="input text-[13px]" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
-            <option value="">Semua status</option>
-            {EARSIP_STATUSES.map((s) => (
-              <option key={s} value={s}>{EARSIP_STATUS_LABEL[s]}</option>
-            ))}
-          </select>
-          <label className="flex items-center gap-1 text-[12.5px] text-slate-500">
-            Dari
-            <input type="date" className="input" value={fromFilter} onChange={(e) => { setFromFilter(e.target.value); setPage(1); }} />
-          </label>
-          <label className="flex items-center gap-1 text-[12.5px] text-slate-500">
-            s.d.
-            <input type="date" className="input" value={toFilter} onChange={(e) => { setToFilter(e.target.value); setPage(1); }} />
-          </label>
-        </div>
+        <ListFilter
+          kinds={filterKinds}
+          onApply={applyFilter}
+          onRemove={removeFilter}
+          onReset={resetFilters}
+        />
 
         {loading ? (
           <div className="mt-4 space-y-2">

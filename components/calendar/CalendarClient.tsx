@@ -6,11 +6,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import {
-  ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, RefreshCw,
-  Settings, CalendarDays, X, Menu, Clock, Filter,
+  ChevronLeft, ChevronRight, Plus, Search, RefreshCw,
+  Settings, CalendarDays, X, Menu, Clock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import {
   apiJson,
   EVENT_CATEGORIES,
@@ -72,7 +73,6 @@ export function CalendarClient({ canCreate, canManage }: CalendarClientProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<CalendarEvent[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [detailEvent, setDetailEvent] = useState<CalendarEvent | null>(null);
@@ -388,6 +388,54 @@ export function CalendarClient({ canCreate, canManage }: CalendarClientProps) {
     </div>
   );
 
+  // Filter via ListFilter ("Tambah filter…") — modul sumber + status event.
+  const filterKinds: ListFilterKind[] = [
+    {
+      key: 'source',
+      label: 'Modul sumber',
+      type: 'select',
+      value: sourceFilter,
+      options: [
+        { value: '', label: 'Semua sumber' },
+        { value: 'meeting', label: 'WOORK MEET' },
+        { value: 'tal_task', label: 'TAL — Tugas' },
+        { value: 'tal_cuti', label: 'TAL — Cuti' },
+        { value: 'invoice', label: 'Tagihan' },
+        { value: 'announcement', label: 'Pengumuman' },
+        { value: 'holiday', label: 'TAL — Hari Libur' },
+        { value: 'manual', label: 'Event manual' },
+      ],
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      value: statusFilter,
+      options: [
+        { value: '', label: 'Semua status' },
+        { value: 'SCHEDULED', label: 'Terjadwal' },
+        { value: 'COMPLETED', label: 'Selesai' },
+        { value: 'CANCELLED', label: 'Dibatalkan' },
+      ],
+    },
+  ];
+
+  function applyFilter(key: string, value: ListFilterValue) {
+    const v = typeof value === 'string' ? value : '';
+    if (key === 'source') setSourceFilter(v);
+    if (key === 'status') setStatusFilter(v);
+  }
+
+  function removeFilter(key: string) {
+    if (key === 'source') setSourceFilter('');
+    if (key === 'status') setStatusFilter('');
+  }
+
+  function resetFilters() {
+    setSourceFilter('');
+    setStatusFilter('');
+  }
+
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
@@ -504,61 +552,12 @@ export function CalendarClient({ canCreate, canManage }: CalendarClientProps) {
             )}
           </div>
 
-          <div className="relative">
-            <button
-              type="button" onClick={() => setFilterOpen(!filterOpen)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-btn border px-3 py-2 text-[13px] font-semibold transition-colors',
-                sourceFilter || statusFilter
-                  ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-100'
-                  : 'border-line bg-white text-ink/80 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800'
-              )}
-            >
-              <SlidersHorizontal className="h-4 w-4" /> Filter
-              {(sourceFilter || statusFilter) && <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">1</span>}
-            </button>
-            {filterOpen && (
-              <div className="absolute right-0 z-40 mt-1 w-64 rounded-btn border border-line bg-white p-3 shadow-lg dark:bg-slate-900">
-                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-muted">
-                  <Filter className="h-3.5 w-3.5" /> Filter Event
-                </p>
-                <label htmlFor="cal-filter-source" className="mb-1 block text-[12px] font-semibold text-ink/80">Modul sumber</label>
-                <select
-                  id="cal-filter-source" value={sourceFilter}
-                  onChange={(e) => setSourceFilter(e.target.value)}
-                  className="mb-3 w-full rounded-btn border border-line bg-white px-2.5 py-2 text-[13px] text-ink outline-none dark:bg-slate-900"
-                >
-                  <option value="">Semua sumber</option>
-                  <option value="meeting">WOORK MEET</option>
-                  <option value="tal_task">TAL — Tugas</option>
-                  <option value="tal_cuti">TAL — Cuti</option>
-                  <option value="invoice">Tagihan</option>
-                  <option value="announcement">Pengumuman</option>
-                  <option value="holiday">TAL — Hari Libur</option>
-                  <option value="manual">Event manual</option>
-                </select>
-                <label htmlFor="cal-filter-status" className="mb-1 block text-[12px] font-semibold text-ink/80">Status</label>
-                <select
-                  id="cal-filter-status" value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="mb-3 w-full rounded-btn border border-line bg-white px-2.5 py-2 text-[13px] text-ink outline-none dark:bg-slate-900"
-                >
-                  <option value="">Semua status</option>
-                  <option value="SCHEDULED">Terjadwal</option>
-                  <option value="COMPLETED">Selesai</option>
-                  <option value="CANCELLED">Dibatalkan</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() => { setSourceFilter(''); setStatusFilter(''); setFilterOpen(false); }}
-                  className="w-full rounded-btn border border-line px-3 py-2 text-[13px] font-semibold text-ink/80 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  Bersihkan filter
-                </button>
-              </div>
-            )}
-          </div>
         </div>
+      </div>
+
+      {/* Filter event — bar ListFilter di bawah toolbar */}
+      <div className="mb-3">
+        <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
       </div>
 
       {/* Isi: sidebar + area kalender */}
