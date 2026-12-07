@@ -316,7 +316,7 @@ for (const stop of layout.idleStops) {
   const ok = stop.spots.every((s) => FLOOR_Y.some((y) => eq(s.position[1], y)))
   check(`idle '${stop.key}': semua spot di level lantai`, ok)
 }
-for (const key of ['tidur', 'balkon', 'lesehan'] as const) {
+for (const key of ['balkon', 'lesehan'] as const) {
   const stop = layout.idleStops.find((s) => s.key === key)!
   check(`idle '${key}': di lantai 3 (y=5,6)`, stop.spots.every((s) => eq(s.position[1], 2 * FLOOR_HEIGHT)))
   const path = walkPath3(l1Desk, stop.spots[0].position, layout)

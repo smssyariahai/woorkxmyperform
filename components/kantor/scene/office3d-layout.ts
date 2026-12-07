@@ -452,8 +452,11 @@ export interface OfficeLayout {
   /** Meja L1 (hot desking, satu per agent — TIDAK berubah di Fase 3b, supaya
    *  ruang kerja lantai 1 + ukuran gedung tetap persis seperti sebelumnya). */
   desks: Vec3[]
-  /** One rest spot per agent in the Creative Lounge on lantai 3 (y = 2 × FLOOR_HEIGHT;
-   *  dulu kasur dorm — kasur dihapus di Residence Fase 3a, agent istirahat di karpet lounge). */
+  /** Grid kolom Creative Lounge lantai 3 (y = 2 × FLOOR_HEIGHT; x = kolom
+   *  meja L1). DULU rest spot tidur — sejak 2026-12-06 TIDAK ADA YANG
+   *  BOLEH TIDUR di ruangan ini (perintah user): tidur HANYA di kasur
+   *  mess (residenceBeds). Array ini dipertahankan sebagai grid penempatan
+   *  furnitur + lampu L3 (creativeLoungeGeometry), BUKAN spot tidur. */
   restSpots: Vec3[]
   /**
    * Klaster divisi lantai 2 (Fase 3b): 8 klaster statis — selalu ada
@@ -495,12 +498,9 @@ export interface OfficeLayout {
 const spot = (x: number, z: number, facing: number, seated = false, label?: string): Placement => ({ position: [x, 0, z], facing, seated, ...(label ? { label } : {}) })
 /** Spot di lantai 3 (dorm pindah dari lantai 2 di Fase 2): y = 2 × FLOOR_HEIGHT. */
 const upstairs = (x: number, z: number, facing: number, extra: Partial<Placement> = {}): Placement => ({ position: [x, 2 * FLOOR_HEIGHT, z], facing, seated: false, ...extra })
-/** Lying at a rest spot in the Creative Lounge: feet at the foot end, head toward the back wall. */
-export const restSpot = ([x, , z]: Vec3, label?: string): Placement => upstairs(x, z + 0.95, 0, { pose: 'lie', height: 0.5, ...(label ? { label } : {}) })
 /**
- * Berbaring di kasur mess (Fase 5b): pola SAMA seperti restSpot kantor —
- * kaki di ujung kaki kasur (tengah kasur + 0,95 ke selatan), kepala ke
- * bantal (dinding utara, headboard di z −1,0), pose 'lie', height 0,5 =
+ * Berbaring di kasur mess (Fase 5b): kaki di ujung kaki kasur
+ * (tengah kasur + 0,95 ke selatan), kepala ke bantal (dinding utara, headboard di z −1,0), pose 'lie', height 0,5 =
  * permukaan mattress (mattress top 0,48, selimut 0,53 — lihat <Bed> di
  * props.tsx). Bila placement di tengah kasur, badan (±1,7 m dari titik
  * placement ke utara, lihat Character di Office3D.tsx) menembus headboard
@@ -508,6 +508,58 @@ export const restSpot = ([x, , z]: Vec3, label?: string): Placement => upstairs(
  * "di atas kasur", bukan titik tengah geometrinya.
  */
 export const residenceBedSpot = (bed: Vec3, label?: string): Placement => ({ position: [bed[0], FLOOR_HEIGHT, bed[2] + 0.95], facing: 0, seated: false, pose: 'lie', height: 0.5, ...(label ? { label } : {}) })
+
+/**
+ * Geometri furnitur Creative Lounge lantai 3 (bekas dorm) — satu sumber
+ * kebenaran untuk scene (`TopFloor` di environment.tsx) + verifikasi,
+ * supaya posisi tidak hardcode ganda dan ikut mengecil saat gedung kecil.
+ *
+ * ATURAN 2026-12-06 (perintah user): TIDAK ADA YANG BOLEH TIDUR di
+ * ruangan ini — tidur HANYA di kasur mess (residenceBeds). Dulu tengah
+ * ruangan ini lahan tidur (16 rest spot, 2 baris z −4,1/−1,6) dan furnitur
+ * hanya boleh di zona bebas badan berbaring + jalur jalan; sejak aturan
+ * ini seluruh ruangan bebas, tapi penempatan furnitur yang sudah ada
+ * dipertahankan (3 zona: sudut TV barat, sudut sofa timur, tengah) —
+ * grid kolom/lajur di bawah kini hanya basis penempatan rata (x = kolom
+ * meja L1), bukan keep-out tidur. Pengecualian sudut timur (x > −1,0)
+ * tetap dicatat: sofa besar sudah di sana sejak Fase 3a, furnitur yang
+ * menempelnya (meja samping, tanaman, bantal) bukan penghalang baru.
+ */
+export interface CreativeLoungeGeometry {
+  /** Kolom tempat tidur (x), terurut naik — satu per agent. */
+  restColumns: number[]
+  /** Jalur jalan antar kolom (x + DESK_PITCH/2) — furnitur dilarang. */
+  lanes: number[]
+  /** Rentang x karpet lounge (kolom terluar ± DESK_PITCH/2). */
+  x1: number
+  x2: number
+  centerX: number
+  /** Kolom beanbag di strip antar-baris (posisi 1/3 dan 2/3). */
+  beanColumns: number[]
+  /** x tanaman dinding utara (tiap lane genap — KECUALI yang menabrak
+   *  whiteboard di x −0,5 (lebar ±0,7 + pot ±0,3 + celah → |x+0,5| ≥ 1,1);
+   *  gedung kecil (1–6 agent) bisa tanpa tanaman utara sama sekali). */
+  northPlantXs: number[]
+  /** Lebar wordmark dinding utara (ikut lebar ruangan). */
+  wordmarkWidth: number
+}
+export function creativeLoungeGeometry(building: { minX: number }, restSpots: Vec3[]): CreativeLoungeGeometry {
+  const restColumns = [...new Set(restSpots.map(([x]) => x))].sort((a, b) => a - b)
+  const lanes = restColumns.map((x) => x + DESK_PITCH / 2)
+  const x1 = restColumns[0] - DESK_PITCH / 2
+  const x2 = restColumns[restColumns.length - 1] + DESK_PITCH / 2
+  const beanColumns = [...new Set([restColumns[Math.floor(restColumns.length / 3)], restColumns[Math.floor((2 * restColumns.length) / 3)]])]
+  return {
+    restColumns,
+    lanes,
+    x1,
+    x2,
+    centerX: (x1 + x2) / 2,
+    beanColumns,
+    northPlantXs: lanes.filter((x, i) => i % 2 === 0 && Math.abs(x + 0.5) >= 1.1),
+    wordmarkWidth: Math.min(5, (x2 - x1) * 0.25),
+  }
+}
 
 /**
  * Spot kamar mandi kantor (Fase 2, roomPosition 'restroom').
@@ -561,10 +613,9 @@ function stallSpot(stall: Vec3, x: number, z: number, facing: number, seated = f
  * Where idle agents spend their time. Each stop has a few spots; idlePlan spreads agents so that
  * no two share a spot while free ones remain.
  */
-function idleStops(building: OfficeLayout['building'], baksoCart: Vec3, kopiBike: Vec3, restSpots: Vec3[]): IdleStop[] {
+function idleStops(building: OfficeLayout['building'], baksoCart: Vec3, kopiBike: Vec3): IdleStop[] {
   const [tableX, , tableZ] = LESEHAN_TABLE
   return [
-    { key: 'tidur', label: 'Sleeping', spots: restSpots.map((spot) => restSpot(spot)) },
     { key: 'balkon', label: 'Relaxing on the balcony', spots: [
       upstairs(BALCONY3_TABLE[0] - 0.85, BALCONY3_TABLE[2], Math.PI / 2, { seated: true }),
       upstairs(BALCONY3_TABLE[0] + 0.85, BALCONY3_TABLE[2], -Math.PI / 2, { seated: true }),
@@ -757,7 +808,7 @@ export function createLayout(input: number | LayoutAgent[]): OfficeLayout {
     // luar (x sampai 39) — target kamera Residence (x 28..29) dan dapur
     // mess (x 32,5) harus bisa dicapai, bukan dijepret ke 17.
     pan: { minX: sceneMinX - 0.3, maxX: RESIDENCE.maxX + 3, minZ: -7, maxZ: 11 },
-    idleStops: idleStops(building, baksoCart, kopiBike, restSpots),
+    idleStops: idleStops(building, baksoCart, kopiBike),
     meetingRoom: meetingRoom(building, deskCount),
   }
 }
@@ -1352,8 +1403,7 @@ function residenceCorridorLeg(doorX: number): Vec3[] {
  *   sejak Fase 4c — dulu pintu Kamar 4 di x 27,0 membuka ke kasur.
  * - Baris belakang (z -4,1): lewat celah tengah antar kolom kasur ke
  *   garis tengah kasur, belok, lalu ke selatan ke kaki kasur (kasur
- *   target dikecualikan dari tabrakan — agent naik ke kasurnya sendiri,
- *   sama seperti restSpot kantor).
+ *   target dikecualikan dari tabrakan — agent naik ke kasurnya sendiri).
  */
 function residenceBedroomLeg(bed: Vec3): Vec3[] {
   const [bx, , bz] = bed
@@ -1570,7 +1620,15 @@ function simplify(from: [number, number], route: [number, number][], to: [number
 
 /** How long an idle agent stays at one stop (walking included). */
 export const IDLE_STOP_MS = 32_000
-export const IDLE_ROUTE = ['lounge', 'galon', 'balkon', 'game', 'bakso', 'tidur', 'jalan', 'arcade', 'lesehan', 'kopi', 'dapur', 'balkon', 'game', 'tidur']
+/** Tur rekreasi idle — TIDAK ada 'tidur' (2026-12-06, perintah user:
+ *  tidak ada yang boleh tidur di Creative Lounge; tidur HANYA di kasur
+ *  mess, lewat sleeperBeds di idlePlan — bukan lewat stop rekreasi). */
+export const IDLE_ROUTE = ['lounge', 'galon', 'balkon', 'game', 'bakso', 'jalan', 'arcade', 'lesehan', 'kopi', 'dapur', 'balkon', 'game']
+
+/** Stop label saja untuk sleeper yang berbaring di kasur mess — TIDAK
+ *  punya spot (tidak ada yang tidur di lounge), jadi tidak pernah dipilih
+ *  tur rekreasi; hanya pembawa label 'tidur' di assignment sleeper. */
+const SLEEP_STOP: IdleStop = { key: 'tidur', label: 'Sleeping', spots: [] }
 
 export interface IdleAssignment { stop: IdleStop; placement: Placement }
 
@@ -1585,20 +1643,17 @@ export function idlePlan(seats: number[], time: number, layout: OfficeLayout = D
   const taken = new Map<string, number>()
   const step = Math.floor(time / IDLE_STOP_MS)
   const stopAt = (index: number) => layout.idleStops.find((item) => item.key === IDLE_ROUTE[index % IDLE_ROUTE.length])!
-  // Sleepers (when the viewer sends idle agents to rest) stay at their rest spot; they take the first spots.
-  // Fase 5b: sleeper yang punya kasur assignment (sleeperBeds) berbaring di
-  // kasurnya sendiri di mess, bukan di rest spot lounge — placement kasur
-  // TIDAK memakai slot lounge (taken 'tidur' hanya untuk fallback).
-  const rest = layout.idleStops.find((item) => item.key === 'tidur')!
+  // Sleepers (when the viewer sends idle agents to rest) berbaring di
+  // kasur assignment-nya di mess (stop 'tidur' label saja, placement
+  // kasur dari sleeperBeds). Sleeper TANPA kasur di map TIDAK tidur di
+  // lounge (dilarang 2026-12-06) — ia tidak ditempatkan di sini dan
+  // jatuh ke tur rekreasi biasa di bawah (duduk di lounge/dll.); bila
+  // roomPosition-nya residence-bed, placementFor fallback ke kasur mess
+  // deterministik (residenceBeds()[seat-1]).
   for (const seat of [...sleepers].sort((a, b) => a - b)) {
     const bed = sleeperBeds?.get(seat)
-    if (bed) {
-      plan.set(seat, { stop: rest, placement: bed })
-      continue
-    }
-    const used = taken.get('tidur') ?? 0
-    taken.set('tidur', used + 1)
-    plan.set(seat, { stop: rest, placement: rest.spots[used % rest.spots.length] })
+    if (!bed) continue
+    plan.set(seat, { stop: SLEEP_STOP, placement: bed })
   }
   for (const seat of [...seats].filter((item) => !plan.has(item)).sort((a, b) => a - b)) {
     const start = step + (Math.max(seat, 1) - 1) * 3

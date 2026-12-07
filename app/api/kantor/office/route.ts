@@ -337,11 +337,11 @@ export async function GET() {
     // Tidur (Fase 5b) dihitung di sini dari sesi RESTING per-agent di DB
     // (`computeSleepers`): agent Idle yang punya sesi berjalan ke kasur
     // assignment-nya di mess (stop 'tidur', pose 'lie', placement kasur
-    // ikut di `station.idle`); agent tanpa assignment fallback ke rest
-    // spot Creative Lounge; agent WORKING tidak diganggu (ia menyelesaikan
-    // tugas dulu, lalu ke mess saat menjadi Idle). State tombol Tidur
-    // (`sleep`) = ada sesi MANUAL yang RESTING. Dulu boolean org-wide
-    // in-memory (`isSleeping`) yang menaruh SEMUA agent Idle di lounge.
+    // ikut di `station.idle`); agent tanpa assignment ikut tur rekreasi
+    // biasa — TIDAK tidur di Creative Lounge (dilarang 2026-12-06);
+    // agent WORKING tidak diganggu (ia menyelesaikan tugas dulu, lalu
+    // ke mess saat menjadi Idle). State tombol Tidur (`sleep`) = ada
+    // sesi MANUAL yang RESTING.
     const nowMs = now.getTime();
     const { sleepers, sleeperBeds, sleep: sleeping } = computeSleepers(stations, resting);
     const layout = createLayout(stations);

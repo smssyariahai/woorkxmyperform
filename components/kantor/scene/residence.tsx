@@ -18,25 +18,32 @@
  * pathfinding agent (Fase 4b), BELUM ada perubahan tidur / kamera /
  * demo — komponen ini murni visual.
  *
- * Cutaway atap: bila kamera masuk ke batas mess yang diperluas
- * (x 20..38, z -7..4), atap disembunyikan (kamera y >= 3,5) supaya
- * interior L2 terlihat, atau atap + lantai 2 disembunyikan (kamera
- * y < 3,5) supaya interior L1 terlihat. Di luar batas, semua terlihat
- * seperti biasa. Disetel lewat ref + .visible (tanpa setState per frame).
+ * Cutaway permanen (perintah user 2026-12-06): atap pelana DIHAPUS TOTAL
+ * dan dinding depan (selatan) DIHAPUS di lantai 1 maupun lantai 2 —
+ * mess kini dollhouse cutaway seperti gedung kantor (tanpa atap, fasad
+ * terbuka), interior kedua lantai terlihat penuh dari depan dan atas.
+ * Plang nama gedung pindah ke dinding timur (fasad selatan tak ada lagi);
+ * lampu teras digantung di bawah tepi pelat L2. Dulu atap hanya
+ * disembunyikan sementara saat kamera masuk batas mess (cutaway atap) —
+ * logika itu dihapus bersama atapnya; yang tersisa dari cutaway kamera
+ * hanya penyembunyian lantai 2 saat kamera rendah di dalam mess
+ * (mode 'ground', supaya interior L1 terlihat) + selektivitas interior
+ * Fase 4 Campus.
  *
  * Fase 4 Campus — selective rendering: bila hideInterior (building ===
  * 'office'), grup interior L1 + L2 (ResL1Interior/ResL2Interior)
  * disembunyikan via ref di useFrame yang sama — KECUALI kamera masuk
  * batas mess (pengecualian kamera-dalam). Eksterior (dinding, jendela,
- * atap, plang nama gedung, lobi, area santai luar) SELALU terlihat;
+ * plang nama gedung, lobi, area santai luar) SELALU terlihat;
  * <Residence> tidak pernah di-unmount.
  *
  * Pola mengikuti environment.tsx: dinding RBox + lis atas (Wall),
  * jendela kusen kayu + kaca (Window), lantai kayu (Building). Warna
- * dinding sama dengan kantor. Atap pelana adalah penanda rumah tinggal:
- * kantor beratap datar, mess beratap pelana.
+ * dinding sama dengan kantor. Dulu mess beratap pelana sebagai penanda
+ * rumah tinggal (kantor beratap datar) — kini kedua gedung sama-sama
+ * tanpa atap (dollhouse cutaway).
  * Tinggi mengikuti pola kantor: dinding 2,6 m per lantai + pelat 0,2 m
- * (total per lantai 2,8 m). Bubungan y 6,2 m.
+ * (total per lantai 2,8 m).
  */
 'use client'
 
@@ -53,8 +60,6 @@ const WALL = '#efe6d6'
 const WALL_TOP = '#d9cdb8'
 const WALL_H = 2.6
 const THICK = 0.25
-/** Warna atap pelana (terakota, sudah ada di palet: karpet meeting). */
-const ROOF = '#8a4b3c'
 /** Lantai 2: dinding mulai y 2,8 (di atas pelat tengah), lantai kayu y 2,81. */
 const L2_Y = 2.8
 const L2_FLOOR_Y = 2.81
@@ -101,31 +106,6 @@ function ResWall({ from, to, baseY = 0, height = WALL_H }: { from: [number, numb
   return <group position={[(x1 + x2) / 2, baseY, (z1 + z2) / 2]} rotation={[0, -angle, 0]}>
     <RBox position={[0, height / 2, 0]} size={[length + THICK, height, THICK]} radius={0.02} color={WALL} roughness={0.9}/>
     <RBox position={[0, height + 0.02, 0]} size={[length + THICK + 0.02, 0.05, THICK + 0.04]} radius={0.01} color={WALL_TOP}/>
-  </group>
-}
-
-/** Panel kaca penuh (pola GlassZ di environment.tsx): RBox transparan
- * #cfe8ee opacity 0,25, tanpa dinding rendah — "kaca aja full". */
-function ResGlassZ({ z, fromX, toX, bottom = 0, top = WALL_H }: { z: number; fromX: number; toX: number; bottom?: number; top?: number }) {
-  return <RBox position={[(fromX + toX) / 2, (bottom + top) / 2, z]} size={[Math.abs(toX - fromX), top - bottom, 0.05]} radius={0.01} color="#cfe8ee" opacity={0.25} roughness={0.05} shadow={false}/>
-}
-
-/**
- * Dinding selatan lantai 1 KACA PENUH (perintah user 2026-11-24 ~11:23):
- * lobi + ruang makan terlihat dari luar (jalur pedestrian / trotoar).
- * Pola DoorWall di environment.tsx — celah pintu + ambang atas tetap
- * solid — tapi segmen kiri (ruang makan, x minX..pintu) dan kanan
- * (lobi/dapur, x pintu..maxX) diganti kaca penuh tinggi 0..2,6.
- * Jendela selatan L1 dihapus (sudah tidak ada dinding untuk ditempel).
- */
-function ResGlassDoorWall({ z, fromX, toX }: { z: number; fromX: number; toX: number }) {
-  const d0 = RESIDENCE_DOOR.minX
-  const d1 = RESIDENCE_DOOR.maxX
-  const center = (d0 + d1) / 2
-  return <group>
-    <ResGlassZ z={z} fromX={fromX} toX={d0}/>
-    <ResGlassZ z={z} fromX={d1} toX={toX}/>
-    <RBox position={[center, 2.35, z]} size={[d1 - d0, 0.5, THICK]} radius={0.02} color={WALL} roughness={0.9}/>
   </group>
 }
 
@@ -286,7 +266,7 @@ export function ResL2Interior({ rooms, doorCenters, corridorSegs, beds, night, c
   </group>
 }
 
-export function Residence({ night, hideInterior = false, hideRoof = false }: { night: boolean; hideInterior?: boolean; hideRoof?: boolean }) {
+export function Residence({ night, hideInterior = false }: { night: boolean; hideInterior?: boolean }) {
   const { minX, maxX, minZ, maxZ } = RESIDENCE
   const cx = (minX + maxX) / 2
   const cz = (minZ + maxZ) / 2
@@ -327,19 +307,19 @@ export function Residence({ night, hideInterior = false, hideRoof = false }: { n
     })
   })
   /**
-   * Cutaway atap: kamera di dalam batas mess yang diperluas
-   * (RESIDENCE.minX−2..maxX+2, z -7..4) → y >= 3,5 sembunyikan atap saja (interior L2
-   * terlihat dari atas), y < 3,5 sembunyikan atap + lantai 2 (interior
-   * L1 terlihat). Di luar batas semua terlihat. Hanya .visible via ref.
-   * Batas diturunkan dari RESIDENCE (Fase 1 AI Campus).
-   * Perintah user 2026-11-24 ~11:06 (screenshot): saat agent tidur
-   * (hideRoof), atap mess JUGA disembunyikan meski kamera di luar batas —
-   * supaya aktivitas tidur di kasur L2 terlihat dari view kantor/kampus.
+   * Cutaway kamera (dulu juga cutaway atap — atap DIHAPUS permanen
+   * 2026-12-06, jadi tidak ada lagi yang disembunyikan di sini): kamera
+   * di dalam batas mess yang diperluas (RESIDENCE.minX−2..maxX+2,
+   * z -7..4) dengan y < 3,5 menyembunyikan lantai 2 (mode 'ground')
+   * supaya interior L1 terlihat; y >= 3,5 ('noRoof') tidak menyembunyikan
+   * apa-apa — interior L2 sudah terbuka ke langit. Di luar batas semua
+   * terlihat. Hanya .visible via ref.
+   * Perintah user 2026-11-24 ~11:06 (screenshot) yang dulu menyembunyikan
+   * atap saat agent tidur (hideRoof) kini tidak relevan — tanpa atap,
+   * kasur L2 selalu terlihat dari view kantor/kampus.
    */
-  const roofRef = useRef<Group>(null)
   const floor2Ref = useRef<Group>(null)
   const cutawayRef = useRef<'all' | 'noRoof' | 'ground'>('all')
-  const roofVisibleRef = useRef(true)
   const l1InteriorRef = useRef<Group>(null)
   const l2InteriorRef = useRef<Group>(null)
   const interiorVisibleRef = useRef(true)
@@ -350,14 +330,6 @@ export function Residence({ night, hideInterior = false, hideRoof = false }: { n
     if (mode !== cutawayRef.current) {
       cutawayRef.current = mode
       if (floor2Ref.current) floor2Ref.current.visible = mode !== 'ground'
-    }
-    // Atap terlihat hanya saat mode 'all' DAN tidak tidur. Dilacak ref
-    // sendiri supaya perubahan hideRoof (toggle Tidur) langsung berlaku
-    // tanpa menunggu mode cutaway berubah.
-    const roofVisible = mode === 'all' && !hideRoof
-    if (roofVisible !== roofVisibleRef.current) {
-      roofVisibleRef.current = roofVisible
-      if (roofRef.current) roofRef.current.visible = roofVisible
     }
     // Fase 4 Campus: interior mess disembunyikan saat building === 'office'
     // (hideInterior) — KECUALI kamera sudah masuk batas mess (pengecualian
@@ -380,31 +352,31 @@ export function Residence({ night, hideInterior = false, hideRoof = false }: { n
         <planeGeometry args={[maxX - minX, maxZ - minZ]}/>
         <meshStandardMaterial map={wood} roughness={0.55}/>
       </mesh>
-      {/* Dinding lantai 1 (y 0..2,6). Selatan: KACA PENUH (lobi + ruang
-          makan, perintah user 2026-11-24) — ResGlassDoorWall, bukan
-          ResDoorWall; jendela selatan L1 dihapus. */}
-      <ResGlassDoorWall z={maxZ} fromX={minX} toX={maxX}/>
+      {/* Dinding lantai 1 (y 0..2,6). Selatan (fasad, z maxZ): TERBUKA PENUH
+          (perintah user 2026-12-06 — dollhouse cutaway seperti kantor;
+          dulu kaca penuh 2026-11-24, kini dindingnya dihapus total supaya
+          lobi + ruang makan terlihat tanpa penghalang). Utara/barat/timur
+          tetap dinding penuh. */}
       <ResWall from={[minX, minZ]} to={[maxX, minZ]}/>
       <ResWall from={[maxX, minZ]} to={[maxX, maxZ]}/>
       <ResWall from={[minX, minZ]} to={[minX, maxZ]}/>
       {/* Pintu selatan: BUKAAN TERBUKA (tanpa panel) — sama seperti pintu
-          depan kantor (dinding depan hanya 0,55 m + celah terbuka di
-          ENTRANCE_X) dan DoorWall interior kantor: celah di
-          ResGlassDoorWall di atas dibiarkan terbuka supaya agent bisa
-          lewat. Panel kayu solid Fase 1 dihapus (Fase 4a) — agent
-          sebelumnya menembus panel. */}
+          depan kantor: ambang di depan pintu dibiarkan terbuka supaya
+          agent bisa lewat. Panel kayu solid Fase 1 dihapus (Fase 4a) —
+          agent sebelumnya menembus panel. */}
       <RBox position={[doorCx, 0.06, maxZ + 0.3]} size={[2.4, 0.12, 0.6]} radius={0.02} color="#a9a294" roughness={0.9}/>
       {/* Lampu teras di atas pintu mess (Fase 5 AI Campus): braket + bola
-          hangat di depan ambang pintu (ambang y 2,1..2,6, muka selatan
-          z maxZ+0,125) — menyala saat night, pola sama dengan lampu taman
-          Fase 2 (intensity 4, distance 5). Di SHELL (bukan interior)
+          hangat — digantung di bawah tepi pelat L2 (dulu menempel dinding
+          depan; dindingnya dihapus 2026-12-06, braket kini menyentuh
+          bawah pelat y 2,6). Menyala saat night, pola sama dengan lampu
+          taman Fase 2 (intensity 4, distance 5). Di SHELL (bukan interior)
           supaya tetap terlihat di mode office (Fase 4) — pintu + jalur
           pejalan terlihat dari luar, dan stop demo 'jalur' butuh titik
           terang di frame malam. Posisi diturunkan dari RESIDENCE_DOOR
           via doorCx. Audit pointLight malam: ~51 total (43 OfficeLight
           pra-existing + 4 jalan + 2 taman + 1 gerobak + 1 string);
           lampu ini +1 (≈2%) — lihat FASE5_CAMPUS_DESIGN §Audit. */}
-      <group position={[doorCx, 0, maxZ]}>
+      <group position={[doorCx, 0.25, maxZ]}>
         <RBox position={[0, 2.32, 0.14]} size={[0.12, 0.06, 0.16]} radius={0.02} color="#2f3336" metalness={0.5}/>
         <mesh position={[0, 2.22, 0.2]} castShadow>
           <sphereGeometry args={[0.09, 12, 8]}/>
@@ -412,8 +384,8 @@ export function Residence({ night, hideInterior = false, hideRoof = false }: { n
         </mesh>
         {night && <pointLight position={[0, 2.22, 0.2]} color="#ffd08a" intensity={4} distance={5} decay={2}/>}
       </group>
-      {/* Jendela lantai 1 (y 1,5), kaca menghadap keluar. Selatan dihapus
-          2026-11-24: fasad selatan L1 kini kaca penuh (ResGlassDoorWall). */}
+      {/* Jendela lantai 1 (y 1,5), kaca menghadap keluar. Selatan tidak ada:
+          fasad selatan L1 kini terbuka penuh (2026-12-06). */}
       {[minX + 3, minX + 11].map((x) => <ResWindow key={x} position={[x, 1.5, minZ - 0.14]} rotation={Math.PI} night={night}/>)}
       {[-3.5, -0.5].map((z) => <ResWindow key={z} position={[maxX + 0.14, 1.5, z]} rotation={Math.PI / 2} night={night}/>)}
       {[-3.5, -0.5].map((z) => <ResWindow key={z} position={[minX - 0.14, 1.5, z]} rotation={-Math.PI / 2} night={night}/>)}
@@ -471,15 +443,18 @@ export function Residence({ night, hideInterior = false, hideRoof = false }: { n
           adalah dinding luar. Koridor sisa z -0,8..1,2 = 2 m untuk jalan. */}
       <Railing position={[(RES_STAIRS.minX + RES_STAIRS.maxX) / 2, L2_Y, 1.2]} length={4}/>
       <Railing position={[RES_STAIRS.minX, L2_Y, 1.6]} length={0.8} rotation={Math.PI / 2}/>
-      {/* Dinding lantai 2 (y 2,8..5,4). */}
-      <ResWall from={[minX, maxZ]} to={[maxX, maxZ]} baseY={L2_Y}/>
+      {/* Dinding lantai 2 (y 2,8..5,4). Selatan (fasad): TERBUKA PENUH
+          (perintah user 2026-12-06 — dollhouse cutaway; 4 kamar + koridor
+          terlihat dari depan). Utara/barat/timur tetap dinding penuh. */}
       <ResWall from={[minX, minZ]} to={[maxX, minZ]} baseY={L2_Y}/>
       <ResWall from={[maxX, minZ]} to={[maxX, maxZ]} baseY={L2_Y}/>
       <ResWall from={[minX, minZ]} to={[minX, maxZ]} baseY={L2_Y}/>
-      {/* Papan nama di dinding selatan di atas pintu (ikut grup lantai 2). */}
-      <RoomNamePlate position={[doorCx, 3.3, maxZ + 0.125]} text="WOORK STAFF RESIDENCE" width={3.4}/>
-      {/* Jendela lantai 2 (y 4,3) — utara ditambah x minX+5,5 & minX+9 supaya tiap kamar dapat jendela. */}
-      {[minX + 2.5, minX + 4.5, minX + 7, minX + 9.5, minX + 11.5].map((x) => <ResWindow key={x} position={[x, 4.3, maxZ + 0.14]} night={night}/>)}
+      {/* Papan nama pindah ke dinding TIMUR (fasad selatan tak ada lagi):
+          di luar dinding timur (x maxX+0,125), menghadap timur (+x),
+          y 3,3 — di bawah jendela timur L2 (y 4,3), tetap terbaca dari
+          kamera default (sisi timur gedung terlihat dari jalan). */}
+      <RoomNamePlate position={[maxX + 0.125, 3.3, cz]} rotation={Math.PI / 2} text="WOORK STAFF RESIDENCE" width={3.4}/>
+      {/* Jendela lantai 2 (y 4,3) — utara ditambah x minX+5,5 & minX+9 supaya tiap kamar dapat jendela. Selatan dihapus (fasad terbuka). */}
       {[minX + 3, minX + 5.5, minX + 9, minX + 11].map((x) => <ResWindow key={x} position={[x, 4.3, minZ - 0.14]} rotation={Math.PI} night={night}/>)}
       {[-3.5, -0.5].map((z) => <ResWindow key={z} position={[maxX + 0.14, 4.3, z]} rotation={Math.PI / 2} night={night}/>)}
       {[-3.5, -0.5].map((z) => <ResWindow key={z} position={[minX - 0.14, 4.3, z]} rotation={-Math.PI / 2} night={night}/>)}
@@ -488,17 +463,6 @@ export function Residence({ night, hideInterior = false, hideRoof = false }: { n
       <group ref={l2InteriorRef}>
         <ResL2Interior rooms={rooms} doorCenters={doorCenters} corridorSegs={corridorSegs} beds={beds} night={night} cx={cx} cz={cz} maxX={maxX} minZ={minZ} maxZ={maxZ}/>
       </group>
-    </group>
-    {/* ===== Grup atap (disembunyikan cutaway saat kamera masuk mess) ===== */}
-    <group ref={roofRef}>
-      {/* Atap pelana: dua pelat miring bertemu di bubungan (z -1,6, y 6,2). */}
-      <RBox position={[cx, 5.756, 0.4]} size={[maxX - minX + 0.8, 0.12, 4.1]} radius={0.02} rotation={[0.219, 0, 0]} color={ROOF} roughness={0.85}/>
-      <RBox position={[cx, 5.756, -3.6]} size={[maxX - minX + 0.8, 0.12, 4.1]} radius={0.02} rotation={[-0.219, 0, 0]} color={ROOF} roughness={0.85}/>
-      {/* Gevel bertingkat di ujung timur + barat (di bawah atap, menutup celah segitiga). */}
-      {[[5.4, 0.2, 2.6], [5.6, 0.25, 1.5], [5.85, 0.22, 0.5]].map(([y0, h, w]) => <group key={y0}>
-        <RBox position={[minX, y0 + h / 2, cz]} size={[0.15, h, w * 2]} radius={0.01} color={WALL} roughness={0.9}/>
-        <RBox position={[maxX, y0 + h / 2, cz]} size={[0.15, h, w * 2]} radius={0.01} color={WALL} roughness={0.9}/>
-      </group>)}
     </group>
   </group>
 }

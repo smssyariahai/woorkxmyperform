@@ -69,8 +69,11 @@ export interface SleepPlacement {
  *   Idle): tombol Tidur harus menyala selama rest manual aktif, termasuk
  *   saat agent yang bersangkutan masih menyelesaikan tugas.
  * - Sleeper tanpa kasur di map (tanpa assignment / bedIndex di luar
- *   jangkauan) TIDAK dapat placement kasur — idlePlan fallback ke restSpot
- *   lounge (degradasi anggun, bukan error).
+ *   jangkauan) TIDAK dapat placement kasur — ia TIDAK tidur di lounge
+ *   (dilarang 2026-12-06, perintah user): idlePlan menaruhnya di tur
+ *   rekreasi biasa, dan placementFor fallback ke kasur mess
+ *   deterministik (residenceBeds()[seat-1]) bila roomPosition-nya
+ *   residence-bed.
  */
 export function computeSleepers(
   stations: { id: string; seat: number; state: string; room: string }[],

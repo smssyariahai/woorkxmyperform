@@ -10,7 +10,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { BriefingContent } from '@/lib/kantor/briefing'
 import type { NextPrayer, PrayerScheduleDay } from '@/lib/kantor/prayer'
-import { ARCADES, BALCONY, BALCONY3_TABLE, BALCONY_DOOR, BATHROOM, BEANBAGS, CARROM, COFFEE_TABLE, DEFAULT_QIBLA_BEARING, FLAG, FLOOR_HEIGHT, type Floor, type FloorView, GAME_DOOR, GAME_ROOM, GAME_TV, HAMMOCK3, LESEHAN_TABLE, LIFT, LIFT_CABIN_Z, LIFT_DOOR_Z, LOUNGE_PARTITION_END_Z, MEETING_DOOR_X, MUSALA, MUSALA_DOOR_X, PARTITION_X, PING_PONG, RESIDENCE, RESIDENCE_DOOR, RESIDENCE_FLAG, SOFA, STALL_ROTATION, type OfficeLayout, TV, type Vec3, floor3Rooms, floorOf, floorSlabPieces, musalaSafPositions, qiblaDirection, qiblaFacing, type Placement } from './office3d-layout'
+import { ARCADES, BALCONY, BALCONY3_TABLE, BALCONY_DOOR, BATHROOM, BEANBAGS, CARROM, COFFEE_TABLE, DEFAULT_QIBLA_BEARING, FLAG, FLOOR_HEIGHT, type Floor, type FloorView, GAME_DOOR, GAME_ROOM, GAME_TV, HAMMOCK3, LESEHAN_TABLE, LIFT, LIFT_CABIN_Z, LIFT_DOOR_Z, LOUNGE_PARTITION_END_Z, MEETING_DOOR_X, MUSALA, MUSALA_DOOR_X, PARTITION_X, PING_PONG, RESIDENCE, RESIDENCE_DOOR, RESIDENCE_FLAG, SOFA, STALL_ROTATION, type OfficeLayout, TV, type Vec3, creativeLoungeGeometry, floor3Rooms, floorOf, floorSlabPieces, musalaSafPositions, qiblaDirection, qiblaFacing, type Placement } from './office3d-layout'
 import { liftController } from './lift-controller'
 import { LogoSign } from './logo-sign'
 import { NeonBox, RoadsideNeonSign, RoomNamePlate, RoomTotem, WallLogo, WallStatement, WallWordmark } from './branding'
@@ -518,11 +518,13 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
   const { minX, maxX, minZ, maxZ } = layout.building
   const wood = useMemo(() => woodFloor([4, 4]), [])
   const loungeRug = useMemo(() => carpet('#8a4b3c', [3, 3]), [])
+  const runnerRug = useMemo(() => carpet('#2a7a6e', [6, 1]), [])
   const lesehanRug = useMemo(() => carpet('#8c3b3b', [2, 2]), [])
   const tiles = useMemo(() => tileFloor([2, 2]), [])
   const balconyTiles = useMemo(() => tileFloor([6, 1]), [])
   const slab = floorSlabPieces(layout.building)
   const rooms = floor3Rooms(layout.building)
+  const lounge = creativeLoungeGeometry(layout.building, layout.restSpots)
   const doorX = (BALCONY_DOOR.fromX + BALCONY_DOOR.toX) / 2
   const balconyPosts = [minX + 0.15, (minX + maxX) / 2, maxX - 0.15]
   const H = 2 * FLOOR_HEIGHT
@@ -556,8 +558,16 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
       {[-6, -2.4, 2.6].filter((x) => x > minX + 1).map((x) => <Window key={x} position={[x, 1.55, minZ + 0.14]} night={night}/>)}
       <group rotation={[0, -Math.PI / 2, 0]} position={[maxX - 0.14, 1.55, 0.6]}><Window position={[0, 0, 0]} width={1.6} night={night}/></group>
       {/* ── CREATIVE LOUNGE (Fase 3a Residence: bekas dorm; kasur/nakas/lemari
-          dihapus; furnitur menempel dinding, tengah karpet kosong untuk
-          16 rest spot tidur Fase 3b; lampu di atas posisi kasur lama tetap) ── */}
+          dihapus; dulu furnitur hanya menempel dinding dan tengah karpet
+          kosong untuk 16 rest spot tidur — dari kamera terlihat seperti
+          ruangan kosong. Perbaikan 2026-12-06: isi tiga zona TANPA
+          mengganggu rest spot (lihat `creativeLoungeGeometry`): sudut TV
+          barat (kursi + meja samping menghadap monitor), sudut sofa timur
+          (meja samping + tanaman + bantal depan whiteboard), dan tengah
+          (runner karpet + beanbag di strip antar-baris + tanaman dinding
+          utara + wordmark). Jalur jalan antar kolom dan badan agent yang
+          berbaring tetap bersih — jangan tambah furnitur di luar zona ini
+          tanpa cek `creativeLoungeGeometry`.) ── */}
       <Wall from={[rooms.bedroom.maxX, minZ]} to={[rooms.bedroom.maxX, rooms.bedroom.maxZ]} height={0.9}/>
       <Glass x={rooms.bedroom.maxX} fromZ={minZ} toZ={rooms.bedroom.maxZ} bottom={0.9}/>
       {/* Sofa besar di strip timur (x -0,8..0,1), menghadap barat ke arah idea monitor. */}
@@ -569,6 +579,29 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
       {/* Whiteboard di dinding utara, ujung timur (menghadap selatan). */}
       <Whiteboard position={[-0.5, 0, minZ + 0.3]}/>
       <AirConditioner position={[(minX + rooms.bedroom.maxX) / 2, 2.3, minZ + 0.125]}/>
+      {/* Sudut TV barat: dua kursi menghadap monitor + meja samping di tengahnya
+          (ujung barat ruangan, di barat kolom tidur paling barat — bebas
+          spot tidur maupun jalur jalan). */}
+      <Armchair position={[minX + 1.1, 0, -1.6]} rotation={-Math.PI / 2} color="#d9784a"/>
+      <Armchair position={[minX + 1.1, 0, -3.2]} rotation={-Math.PI / 2} color="#3d7fd6"/>
+      <SideTable position={[minX + 1.1, 0, -2.4]}/>
+      <Plant position={[minX + 0.6, 0, -0.7]} size={0.8}/>
+      {/* Sudut sofa timur: meja samping di kedua ujung sofa + tanaman sudut +
+          bantal lantai di depan whiteboard (strip timur, di timur jalur
+          jalan paling timur). */}
+      <SideTable position={[-0.35, 0, -3.55]}/>
+      <SideTable position={[-0.35, 0, -1.25]}/>
+      <Plant position={[0.05, 0, -0.65]} size={0.8}/>
+      <FloorCushion position={[-0.5, 0, -4.25]} color="#e9c46a"/>
+      {/* Tengah: runner karpet di strip antar-baris (datar, dilewati agent
+          seperti karpet besar) + beanbag tepat di kolom spot (di antara dua
+          badan yang berbaring, bukan di jalur jalan). */}
+      <Floor position={[lounge.centerX, 0.02, -2.75]} size={[lounge.x2 - lounge.x1, 0.7]} map={runnerRug}/>
+      {lounge.beanColumns.map((x, i) => <Beanbag key={x} position={[x, 0, -2.75]} color={i === 0 ? '#e76f51' : '#2a9d8f'}/>)}
+      {/* Dinding utara: wordmark WOORK.ID di atas tempat tidur + tanaman di
+          tiap jalur genap (di utara ujung jalur jalan — agent tidak lewat). */}
+      <WallWordmark position={[lounge.centerX, 1.6, minZ + 0.125]} width={lounge.wordmarkWidth}/>
+      {lounge.northPlantXs.map((x) => <Plant key={x} position={[x, 0, -4.9]} size={0.8}/>)}
       {/* Lesehan corner */}
       <LowTable position={[LESEHAN_TABLE[0], 0, LESEHAN_TABLE[2]]}/>
       <WallWordmark position={[4.5, 1.55, minZ + 0.125]} width={1.5}/>
@@ -670,7 +703,7 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
   </group>
 }
 
-function Outdoors({ night, layout, hideResidenceInterior = false, hideResidenceRoof = false }: { night: boolean; layout: OfficeLayout; hideResidenceInterior?: boolean; hideResidenceRoof?: boolean }) {
+function Outdoors({ night, layout, hideResidenceInterior = false }: { night: boolean; layout: OfficeLayout; hideResidenceInterior?: boolean }) {
   // How far the building grew to the left for a larger crew; the grounds grow with it.
   const shift = layout.building.minX + 9.5
   const lawn = useMemo(() => grass([14, 12]), [])
@@ -689,7 +722,7 @@ function Outdoors({ night, layout, hideResidenceInterior = false, hideResidenceR
     {/* Merah Putih by the entrance */}
     <FlagPole position={FLAG}/>
     {/* WOORK Staff Residence (Fase 1): shell 2 lantai di timur kantor. */}
-    <Residence night={night} hideInterior={hideResidenceInterior} hideRoof={hideResidenceRoof}/>
+    <Residence night={night} hideInterior={hideResidenceInterior}/>
     {/* Perpanjangan trotoar ke mess (Fase 1): trotoar existing berakhir di x 17 (konstan — ujung timur = shift/2 + (34-shift)/2). */}
     <Floor position={[(17 + (RESIDENCE_FLAG[0] - 0.5)) / 2, -0.005, 7.1]} size={[RESIDENCE_FLAG[0] - 0.5 - 17, 5]} map={sidewalk} roughness={0.9}/>
     {/* Jalur pejalan trotoar -> pintu selatan mess. */}
@@ -791,7 +824,7 @@ function floorClickHandler(floor: Floor, onFloorClick?: (floor: Floor) => void) 
  * transparan tambahan: gaya dollhouse yang sudah ada (dinding depan
  * rendah + kaca) sudah membuka interior dari kamera.
  */
-export function Environment({ night = false, layout, floor = 1, scene = EMPTY_SCENE_DATA, onLiftRide, activeDeskIds, deskDivisionNames, highlightFloor = null, onFloorClick, onFocusDivision, hideResidenceInterior = false, hideResidenceRoof = false }: { night?: boolean; layout: OfficeLayout; floor?: FloorView; scene?: KantorSceneData; onLiftRide?: () => void; activeDeskIds?: Set<string>; deskDivisionNames?: Map<string, string>; highlightFloor?: Floor | null; onFloorClick?: (floor: Floor) => void; onFocusDivision?: (name: string) => void; hideResidenceInterior?: boolean; hideResidenceRoof?: boolean }) {
+export function Environment({ night = false, layout, floor = 1, scene = EMPTY_SCENE_DATA, onLiftRide, activeDeskIds, deskDivisionNames, highlightFloor = null, onFloorClick, onFocusDivision, hideResidenceInterior = false }: { night?: boolean; layout: OfficeLayout; floor?: FloorView; scene?: KantorSceneData; onLiftRide?: () => void; activeDeskIds?: Set<string>; deskDivisionNames?: Map<string, string>; highlightFloor?: Floor | null; onFloorClick?: (floor: Floor) => void; onFocusDivision?: (name: string) => void; hideResidenceInterior?: boolean }) {
   return <group>
     {floor === 'all' ? <>
       <group onClick={floorClickHandler(1, onFloorClick)}><Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/></group>
@@ -814,6 +847,6 @@ export function Environment({ night = false, layout, floor = 1, scene = EMPTY_SC
     {/* Kabin lift: SATU komponen untuk semua mode (visibilitas per lantai
         diatur sendiri di LiftCabin, mengikuti aturan tampil agent). */}
     <LiftCabin floor={floor}/>
-    <Outdoors night={night} layout={layout} hideResidenceInterior={hideResidenceInterior} hideResidenceRoof={hideResidenceRoof}/>
+    <Outdoors night={night} layout={layout} hideResidenceInterior={hideResidenceInterior}/>
   </group>
 }

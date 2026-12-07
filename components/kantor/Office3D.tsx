@@ -1578,7 +1578,14 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
       <Canvas shadows={quality !== 'rendah'} dpr={quality === 'rendah' ? 1 : [1, 2]} camera={{ position: [-3, 13, 16], fov: 40, near: 0.5, far: 150 }} gl={{ antialias: true }}>
         <Lighting theme={theme}/>
         <LiftUpdater/>
-        <Environment night={theme === 'dark'} layout={layout} floor={floor} scene={sceneData} onLiftRide={rideLift} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} highlightFloor={highlightFloor} onFloorClick={goFloor} onFocusDivision={focusDivision} hideResidenceInterior={building === 'office' && !sleep} hideResidenceRoof={sleep}/>
+        {/* Interior mess HANYA disembunyikan saat fokus 1 lantai kantor
+            (building office + floor 1/2/3 — mess tidak terlihat dari sana,
+            hemat mesh Fase 4). Saat Semua Lantai (floor 'all') kamera
+            menampilkan kedua gedung sekaligus — interior mess HARUS tampil,
+            kalau tidak Residence tampak kosong (laporan user 2026-12-06).
+            building residence/campus tidak pernah menyembunyikan; toggle
+            Tidur (sleep) juga selalu menampilkan kasur mess. */}
+        <Environment night={theme === 'dark'} layout={layout} floor={floor} scene={sceneData} onLiftRide={rideLift} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} highlightFloor={highlightFloor} onFloorClick={goFloor} onFocusDivision={focusDivision} hideResidenceInterior={building === 'office' && floor !== 'all' && !sleep}/>
         {/* Meja kerja lantai 1 — selalu dirender: lantai 1 kini tampil di
             semua mode (aturan tampil 2026-11-23: lantai terpilih + lantai di
             bawahnya), bukan hanya saat floor === 1. */}

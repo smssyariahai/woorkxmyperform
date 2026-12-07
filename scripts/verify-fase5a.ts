@@ -371,10 +371,10 @@ const CAMPUS_EXPECTED: (RoomExpect & { building: 'office' | 'residence' })[] = [
 
 // ── §5b: garis pandang + posisi kamera tiap ruangan mess ──
 // Cutaway mess (Fase 2a, konstanta MESS_CUTAWAY dari §4): kamera di dalam
-// x 20..38, z −7..4, y < 3,5 -> mode ground (atap + L2 disembunyikan);
-// y ≥ 3,5 -> mode noRoof (atap saja disembunyikan). Ruangan interior L1
-// HARUS y < 3,5; Bedrooms (L2) HARUS y ≥ 3,5; Exterior HARUS di luar
-// cutaway (atap terlihat).
+// x 20..38, z −7..4, y < 3,5 -> mode ground (L2 disembunyikan — dulu atap +
+// L2; atap DIHAPUS permanen 2026-12-06, jadi mode noRoof (y ≥ 3,5) kini
+// tidak menyembunyikan apa-apa). Ruangan interior L1 HARUS y < 3,5;
+// Bedrooms (L2) HARUS y ≥ 3,5; Exterior HARUS di luar cutaway.
 type Wall = { axis: 'x' | 'z'; at: number; min: number; max: number; yMin: number; yMax: number; gaps: { min: number; max: number; yMin: number; yMax: number }[] }
 /** Dinding mess sebagai bidang + rentang + celah. `gaps` = bagian bidang yang
  *  TERBUKA pada rentang y itu (pintu tanpa ambang = y penuh; ambang = celah
@@ -385,10 +385,8 @@ const MX = RESIDENCE.minX
 const MX2 = RESIDENCE.maxX
 const DOOR_CX = (RESIDENCE_DOOR.minX + RESIDENCE_DOOR.maxX) / 2
 const MESS_WALLS: Wall[] = [
-  // Dinding selatan L1 (pintu mess x 28..30 terbuka penuh sejak Fase 4a).
-  { axis: 'z', at: 2, min: MX, max: MX2, yMin: 0, yMax: 2.6, gaps: [{ min: RESIDENCE_DOOR.minX, max: RESIDENCE_DOOR.maxX, yMin: 0, yMax: 2.6 }] },
-  // Dinding selatan L2 (tanpa pintu).
-  { axis: 'z', at: 2, min: MX, max: MX2, yMin: 2.8, yMax: 5.4, gaps: [] },
+  // Dinding selatan L1 + L2 DIHAPUS 2026-12-06 (fasad terbuka penuh,
+  // dollhouse cutaway) — tidak ada lagi bidang z=2 di model ini.
   // Dinding utara L1/L2.
   { axis: 'z', at: -5.2, min: MX, max: MX2, yMin: 0, yMax: 2.6, gaps: [] },
   { axis: 'z', at: -5.2, min: MX, max: MX2, yMin: 2.8, yMax: 5.4, gaps: [] },
@@ -679,8 +677,8 @@ function sampleRoom(room: DemoRoom, agents: Vec3[], progress: number, expect: 'g
   const resWindowNight = (residenceSrc.match(/<ResWindow[^>]*night=\{night\}/g) ?? []).length
   // 8 → 7 pada 2026-11-24: jendela selatan L1 dihapus (fasad selatan L1
   // kini kaca penuh ResGlassDoorWall — tidak ada dinding untuk ditempel).
-  check('night §5c: semua ResWindow mess (7 pemakaian) terima night={night}', resWindowNight === 7, `ada ${resWindowNight}`)
-  check('night §5c: Residence menerima night dari Environment', envSrc.includes('<Residence night={night} hideInterior={hideResidenceInterior} hideRoof={hideResidenceRoof}/>'))
+  check('night §5c: semua ResWindow mess (6 pemakaian) terima night={night}', resWindowNight === 6, `ada ${resWindowNight}`)
+  check('night §5c: Residence menerima night dari Environment', envSrc.includes('<Residence night={night} hideInterior={hideResidenceInterior}/>'))
   check('night §5c: lampu jalan mess [RESIDENCE.minX+2, 0, 9.3] terikat tema', envSrc.includes('<StreetLamp position={[RESIDENCE.minX + 2, 0, 9.3]} night={night}/>'))
   check('night §5c: lampu jalan mess [RESIDENCE.maxX-2, 0, 9.3] terikat tema', envSrc.includes('<StreetLamp position={[RESIDENCE.maxX - 2, 0, 9.3]} night={night}/>'))
   check('night §5c: 2 lampu jalan kantor tetap ada + terikat tema', envSrc.includes('<StreetLamp position={[-8, 0, 9.3]} night={night}/>') && envSrc.includes('<StreetLamp position={[4, 0, 9.3]} night={night}/>'))
@@ -723,15 +721,15 @@ function sampleRoom(room: DemoRoom, agents: Vec3[], progress: number, expect: 'g
   check('fase4 §5d: ResL2Interior tidak berisi plang nama gedung', !residenceSrc.slice(resL2Start, residenceStart).includes('WOORK STAFF RESIDENCE'))
   // Koreksi 2026-11-24 (atap mess disembunyikan saat tidur): atap kini
   // diatur cutaway + hideRoof — tetap bukan hideInterior.
-  check('fase4 §5d: atap tetap diatur cutaway saja (tidak ikut hideInterior)', residenceSrc.includes("const roofVisible = mode === 'all' && !hideRoof") && !residenceSrc.includes('roofRef.current.visible = interiorVisible'))
+  check('fase4 §5d: atap DIHAPUS permanen 2026-12-06 (tidak ada roofRef/const ROOF)', !residenceSrc.includes('roofRef') && !residenceSrc.includes('const ROOF'))
   check('fase4 §5d: Environment teruskan hideResidenceInterior ke Outdoors', envSrc.includes('hideResidenceInterior={hideResidenceInterior}'))
-  check('fase4 §5d: Outdoors teruskan hideInterior ke Residence', envSrc.includes('<Residence night={night} hideInterior={hideResidenceInterior} hideRoof={hideResidenceRoof}/>'))
+  check('fase4 §5d: Outdoors teruskan hideInterior ke Residence', envSrc.includes('<Residence night={night} hideInterior={hideResidenceInterior}/>'))
   // Koreksi parent 2026-11-24: interior mess TAMPIL saat sleep (user menekan
   // Tidur justru untuk melihat agent berbaring di kasur) — hide hanya saat
   // building office DAN tidak tidur.
-  check('fase4 §5d: Office3D sembunyikan interior mess hanya saat building office dan tidak tidur', officeSrc.includes('hideResidenceInterior={building === \'office\' && !sleep}'))
+  check('fase4 §5d: Office3D sembunyikan interior mess hanya saat building office + fokus 1 lantai + tidak tidur (Semua Lantai tampil)', officeSrc.includes('hideResidenceInterior={building === \'office\' && floor !== \'all\' && !sleep}'))
   check('fase4 §5d: tidak ada penyembunyian interior kantor (tidak ada hideOffice*)', !officeSrc.includes('hideOffice') && !envSrc.includes('hideOffice'))
-  check('fase4 §5d: <Residence> tetap di-mount (tidak ada unmount kondisional)', !envSrc.includes('hideResidenceInterior &&') && envSrc.includes('<Residence night={night} hideInterior={hideResidenceInterior} hideRoof={hideResidenceRoof}/>'))
+  check('fase4 §5d: <Residence> tetap di-mount (tidak ada unmount kondisional)', !envSrc.includes('hideResidenceInterior &&') && envSrc.includes('<Residence night={night} hideInterior={hideResidenceInterior}/>'))
 }
 
 // ── §5e: Fase 5 Campus — lampu teras pintu mess + lampu taman malam ──
@@ -750,7 +748,7 @@ function sampleRoom(room: DemoRoom, agents: Vec3[], progress: number, expect: 'g
   check('fase5 §5e: lampu teras TIDAK di ResL1Interior', !residenceSrc.slice(resL1Start, residenceStart).includes('Lampu teras di atas pintu mess'))
   check('fase5 §5e: lampu teras TIDAK di ResL2Interior', !residenceSrc.slice(resL2Start, residenceStart).includes('Lampu teras di atas pintu mess'))
   // Posisi diturunkan dari pintu (doorCx) + dinding selatan (maxZ).
-  check('fase5 §5e: lampu teras di tengah pintu (doorCx)', residenceSrc.includes('<group position={[doorCx, 0, maxZ]}>'))
+  check('fase5 §5e: lampu teras di tengah pintu (doorCx, digantung bawah pelat L2)', residenceSrc.includes('<group position={[doorCx, 0.25, maxZ]}>'))
   // Bola emissive hangat + pointLight kecil, hanya saat night.
   check('fase5 §5e: bola teras emissive hangat night-gated', residenceSrc.includes('emissive="#ffd98a" emissiveIntensity={night ? 2.5 : 0.15}'))
   check('fase5 §5e: pointLight teras hanya saat night (intensity 4, distance 5)', residenceSrc.includes('{night && <pointLight position={[0, 2.22, 0.2]} color="#ffd08a" intensity={4} distance={5} decay={2}/>'))
@@ -765,22 +763,25 @@ function sampleRoom(room: DemoRoom, agents: Vec3[], progress: number, expect: 'g
   check('fase5 §5e: lampu taman di dalam zona stop demo taman', 15.5 < 16.3 && 16.3 < 22 && 15.5 < 21.2 && 21.2 < 22)
   check('fase5 §5e: lampu teras di dalam zona stop demo jalur', 28 <= 29 && 29 <= 30 && 2 <= 2.2 && 2.2 <= 4.6)
 
-  // §5f — Atap mess disembunyikan saat tidur (perintah user 2026-11-24
-  // ~11:06, screenshot): agent yang tidur di kasur L2 harus terlihat
-  // dari view kantor/kampus, bukan tertutup atap merah.
-  check('sleep §5f: Residence terima prop hideRoof', residenceSrc.includes('hideRoof = false'))
-  check('sleep §5f: atap terlihat hanya saat mode all DAN tidak tidur', residenceSrc.includes("const roofVisible = mode === 'all' && !hideRoof"))
-  check('sleep §5f: visibilitas atap dilacak ref sendiri (toggle Tidur langsung berlaku)', residenceSrc.includes('roofVisibleRef'))
-  check('sleep §5f: Environment teruskan hideResidenceRoof ke Outdoors', envSrc.includes('hideResidenceRoof={hideResidenceRoof}'))
-  check('sleep §5f: Outdoors teruskan hideRoof ke Residence', envSrc.includes('hideRoof={hideResidenceRoof}'))
-  check('sleep §5f: Office3D sembunyikan atap mess saat sleep', officeSrc.includes('hideResidenceRoof={sleep}'))
+  // §5f — Atap mess DIHAPUS permanen (perintah user 2026-12-06, dollhouse
+  // cutaway): agent yang tidur di kasur L2 selalu terlihat dari view
+  // kantor/kampus tanpa perlu toggle — tidak ada lagi prop hideRoof,
+  // logika roofVisible, maupun penerusan hideResidenceRoof. Yang tersisa:
+  // lantai 2 tetap diatur mode cutaway saja.
+  check('sleep §5f: Residence TIDAK lagi terima prop hideRoof (atap dihapus)', !residenceSrc.includes('hideRoof = false'))
+  check('sleep §5f: tidak ada lagi logika visibilitas atap (roofVisible)', !residenceSrc.includes('roofVisible'))
+  check('sleep §5f: tidak ada lagi roofVisibleRef', !residenceSrc.includes('roofVisibleRef'))
+  check('sleep §5f: Environment TIDAK lagi teruskan hideResidenceRoof', !envSrc.includes('hideResidenceRoof'))
+  check('sleep §5f: Outdoors TIDAK lagi teruskan hideRoof ke Residence', !envSrc.includes('hideRoof={hideResidenceRoof}'))
+  check('sleep §5f: Office3D TIDAK lagi sembunyikan atap mess saat sleep (atap tidak ada)', !officeSrc.includes('hideResidenceRoof'))
   check('sleep §5f: lantai 2 tetap diatur mode cutaway saja (tidak ikut hideRoof)', residenceSrc.includes("if (floor2Ref.current) floor2Ref.current.visible = mode !== 'ground'"))
 
-  // §5g — Fasad selatan L1 mess KACA PENUH (perintah user 2026-11-24
-  // ~11:23): lobi + ruang makan terlihat dari luar.
-  check('glass §5g: helper ResGlassZ ada (pola GlassZ, opacity 0,25)', residenceSrc.includes('function ResGlassZ(') && residenceSrc.includes('opacity={0.25}'))
-  check('glass §5g: ResGlassDoorWall ada (kaca kiri + kanan pintu, ambang solid)', residenceSrc.includes('function ResGlassDoorWall(') && residenceSrc.includes('<ResGlassZ z={z} fromX={fromX} toX={d0}/>') && residenceSrc.includes('<ResGlassZ z={z} fromX={d1} toX={toX}/>'))
-  check('glass §5g: fasad selatan L1 pakai ResGlassDoorWall', residenceSrc.includes('<ResGlassDoorWall z={maxZ} fromX={minX} toX={maxX}/>'))
+  // §5g — Fasad selatan mess TERBUKA PENUH (perintah user 2026-12-06,
+  // dollhouse cutaway): dinding depan L1 + L2 dihapus total — dulu L1
+  // kaca penuh (2026-11-24), kini tanpa dinding maupun kaca.
+  check('glass §5g: helper ResGlassZ DIHAPUS (fasad terbuka, bukan kaca)', !residenceSrc.includes('function ResGlassZ('))
+  check('glass §5g: ResGlassDoorWall DIHAPUS (fasad selatan L1 terbuka penuh)', !residenceSrc.includes('function ResGlassDoorWall('))
+  check('glass §5g: tidak ada dinding selatan di L1 maupun L2 (tidak ada ResWall dari x=minX di z=maxZ)', !residenceSrc.includes('from={[minX, maxZ]}'))
   check('glass §5g: ResDoorWall lama sudah tidak dipakai di L1', !residenceSrc.includes('<ResDoorWall z={maxZ}'))
   check('glass §5g: jendela selatan L1 dihapus (tidak ada y 1,5 di maxZ)', !residenceSrc.includes('1.5, maxZ + 0.14'))
   check('glass §5g: jendela utara/timur/barat L1 tetap ada', residenceSrc.includes('minZ - 0.14]} rotation={Math.PI} night={night}/>)}') && residenceSrc.includes('maxX + 0.14, 1.5, z]} rotation={Math.PI / 2} night={night}/>)}'))

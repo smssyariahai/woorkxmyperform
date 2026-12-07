@@ -23,7 +23,7 @@
  * karena rutenya didominasi gerak searah x — di mess, celah
  * utara-selatan yang menentukan, jadi 0,10 di z lebih tepat secara fisik.
  * Kasur asal + kasur tujuan dikecualikan (agent bangun dari / naik ke
- * kasurnya sendiri — sama seperti restSpot kantor).
+ * kasurnya sendiri).
  *
  * Dijalankan: `npx tsx scripts/verify-fase4.ts` — exit 0 bila semua cek
  * lolos, exit 1 bila ada yang gagal. TIDAK mengubah data / DB / file lain.

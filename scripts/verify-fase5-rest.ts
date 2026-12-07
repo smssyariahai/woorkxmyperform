@@ -16,7 +16,8 @@
 //  - Pindah kasur (jalur update API assign) bekerja + dapat dipulihkan
 //  - Query bentuk GET /api/admin/kantor/residence: 4 kamar, 16 kasur,
 //    16 penghuni, 0 agent tanpa kasur
-//  - Jumlah tabel tenant = 128 (EXPECTED_TABLE_COUNT Fase 5a)
+//  - Jumlah tabel tenant = 142 (dulu 128 di Fase 5a; bertambah: kolom
+//    favoriteModuleKeys + migrasi fitur sesudahnya)
 //
 // Bagian 5b (tanpa HTTP — helper lib/kantor/rest.ts + idlePlan langsung):
 //  - computeSleepers: sleeper Idle+Lounge -> kasur assignment-nya di mess
@@ -24,7 +25,8 @@
 //    Praying dengan sesi RESTING TIDAK dikirim tidur; `sleep` true hanya
 //    bila ada sesi MANUAL (SCHEDULE saja -> false)
 //  - idlePlan + sleeperBeds: tiap sleeper dapat placement kasurnya sendiri;
-//    sleeper tanpa kasur fallback ke restSpot lounge (y 5,6, pose 'lie')
+//    sleeper tanpa kasur TIDAK tidur di lounge (dilarang 2026-12-06) —
+//    ia ikut tur rekreasi biasa (duduk), bukan 'tidur' pose 'lie'
 //  - setManualRest (DB): toggle ON -> 16 sesi MANUAL; ON ke-2 -> 0 baru
 //    (idempotent); OFF -> 16 diakhiri; OFF ke-2 -> 0; 0 RESTING tersisa
 //
@@ -72,7 +74,7 @@ async function main() {
     `SELECT count(*) AS count FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
   );
   const tableCount = Number(tablesRaw[0]?.count ?? 0);
-  check('jumlah tabel tenant = 128', tableCount === 128, `got=${tableCount}`);
+  check('jumlah tabel tenant = 142', tableCount === 142, `got=${tableCount}`);
 
   // --- residence / kamar / kasur ---
   const residences = await client.residence.findMany({ select: { id: true, name: true, status: true } });
@@ -367,16 +369,18 @@ async function main() {
   const sleepSched = computeSleepers(fakeStations, restingSchedule);
   check('sleep false bila hanya sesi SCHEDULE', sleepSched.sleep === false);
   check('sleeper SCHEDULE tetap dapat kasur (tidur jadwal jalan)', sleepSched.sleepers.length === 16);
-  // Sleeper tanpa assignment -> fallback restSpot lounge (bukan error).
+  // Sleeper tanpa assignment -> TIDAK tidur di lounge (dilarang
+  // 2026-12-06): ia ikut tur rekreasi biasa — stop BUKAN 'tidur',
+  // TIDAK berbaring (pose 'lie' hanya untuk kasur mess).
   const noBedStations = [{ id: 'agent-tanpa-kasur', seat: 1, state: 'Idle', room: 'Lounge' }];
   const sleepNoBed = computeSleepers(noBedStations, new Map());
   check('agent tanpa sesi bukan sleeper', sleepNoBed.sleepers.length === 0 && sleepNoBed.sleep === false);
   const planFallback = idlePlan([1], nowMs, DEFAULT_LAYOUT, [1]);
   const fallback = planFallback.get(1);
   check(
-    'idlePlan tanpa sleeperBeds: fallback restSpot lounge (y 5,6, lie)',
-    fallback?.stop.key === 'tidur' && fallback.placement.position[1] === 5.6 && fallback.placement.pose === 'lie',
-    `y=${fallback?.placement.position[1]}`,
+    'idlePlan tanpa sleeperBeds: sleeper tanpa kasur ikut tur rekreasi (bukan tidur di lounge)',
+    !!fallback && fallback.stop.key !== 'tidur' && fallback.placement.pose !== 'lie',
+    `stop=${fallback?.stop.key} pose=${fallback?.placement.pose} y=${fallback?.placement.position[1]}`,
   );
 
   // Toggle Tidur via setManualRest (DB) — pulihkan state awal bila ada.

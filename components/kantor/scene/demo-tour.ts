@@ -113,8 +113,9 @@ export function demoRooms(layout: OfficeLayout): DemoRoom[] {
     // ── Staff Residence (Fase 6b) ──────────────────────────────────────────
     // 5 ruangan mess — total tur 15 → 20. Center/offset dihitung dari
     // geometri mess yang benar-benar ada (residence.tsx):
-    // - Exterior: kamera dari selatan/tenggara di luar cutaway (z > 4) supaya
-    //   atap terlihat; bidik tengah fasad (z = 2 = bidang dinding selatan);
+    // - Exterior: kamera dari selatan/tenggara di luar cutaway (z > 4);
+    //   fasad mess kini terbuka penuh (atap + dinding depan dihapus
+    //   2026-12-06), jadi kamera membidik interior L1/L2 yang terbuka;
     //   motion 'arc' (bukan dolly) supaya jarak kamera tetap dan seluruh
     //   gedung tetap muat di frame selama ayunan.
     // - Lobi: kamera di dalam sirkulasi timur (x 31, atas meja cuci) menghadap

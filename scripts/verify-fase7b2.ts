@@ -273,12 +273,23 @@ function receiverLength(before: string): number {
   }
   const chain = text.match(/([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)$/)
   if (!chain) throw new Error(`Receiver tak dikenal sebelum .map(: …${text.slice(-60)}`)
+  // Kolom grid lounge unik (satu per kolom meja L1) — dipakai panjang
+  // array furnitur Creative Lounge (creativeLoungeGeometry, 2026-12-06).
+  // northPlantXs = lane genap KECUALI yang menabrak whiteboard (x −0,5)
+  // — cerminkan filter helper persis (DESK_PITCH 2,6 -> lane = kolom+1,3).
+  const restCols = new Set(layout.restSpots.map(([x]) => x)).size
+  const northPlants = [...new Set(layout.restSpots.map(([x]) => x))]
+    .sort((a, b) => a - b)
+    .map((x) => x + 1.3)
+    .filter((x, i) => i % 2 === 0 && Math.abs(x + 0.5) >= 1.1).length
   const table: Record<string, number> = {
     'layout.desks': layout.desks.length,
     'layout.restSpots': layout.restSpots.length,
     'layout.techClusters': layout.techClusters.length,
     'cluster.desks': 2,
     'layout.execDesks': layout.execDesks.length,
+    'lounge.beanColumns': new Set([Math.floor(restCols / 3), Math.floor((2 * restCols) / 3)]).size,
+    'lounge.northPlantXs': northPlants,
     'ARCADES': 2,
     'BEANBAGS': 2,
     'balconyPosts': 3,
@@ -464,11 +475,15 @@ function reportMeshes(): void {
   console.log('\nSemua sanity check lolos — angka di atas adalah baseline Fase 7b2.')
   // ── Fase 4 Campus: selective rendering interior mess ──
   // Interior mess (ResL1Interior + ResL2Interior) disembunyikan saat
-  // building === 'office' (kamera di luar batas mess); eksterior mess
-  // (shell Residence) selalu terlihat. building === 'residence' /
-  // 'campus' tidak menyembunyikan apa pun; interior kantor tidak pernah
-  // disembunyikan (dinding selatan kantor kaca + rendah — interior
-  // terlihat dari selatan, menyembunyikannya akan tampak kosong).
+  // building === 'office' DAN floor 1/2/3 (fokus satu lantai kantor —
+  // mess tidak terlihat dari sana); eksterior mess (shell Residence)
+  // selalu terlihat. building === 'residence' / 'campus' tidak
+  // menyembunyikan apa pun; mode office 'Semua Lantai' (floor 'all')
+  // JUGA tidak menyembunyikan — kameranya menampilkan kedua gedung
+  // sekaligus, jadi interior mess harus tampil, kalau tidak Residence
+  // tampak kosong (laporan user 2026-12-06). Interior kantor tidak
+  // pernah disembunyikan (dinding selatan kantor kaca + rendah —
+  // interior terlihat dari selatan, menyembunyikannya akan tampak kosong).
   // Angka di sini = mesh dengan group.visible=true (bukan oklusi).
   console.log('\n== Fase 4 Campus: mesh terlihat per (building, floor) ==')
   const resL1Int = per('ResL1Interior')
@@ -476,17 +491,19 @@ function reportMeshes(): void {
   const resTotal = per('Residence')
   const hidden = resL1Int + resL2Int
   const shell = resTotal - hidden
-  console.log(`  Residence total ${resTotal} = shell ${shell} (selalu terlihat: fondasi, dinding luar, jendela, atap, plang nama, lobi, area santai) + interior tersembunyi ${hidden} (L1 ${resL1Int} + L2 ${resL2Int})`)
-  console.log(`  office    L1 ${floor1 - hidden}  L2 ${floor2 - hidden}  L3/all ${floor3 - hidden}  (interior mess disembunyikan, kamera di luar batas mess)`)
+  console.log(`  Residence total ${resTotal} = shell ${shell} (selalu terlihat: fondasi, dinding luar, jendela, plang nama, lobi, area santai) + interior tersembunyi ${hidden} (L1 ${resL1Int} + L2 ${resL2Int})`)
+  console.log(`  office    L1 ${floor1 - hidden}  L2 ${floor2 - hidden}  L3 ${floor3 - hidden}  all ${floor3}  (interior mess disembunyikan saat fokus 1 lantai kantor; tampil saat Semua Lantai)`)
   console.log(`  residence L1 ${floor1}  L2 ${floor2}  all ${floor3}  (tidak ada yang disembunyikan)`)
   console.log(`  campus    all ${floor3}  (tidak ada yang disembunyikan)`)
   const pct = (n: number) => ((hidden / n) * 100).toFixed(1)
-  console.log(`  penghematan mode office: L1 ${pct(floor1)}%  L2 ${pct(floor2)}%  L3/all ${pct(floor3)}%  (ambang terapkan Fase 4: >= 5%)`)
+  console.log(`  penghematan mode office: L1 ${pct(floor1)}%  L2 ${pct(floor2)}%  L3 ${pct(floor3)}%  (ambang terapkan Fase 4: >= 5%; mode 'all' tampil penuh — 0% sengaja)`)
+  const officeSrc = readFileSync(join(ROOT, 'components', 'kantor', 'Office3D.tsx'), 'utf8')
   const fase4checks: [string, boolean][] = [
     ['Residence = shell + interior (tidak ada mesh hilang/duplikat)', resTotal === shell + hidden && hidden > 0],
     ['penghematan mode office L1 >= 5%', hidden / floor1 >= 0.05],
     ['penghematan mode office L2 >= 5%', hidden / floor2 >= 0.05],
-    ['penghematan mode office L3/all >= 5%', hidden / floor3 >= 0.05],
+    ['penghematan mode office L3 >= 5%', hidden / floor3 >= 0.05],
+    ['mode office Semua Lantai tampilkan interior mess (Office3D: floor !== \'all\')', officeSrc.includes("hideResidenceInterior={building === 'office' && floor !== 'all' && !sleep}")],
     ['shell mess > 0 (eksterior tetap terlihat saat office)', shell > 0],
   ]
   let f4fail = 0
