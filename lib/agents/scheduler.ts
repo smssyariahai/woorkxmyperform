@@ -2,7 +2,7 @@ import { prisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
 import { runWithTenant, getTenantClientForCode } from '@/lib/tenant/resolver';
 import { getTool, allowedTools, type ToolDef } from './tools';
-import { planWithAI, composeReportWithAI, type AgentAiProfile, type AgentAiToolInfo } from './ai';
+import { planWithAI, composeReportWithAI, composeDocumentWithAI, type AgentAiProfile, type AgentAiToolInfo } from './ai';
 import { formatBulanTahun } from './month';
 import { generateTaskReport, type ReportFileInfo } from './reports';
 import { publishAgentEvent } from './events';
@@ -318,6 +318,13 @@ async function executeTask(organizationId: string, taskId: string) {
     } else if (hasStoredToolResult) {
       effectiveToolKey = storedResult.toolKey;
     }
+    // Tanpa tool DAN tanpa AI, tugas tidak bisa dikerjakan dengan jujur:
+    // jangan biarkan selesai semu ("Tugas dicatat tanpa tool khusus.")
+    // — gagalkan dengan pesan yang menjelaskan sebab + jalan keluar.
+    // (Perintah dokumen/SOP masuk sini bila 9Router nonaktif.)
+    if (!effectiveToolKey && !useAi && !hasStoredToolResult) {
+      throw new Error('Tidak ada tool yang cocok untuk perintah ini dan AI tidak tersedia — aktifkan AI (9Router) di pengaturan atau beri perintah yang sesuai tool agent ini.');
+    }
     await sleep(750);
     // P0-2(d) — batal di tengah jeda -> berhenti, jangan lanjut.
     await assertStillRunning(taskId);
@@ -387,13 +394,17 @@ async function executeTask(organizationId: string, taskId: string) {
         const m = Number(effectiveToolArgs?.month);
         if (y && m >= 1 && m <= 12) monthLabel = formatBulanTahun(y, m);
       }
-      const aiText = await composeReportWithAI(
-        agentProfile,
-        command,
-        effectiveToolKey,
-        { summary: resultSummary, data: resultData },
-        { monthLabel, organizationId }
-      );
+      // Tanpa tool (mis. permintaan dokumen) AI tidak menyusun "laporan"
+      // dari hasil tool — ia MENYUSUN DOKUMENNYA (draf SOP dkk).
+      const aiText = effectiveToolKey
+        ? await composeReportWithAI(
+          agentProfile,
+          command,
+          effectiveToolKey,
+          { summary: resultSummary, data: resultData },
+          { monthLabel, organizationId }
+        )
+        : await composeDocumentWithAI(agentProfile, command, { organizationId });
       // P0-2 — batal selama AI menyusun (bisa 10–30 detik) -> buang hasil,
       // jangan lanjut, jangan tulis COMPLETED.
       await assertStillRunning(taskId);
@@ -401,6 +412,12 @@ async function executeTask(organizationId: string, taskId: string) {
         finalSummary = aiText;
         aiReport = true;
       }
+    }
+    // Tugas tanpa tool yang AI-nya gagal total = tidak ada hasil sama
+    // sekali. Jangan COMPLETED kosong ("Tugas dicatat tanpa tool
+    // khusus.") — gagalkan jujur; retry 3x menutup gangguan AI sesaat.
+    if (!effectiveToolKey && !aiReport && !hasStoredToolResult) {
+      throw new Error('AI tidak tersedia — draf dokumen tidak bisa disusun. Coba lagi nanti.');
     }
     await setTask(organizationId, taskId, { progress: 85 });
     await sleep(500);
@@ -472,8 +489,9 @@ async function executeTask(organizationId: string, taskId: string) {
     }
     const msg = e?.message || 'Kesalahan tidak dikenal.';
     await addEvent(organizationId, taskId, 'failed', `Gagal: ${msg}`);
-    // error permanen (izin tool / tool tidak dikenal) tidak akan sembuh dengan retry
-    const permanent = /tidak diizinkan memakai tool|tidak dikenal/.test(msg);
+    // error permanen (izin tool / tool tidak dikenal / tidak ada tool
+    // yang cocok + AI nonaktif) tidak akan sembuh dengan retry
+    const permanent = /tidak diizinkan memakai tool|tidak dikenal|tidak ada tool yang cocok/.test(msg);
     if (!permanent && attempt < task.maxAttempts) {
       const backoff = Math.min(2000 * 2 ** (attempt - 1), 15000);
       await setTask(organizationId, taskId, { status: 'QUEUED', progress: 0, errorMessage: msg });
@@ -495,6 +513,16 @@ async function executeTask(organizationId: string, taskId: string) {
       await publishAgentEvent(organizationId, 'notification.created', {
         type: 'TASK_FAILED', title: 'Tugas gagal', message: `${agent.name}: ${task.title} — ${msg}`,
       });
+      // Jangan biarkan agent menggantung di ERROR selamanya (Arif
+      // 2026-11-28: ERROR 9 hari karena tidak ada yang mereset).
+      // Tampilkan Error sebentar, lalu kembali siaga — hanya bila agent
+      // masih menunjuk tugas ini (cleanupAfterAbort memeriksa).
+      // Pola sama seperti COMPLETED → IDLE 4 detik di atas; timeout
+      // tidak selamat dari restart, jadi orphan sweep juga memulihkan
+      // ERROR tertinggal (backstop).
+      setTimeout(() => {
+        void withOrgContext(organizationId, () => cleanupAfterAbort(organizationId, agent.id, taskId, task.title)).catch(() => {});
+      }, 30000);
     }
   }
 }
@@ -627,6 +655,33 @@ async function sweepOrphanedTasksForOrg(): Promise<number> {
   });
   if (stuckCompleted.count > 0) {
     console.log(`[agents] orphan sweep: ${stuckCompleted.count} agent COMPLETED tertinggal → IDLE`);
+  }
+  // ERROR/THINKING/WORKING tertinggal: agent yang tugasnya sudah FAILED
+  // tidak pernah direset scheduler — Arif menggantung ERROR sejak
+  // 2026-11-28. Pulihkan bila tugasnya sudah terminal (FAILED /
+  // COMPLETED / CANCELLED), tidak ada lagi, atau termasuk tugas RUNNING
+  // yatim yang ditandai FAILED di bawah. JANGAN sentuh bila tugasnya
+  // masih aktif (QUEUED/RUNNING/WAITING_APPROVAL — mis. agent sedang
+  // jeda retry).
+  const orphanedIdSet = new Set(orphaned.map((t) => t.id));
+  const staleAgents = await prisma.agent.findMany({
+    where: { currentStatus: { in: ['ERROR', 'THINKING', 'WORKING'] } },
+    select: { id: true, currentTaskId: true },
+  });
+  let recoveredStale = 0;
+  for (const a of staleAgents) {
+    let active = false;
+    if (a.currentTaskId && !orphanedIdSet.has(a.currentTaskId)) {
+      const t = await prisma.agentTask.findUnique({ where: { id: a.currentTaskId }, select: { status: true } });
+      active = !!t && ['QUEUED', 'RUNNING', 'WAITING_APPROVAL'].includes(t.status);
+    }
+    if (!active) {
+      await prisma.agent.update({ where: { id: a.id }, data: { currentStatus: 'IDLE', currentTaskId: null } });
+      recoveredStale += 1;
+    }
+  }
+  if (recoveredStale > 0) {
+    console.log(`[agents] orphan sweep: ${recoveredStale} agent ERROR/THINKING/WORKING tertinggal → IDLE`);
   }
   if (orphaned.length === 0) {
     console.log('[agents] orphan sweep: 0 tugas RUNNING → FAILED');

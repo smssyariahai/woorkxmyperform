@@ -1048,7 +1048,6 @@ export async function generateTaskReport(input: {
 }): Promise<ReportFileInfo | null> {
   const { organizationId, taskId, toolKey } = input;
   try {
-    if (!toolKey) return null;
     const format = normalizeReportFormat(input.reportFormat);
     const aiReport = input.aiReport === true;
     const periode =
@@ -1058,7 +1057,33 @@ export async function generateTaskReport(input: {
     let mime: string;
     let slug: string;
 
-    if (toolKey === 'rekap_keuangan') {
+    if (!toolKey) {
+      // Tugas tanpa tool (mis. permintaan dokumen): tidak ada data tool,
+      // tapi bila AI menyusun draf (aiReport), buatkan file dari teks
+      // draf itu. Judul file dari judul tugas. Tanpa draf AI, tidak ada
+      // file (tugasnya sudah digagalkan jujur di scheduler).
+      if (!aiReport || !input.summary?.trim()) return null;
+      slug = input.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'dokumen';
+      if (format === 'docx') {
+        buffer = await buildDocxReport({
+          title: input.title, agentName: input.agentName, summary: input.summary, data: {},
+          toolKey: 'dokumen', aiReport: true,
+        });
+        ext = 'docx'; mime = REPORT_FORMAT_MIME.docx;
+      } else if (format === 'md') {
+        buffer = Buffer.from(buildMarkdown({
+          title: input.title, agentName: input.agentName, summary: input.summary, data: {},
+        }), 'utf-8');
+        ext = 'md'; mime = REPORT_FORMAT_MIME.md;
+      } else {
+        // pdf (default) — xlsx tidak bermakna untuk dokumen teks.
+        buffer = await buildPdfReport({
+          title: input.title, agentName: input.agentName, summary: input.summary, data: {},
+          toolKey: 'dokumen', aiReport: true,
+        });
+        ext = 'pdf'; mime = REPORT_FORMAT_MIME.pdf;
+      }
+    } else if (toolKey === 'rekap_keuangan') {
       slug = 'rekap-tagihan-woork';
       if (format === 'xlsx') {
         buffer = buildKeuanganXlsx({ agentName: input.agentName, summary: input.summary, data: input.data });

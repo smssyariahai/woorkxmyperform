@@ -174,6 +174,21 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
       kind: 'task',
     };
   }
+  // --- dokumen bebas: SOP, surat, proposal, kontrak, panduan ---
+  // TIDAK ada tool DB untuk menulis dokumen — toolKey null supaya
+  // scheduler memakai jalur AI (plan + compose dokumen) dan menghasilkan
+  // file dokumen. JANGAN arahkan ke laporan_kinerja: "buatkan dokumen
+  // SOP" bukan laporan kinerja, dan agent yang tidak memegang tool itu
+  // langsung FAILED permanen (Arif, 2026-11-28).
+  if (/\b(dokumen|dok|sop|surat|proposal|kontrak|panduan|manual|pedoman|draf|draft)\b/.test(t)) {
+    const agent = named ?? 'Aria';
+    return {
+      agentName: agent, title: `Dokumen: ${text.slice(0, 60)}`, description: text,
+      toolKey: null, toolArgs: {}, priority, requiresApproval: false,
+      reply: `${agent} menerima permintaan dokumen dan akan menyusun drafnya.`,
+      kind: 'task',
+    };
+  }
   if (/\b(lapor|ringkas|kinerja|rekapitulasi|minggu ini|bulan ini)\b/.test(t)) {
     const agent = named ?? 'Aria';
     return {
@@ -221,11 +236,17 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
     };
   }
 
-  // --- fallback: ke Aria sebagai orkestrator ---
+  // --- fallback: perintah bebas tanpa kata kunci tool ---
+  // toolKey null = tugas bebas: AI merencanakan (pilih tool yang cocok
+  // atau tanpa tool) lalu menyusun jawaban/dokumen. JANGAN tebak
+  // laporan_kinerja — perintah yang tidak dikenal bukan laporan kinerja,
+  // dan tebakan itu membuat agent yang tidak memegang tool tersebut
+  // FAILED permanen (Arif, 2026-11-28). Bila AI nonaktif, scheduler
+  // menggagalkan tugas dengan jujur, bukan laporan palsu.
   const agent = named ?? 'Aria';
   return {
     agentName: agent, title: text.slice(0, 80), description: text,
-    toolKey: 'laporan_kinerja', toolArgs: {}, priority, requiresApproval: sensitive,
+    toolKey: null, toolArgs: {}, priority, requiresApproval: sensitive,
     reply: `${agent} menerima perintah "${text.slice(0, 50)}" dan mulai mengerjakan.`,
     kind: 'task',
   };

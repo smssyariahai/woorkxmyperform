@@ -37,7 +37,7 @@ function typeTone(t: string): 'green' | 'blue' | 'amber' | 'gray' {
   return 'gray';
 }
 
-/** Panel Administrator Pusat: Saldo Master WOORK.ID. */
+/** Panel Administrator Pusat: Saldo AI-Agent WOORK.ID. */
 export function SaldoMaster() {
   const [stats, setStats] = useState<any>(null);
   const [txs, setTxs] = useState<any[]>([]);
@@ -60,7 +60,7 @@ export function SaldoMaster() {
       ]);
       if (s.success) setStats(s.data);
       if (t.success) { setTxs(t.data.items); setTotal(t.data.total); setPage(t.data.page); }
-    } catch { toast.error('Gagal memuat Saldo Master.'); }
+    } catch { toast.error('Gagal memuat Saldo AI-Agent.'); }
     finally { setLoading(false); }
   }, []);
 
@@ -77,7 +77,7 @@ export function SaldoMaster() {
       });
       const j = await r.json();
       if (!j.success) throw new Error(j.message);
-      toast.success(`Saldo Master bertambah ${rp(amount)}.`);
+      toast.success(`Saldo AI-Agent bertambah ${rp(amount)}.`);
       setShowTopup(false); setTopupAmt('');
       load(page);
     } catch (e: any) { toast.error(e.message || 'Gagal menambah saldo.'); }
@@ -120,7 +120,7 @@ export function SaldoMaster() {
         <div>
           <div className="flex items-center gap-2">
             <Landmark className="h-5 w-5 text-brand" />
-            <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Saldo Master</h1>
+            <h1 className="text-[22px] font-extrabold tracking-tight text-ink">Saldo AI-Agent</h1>
           </div>
         </div>
         {stats && <Badge tone={statusTone(stats.status)} className="!px-3 !py-1.5 !text-[13px]">{statusLabel(stats.status)}</Badge>}
@@ -132,11 +132,11 @@ export function SaldoMaster() {
           stats.status === 'KRITIS' ? 'border-red-200 bg-red-50/80 text-red-800' : 'border-amber-200 bg-amber-50/80 text-amber-800')}>
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
           <div>
-            <p className="font-bold">{stats.status === 'KRITIS' ? 'Saldo Master kritis' : 'Peringatan saldo Master'}</p>
+            <p className="font-bold">{stats.status === 'KRITIS' ? 'Saldo AI-Agent kritis' : 'Peringatan saldo AI-Agent'}</p>
             <p className="mt-0.5 opacity-90">
               {stats.status === 'KRITIS'
                 ? 'Distribusi ke tenant & pemakaian AI berbayar diblokir otomatis sampai saldo ditambah di atas batas minimum.'
-                : 'Saldo mendekati batas minimum. Segera tambah Saldo Master agar layanan tidak terhenti.'}
+                : 'Saldo mendekati batas minimum. Segera tambah Saldo AI-Agent agar layanan tidak terhenti.'}
             </p>
           </div>
         </div>
@@ -158,7 +158,7 @@ export function SaldoMaster() {
             <div className="pointer-events-none absolute -left-10 -bottom-16 h-40 w-40 rounded-full bg-white/5" />
             <div className="relative">
               <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-widest text-blue-100">
-                <Wallet className="h-4 w-4" /> Saldo Master Saat Ini
+                <Wallet className="h-4 w-4" /> Saldo AI-Agent Saat Ini
               </div>
               <div className="mt-2 text-[38px] font-extrabold tracking-tight tabular-nums sm:text-[46px]">
                 {rp(stats.balance)}
@@ -198,7 +198,7 @@ export function SaldoMaster() {
       {/* Actions */}
       <div className="flex flex-wrap gap-2.5">
         <Button onClick={() => setShowTopup(true)} className="!rounded-xl !px-5 !py-2.5 shadow-sm">
-          <Plus className="mr-1.5 h-4 w-4" /> Tambah Saldo Master
+          <Plus className="mr-1.5 h-4 w-4" /> Tambah Saldo AI-Agent
         </Button>
         <Button variant="secondary" onClick={() => {
           setMinBal(String(stats?.minBalance ?? '')); setCritBal(String(stats?.criticalBalance ?? '')); setShowSettings(true);
@@ -279,7 +279,7 @@ export function SaldoMaster() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]" onClick={() => setShowTopup(false)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl" onClick={(e: any) => e.stopPropagation()}>
             <div className="mb-1 flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2"><Wallet className="h-4 w-4 text-brand" /> Tambah Saldo Master</CardTitle>
+              <CardTitle className="flex items-center gap-2"><Wallet className="h-4 w-4 text-brand" /> Tambah Saldo AI-Agent</CardTitle>
               <button onClick={() => setShowTopup(false)} aria-label="Tutup" className="rounded-lg p-1 hover:bg-slate-100"><X className="h-5 w-5 text-muted" /></button>
             </div>
             <p className="mb-4 text-[12px] text-muted">Dana masuk ke dompet pusat. Tercatat di riwayat & audit.</p>
@@ -302,7 +302,7 @@ export function SaldoMaster() {
               <CardTitle className="flex items-center gap-2"><ShieldAlert className="h-4 w-4 text-amber-600" /> Pengaturan Saldo Minimum</CardTitle>
               <button onClick={() => setShowSettings(false)} aria-label="Tutup" className="rounded-lg p-1 hover:bg-slate-100"><X className="h-5 w-5 text-muted" /></button>
             </div>
-            <p className="mb-4 text-[12px] text-muted">Transaksi yang membuat Saldo Master turun di bawah batas minimum akan ditolak otomatis.</p>
+            <p className="mb-4 text-[12px] text-muted">Transaksi yang membuat Saldo AI-Agent turun di bawah batas minimum akan ditolak otomatis.</p>
             <div className="space-y-3">
               <Field label="Saldo minimum (Rp)">
                 <Input value={minBal} onChange={(e) => setMinBal(e.target.value)} placeholder="500.000" inputMode="numeric" className="!rounded-xl tabular-nums" />

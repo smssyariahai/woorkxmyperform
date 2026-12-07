@@ -286,3 +286,57 @@ export async function composeReportWithAI(
     return null;
   }
 }
+
+/**
+ * Susun DRAF DOKUMEN (mis. SOP, surat, proposal) dari perintah pengguna —
+ * BUKAN laporan dari hasil tool. Dipakai bila tugas tanpa tool
+ * (toolKey null): perintah dokumen maupun fallback bebas.
+ * Jujur seperti composeReport: jangan mengarang data spesifik perusahaan
+ * yang tidak diberikan pengguna (nama orang, nomor dokumen, tanggal,
+ * angka) — pakai placeholder [ ... ]. Kembalikan teks Markdown, atau
+ * null bila AI gagal / tidak tersedia. TIDAK PERNAH throw.
+ */
+export async function composeDocumentWithAI(
+  agent: AgentAiProfile,
+  command: string,
+  context?: AgentAiReportContext
+): Promise<string | null> {
+  try {
+    const cfg = await getNineRouterConfig();
+    if (!cfg.enabled || !cfg.baseUrl) return null;
+
+    const instructions = agent.systemInstructions?.trim()
+      ? `\n\nKonfigurasi agent ini — WAJIB diikuti (mandat, cara kerja, standar dokumen, aturan keras):\n${agent.systemInstructions.trim()}`
+      : '';
+    const systemPrompt =
+      `Kamu adalah ${agent.name}, seorang ${agent.role} di kantor virtual WOORK. ` +
+      `Susun DRAF DOKUMEN dalam Bahasa Indonesia dengan format Markdown, sesuai permintaan pengguna di bawah. ` +
+      `Untuk SOP, gunakan struktur: 1. Tujuan 2. Ruang lingkup 3. Definisi (bila perlu) 4. Tanggung jawab 5. Prosedur langkah-demi-langkah (bernomor, konkret) 6. Dokumen terkait 7. Riwayat perubahan. ` +
+      `Untuk jenis dokumen lain, pakai struktur yang lazim untuk jenis itu. ` +
+      `Gunakan Bahasa Indonesia yang rapi dan profesional.${instructions}\n\n` +
+      `Aturan keras — WAJIB dipatuhi:\n` +
+      `- Tulis draf yang langsung bisa dipakai, bukan ringkasan tentang dokumen itu.\n` +
+      `- JANGAN mengarang data spesifik perusahaan yang tidak diberikan pengguna (nama orang, nomor dokumen, tanggal, angka) — tulis placeholder seperti [Nama Penanggung Jawab] atau [Tanggal Berlaku].\n` +
+      `- Awali dengan penanda bahwa ini DRAF yang perlu ditinjau dan disahkan manusia sebelum berlaku.\n` +
+      `- Jangan klaim dokumen ini sudah disahkan atau berlaku resmi.`;
+
+    const ai = await chatCompletion(
+      cfg,
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `Permintaan dokumen: ${command?.trim() || '(tidak ada)'}` },
+      ],
+      { maxTokens: 3000, timeoutMs: 60000 }
+    );
+    if (!ai.ok || !ai.text) return null;
+
+    await recordAiUsage({
+      organizationId: agent.organizationId ?? context?.organizationId,
+      kind: 'report',
+      model: cfg.model,
+    });
+    return ai.text.trim();
+  } catch {
+    return null;
+  }
+}

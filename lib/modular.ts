@@ -355,7 +355,7 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
       { href: '/admin/paket-harga', label: 'Paket & Harga', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_PACKAGES_MANAGE'] },
       { href: '/admin/langganan', label: 'Pemantauan Langganan', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_BILLING_VIEW', 'PLATFORM_BILLING_MANAGE'] },
       { href: '/admin/billing', label: 'Billing & Rekonsiliasi', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_BILLING_VIEW', 'PLATFORM_BILLING_MANAGE'] },
-      { href: '/admin/saldo-master', label: 'Saldo Master', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_MASTER_VIEW', 'PLATFORM_MASTER_MANAGE'] },
+      { href: '/admin/saldo-master', label: 'Saldo AI-Agent', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_MASTER_VIEW', 'PLATFORM_MASTER_MANAGE'] },
       // Sistem & Pengawasan
       { href: '/admin/audit', label: 'Audit Global', section: 'Sistem & Pengawasan', platformPerms: ['PLATFORM_AUDIT_VIEW'] },
       // Fase 8 Company Management 2.1: monitoring kompresi dokumen.

@@ -116,11 +116,11 @@ export function BotAiAdmin() {
     const amt = parseInt(adjustAmt.replace(/\D/g, ''), 10);
     if (!adjustOrg.trim() || !amt || amt <= 0) { toast.error('Pilih kantor dan isi nominal valid.'); return; }
     const orgName = orgs.find((o) => o.id === adjustOrg)?.name ?? adjustOrg;
-    if (!confirm(`Top up ${rp(amt)} ke "${orgName}"? Didebet dari Saldo Master (${rp(masterBal ?? 0)}).`)) return;
+    if (!confirm(`Top up ${rp(amt)} ke "${orgName}"? Didebet dari Saldo AI-Agent (${rp(masterBal ?? 0)}).`)) return;
     try {
       const r = await fetch('/api/super/credits/adjust', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ organizationId: adjustOrg.trim(), amount: amt, note: 'Top up manual (didebet Saldo Master)' }),
+        body: JSON.stringify({ organizationId: adjustOrg.trim(), amount: amt, note: 'Top up manual (didebet Saldo AI-Agent)' }),
       });
       const j = await r.json();
       if (!j.success) throw new Error(j.message);
@@ -270,7 +270,7 @@ export function BotAiAdmin() {
       <Card>
         <CardTitle>Top Up Saldo Tenant</CardTitle>
         <p className="mt-1 text-[12.5px] text-muted">
-          Tambah saldo AI-Agent tenant — otomatis <span className="font-semibold text-ink">didebet dari Saldo Master</span>
+          Tambah saldo AI-Agent tenant — otomatis <span className="font-semibold text-ink">didebet dari Saldo AI-Agent</span>
           {masterBal !== null && <> (saat ini: <span className="font-semibold text-ink">{rp(masterBal)}</span>)</>}.
           Tercatat di audit.
         </p>

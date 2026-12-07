@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
  * :id adalah membershipId (sama seperti endpoint role/reset-password/deactivate).
  * Body: { isSuperAdmin: boolean }
  * Hanya boleh dipanggil oleh Administrator Pusat. Status ini berlaku global untuk
- * akun pengguna (bukan per kantor): akses semua kantor, billing/paket, Saldo Master,
+ * akun pengguna (bukan per kantor): akses semua kantor, billing/paket, Saldo AI-Agent,
  * Pengaturan Sistem, dan hapus kantor.
  */
 export async function POST(req: Request, { params }: { params: { id: string } }) {

@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { getAuthContext, getUserPlatformPermissions } from '@/lib/auth-helpers';
 import { SaldoMaster } from '@/components/admin/SaldoMaster';
 
-export const metadata = { title: 'Saldo Master — WOORK' };
+export const metadata = { title: 'Saldo AI-Agent — WOORK' };
 
 export default async function SaldoMasterPage() {
   const ctx = await getAuthContext();

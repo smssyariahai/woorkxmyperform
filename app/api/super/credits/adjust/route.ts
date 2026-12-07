@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     });
     if (!org) return apiErr('Kantor tidak ditemukan.', 404);
 
-    // Top up manual = distribusi dari Saldo Master (Master berkurang, tenant bertambah)
+    // Top up manual = distribusi dari Saldo AI-Agent (Master berkurang, tenant bertambah)
     let balance: number;
     try {
       balance = await addCredit({
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     } catch (e: any) {
       if (e.message === 'INSUFFICIENT_MASTER_BALANCE' || e.message === 'MASTER_MIN_BALANCE_BLOCKED') {
         return apiErr(
-          'Saldo Master tidak mencukupi untuk top up ini (atau akan turun di bawah batas minimum). Tambah Saldo Master dulu di menu Saldo Master.',
+          'Saldo AI-Agent tidak mencukupi untuk top up ini (atau akan turun di bawah batas minimum). Tambah Saldo AI-Agent dulu di menu Saldo AI-Agent.',
           422,
         );
       }
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       userId: ctx.userId,
       action: 'CREDIT_TOPUP',
       module: 'BOT',
-      description: `Top up Rp${p.data.amount.toLocaleString('id-ID')} untuk "${org.name}" (didebet dari Saldo Master)${p.data.note ? ` — ${p.data.note}` : ''}`,
+      description: `Top up Rp${p.data.amount.toLocaleString('id-ID')} untuk "${org.name}" (didebet dari Saldo AI-Agent)${p.data.note ? ` — ${p.data.note}` : ''}`,
       ipAddress: getClientIp(req),
     });
     return apiOk({ balance, organizationName: org.name });

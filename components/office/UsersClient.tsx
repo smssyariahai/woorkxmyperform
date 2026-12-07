@@ -174,8 +174,8 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
     if (!sel) return;
     const target = !sel.user.isSuperAdmin;
     if (!confirm(target
-      ? `Jadikan ${sel.user.name} sebagai Administrator Pusat?\n\nIa akan mendapat akses penuh: semua kantor, paket & billing, Saldo Master, Pengaturan Sistem, dan hapus kantor.`
-      : `Cabut status Administrator Pusat dari ${sel.user.name}?\n\nIa kehilangan akses ke semua menu pusat (kelola kantor, billing, Saldo Master, Pengaturan Sistem).`)) return;
+      ? `Jadikan ${sel.user.name} sebagai Administrator Pusat?\n\nIa akan mendapat akses penuh: semua kantor, paket & billing, Saldo AI-Agent, Pengaturan Sistem, dan hapus kantor.`
+      : `Cabut status Administrator Pusat dari ${sel.user.name}?\n\nIa kehilangan akses ke semua menu pusat (kelola kantor, billing, Saldo AI-Agent, Pengaturan Sistem).`)) return;
     setBusy(true);
     try {
       const r = await fetch(`/api/admin/users/${sel.id}/super-admin`, {
@@ -304,7 +304,7 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
             </div>
             <p className="text-[13px] text-muted leading-relaxed">
               Administrator Pusat adalah status global akun (berlaku di semua kantor, terpisah dari role kantor).
-              Pemegangnya dapat membuka menu pusat: kelola semua kantor, paket &amp; billing, Saldo Master,
+              Pemegangnya dapat membuka menu pusat: kelola semua kantor, paket &amp; billing, Saldo AI-Agent,
               Pengaturan Sistem, dan menghapus kantor.
             </p>
             {sel.user.id === currentUserId && sel.user.isSuperAdmin && (

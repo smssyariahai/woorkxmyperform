@@ -7,14 +7,14 @@ import { apiOk, apiErr } from '@/lib/utils';
 export const dynamic = 'force-dynamic';
 
 const TYPE_LABEL: Record<string, string> = {
-  MASTER_TOPUP: 'Top Up Master',
+  MASTER_TOPUP: 'Top Up Saldo AI-Agent',
   DISTRIBUTE: 'Distribusi ke Tenant',
   USAGE: 'Pemakaian AI',
   USAGE_REFUND: 'Refund Pemakaian',
   ADJUST: 'Penyesuaian',
 };
 
-/** GET /api/super/master/transactions — riwayat transaksi Saldo Master */
+/** GET /api/super/master/transactions — riwayat transaksi Saldo AI-Agent */
 export async function GET(req: Request) {
   try {
     await requirePlatformPermission('PLATFORM_MASTER_VIEW', req);

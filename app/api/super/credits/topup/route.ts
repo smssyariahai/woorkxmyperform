@@ -62,7 +62,7 @@ export async function POST(req: Request) {
       return apiOk({ status: 'REJECTED' });
     }
 
-    // APPROVE — distribusi dari Saldo Master ke tenant (idempoten, anti double)
+    // APPROVE — distribusi dari Saldo AI-Agent ke tenant (idempoten, anti double)
     let balance: number;
     try {
       balance = await addCredit({
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
     } catch (e: any) {
       if (e.message === 'INSUFFICIENT_MASTER_BALANCE' || e.message === 'MASTER_MIN_BALANCE_BLOCKED') {
         return apiErr(
-          'Saldo Master tidak mencukupi untuk distribusi ini (atau akan turun di bawah batas minimum). Tambah Saldo Master dulu.',
+          'Saldo AI-Agent tidak mencukupi untuk distribusi ini (atau akan turun di bawah batas minimum). Tambah Saldo AI-Agent dulu.',
           422,
         );
       }

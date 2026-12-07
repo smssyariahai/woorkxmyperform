@@ -45,7 +45,7 @@ export async function PUT(req: Request) {
       userId: ctx.userId,
       action: 'MASTER_SETTINGS',
       module: 'BOT',
-      description: `Ubah batas Saldo Master: min Rp${p.data.minBalance.toLocaleString('id-ID')}, kritis Rp${p.data.criticalBalance.toLocaleString('id-ID')}`,
+      description: `Ubah batas Saldo AI-Agent: min Rp${p.data.minBalance.toLocaleString('id-ID')}, kritis Rp${p.data.criticalBalance.toLocaleString('id-ID')}`,
       ipAddress: getClientIp(req),
     });
     return apiOk({ ok: true });

@@ -6,7 +6,7 @@ import { apiErr } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
-/** GET /api/super/master/report — unduh laporan transaksi Saldo Master (CSV) */
+/** GET /api/super/master/report — unduh laporan transaksi Saldo AI-Agent (CSV) */
 export async function GET(req: Request) {
   try {
     await requirePlatformPermission('PLATFORM_MASTER_VIEW', req);
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
     return new Response('\uFEFF' + lines.join('\n'), {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="saldo-master-${new Date().toISOString().slice(0, 10)}.csv"`,
+        'Content-Disposition': `attachment; filename="saldo-ai-agent-${new Date().toISOString().slice(0, 10)}.csv"`,
       },
     });
   } catch (e: any) {

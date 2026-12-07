@@ -175,7 +175,7 @@ export async function maybeAiReply(
         return { handled: false, reason: 'insufficient' };
       }
       if (e.message === 'INSUFFICIENT_MASTER_BALANCE' || e.message === 'MASTER_MIN_BALANCE_BLOCKED') {
-        await markFailed(msg.waMessageId, orgId, 'Saldo Master tidak cukup').catch(() => {});
+        await markFailed(msg.waMessageId, orgId, 'Saldo AI-Agent tidak cukup').catch(() => {});
         return { handled: false, reason: 'insufficient-master' };
       }
       await markFailed(msg.waMessageId, orgId, e.message).catch(() => {});
@@ -247,7 +247,7 @@ export async function maybeAiReply(
       return { handled: false, reason: 'insufficient' };
     }
     if (e.message === 'INSUFFICIENT_MASTER_BALANCE' || e.message === 'MASTER_MIN_BALANCE_BLOCKED') {
-      await markFailed(msg.waMessageId, orgId, 'Saldo Master tidak cukup').catch(() => {});
+      await markFailed(msg.waMessageId, orgId, 'Saldo AI-Agent tidak cukup').catch(() => {});
       return { handled: false, reason: 'insufficient-master' };
     }
     await markFailed(msg.waMessageId, orgId, e.message).catch(() => {});
