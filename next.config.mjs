@@ -28,6 +28,14 @@ const nextConfig = {
         destination: '/website',
         permanent: true,
       },
+      // Halaman Peran Platform digabung ke Admin WOORK 2026-12-07
+      // (daftar role + pemegang kini tampil di kartu role sana);
+      // redirect menjaga bookmark/riwayat lama.
+      {
+        source: '/admin/peran-platform',
+        destination: '/admin/platform-admins',
+        permanent: true,
+      },
     ];
   },
 };

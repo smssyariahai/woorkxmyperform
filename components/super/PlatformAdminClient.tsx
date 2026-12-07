@@ -283,7 +283,11 @@ export function PlatformAdminClient() {
             />
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {visibleRoles.map((r) => (
+          {visibleRoles.map((r) => {
+            // Pemegang role ini — dulu hanya terlihat di halaman terpisah
+            // /admin/peran-platform (digabung ke sini 2026-12-07).
+            const holders = admins.filter((a) => a.roleId === r.id);
+            return (
             <Card key={r.id} className="!p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -302,8 +306,38 @@ export function PlatformAdminClient() {
                 <span>{r.adminCount} admin</span>
                 <span>{r.permissions.length} permission</span>
               </div>
+              <div className="mt-4">
+                <p className="text-[12.5px] font-semibold text-ink">
+                  Pemegang ({holders.length})
+                </p>
+                {holders.length === 0 ? (
+                  <p className="text-[12.5px] text-muted mt-1">Belum ada pemegang role ini.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1.5">
+                    {holders.map((a) => (
+                      <li key={`${a.userId}-${a.roleId}`} className="flex flex-wrap items-center gap-2 text-[13px]">
+                        <span className="font-medium text-ink">{a.userName}</span>
+                        <span className="text-muted">{a.userEmail}</span>
+                        {a.userStatus !== 'ACTIVE' && <Badge tone="gray">{a.userStatus}</Badge>}
+                        <span className="text-muted text-[12px]">
+                          sejak {new Date(a.createdAt).toLocaleDateString('id-ID')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {r.permissions.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-[12.5px] font-semibold text-ink">Permission</p>
+                  <p className="text-[12px] text-muted mt-1 leading-relaxed">
+                    {r.permissions.join(', ')}
+                  </p>
+                </div>
+              )}
             </Card>
-          ))}
+            );
+          })}
           {visibleRoles.length === 0 && (
             <p className="text-[13px] text-muted col-span-full">
               {roles.length === 0 ? 'Belum ada role platform. Buat role pertama, lalu tugaskan ke pengguna.' : 'Tidak ada role yang cocok dengan pencarian.'}

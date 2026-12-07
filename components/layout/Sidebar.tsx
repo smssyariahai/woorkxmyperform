@@ -115,7 +115,6 @@ const ICONS: Record<string, any> = {
   '/admin/billing': Banknote,
   '/admin/pengumuman': Megaphone,
   '/admin/pengguna': Users,
-  '/admin/peran-platform': KeyRound,
   '/admin/tiket': Ticket,
   '/admin/invoices': Receipt,
   '/admin/modul': Tag,

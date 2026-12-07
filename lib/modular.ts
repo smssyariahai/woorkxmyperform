@@ -350,7 +350,6 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
       // Manajemen Pengguna
       { href: '/admin/pengguna', label: 'Pengguna', section: 'Manajemen Pengguna', superOnly: true },
       { href: '/admin/platform-admins', label: 'Admin WOORK', section: 'Manajemen Pengguna', superOnly: true },
-      { href: '/admin/peran-platform', label: 'Peran Platform', section: 'Manajemen Pengguna', superOnly: true },
       // Keuangan & Paket
       { href: '/admin/invoices', label: 'Invoice', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_BILLING_VIEW', 'PLATFORM_BILLING_MANAGE'] },
       { href: '/admin/paket-harga', label: 'Paket & Harga', section: 'Keuangan & Paket', platformPerms: ['PLATFORM_PACKAGES_MANAGE'] },
