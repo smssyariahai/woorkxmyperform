@@ -127,7 +127,7 @@ function GameRoom({ night }: { night: boolean }) {
   </group>
 }
 
-function Building({ night, layout, scene, onLiftRide }: { night: boolean; layout: OfficeLayout; scene: KantorSceneData; onLiftRide?: () => void }) {
+function Building({ night, layout, scene, onLiftRide, floor = 1 }: { night: boolean; layout: OfficeLayout; scene: KantorSceneData; onLiftRide?: () => void; floor?: FloorView }) {
   const { minX, maxX, minZ, maxZ } = layout.building
   const wood = useMemo(() => woodFloor([4, 4]), [])
   const tiles = useMemo(() => tileFloor([3, 5]), [])
@@ -192,8 +192,11 @@ function Building({ night, layout, scene, onLiftRide }: { night: boolean; layout
     <RBox position={[TV[0], 0.3, TV[2]]} size={[1.8, 0.6, 0.45]} radius={0.03} color="#6b4a32"/>
     {/* TV lounge LIVE: menampilkan website woork.id (iframe, fallback
         otomatis ke slideshow branding bila gagal muat). TV ruang meeting
-        TIDAK diganti — ia menampilkan MeetingScreen (Smart Display). */}
-    <Television position={[TV[0], 1.35, minZ + 0.17]} live briefingContent={scene.briefingContent} building={layout.building}/>
+        TIDAK diganti — ia menampilkan MeetingScreen (Smart Display).
+        slabsAbove: di lantai 2/3/'all' pelat lantai terpasang di atas TV —
+        iframe disembunyikan saat kamera di atas pelat (lihat tvOccluded),
+        supaya layar tidak tembus pelat lantai. */}
+    <Television position={[TV[0], 1.35, minZ + 0.17]} live briefingContent={scene.briefingContent} building={layout.building} slabsAbove={floor !== 1}/>
     <Plant position={[2.1, 0, -4.6]}/>
     {/* Pantry: galon dispenser, fridge and counter */}
     <GalonDispenser position={[maxX - 0.45, 0, -0.4]} rotation={-Math.PI / 2}/>
@@ -572,8 +575,10 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
       <Glass x={rooms.bedroom.maxX} fromZ={minZ} toZ={rooms.bedroom.maxZ} bottom={0.9}/>
       {/* Sofa besar di strip timur (x -0,8..0,1), menghadap barat ke arah idea monitor. */}
       <Sofa position={[-0.35, 0, -2.4]} rotation={-Math.PI / 2}/>
-      {/* Idea monitor (Television non-live) di dinding barat, menghadap timur ke arah sofa. */}
-      <group rotation={[0, Math.PI / 2, 0]} position={[minX + 0.12, 1.5, -2.4]}><Television position={[0, 0, 0]}/></group>
+      {/* Idea monitor (Television non-live) di dinding barat, menghadap timur ke arah sofa.
+          Offset 0,17: permukaan dalam dinding di minX+0,125 (tebal 0,25) + setengah tebal TV
+          0,04 = 0,165 — offset lama 0,12 menenggelamkan 4,5 cm badan TV ke dalam tembok. */}
+      <group rotation={[0, Math.PI / 2, 0]} position={[minX + 0.17, 1.5, -2.4]}><Television position={[0, 0, 0]}/></group>
       {/* Rak buku tambahan di dinding barat, ujung utara (buku menghadap timur). */}
       <Bookshelf position={[minX + 0.3, 0, -4.4]} rotation={Math.PI / 2}/>
       {/* Whiteboard di dinding utara, ujung timur (menghadap selatan). */}
@@ -625,9 +630,12 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
       {/* Dinding timur Strategy & PM = dinding barat Legal (penuh 2.6) */}
       <Wall from={[spm.maxX, 0.4]} to={[spm.maxX, 4.2]}/>
       {/* AI Command Center: dinding monitor (barat) + 2 meja menghadap barat */}
-      <group rotation={[0, Math.PI / 2, 0]} position={[cc.minX + 0.12, 1.5, 2.3]}><Television position={[0, 0, 0]}/></group>
-      <RBox position={[cc.minX + 0.12, 1.5, 1.4]} size={[0.06, 0.7, 0.5]} radius={0.02} color="#0f2a3d" emissive="#1e9bd6" emissiveIntensity={0.5} shadow={false}/>
-      <RBox position={[cc.minX + 0.12, 1.5, 3.2]} size={[0.06, 0.7, 0.5]} radius={0.02} color="#0f2a3d" emissive="#1e9bd6" emissiveIntensity={0.5} shadow={false}/>
+      {/* Dinding monitor Command Center: TV + 2 panel samping di dinding barat.
+          Offset TV 0,17 / panel 0,16: permukaan dalam dinding di cc.minX+0,125 + setengah
+          tebal (TV 0,04 / panel 0,03) — offset lama 0,12 menenggelamkan ketiganya ke tembok. */}
+      <group rotation={[0, Math.PI / 2, 0]} position={[cc.minX + 0.17, 1.5, 2.3]}><Television position={[0, 0, 0]}/></group>
+      <RBox position={[cc.minX + 0.16, 1.5, 1.4]} size={[0.06, 0.7, 0.5]} radius={0.02} color="#0f2a3d" emissive="#1e9bd6" emissiveIntensity={0.5} shadow={false}/>
+      <RBox position={[cc.minX + 0.16, 1.5, 3.2]} size={[0.06, 0.7, 0.5]} radius={0.02} color="#0f2a3d" emissive="#1e9bd6" emissiveIntensity={0.5} shadow={false}/>
       {/* Meja ruangan eksekutif (Fase 3b, dari layout.execDesks — satu sumber
           kebenaran dengan placement): Command Center menghadap TV barat;
           CEO / Strategy & PM / Legal menghadap +z (kursi di utara meja,
@@ -827,18 +835,18 @@ function floorClickHandler(floor: Floor, onFloorClick?: (floor: Floor) => void) 
 export function Environment({ night = false, layout, floor = 1, scene = EMPTY_SCENE_DATA, onLiftRide, activeDeskIds, deskDivisionNames, highlightFloor = null, onFloorClick, onFocusDivision, hideResidenceInterior = false }: { night?: boolean; layout: OfficeLayout; floor?: FloorView; scene?: KantorSceneData; onLiftRide?: () => void; activeDeskIds?: Set<string>; deskDivisionNames?: Map<string, string>; highlightFloor?: Floor | null; onFloorClick?: (floor: Floor) => void; onFocusDivision?: (name: string) => void; hideResidenceInterior?: boolean }) {
   return <group>
     {floor === 'all' ? <>
-      <group onClick={floorClickHandler(1, onFloorClick)}><Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/></group>
+      <group onClick={floorClickHandler(1, onFloorClick)}><Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide} floor={floor}/></group>
       <group onClick={floorClickHandler(2, onFloorClick)}><UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} onFocusDivision={onFocusDivision}/></group>
       <group onClick={floorClickHandler(3, onFloorClick)}><TopFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames}/></group>
       <LiftShaft baseY={FLOOR_HEIGHT} onDoorClick={onLiftRide}/>
       <LiftShaft baseY={2 * FLOOR_HEIGHT} cap onDoorClick={onLiftRide}/>
       {highlightFloor !== null && <FloorHighlight layout={layout} floor={highlightFloor}/>}
-    </> : floor === 1 ? <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/> : floor === 2 ? <>
-      <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/>
+    </> : floor === 1 ? <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide} floor={floor}/> : floor === 2 ? <>
+      <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide} floor={floor}/>
       <UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} onFocusDivision={onFocusDivision}/>
       <LiftShaft baseY={FLOOR_HEIGHT} onDoorClick={onLiftRide}/>
     </> : <>
-      <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide}/>
+      <Building night={night} layout={layout} scene={scene} onLiftRide={onLiftRide} floor={floor}/>
       <UpperFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} onFocusDivision={onFocusDivision}/>
       <TopFloor night={night} layout={layout} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames}/>
       <LiftShaft baseY={FLOOR_HEIGHT} onDoorClick={onLiftRide}/>

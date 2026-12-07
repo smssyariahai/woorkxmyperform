@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { BriefingContent } from '@/lib/kantor/briefing'
-import type { Vec3 } from './office3d-layout'
+import { FLOOR_HEIGHT, type Vec3 } from './office3d-layout'
 import { MeetingScreen } from './meeting-screen'
 import { arcadeScreen, merahPutih, screenTextureForDivision, signTexture } from './textures'
 
@@ -188,8 +188,18 @@ export interface BuildingBounds { minX: number; maxX: number; minZ: number; maxZ
  * dinding belakang (penuh 2,6 m), dinding kiri (penuh 2,6 m) dan dinding
  * kanan (padat hanya 1,1 m, di atasnya kaca tembus pandang). Dinding depan
  * hanya 0,55 m — tidak pernah menghalangi TV di y 1,35 dari kamera di atas.
+ *
+ * Bila `slabsAbove` (kamera di lantai 2/3/'all', pelat lantai terpasang di
+ * atas TV lantai 1), segmen kamera -> TV juga diuji terhadap pelat lantai 2
+ * (y = FLOOR_HEIGHT): kamera di atas pelat + TV di bawahnya = pasti
+ * menembus pelat. Tanpa uji ini iframe (elemen DOM — tidak kena depth
+ * buffer WebGL) tampil menembus pelat lantai saat kamera mengorbit di
+ * lantai atas (keluhan 2026-12-07: monitor ruang TV tembus tembok).
+ * Di mode lantai 1 tidak ada pelat di atas TV, jadi uji ini dimatikan —
+ * kamera boleh mengorbit tinggi dan layar tetap terlihat dari atas.
  */
-function tvOccluded(cam: THREE.Vector3, tv: THREE.Vector3, b: BuildingBounds): boolean {
+function tvOccluded(cam: THREE.Vector3, tv: THREE.Vector3, b: BuildingBounds, slabsAbove = false): boolean {
+  if (slabsAbove && cam.y > FLOOR_HEIGHT && tv.y < FLOOR_HEIGHT) return true
   const dx = tv.x - cam.x
   const dy = tv.y - cam.y
   const dz = tv.z - cam.z
@@ -232,7 +242,7 @@ function tvOccluded(cam: THREE.Vector3, tv: THREE.Vector3, b: BuildingBounds): b
  * slideshow MeetingScreen (fitur Smart Meeting Room Display dari aktivitas
  * Briefing) dan menggantinya akan merusak Presentation Mode briefing.
  */
-function WoorkTvScreen({ position, briefingContent, building }: { position: Vec3; briefingContent: BriefingContent | null; building: BuildingBounds }) {
+function WoorkTvScreen({ position, briefingContent, building, slabsAbove = false }: { position: Vec3; briefingContent: BriefingContent | null; building: BuildingBounds; slabsAbove?: boolean }) {
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [visible, setVisible] = useState(true)
@@ -251,7 +261,7 @@ function WoorkTvScreen({ position, briefingContent, building }: { position: Vec3
     group.getWorldPosition(tv)
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(group.getWorldQuaternion(new THREE.Quaternion()))
     const inFront = camera.position.clone().sub(tv).dot(normal) > 0
-    const show = inFront && !tvOccluded(camera.position, tv, building)
+    const show = inFront && !tvOccluded(camera.position, tv, building, slabsAbove)
     setVisible((prev) => (prev === show ? prev : show))
   })
   // Fallback: slideshow branding WOORK (bukan layar kosong / error).
@@ -284,11 +294,11 @@ function WoorkTvScreen({ position, briefingContent, building }: { position: Vec3
   </group>
 }
 
-export function Television({ position, live = false, briefingContent = null, building }: { position: Vec3; live?: boolean; briefingContent?: BriefingContent | null; building?: BuildingBounds }) {
+export function Television({ position, live = false, briefingContent = null, building, slabsAbove = false }: { position: Vec3; live?: boolean; briefingContent?: BriefingContent | null; building?: BuildingBounds; slabsAbove?: boolean }) {
   return <Group position={position}>
     <RBox position={[0, 0, 0]} size={[2, 1.15, 0.08]} radius={0.03} color="#111416" roughness={0.3}/>
     {live && building ? (
-      <WoorkTvScreen position={[0, 0, 0]} briefingContent={briefingContent} building={building}/>
+      <WoorkTvScreen position={[0, 0, 0]} briefingContent={briefingContent} building={building} slabsAbove={slabsAbove}/>
     ) : (
       <mesh position={[0, 0, 0.045]}><planeGeometry args={TV_SCREEN_SIZE}/><meshStandardMaterial color="#1d5a6b" emissive="#2a8aa0" emissiveIntensity={0.55} roughness={0.2}/></mesh>
     )}
