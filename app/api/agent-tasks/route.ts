@@ -173,6 +173,9 @@ export async function POST(req: Request) {
           toolArgs: intent.toolArgs,
           command,
           useAi,
+          // Jawaban langsung router (topik tanpa tool/data, mis. rekap
+          // gaji) — scheduler menyelesaikan tugas dengan teks ini.
+          directAnswer: intent.directAnswer ?? null,
           // Wave 6 — format file laporan yang diminta perintah
           // (pdf default; xlsx/docx/md hanya bila disebut eksplisit).
           reportFormat: parseReportFormat(command),

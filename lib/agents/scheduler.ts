@@ -287,6 +287,22 @@ async function executeTask(organizationId: string, taskId: string) {
       typeof storedResult?.toolKey === 'string' &&
       typeof storedResult?.summary === 'string';
 
+    // Jawaban langsung dari router (topik di luar jangkauan tool, mis.
+    // rekap gaji — tidak ada data penggajian di WOORK): tidak butuh tool
+    // dan tidak butuh AI, jadi planWithAI TIDAK dipanggil (AI tidak boleh
+    // menimpa penjaga ini dengan tool yang salah) dan tugas diselesaikan
+    // dengan teks ini. Daftar kemampuan diambil dari tool agent yang
+    // sebenarnya — bukan janji umum — supaya yang ditawarkan selalu bisa
+    // dikerjakan agent ini.
+    const directAnswerCore: string | null =
+      typeof payload.directAnswer === 'string' && payload.directAnswer.trim()
+        ? payload.directAnswer
+        : null;
+    const isDirectAnswer = Boolean(directAnswerCore) && !hasStoredToolResult;
+    const directText: string | null = !isDirectAnswer
+      ? null
+      : `${directAnswerCore}\n\nYang bisa saya bantu dari data nyata:\n${buildToolInfos(agent).map((ti) => `- ${ti.name}: ${ti.description}`).join('\n')}`;
+
     // --- fase 1: memahami perintah (~1,5 detik, TERLIHAT di UI) ---
     // Tool-nya memang query DB yang cepat (milisdetik); fase ini dibuat
     // terlihat supaya pengguna bisa mengikuti agent bekerja — hasil tool
@@ -300,7 +316,7 @@ async function executeTask(organizationId: string, taskId: string) {
     // { toolKey: null } = AI menjawab "tidak ada tool yang cocok" -> jalan
     // tanpa tool, tapi tetap lanjut ke langkah compose supaya AI menjelaskan
     // dengan jujur apa yang ia pahami dan alternatifnya.
-    if (useAi && !hasStoredToolResult) {
+    if (useAi && !hasStoredToolResult && !isDirectAnswer) {
       const toolInfos = buildToolInfos(agent);
       const plan = await planWithAI(command, agentProfile, toolInfos);
       // P0-2 — batal selama AI merencanakan (bisa 10–30 detik) -> buang
@@ -322,7 +338,7 @@ async function executeTask(organizationId: string, taskId: string) {
     // jangan biarkan selesai semu ("Tugas dicatat tanpa tool khusus.")
     // — gagalkan dengan pesan yang menjelaskan sebab + jalan keluar.
     // (Perintah dokumen/SOP masuk sini bila 9Router nonaktif.)
-    if (!effectiveToolKey && !useAi && !hasStoredToolResult) {
+    if (!effectiveToolKey && !useAi && !hasStoredToolResult && !isDirectAnswer) {
       throw new Error('Tidak ada tool yang cocok untuk perintah ini dan AI tidak tersedia — aktifkan AI (9Router) di pengaturan atau beri perintah yang sesuai tool agent ini.');
     }
     await sleep(750);
@@ -334,7 +350,7 @@ async function executeTask(organizationId: string, taskId: string) {
     await setTask(organizationId, taskId, { progress: 30 });
 
     // --- jalankan tool utama ---
-    let resultSummary = 'Tugas dicatat tanpa tool khusus.';
+    let resultSummary = directText ?? 'Tugas dicatat tanpa tool khusus.';
     let resultData: any = {};
     if (effectiveToolKey) {
       // P0-3 — approval di TENGAH: tool sudah jalan sebelum WAITING_APPROVAL
@@ -387,7 +403,7 @@ async function executeTask(organizationId: string, taskId: string) {
     await setTask(organizationId, taskId, { progress: 60 }, 'progress', 'Hasil diperoleh — menyusun laporan detail…');
     let finalSummary = resultSummary;
     let aiReport = false;
-    if (useAi) {
+    if (useAi && !isDirectAnswer) {
       let monthLabel: string | undefined;
       if (effectiveToolKey === 'rekap_keuangan') {
         const y = Number(effectiveToolArgs?.year);
@@ -416,7 +432,7 @@ async function executeTask(organizationId: string, taskId: string) {
     // Tugas tanpa tool yang AI-nya gagal total = tidak ada hasil sama
     // sekali. Jangan COMPLETED kosong ("Tugas dicatat tanpa tool
     // khusus.") — gagalkan jujur; retry 3x menutup gangguan AI sesaat.
-    if (!effectiveToolKey && !aiReport && !hasStoredToolResult) {
+    if (!effectiveToolKey && !aiReport && !hasStoredToolResult && !isDirectAnswer) {
       throw new Error('AI tidak tersedia — draf dokumen tidak bisa disusun. Coba lagi nanti.');
     }
     await setTask(organizationId, taskId, { progress: 85 });
@@ -457,7 +473,7 @@ async function executeTask(organizationId: string, taskId: string) {
       // aiReport: true bila summary final adalah teks AI (UI merendernya
       // sebagai Markdown + menyembunyikan tabel mentah); false bila fallback
       // ringkasan tool — UI menampilkan pesan jujur "AI tidak tersedia".
-      resultPayload: JSON.stringify({ summary: finalSummary, data: resultData, reportFile, aiReport }),
+      resultPayload: JSON.stringify({ summary: finalSummary, data: resultData, reportFile, aiReport, directAnswer: isDirectAnswer }),
     }, 'completed', `${agent.name} menyelesaikan tugas.`);
     await setAgentStatus(organizationId, agent.id, 'COMPLETED', null);
     await logActivity(organizationId, agent.id, 'EXECUTING_TASK', task.title, true);

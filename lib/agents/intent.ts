@@ -19,6 +19,13 @@ export interface ParsedIntent {
   reply: string;          // konfirmasi cepat ke pengguna (acknowledgment)
   kind: 'task' | 'query' | 'control';
   control?: 'cancel' | 'retry' | 'approve' | 'list' | 'wake' | 'sleep';
+  /**
+   * Jawaban langsung yang sudah final dari router (tanpa tool, tanpa AI).
+   * Dipakai untuk topik yang TIDAK PUNYA tool/data — scheduler menyelesaikan
+   * tugas dengan teks ini apa adanya, supaya jawaban selalu sesuai perintah
+   * meski AI mati. Jangan isi untuk perintah yang punya tool.
+   */
+  directAnswer?: string;
 }
 
 /** Nama agent bawaan — fallback bila pemanggil tidak mengirim daftar. */
@@ -187,6 +194,27 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
       toolKey: null, toolArgs: {}, priority, requiresApproval: false,
       reply: `${agent} menerima permintaan dokumen dan akan menyusun drafnya.`,
       kind: 'task',
+    };
+  }
+  // --- topik di luar jangkauan tool: gaji / payroll ---
+  // TIDAK ADA data penggajian di WOORK (skema tenant tidak punya model
+  // Payroll/Gaji — hanya salaryMin/Max lowongan + salary ekspektasi
+  // pelamar). "Rekap gajian" TIDAK BOLEH jatuh ke laporan_kinerja hanya
+  // karena mengandung "bulan ini" — Dewi 2026-12-07: user minta rekap
+  // gaji, dijawab laporan percakapan/pelanggan/kampanye. toolKey null +
+  // directAnswer: scheduler menyelesaikan tugas dengan jawaban jujur ini
+  // (tanpa tool, tanpa menunggu AI), jadi jawabannya selalu sesuai
+  // perintah, AI hidup atau mati. Daftar kemampuan agent TIDAK ditulis
+  // di sini (tiap agent memegang tool berbeda) — scheduler menambahkannya
+  // dari tool agent yang sebenarnya.
+  if (/\b(gaji|gajian|payroll|upah|honor|honorarium|thr|tunjangan)\b/.test(t)) {
+    const agent = named ?? 'Aria';
+    return {
+      agentName: agent, title: `Di luar jangkauan: ${text.slice(0, 60)}`, description: text,
+      toolKey: null, toolArgs: {}, priority, requiresApproval: false,
+      reply: `${agent} menjelaskan di hasil tugas kenapa rekap gaji belum bisa dibuat.`,
+      kind: 'task',
+      directAnswer: 'Maaf, saya belum bisa merekap gaji.\n\nWOORK belum punya data penggajian — tidak ada modul payroll dan tidak ada angka gaji karyawan yang tersimpan — jadi tidak ada rekap gaji yang bisa saya hitung.\n\nSaya juga tidak menggantinya dengan laporan lain: laporan kinerja berisi percakapan, pesan, pelanggan, dan kampanye — bukan gaji.',
     };
   }
   if (/\b(lapor|ringkas|kinerja|rekapitulasi|minggu ini|bulan ini)\b/.test(t)) {

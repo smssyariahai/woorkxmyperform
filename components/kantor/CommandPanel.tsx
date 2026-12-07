@@ -206,6 +206,9 @@ interface TaskDetail {
    *  fallback ringkasan tool — UI menampilkan pesan jujur "AI tidak
    *  tersedia". undefined = tugas lama (sebelum Wave 4), tanpa pesan. */
   aiReport?: boolean;
+  /** true bila summary adalah jawaban langsung router (topik tanpa
+   *  tool/data) — pesan "AI tidak tersedia" disembunyikan. */
+  directAnswer?: boolean;
 }
 
 interface PendingApproval {
@@ -1131,8 +1134,12 @@ export function CommandPanel({
                                   <p className="text-sm text-muted">Tugas selesai.</p>
                                 )}
                                 {/* Fallback total: AI tidak tersedia saat tugas ini
-                                    diproses — pesan jujur sekali, di bubble hasil. */}
-                                {detail?.aiReport === false && (
+                                    diproses — pesan jujur sekali, di bubble hasil.
+                                    TIDAK tampil untuk jawaban langsung router
+                                    (directAnswer: topik tanpa tool/data — tidak ada
+                                    ringkasan tool yang diklaim, jawabannya sudah
+                                    menjelaskan sendiri). */}
+                                {detail?.aiReport === false && !detail?.directAnswer && (
                                   <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
                                     AI (9Router) tidak tersedia saat perintah ini diproses — hasil di atas disusun dari
                                     router kata kunci dan ringkasan tool.
