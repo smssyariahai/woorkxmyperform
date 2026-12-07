@@ -22,9 +22,17 @@ interface PenggunaItem {
   userStatus: string;
   isSuperAdmin: boolean;
   platformRoles: string[];
+  /** ID role platform yang dipegang (untuk edit dari modal Peran Platform). */
+  platformRoleIds: string[];
   /** Baris ini adalah akun sendiri (tombol super admin disembunyikan). */
   isSelf: boolean;
   createdAt: string;
+}
+
+interface PlatformRole {
+  id: string;
+  name: string;
+  description: string | null;
 }
 
 const PAGE_SIZE = 20;
@@ -56,6 +64,12 @@ export function PenggunaClient() {
   const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editBusy, setEditBusy] = useState(false);
+  // Atur Peran Platform (modal dari menu ⋮ tiap baris)
+  const [rolesTarget, setRolesTarget] = useState<PenggunaItem | null>(null);
+  const [allRoles, setAllRoles] = useState<PlatformRole[]>([]);
+  const [selRoleIds, setSelRoleIds] = useState<string[]>([]);
+  const [rolesLoading, setRolesLoading] = useState(false);
+  const [rolesBusy, setRolesBusy] = useState(false);
 
   // Debounce pencarian 400 ms (pola yang sama seperti PlatformAdminClient).
   useEffect(() => {
@@ -255,6 +269,63 @@ export function PenggunaClient() {
     }
   }
 
+  async function openRoles(u: PenggunaItem) {
+    setRolesTarget(u);
+    setSelRoleIds(u.platformRoleIds ?? []);
+    if (allRoles.length > 0) return;
+    setRolesLoading(true);
+    try {
+      const r = await fetch('/api/super/platform-roles');
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setAllRoles(j.data ?? []);
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal memuat daftar role platform.');
+      setRolesTarget(null);
+    } finally {
+      setRolesLoading(false);
+    }
+  }
+
+  async function submitRoles() {
+    if (!rolesTarget) return;
+    const prev = new Set(rolesTarget.platformRoleIds ?? []);
+    const next = new Set(selRoleIds);
+    const toAdd = [...next].filter((id) => !prev.has(id));
+    const toRemove = [...prev].filter((id) => !next.has(id));
+    if (toAdd.length === 0 && toRemove.length === 0) { setRolesTarget(null); return; }
+    setRolesBusy(true);
+    let firstError: string | null = null;
+    for (const roleId of toAdd) {
+      try {
+        const r = await fetch('/api/super/platform-admins', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: rolesTarget.userId, roleId }),
+        });
+        const j = await r.json();
+        if (!j.success) throw new Error(j.message);
+      } catch (e: any) {
+        firstError = firstError ?? (e.message || 'Gagal menugaskan role.');
+      }
+    }
+    for (const roleId of toRemove) {
+      try {
+        const r = await fetch(`/api/super/platform-admins?userId=${rolesTarget.userId}&roleId=${roleId}`, { method: 'DELETE' });
+        const j = await r.json();
+        if (!j.success) throw new Error(j.message);
+      } catch (e: any) {
+        firstError = firstError ?? (e.message || 'Gagal mencabut role.');
+      }
+    }
+    setRolesBusy(false);
+    const name = rolesTarget.name;
+    setRolesTarget(null);
+    if (firstError) toast.error(firstError);
+    else toast.success(`Peran Platform ${name} berhasil diperbarui. Berlaku segera.`);
+    load(page);
+  }
+
   const rowStart = (page - 1) * PAGE_SIZE;
 
   return (
@@ -319,6 +390,7 @@ export function PenggunaClient() {
                       <ActionMenu
                         items={[
                           { label: 'Edit pengguna', icon: Pencil, onClick: () => openEdit(u) },
+                          { label: 'Atur Peran Platform', icon: KeyRound, onClick: () => openRoles(u) },
                           { divider: true },
                           { label: 'Reset password', icon: KeyRound, onClick: () => { setResetTarget(u); setNewPassword(''); } },
                           { label: u.isSuperAdmin ? 'Cabut Super Admin' : 'Jadikan Super Admin', icon: Crown, hidden: u.isSelf, disabled: busyId === `super-${u.userId}`, onClick: () => toggleSuperAdmin(u) },
@@ -461,6 +533,54 @@ export function PenggunaClient() {
               <button onClick={() => setEditTarget(null)} className="btn-ghost !py-2 text-[13px]">Batal</button>
               <button onClick={submitEdit} disabled={editBusy} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
                 {editBusy ? 'Menyimpan…' : 'Simpan Perubahan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rolesTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setRolesTarget(null)}>
+          <div className="card w-full max-w-md p-5 shadow-pop max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-[15px] font-semibold text-ink">Peran Platform — {rolesTarget.name}</h3>
+              <button onClick={() => setRolesTarget(null)} className="rounded-btn p-1 text-muted hover:bg-slate-100" aria-label="Tutup">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-[12.5px] text-muted mt-1">
+              Centang role yang dipegang {rolesTarget.email}. Perubahan berlaku segera.
+              {rolesTarget.isSuperAdmin && ' Pengguna ini Administrator Pusat (akses penuh) — role di sini tidak menambah akses.'}
+            </p>
+            {rolesTarget.userStatus !== 'ACTIVE' && (
+              <p className="text-[12.5px] text-amber-600 mt-2">Pengguna tidak aktif — penugasan role akan ditolak sampai akun diaktifkan.</p>
+            )}
+            <div className="mt-4 space-y-2">
+              {rolesLoading ? (
+                <p className="text-[13px] text-muted">Memuat daftar role…</p>
+              ) : allRoles.length === 0 ? (
+                <p className="text-[13px] text-muted">Belum ada role platform. Buat dulu di Admin WOORK.</p>
+              ) : (
+                allRoles.map((r) => (
+                  <label key={r.id} className="flex items-start gap-2.5 rounded-btn border border-line p-3 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <input
+                      type="checkbox"
+                      checked={selRoleIds.includes(r.id)}
+                      onChange={(e) => setSelRoleIds((prev) => e.target.checked ? [...prev, r.id] : prev.filter((id) => id !== r.id))}
+                      className="mt-0.5 h-4 w-4 accent-brand-600"
+                    />
+                    <span>
+                      <span className="block text-[13.5px] font-semibold text-ink">{r.name}</span>
+                      {r.description && <span className="block text-[12px] text-muted mt-0.5">{r.description}</span>}
+                    </span>
+                  </label>
+                ))
+              )}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setRolesTarget(null)} className="btn-ghost !py-2 text-[13px]">Batal</button>
+              <button onClick={submitRoles} disabled={rolesBusy || rolesLoading} className="btn-primary !py-2 text-[13px] disabled:opacity-50">
+                {rolesBusy ? 'Menyimpan…' : 'Simpan Peran'}
               </button>
             </div>
           </div>

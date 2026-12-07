@@ -75,7 +75,7 @@ export async function GET(req: Request) {
           isSuperAdmin: true,
           createdAt: true,
           platformRoleAssignments: {
-            include: { role: { select: { name: true, organizationId: true } } },
+            include: { role: { select: { id: true, name: true, organizationId: true } } },
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -97,6 +97,10 @@ export async function GET(req: Request) {
         platformRoles: u.platformRoleAssignments
           .filter((a) => a.role.organizationId === null)
           .map((a) => a.role.name),
+        /** ID role platform yang dipegang (untuk edit dari /admin/pengguna). */
+        platformRoleIds: u.platformRoleAssignments
+          .filter((a) => a.role.organizationId === null)
+          .map((a) => a.role.id),
         /** Baris ini adalah akun sendiri (tombol super admin disembunyikan). */
         isSelf: u.email.toLowerCase() === (ctx.email ?? '').toLowerCase(),
         createdAt: u.createdAt,
