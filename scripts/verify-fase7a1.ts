@@ -8,6 +8,9 @@
 // Jalankan:
 //   eval $(grep -E '^(MASTER_)?DATABASE_URL=' .env | sed 's/^/export /') \
 //     && npx tsx scripts/verify-fase7a1.ts
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { MODULAR_MODULES } from '../lib/modular';
 import { getTenantClientForCode } from '../lib/tenant/resolver';
 import { getCommandCenterData } from '../lib/kantor/command-center';
 
@@ -70,6 +73,21 @@ async function main() {
   );
   check('utilisasi: satu baris per agent aktif', d.utilization.length === d.agents.total);
   check('utilisasi: angka bulat >= 0', d.utilization.every((u) => isInt(u.activeTasks) && isInt(u.tasksToday.total)));
+
+  // Modul AI mandiri (2026-12-08): 'ai' terdaftar dengan halaman '/ai',
+  // 'chat' tetap memuat '/bot', BotTabs dihapus, halaman /ai ada.
+  const aiMod = MODULAR_MODULES.find((m) => m.key === 'ai');
+  const chatMod = MODULAR_MODULES.find((m) => m.key === 'chat');
+  check("MODULAR_MODULES memuat modul 'ai' dengan halaman '/ai'", !!aiMod && aiMod.pages.some((p) => p.href === '/ai'));
+  check("modul 'chat' tetap memuat halaman '/bot'", !!chatMod && chatMod.pages.some((p) => p.href === '/bot'));
+  check('components/bot/BotTabs.tsx sudah tidak ada', !existsSync(join(__dirname, '..', 'components', 'bot', 'BotTabs.tsx')));
+  check('app/(dashboard)/ai/page.tsx ada', existsSync(join(__dirname, '..', 'app', '(dashboard)', 'ai', 'page.tsx')));
+  check(
+    "alasan biaya menyebut 'menu AI' dan bukan 'menu Bot AI'",
+    d.estimatedCost.available === true ||
+      ((d.estimatedCost.reason ?? '').includes('menu AI') && !(d.estimatedCost.reason ?? '').includes('menu Bot AI')),
+    `reason=${d.estimatedCost.reason ?? ''}`,
+  );
 
   // Filter divisi: Backend Engineering — hanya agent divisi itu.
   const backend = d.departments.find((x) => x.name === 'Backend Engineering');

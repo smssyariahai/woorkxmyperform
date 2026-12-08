@@ -89,6 +89,7 @@ const ICONS: Record<string, any> = {
   '/broadcast': Megaphone,
   '/channels': Plug,
   '/bot': Bot,
+  '/ai': Sparkles,
   '/hr': Briefcase,
   '/kantor': Building2,
   '/admin-kantor/residence': BedDouble,

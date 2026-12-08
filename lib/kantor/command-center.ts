@@ -241,7 +241,7 @@ export async function getCommandCenterData(
         available: true,
         amountRp: Math.round((promptTokens / 1000) * pricePer1kPrompt + (completionTokens / 1000) * pricePer1kCompletion),
       }
-    : { available: false, reason: 'Tarif per token belum diatur di Pengaturan 9Router (menu Bot AI).' };
+    : { available: false, reason: 'Tarif per token belum diatur di Pengaturan 9Router (menu AI).' };
 
   const completedToday = todayTasks.find((g) => g.status === 'COMPLETED')?._count._all ?? 0;
   const failedToday = todayTasks.find((g) => g.status === 'FAILED')?._count._all ?? 0;

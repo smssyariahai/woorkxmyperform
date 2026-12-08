@@ -130,6 +130,10 @@ export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: Modu
     return moduleKey === 'dashboard' || moduleKey === 'setting';
   }
   if (moduleKey === 'dashboard' || moduleKey === 'setting' || moduleKey === 'pusat') return true;
+  // Modul AI (2026-12-08): langganan mengikuti Chat — tenant yang hari
+  // ini bisa membuka /bot tetap bisa membuka /ai tanpa baris
+  // SubscriptionModule baru.
+  if (moduleKey === 'ai') return isModuleSubscribed(sub, 'chat');
   // Opsi A (2026-12-04): modul yang dulu selalu aktif kini mengikuti
   // paket — tampil hanya bila kuncinya ada di `packageModuleKeys` master,
   // atau bila tenant grandfathered (paket lama tanpa moduleKeys / tanpa
@@ -160,7 +164,7 @@ export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: Modu
 
 /** Daftar modul yang aktif untuk kantor (dipakai Sidebar + form). */
 export function activeModulesOf(sub: SubscriptionInfo | null): ModularKey[] {
-  const all: ModularKey[] = ['dashboard', 'tal', 'koperasi', 'emas', 'islami', 'pengumuman', 'tiket', 'kantor', 'chat', 'hris', 'esign', 'earsip', 'meet', 'perusahaan', 'kalender', 'daily', 'absensi', 'audit', 'setting', 'pusat', 'website'];
+  const all: ModularKey[] = ['dashboard', 'tal', 'koperasi', 'emas', 'islami', 'pengumuman', 'tiket', 'kantor', 'chat', 'ai', 'hris', 'esign', 'earsip', 'meet', 'perusahaan', 'kalender', 'daily', 'absensi', 'audit', 'setting', 'pusat', 'website'];
   return all.filter((k) => isModuleSubscribed(sub, k));
 }
 

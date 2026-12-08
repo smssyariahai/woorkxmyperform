@@ -10,7 +10,7 @@
 
 import { PERMISSION_CATALOG } from './permissions';
 
-export type ModularKey = 'dashboard' | 'chat' | 'hris' | 'audit' | 'setting' | 'pusat' | 'islami' | 'emas' | 'pengumuman' | 'tal' | 'koperasi' | 'tiket' | 'kantor' | 'esign' | 'earsip' | 'meet' | 'perusahaan' | 'kalender' | 'daily' | 'absensi' | 'website';
+export type ModularKey = 'dashboard' | 'chat' | 'ai' | 'hris' | 'audit' | 'setting' | 'pusat' | 'islami' | 'emas' | 'pengumuman' | 'tal' | 'koperasi' | 'tiket' | 'kantor' | 'esign' | 'earsip' | 'meet' | 'perusahaan' | 'kalender' | 'daily' | 'absensi' | 'website';
 
 export type ModuleAccessLevel = 'READ' | 'WRITE' | 'NONE';
 
@@ -278,6 +278,18 @@ export const MODULAR_MODULES: ModularModuleDef[] = [
     ],
   },
   {
+    key: 'ai',
+    group: 'utama',
+    label: 'AI',
+    billable: false,
+    defaultMonthlyPerUser: 0,
+    // Modul AI mandiri (2026-12-08): pengaturan AI pindah dari /bot ke
+    // /ai. Langganan mengikuti Chat — lihat delegasi di isModuleSubscribed
+    // (lib/subscription.ts), jadi tenant yang bisa membuka /bot tetap bisa
+    // membuka /ai tanpa baris SubscriptionModule baru.
+    pages: [{ href: '/ai', label: 'AI', perms: ['BOT_MANAGE'], legacyKey: 'bot' }],
+  },
+  {
     key: 'esign',
     group: 'utama',
     label: 'E-Sign',
@@ -409,6 +421,7 @@ export const LEGACY_TO_MODULAR: Record<string, ModularKey> = {
 export const MODULAR_TO_LEGACY: Record<ModularKey, string[]> = {
   dashboard: [],
   chat: ['inbox', 'crm', 'broadcast', 'bot', 'channels'],
+  ai: [],
   hris: ['hr'],
   audit: [],
   setting: [],
