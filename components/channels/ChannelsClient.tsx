@@ -81,6 +81,12 @@ export function ChannelsClient() {
       toast.error(metaErr);
       window.history.replaceState(null, '', window.location.pathname);
     }
+    // kembalian dari Instagram Login langsung (jalur baru)
+    if (searchParams.get('instagram_connected') === '1') {
+      toast.success('Instagram terhubung.');
+      window.history.replaceState(null, '', window.location.pathname);
+      load();
+    }
   }, [searchParams]);
 
   // ---- WhatsApp QR pairing ----
@@ -241,7 +247,21 @@ export function ChannelsClient() {
                     )}
                   </div>
                 </div>
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex justify-end gap-2">
+                  {c.type === 'INSTAGRAM' && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        // Jalur BARU: login langsung di instagram.com (Instagram Login).
+                        // Tombol "Hubungkan" di bawah tetap jalur lama via Halaman Facebook.
+                        window.location.href = '/api/channels/instagram/login';
+                      }}
+                    >
+                      <Instagram className="h-4 w-4" />
+                      Login Instagram langsung
+                    </Button>
+                  )}
                   <Button
                     variant={connected ? 'secondary' : 'primary'}
                     size="sm"

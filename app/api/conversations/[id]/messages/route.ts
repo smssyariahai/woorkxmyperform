@@ -101,6 +101,58 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
     }
 
+    // Kirim DM Instagram asli — jalur direct (token IG) maupun jalur lama
+    // via Halaman Facebook (pageAccessToken). Hasil jujur, best-effort.
+    let igSent = false;
+    let igError: string | null = null;
+    if (conv.channelType === 'INSTAGRAM') {
+      try {
+        const igChannel = await prisma.channel.findFirst({
+          where: { organizationId: ctx.organizationId, type: 'INSTAGRAM' },
+          select: { id: true },
+        });
+        const account = igChannel
+          ? await prisma.channelAccount.findFirst({
+              where: { organizationId: ctx.organizationId, channelId: igChannel.id, status: 'CONNECTED' },
+              orderBy: { connectedAt: 'desc' },
+              select: { credentials: true },
+            })
+          : null;
+        const creds = account ? JSON.parse(account.credentials || '{}') : {};
+        // penerima = IGSID (phone pelanggan Meta disimpan sebagai 'meta:<id>')
+        const recipientId = String(conv.customer.phone || '').replace(/^meta:/, '');
+        if (!recipientId) {
+          igError = 'Penerima DM tidak diketahui.';
+        } else if (!account) {
+          igError = 'Akun Instagram belum terhubung.';
+        } else {
+          const { sendIgDm, sendIgDmViaPage } = await import('@/lib/meta-instagram');
+          const res = creds.igUserToken
+            ? await sendIgDm(creds.igUserToken, recipientId, parsed.data.body.trim())
+            : creds.pageAccessToken
+              ? await sendIgDmViaPage(creds.pageAccessToken, recipientId, parsed.data.body.trim())
+              : { ok: false, error: 'Kredensial Instagram tidak ditemukan.' };
+          igSent = res.ok;
+          igError = res.ok ? null : (res.error ?? 'Gagal mengirim DM Instagram');
+        }
+        await prisma.conversationMessage.update({
+          where: { id: message.id },
+          data: {
+            metadata: JSON.stringify(
+              igSent ? { sentVia: 'instagram' } : { sentVia: 'instagram_failed', error: igError }
+            ),
+          },
+        });
+      } catch (e) {
+        igError = 'Gagal mengirim DM Instagram: ' + (e as Error).message;
+        console.error('[ig] kirim keluar gagal:', igError);
+        await prisma.conversationMessage.update({
+          where: { id: message.id },
+          data: { metadata: JSON.stringify({ sentVia: 'instagram_failed', error: igError }) },
+        }).catch(() => {});
+      }
+    }
+
     await audit({
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -123,7 +175,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       });
     } catch {}
 
-    return apiOk({ ...message, sender, waSent, waError }, 201);
+    return apiOk({ ...message, sender, waSent, waError, igSent, igError }, 201);
   } catch (e: any) {
     if (e instanceof Response) return e;
     return apiErr('Gagal mengirim pesan.', 500);

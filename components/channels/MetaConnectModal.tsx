@@ -60,7 +60,7 @@ export function MetaConnectModal({
             className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-white px-4 py-3 text-[14px] font-semibold text-ink shadow-sm transition hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700"
           >
             <Instagram className="h-5 w-5 text-pink-600" />
-            Log in directly with Instagram
+            Connect via Facebook Page
           </button>
           <button
             onClick={() => login('facebook')}
