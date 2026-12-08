@@ -17,7 +17,7 @@ interface ChannelInfo {
   type: string;
   name: string;
   status: string;
-  accounts: Array<{ id: string; displayName: string; status: string; connectedAt: string | null; lastTestAt?: string | null; lastTestOk?: boolean | null }>;
+  accounts: Array<{ id: string; displayName: string; status: string; connectedAt: string | null }>;
 }
 
 const META: Record<string, { icon: any; color: string; desc: string }> = {
@@ -40,8 +40,6 @@ export function ChannelsClient() {
   // Meta OAuth (Facebook/Instagram ala Pancake)
   const [metaChannel, setMetaChannel] = useState<'INSTAGRAM' | 'FACEBOOK' | null>(null);
   const [metaPick, setMetaPick] = useState(false);
-  // Bridge Instagram via skrip InPY (instagrapi)
-  const [bridgeOpen, setBridgeOpen] = useState(false);
   // WhatsApp QR pairing
   const [waOpen, setWaOpen] = useState(false);
   const [waMode, setWaMode] = useState<'pair' | 'manage'>('pair');
@@ -51,10 +49,6 @@ export function ChannelsClient() {
   const [waBusy, setWaBusy] = useState(false);
 
   const webhookUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/webhooks/meta` : '';
-
-  // Akun bridge InPY (bila ada) — id-nya berawalan meta-ig-bridge-
-  const igChannel = channels.find((c) => c.type === 'INSTAGRAM');
-  const bridgeAccount = igChannel?.accounts.find((a) => a.id.startsWith('meta-ig-bridge-'));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -255,29 +249,18 @@ export function ChannelsClient() {
                 </div>
                 <div className="mt-4 flex justify-end gap-2">
                   {c.type === 'INSTAGRAM' && (
-                    <>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          // Jalur BARU: Unified Login (Facebook Login for Business
-                          // + config_id; tanpa Halaman Facebook).
-                          // Tombol "Hubungkan" di bawah tetap jalur lama via Halaman Facebook.
-                          window.location.href = '/api/channels/instagram/login';
-                        }}
-                      >
-                        <Instagram className="h-4 w-4" />
-                        Login Instagram langsung
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setBridgeOpen(true)}
-                      >
-                        <Instagram className="h-4 w-4" />
-                        Login via skrip IG
-                      </Button>
-                    </>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        // Jalur BARU: login langsung di instagram.com (Instagram Login).
+                        // Tombol "Hubungkan" di bawah tetap jalur lama via Halaman Facebook.
+                        window.location.href = '/api/channels/instagram/login';
+                      }}
+                    >
+                      <Instagram className="h-4 w-4" />
+                      Login Instagram langsung
+                    </Button>
                   )}
                   <Button
                     variant={connected ? 'secondary' : 'primary'}
@@ -406,47 +389,6 @@ export function ChannelsClient() {
           load();
         }}
       />
-
-      {/* Bridge Instagram via skrip InPY (instagrapi) */}
-      <Modal open={bridgeOpen} onClose={() => setBridgeOpen(false)} title="Instagram via skrip (InPY)">
-        <div className="space-y-4">
-          {bridgeAccount ? (
-            <div className="rounded-xl bg-canvas border border-line p-3 text-[13px]">
-              <p className="font-semibold text-ink">Akun bridge terhubung: {bridgeAccount.displayName}</p>
-              <p className="mt-1 text-muted">
-                Terhubung {bridgeAccount.connectedAt ? new Date(bridgeAccount.connectedAt).toLocaleDateString('id-ID') : '—'}
-                {bridgeAccount.lastTestAt && (
-                  <> · bridge terakhir terlihat {new Date(bridgeAccount.lastTestAt).toLocaleString('id-ID')}</>
-                )}
-              </p>
-            </div>
-          ) : (
-            <div className="rounded-xl bg-canvas border border-line p-3 text-[13px] text-muted">
-              Belum ada akun bridge yang terhubung. Jalankan bridge di PC (langkah di bawah),
-              lalu akun akan muncul di sini otomatis setelah login pertama.
-            </div>
-          )}
-          <div className="text-left rounded-xl bg-canvas border border-line p-3">
-            <p className="text-[13px] font-semibold text-ink mb-1.5">Cara menghubungkan (di PC):</p>
-            <ol className="text-[12.5px] text-muted space-y-1.5 list-decimal list-inside">
-              <li>Tambah <code>IG_BRIDGE_TOKEN=...</code> di <code>.env</code> server WOORK, lalu restart server.</li>
-              <li>Salin folder <code>services/ig-bridge</code> ke PC, lalu <code>pip install -r requirements.txt</code> dan <code>python -m playwright install chromium</code>.</li>
-              <li>Isi <code>.env</code> bridge: <code>WOORK_URL</code>, <code>WOORK_ORG_ID</code>, <code>IG_BRIDGE_TOKEN</code>, <code>IG_USERNAME</code>.</li>
-              <li>Jalankan <code>python main.py</code> — login Instagram di jendela Chrome yang terbuka. Session tersimpan otomatis; restart berikutnya auto-connect.</li>
-            </ol>
-          </div>
-          <p className="text-[12.5px] text-muted rounded-xl bg-canvas border border-line p-3">
-            Bridge memakai private API Instagram (tidak resmi): DM dicek tiap ~12 detik
-            (bukan push instan), Instagram bisa meminta challenge/rate-limit, dan
-            session login setara password — jangan dibagikan. Detail lengkap ada di
-            <code> services/ig-bridge/README.md</code>.
-          </p>
-          <div className="flex justify-end gap-2">
-            <button className="btn-secondary" onClick={() => { setBridgeOpen(false); load(); }}>Muat ulang</button>
-            <Button onClick={() => setBridgeOpen(false)}>Tutup</Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }
