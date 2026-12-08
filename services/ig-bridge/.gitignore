@@ -1,5 +1,0 @@
-.env
-data/
-__pycache__/
-*.log
-dm_export.json
