@@ -1,0 +1,4 @@
+# Bridge Instagram (instagrapi) -> WOORK. Diadaptasi dari https://github.com/ramaytx/ig
+instagrapi>=2.1.0
+python-dotenv>=1.0.0
+playwright>=1.40.0
