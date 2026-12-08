@@ -1329,6 +1329,9 @@ model BotUsage {
   amount         Int
   model          String?
   error          String?
+  promptTokens   Int          @default(0)
+  completionTokens Int        @default(0)
+  totalTokens    Int          @default(0)
   createdAt      DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 

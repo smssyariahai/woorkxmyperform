@@ -9,6 +9,7 @@
 // Meeting, kolaborasi, dan panggilan AI selalu org-wide (tidak punya
 // departmentId) — dicatat di `scopeNote`.
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
+import { getNineRouterConfig } from '@/lib/bot/ninerouter';
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const ACTIVE_TASK_STATUSES = ['QUEUED', 'RUNNING', 'WAITING_APPROVAL'];
@@ -48,8 +49,8 @@ export interface CommandCenterData {
   };
   meetings: { id: string; title: string; startsAt: string; endsAt: string | null; meetingType: string; status: string; hostName: string | null }[];
   aiUsage: { callsToday: number; byModel: { model: string; count: number }[] };
-  tokenUsage: { available: false; reason: string };
-  estimatedCost: { available: false; reason: string };
+  tokenUsage: { available: true; promptTokens: number; completionTokens: number; totalTokens: number; callsToday: number };
+  estimatedCost: { available: boolean; amountRp?: number; reason?: string };
 }
 
 /** Awal hari ini (00:00) di Asia/Jakarta sebagai Date UTC. */
@@ -103,7 +104,7 @@ export async function getCommandCenterData(
   const statusCounts = new Map<string, number>();
   for (const a of enabledAgents) statusCounts.set(a.currentStatus, (statusCounts.get(a.currentStatus) ?? 0) + 1);
 
-  const [currentTasks, todayTasks, todayCreated, meetings, messages, aiCalls] = await Promise.all([
+  const [currentTasks, todayTasks, todayCreated, meetings, messages, aiCalls, nineRouterCfg] = await Promise.all([
     tprisma.agentTask.findMany({
       // Filter aktif tapi tidak ada agent dalam cakupan -> paksa hasil kosong
       // (bukan semua tugas org): `in: []` Prisma cocok dengan apa pun, jadi
@@ -140,11 +141,15 @@ export async function getCommandCenterData(
       take: 500,
     }),
     // Panggilan AI agent tercatat di BotUsage (messageId `kantor-ai-*`,
-    // amount 0, tanpa tagih) — hitung panggilan, BUKAN token.
+    // amount 0, tanpa tagih) — hitung panggilan DAN jumlah token per
+    // panggilan (prompt/completion/total dari kolom BotUsage).
     tprisma.botUsage.findMany({
       where: { organizationId, messageId: { startsWith: 'kantor-ai-' }, createdAt: { gte: todayStart } },
-      select: { model: true },
+      select: { model: true, promptTokens: true, completionTokens: true, totalTokens: true },
     }),
+    // Tarif token 9Router (SystemSetting, DB legacy). Gagal baca = tarif
+    // dianggap belum diatur (biaya available:false), panel tetap tampil.
+    getNineRouterConfig().catch(() => null),
   ]);
 
   // Utilisasi per agent (hanya agent dalam cakupan filter).
@@ -212,6 +217,32 @@ export async function getCommandCenterData(
   const aiByModel = new Map<string, number>();
   for (const u of aiCalls) aiByModel.set(u.model ?? 'tidak diketahui', (aiByModel.get(u.model ?? 'tidak diketahui') ?? 0) + 1);
 
+  // Token hari ini: jumlahkan prompt + completion dari baris kantor-ai-*
+  // hari ini (null/undefined = 0). totalTokens diturunkan dari keduanya
+  // (prompt + completion) agar invarian total = prompt + completion selalu
+  // terjaga, berapa pun isi kolom totalTokens per baris. 0 panggilan =
+  // 0 yang jujur, available tetap true.
+  let promptTokens = 0;
+  let completionTokens = 0;
+  for (const u of aiCalls) {
+    promptTokens += u.promptTokens ?? 0;
+    completionTokens += u.completionTokens ?? 0;
+  }
+  const totalTokens = promptTokens + completionTokens;
+
+  // Estimasi biaya: tarif Rp per 1.000 token dari Pengaturan 9Router
+  // (SystemSetting ninerouter.pricePer1kPromptTokens /
+  // ninerouter.pricePer1kCompletionTokens; 0 = belum diatur).
+  const pricePer1kPrompt = nineRouterCfg?.pricePer1kPromptTokens ?? 0;
+  const pricePer1kCompletion = nineRouterCfg?.pricePer1kCompletionTokens ?? 0;
+  const tariffsSet = pricePer1kPrompt > 0 && pricePer1kCompletion > 0;
+  const estimatedCost: CommandCenterData['estimatedCost'] = tariffsSet
+    ? {
+        available: true,
+        amountRp: Math.round((promptTokens / 1000) * pricePer1kPrompt + (completionTokens / 1000) * pricePer1kCompletion),
+      }
+    : { available: false, reason: 'Tarif per token belum diatur di Pengaturan 9Router (menu Bot AI).' };
+
   const completedToday = todayTasks.find((g) => g.status === 'COMPLETED')?._count._all ?? 0;
   const failedToday = todayTasks.find((g) => g.status === 'FAILED')?._count._all ?? 0;
 
@@ -273,12 +304,12 @@ export async function getCommandCenterData(
       byModel: [...aiByModel.entries()].map(([model, count]) => ({ model, count })).sort((a, b) => b.count - a.count),
     },
     tokenUsage: {
-      available: false,
-      reason: 'Belum ada pencatatan jumlah token per panggilan AI — BotUsage hanya mencatat jumlah panggilan dan model.',
+      available: true,
+      promptTokens,
+      completionTokens,
+      totalTokens,
+      callsToday: aiCalls.length,
     },
-    estimatedCost: {
-      available: false,
-      reason: 'Belum ada tarif per model/token untuk menghitung estimasi biaya AI.',
-    },
+    estimatedCost,
   };
 }

@@ -15,6 +15,8 @@ export interface NineRouterConfig {
   timeoutMs: number;
   fallbackMessage: string;
   pricePerReply: number; // Rupiah per balasan
+  pricePer1kPromptTokens: number; // Rp per 1.000 token prompt
+  pricePer1kCompletionTokens: number; // Rp per 1.000 token completion
 }
 
 export const DEFAULT_NINEROUTER: NineRouterConfig = {
@@ -28,6 +30,8 @@ export const DEFAULT_NINEROUTER: NineRouterConfig = {
   timeoutMs: 30000,
   fallbackMessage: 'Mohon maaf, asisten AI sedang tidak tersedia. Tim kami akan segera membantu Anda.',
   pricePerReply: 500,
+  pricePer1kPromptTokens: 0,
+  pricePer1kCompletionTokens: 0,
 };
 
 function normalizeBaseUrl(raw: string, fallback: string): string {
@@ -48,6 +52,8 @@ export async function getNineRouterConfig(): Promise<NineRouterConfig> {
     timeoutMs: parseInt(s['ninerouter.timeoutMs'] || '', 10) || DEFAULT_NINEROUTER.timeoutMs,
     fallbackMessage: s['ninerouter.fallbackMessage'] || DEFAULT_NINEROUTER.fallbackMessage,
     pricePerReply: parseInt(s['ninerouter.pricePerReply'] || '', 10) || DEFAULT_NINEROUTER.pricePerReply,
+    pricePer1kPromptTokens: parseInt(s['ninerouter.pricePer1kPromptTokens'] || '', 10) || 0,
+    pricePer1kCompletionTokens: parseInt(s['ninerouter.pricePer1kCompletionTokens'] || '', 10) || 0,
   };
 }
 
@@ -67,6 +73,7 @@ export interface ChatResult {
   ok: boolean;
   text?: string;
   error?: string;
+  usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
 }
 
 /** Panggil 9Router /v1/chat/completions. Tidak melempar — kembalikan { ok, text/error }. */
@@ -105,6 +112,9 @@ export async function chatCompletion(
     // Respons bisa berupa JSON biasa atau SSE stream (text/event-stream)
     let text = '';
     let j: any = null;
+    // Usage token dari 9Router (hanya cabang JSON; SSE tidak membawa usage).
+    // Selalu ada di hasil sukses — 0 bila respons tidak membawa usage yang valid.
+    let usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
     if (ct.includes('text/event-stream') || rawText.startsWith('data:')) {
       // Parse SSE: gabungkan delta.content dari tiap chunk
       for (const line of rawText.split('\n')) {
@@ -121,12 +131,21 @@ export async function chatCompletion(
     } else {
       j = (() => { try { return JSON.parse(rawText); } catch { return null; } })();
       text = j?.choices?.[0]?.message?.content?.trim() ?? '';
+      // Parse usage secara defensif: hanya angka bulat >= 0 yang diterima,
+      // selain itu 0. Usage hilang/rusak tidak pernah menggagalkan panggilan.
+      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+      const u = j?.usage;
+      usage = {
+        promptTokens: num(u?.prompt_tokens),
+        completionTokens: num(u?.completion_tokens),
+        totalTokens: num(u?.total_tokens),
+      };
     }
     if (!text) {
       const hint = j?.error ? ` Error: ${JSON.stringify(j.error).slice(0, 200)}` : '';
       return { ok: false, error: `Respons AI kosong.${hint} [${res.status} ${ct}] Mentah: ${rawText.slice(0, 300) || '(kosong)'}` };
     }
-    return { ok: true, text: text.trim() };
+    return { ok: true, text: text.trim(), usage };
   } catch (e: any) {
     clearTimeout(timer);
     if (e?.name === 'AbortError') return { ok: false, error: `Timeout ${timeoutMs}ms tercapai.` };

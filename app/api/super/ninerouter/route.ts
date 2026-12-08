@@ -28,6 +28,8 @@ const schema = z.object({
   timeoutMs: z.number().int().min(5000).max(120000).optional(),
   fallbackMessage: z.string().max(1000).optional(),
   pricePerReply: z.number().int().min(0).max(100000).optional(),
+  pricePer1kPromptTokens: z.number().int().min(0).max(1000000).optional(),
+  pricePer1kCompletionTokens: z.number().int().min(0).max(1000000).optional(),
 });
 
 /** PUT /api/super/ninerouter — simpan konfigurasi (hanya Administrator Pusat) */
@@ -58,6 +60,8 @@ export async function PUT(req: Request) {
     if (d.timeoutMs !== undefined) values['ninerouter.timeoutMs'] = String(d.timeoutMs);
     if (d.fallbackMessage !== undefined) values['ninerouter.fallbackMessage'] = d.fallbackMessage;
     if (d.pricePerReply !== undefined) values['ninerouter.pricePerReply'] = String(d.pricePerReply);
+    if (d.pricePer1kPromptTokens !== undefined) values['ninerouter.pricePer1kPromptTokens'] = String(d.pricePer1kPromptTokens);
+    if (d.pricePer1kCompletionTokens !== undefined) values['ninerouter.pricePer1kCompletionTokens'] = String(d.pricePer1kCompletionTokens);
 
     await setSystemSettings(values as any);
     invalidateSettingsCache();

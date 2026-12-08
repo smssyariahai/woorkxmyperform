@@ -69,6 +69,8 @@ export function BotAiAdmin() {
         timeoutMs: parseInt(form.timeoutMs, 10) || undefined,
         fallbackMessage: form.fallbackMessage,
         pricePerReply: parseInt(form.pricePerReply, 10) ?? undefined,
+        pricePer1kPromptTokens: parseInt(form.pricePer1kPromptTokens, 10) ?? undefined,
+        pricePer1kCompletionTokens: parseInt(form.pricePer1kCompletionTokens, 10) ?? undefined,
       };
       if (form.apiKey) body.apiKey = form.apiKey;
       const r = await fetch('/api/super/ninerouter', {
@@ -212,6 +214,18 @@ export function BotAiAdmin() {
               <Input value={form.pricePerReply ?? ''} onChange={(e) => set('pricePerReply', e.target.value)} inputMode="numeric" />
             </Field>
           </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="Tarif token prompt (Rp / 1.000 token)">
+              <Input value={form.pricePer1kPromptTokens ?? ''} onChange={(e) => set('pricePer1kPromptTokens', e.target.value)} inputMode="numeric" />
+            </Field>
+            <Field label="Tarif token completion (Rp / 1.000 token)">
+              <Input value={form.pricePer1kCompletionTokens ?? ''} onChange={(e) => set('pricePer1kCompletionTokens', e.target.value)} inputMode="numeric" />
+            </Field>
+          </div>
+          <p className="text-[12.5px] text-muted">
+            Estimasi biaya AI di Command Center memakai kedua tarif token ini. Bila masih 0 (belum diatur), biaya tampil &ldquo;Belum tersedia&rdquo;.
+          </p>
 
           <Field label="System prompt global">
             <textarea value={form.systemPrompt ?? ''} onChange={(e) => set('systemPrompt', e.target.value)} rows={3}

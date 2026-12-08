@@ -1080,15 +1080,18 @@ model CreditLedger {
 }
 
 model BotUsage {
-  id             String   @id @default(cuid())
-  organizationId String
-  conversationId String?
-  messageId      String   @unique
-  status         String   @default("RESERVED")
-  amount         Int
-  model          String?
-  error          String?
-  createdAt      DateTime @default(now())
+  id               String   @id @default(cuid())
+  organizationId   String
+  conversationId   String?
+  messageId        String   @unique
+  status           String   @default("RESERVED")
+  amount           Int
+  model            String?
+  error            String?
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  totalTokens      Int      @default(0)
+  createdAt        DateTime @default(now())
 
   @@index([organizationId, createdAt])
 }

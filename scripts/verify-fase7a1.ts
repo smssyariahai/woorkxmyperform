@@ -1,7 +1,9 @@
 // Verifikasi Fase 7a1 — AI Command Center (read-only, tanpa tulis data).
 // Menjalankan getCommandCenterData terhadap DB tenant WOORK.ID dan
 // memeriksa invarian: angka bulat >= 0, jumlah per divisi = total agent
-// aktif, token/biaya available:false, filter mempersempit dengan benar.
+// aktif, tokenUsage available:true (total = prompt + completion; 0
+// panggilan = 0 yang jujur), estimatedCost available:false selama tarif
+// token 9Router belum diatur, filter mempersempit dengan benar.
 //
 // Jalankan:
 //   eval $(grep -E '^(MASTER_)?DATABASE_URL=' .env | sed 's/^/export /') \
@@ -35,7 +37,7 @@ async function main() {
   console.log(`agent aktif: ${d.agents.active}/${d.agents.total}`);
   console.log(`tugas hari ini: dibuat ${d.tasks.today.created}, selesai ${d.tasks.today.completed}, gagal ${d.tasks.today.failed}`);
   console.log(`tugas berjalan: ${d.tasks.current.length}; kolaborasi 24j: ${d.collaborations.total}; meeting 7 hari: ${d.meetings.length}`);
-  console.log(`panggilan AI hari ini: ${d.aiUsage.callsToday}; token: available=${d.tokenUsage.available}; biaya: available=${d.estimatedCost.available}`);
+  console.log(`panggilan AI hari ini: ${d.aiUsage.callsToday}; token: ${d.tokenUsage.totalTokens} (prompt ${d.tokenUsage.promptTokens}, completion ${d.tokenUsage.completionTokens}); biaya: available=${d.estimatedCost.available}${d.estimatedCost.available ? `, Rp ${d.estimatedCost.amountRp}` : ` — ${d.estimatedCost.reason}`}`);
 
   check('total agent bilangan bulat >= 0', isInt(d.agents.total));
   check('agent aktif <= total', d.agents.active <= d.agents.total);
@@ -51,8 +53,21 @@ async function main() {
   }));
   check('kolaborasi total = jumlah percakapan unik', d.collaborations.total >= d.collaborations.items.length);
   check('panggilan AI bilangan bulat >= 0', isInt(d.aiUsage.callsToday));
-  check('tokenUsage available=false (tanpa dummy)', d.tokenUsage.available === false && d.tokenUsage.reason.length > 0);
-  check('estimatedCost available=false (tanpa dummy)', d.estimatedCost.available === false && d.estimatedCost.reason.length > 0);
+  check(
+    'tokenUsage available=true, total = prompt+completion >= 0 (0 = jujur bila tanpa panggilan)',
+    d.tokenUsage.available === true &&
+      isInt(d.tokenUsage.totalTokens) &&
+      isInt(d.tokenUsage.promptTokens) &&
+      isInt(d.tokenUsage.completionTokens) &&
+      d.tokenUsage.promptTokens + d.tokenUsage.completionTokens === d.tokenUsage.totalTokens &&
+      d.tokenUsage.callsToday === d.aiUsage.callsToday,
+    `total=${d.tokenUsage.totalTokens} prompt=${d.tokenUsage.promptTokens} completion=${d.tokenUsage.completionTokens}`,
+  );
+  check(
+    'estimatedCost available=false + reason menyebut tarif (tarif staging belum diatur)',
+    d.estimatedCost.available === false && (d.estimatedCost.reason ?? '').includes('Tarif'),
+    `reason=${d.estimatedCost.reason ?? ''}`,
+  );
   check('utilisasi: satu baris per agent aktif', d.utilization.length === d.agents.total);
   check('utilisasi: angka bulat >= 0', d.utilization.every((u) => isInt(u.activeTasks) && isInt(u.tasksToday.total)));
 

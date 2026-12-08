@@ -74,6 +74,7 @@ async function recordAiUsage(opts: {
   organizationId?: string | null;
   kind: 'plan' | 'report';
   model: string;
+  usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
 }): Promise<void> {
   if (!opts.organizationId) return;
   try {
@@ -85,6 +86,9 @@ async function recordAiUsage(opts: {
         status: 'CHARGED',
         amount: 0,
         model: opts.model,
+        promptTokens: opts.usage?.promptTokens ?? 0,
+        completionTokens: opts.usage?.completionTokens ?? 0,
+        totalTokens: opts.usage?.totalTokens ?? 0,
         error: null,
       },
     });
@@ -190,6 +194,11 @@ export async function planWithAI(
     );
     if (!ai.ok || !ai.text) return null;
 
+    // Catat pemakaian segera setelah jawaban AI berhasil diterima — JANGAN
+    // menunggu parse JSON berhasil, supaya panggilan yang jawabannya tidak
+    // bisa diparse tetap tercatat tokennya (token sudah terpakai).
+    await recordAiUsage({ organizationId: agent.organizationId, kind: 'plan', model: cfg.model, usage: ai.usage });
+
     const parsed = extractJsonObject(ai.text);
     if (!parsed) return null;
     const toolKey = parsed.toolKey ?? null;
@@ -201,7 +210,6 @@ export async function planWithAI(
         ? parsed.toolArgs
         : {};
     const reasoning = typeof parsed.reasoning === 'string' ? parsed.reasoning : '';
-    await recordAiUsage({ organizationId: agent.organizationId, kind: 'plan', model: cfg.model });
     return { toolKey, toolArgs, reasoning };
   } catch {
     return null;
@@ -280,6 +288,7 @@ export async function composeReportWithAI(
       organizationId: agent.organizationId ?? context?.organizationId,
       kind: 'report',
       model: cfg.model,
+      usage: ai.usage,
     });
     return ai.text.trim();
   } catch {
@@ -334,6 +343,7 @@ export async function composeDocumentWithAI(
       organizationId: agent.organizationId ?? context?.organizationId,
       kind: 'report',
       model: cfg.model,
+      usage: ai.usage,
     });
     return ai.text.trim();
   } catch {

@@ -20,6 +20,8 @@ export const SETTING_KEYS = [
   'ninerouter.timeoutMs',
   'ninerouter.fallbackMessage',
   'ninerouter.pricePerReply',
+  'ninerouter.pricePer1kPromptTokens',
+  'ninerouter.pricePer1kCompletionTokens',
   'master.minBalance',
   'master.criticalBalance',
   'master.centerOrgId',

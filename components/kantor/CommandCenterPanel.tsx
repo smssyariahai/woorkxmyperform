@@ -140,11 +140,17 @@ export function CommandCenterPanel({ className }: { className?: string }) {
               <Metric icon={<CalendarDays className="h-4 w-4 text-brand" />} label="Meeting 7 hari" value={String(data.meetings.length)} hint="terjadwal + berlangsung" />
               <Metric icon={<Bot className="h-4 w-4 text-brand" />} label="Panggilan AI hari ini" value={String(data.aiUsage.callsToday)} hint="jumlah panggilan, bukan token" />
               <Metric
+                icon={<Bot className="h-4 w-4 text-brand" />}
+                label="Token AI hari ini"
+                value={`${data.tokenUsage.totalTokens.toLocaleString('id-ID')} token`}
+                hint={`prompt ${data.tokenUsage.promptTokens.toLocaleString('id-ID')} · completion ${data.tokenUsage.completionTokens.toLocaleString('id-ID')}`}
+              />
+              <Metric
                 icon={<Wallet className="h-4 w-4 text-muted" />}
-                label="Token & estimasi biaya"
-                value="Belum tersedia"
-                hint={data.tokenUsage.reason}
-                unavailable
+                label="Estimasi biaya AI"
+                value={data.estimatedCost.available ? `Rp ${(data.estimatedCost.amountRp ?? 0).toLocaleString('id-ID')}` : 'Belum tersedia'}
+                hint={data.estimatedCost.available ? `dari ${data.tokenUsage.callsToday} panggilan hari ini` : (data.estimatedCost.reason ?? '')}
+                unavailable={!data.estimatedCost.available}
               />
             </div>
             <p className="text-[11px] leading-relaxed text-muted">
