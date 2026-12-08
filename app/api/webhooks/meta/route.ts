@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { verifyWebhook } from '@/lib/meta';
 import { publishMessage, publishConversation } from '@/lib/realtime';
+import { masterPrisma } from '@/lib/tenant/master';
+import { getTenantClientForCode, runWithTenant } from '@/lib/tenant/resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,11 +32,16 @@ async function ingest(m: IncomingMsg) {
   const { orgId, channelType, senderId, senderName, text, accountId } = m;
   if (!text.trim()) return;
 
-  // cocokkan akun channel (berdasarkan externalId Halaman/IG)
+  // cocokkan akun channel (berdasarkan externalId Halaman/IG).
+  // BERJALAN DALAM KONTEKS TENANT pemilik Page (lihat POST) — proxy
+  // `prisma` di sini merute ke DB tenant itu, bukan legacy.
   const account = await prisma.channelAccount.findFirst({
     where: { organizationId: orgId, externalId: accountId, status: 'CONNECTED' },
   });
-  if (!account) return;
+  if (!account) {
+    console.warn(`[meta] ingest dibuang: akun ${channelType} ${accountId} tidak terhubung di org ${orgId}`);
+    return;
+  }
 
   // cari / buat pelanggan (identitas = senderId Meta)
   let customer = await prisma.customer.findFirst({
@@ -58,7 +65,10 @@ async function ingest(m: IncomingMsg) {
     where: { organizationId: orgId, type: channelType },
     select: { id: true },
   });
-  if (!channel) return;
+  if (!channel) {
+    console.warn(`[meta] ingest dibuang: channel ${channelType} tidak ada di org ${orgId}`);
+    return;
+  }
 
   let conv = await prisma.conversation.findFirst({
     where: { organizationId: orgId, customerId: customer.id, channelId: channel.id, status: { not: 'CLOSED' } },
@@ -99,6 +109,71 @@ async function ingest(m: IncomingMsg) {
   });
 }
 
+interface PageOwner {
+  tenantCode: string;
+  organizationId: string;
+  channelType: 'FACEBOOK' | 'INSTAGRAM';
+}
+
+/**
+ * Cari pemilik Page/IG berdasarkan externalId ChannelAccount.
+ *
+ * AKAR MASALAH (2026-12-08): handler lama mencari akun lewat proxy
+ * `prisma` tanpa konteks tenant — proxy jatuh ke DB legacy (woork_saas),
+ * sedangkan ChannelAccount tersimpan di DB TENANT → lookup selalu null
+ * → pesan dibuang diam-diam. Perbaikan ini memakai pola yang sama
+ * dengan `withOrgDb` di lib/wa/manager.ts (P1-5): resolve client tenant
+ * dulu, baru jalankan query dalam konteks tenant itu.
+ *
+ * Pendekatan: daftar tenant ACTIVE dari master, resolve client tiap
+ * tenant, cari ChannelAccount CONNECTED dengan externalId ini. Tanpa
+ * migrasi — master tidak punya mirror ChannelAccount dan menambahkannya
+ * butuh sinkronisasi di setiap connect/disconnect. Volume webhook Meta
+ * rendah dan jumlah tenant kecil, jadi satu lookup kecil per tenant per
+ * event masih murah; kegagalan resolve satu tenant tidak menggagalkan
+ * tenant lain (pola yang sama dengan orphan sweep di
+ * lib/agents/scheduler.ts).
+ */
+async function resolvePageOwner(pageId: string): Promise<PageOwner | null> {
+  let tenants: Array<{ id: string; tenantCode: string }> = [];
+  try {
+    tenants = await masterPrisma.tenant.findMany({
+      where: { tenantStatus: 'ACTIVE' },
+      select: { id: true, tenantCode: true },
+    });
+  } catch (e) {
+    console.error('[meta] webhook: daftar tenant tidak bisa dibaca —', (e as Error).message);
+    return null;
+  }
+  for (const t of tenants) {
+    try {
+      const client = await getTenantClientForCode(t.tenantCode);
+      const account = await client.channelAccount.findFirst({
+        where: {
+          externalId: pageId,
+          status: 'CONNECTED',
+          channel: { type: { in: ['FACEBOOK', 'INSTAGRAM'] } },
+        },
+        select: {
+          organizationId: true,
+          channel: { select: { type: true } },
+        },
+      });
+      if (!account) continue;
+      return {
+        tenantCode: t.tenantCode,
+        organizationId: account.organizationId,
+        channelType: account.channel.type === 'INSTAGRAM' ? 'INSTAGRAM' : 'FACEBOOK',
+      };
+    } catch (e) {
+      // Satu tenant rusak tidak boleh menggagalkan webhook tenant lain.
+      console.warn(`[meta] webhook: resolve tenant ${t.tenantCode} gagal — ${String((e as Error)?.message ?? e).slice(0, 120)}`);
+      continue;
+    }
+  }
+  return null;
+}
+
 /**
  * POST /api/webhooks/meta — pesan masuk dari Facebook Page & Instagram.
  * Perlu didaftarkan di dashboard Meta App (produk Webhooks).
@@ -111,13 +186,17 @@ export async function POST(req: Request) {
     }
     for (const entry of body.entry || []) {
       const pageId = String(entry.id || '');
-      // cari organisasi pemilik Halaman ini
-      const account = await prisma.channelAccount.findFirst({
-        where: { externalId: pageId, status: 'CONNECTED' },
-        select: { organizationId: true, channel: { select: { type: true } } },
-      });
-      if (!account) continue;
-      const isIg = body.object === 'instagram' || account.channel.type === 'INSTAGRAM';
+      if (!pageId) {
+        console.warn('[meta] webhook: entry tanpa id dibuang');
+        continue;
+      }
+      // Cari pemilik Halaman ini — di DB TENANT, bukan legacy.
+      const owner = await resolvePageOwner(pageId);
+      if (!owner) {
+        console.warn(`[meta] webhook: Page/IG ${pageId} tidak terhubung ke tenant mana pun — event dibuang`);
+        continue;
+      }
+      const isIg = body.object === 'instagram' || owner.channelType === 'INSTAGRAM';
 
       for (const messaging of entry.messaging || []) {
         // abaikan echo (pesan yang dikirim oleh Halaman sendiri)
@@ -126,15 +205,27 @@ export async function POST(req: Request) {
           messaging.message?.text ||
           messaging.message?.attachments?.[0]?.payload?.text ||
           '';
-        if (!text.trim()) continue;
-        await ingest({
-          orgId: account.organizationId,
-          channelType: isIg ? 'INSTAGRAM' : 'FACEBOOK',
-          senderId: String(messaging.sender?.id || ''),
-          senderName: null,
-          text,
-          accountId: pageId,
-        });
+        const senderId = String(messaging.sender?.id || '');
+        if (!text.trim()) {
+          console.warn(`[meta] webhook: pesan tanpa teks dari ${senderId || '?'} di Page ${pageId} dibuang`);
+          continue;
+        }
+        if (!senderId) {
+          console.warn(`[meta] webhook: pesan tanpa sender di Page ${pageId} dibuang`);
+          continue;
+        }
+        // SELURUH ingest (Customer, Conversation, Message) jalan dalam
+        // konteks tenant pemilik Page — bukan legacy.
+        await runWithTenant(owner.tenantCode, () =>
+          ingest({
+            orgId: owner.organizationId,
+            channelType: isIg ? 'INSTAGRAM' : 'FACEBOOK',
+            senderId,
+            senderName: null,
+            text,
+            accountId: pageId,
+          })
+        );
       }
     }
     return NextResponse.json({ ok: true });
