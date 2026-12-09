@@ -327,9 +327,9 @@ const OFFICE_SNAPSHOT: RoomExpect[] = [
 ]
 const MESS_EXPECTED: RoomExpect[] = [
   { key: 'mess-exterior', label: 'Mess — Eksterior', floor: 1, center: [29, 3.0, 2], offset: [3, 7.5, 12], motion: 'arc', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.maxX, minZ: -5.2, maxZ: 2 } },
-  { key: 'mess-lobby', label: 'Mess — Lobi', floor: 1, center: [29.5, 0.6, 1.0], offset: [1.5, 1.6, -0.8], motion: 'pan', bounds: { minX: RESIDENCE.minX + 5, maxX: RESIDENCE.minX + 9, minZ: 0, maxZ: 2 } },
-  { key: 'mess-living', label: 'Mess — Ruang Keluarga', floor: 1, center: [25.5, 0.6, -3.5], offset: [-2.0, 1.8, 1.0], motion: 'dolly', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -5.2, maxZ: -0.5 } },
-  { key: 'mess-dining', label: 'Mess — Ruang Makan', floor: 1, center: [25.5, 0.7, 0.3], offset: [2.4, 1.6, 1.6], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -0.5, maxZ: 2 } },
+  { key: 'mess-lobby', label: 'Mess — Lobi', floor: 1, center: [29.8, 1.3, 1.0], offset: [2.8, 1.5, 2.2], motion: 'arc', bounds: { minX: RESIDENCE.minX + 5, maxX: RESIDENCE.minX + 9, minZ: 0, maxZ: 2 } },
+  { key: 'mess-living', label: 'Mess — Ruang Keluarga', floor: 1, center: [25.5, 1.2, -3.8], offset: [3.0, 1.3, 2.8], motion: 'dolly', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -5.2, maxZ: -0.5 } },
+  { key: 'mess-dining', label: 'Mess — Ruang Makan', floor: 1, center: [25.5, 1.1, 0.3], offset: [2.8, 1.8, 2.2], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -0.5, maxZ: 2 } },
   { key: 'mess-bedrooms', label: 'Mess — Kamar Tidur', floor: 2, center: [29, 3.4, -3.0], offset: [-2.5, 11, 5.8], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.maxX, minZ: -5.2, maxZ: -0.8 } },
 ]
 // 2 stop outdoor AI Campus Fase 3 (disisipkan setelah mess-exterior):
@@ -662,6 +662,50 @@ function sampleRoom(room: DemoRoom, agents: Vec3[], progress: number, expect: 'g
       worst = Math.max(worst, Math.abs(p.x), Math.abs(p.y))
     }
     check(`demo §5b kamar tidur 16 agent 16:9 p=${progress}: ke-16 kasur muat di frame (max |ndc| ${worst.toFixed(3)})`, worst <= 1, `max |ndc| ${worst.toFixed(3)}`)
+  }
+}
+
+// ── §5k: Framing anti-lantai (2026-12-09, laporan user: demo Mess — Lobi
+// menyorot lantai kayu dari dekat). Akar masalah: waypoint lobi (dan ruang
+// keluarga) menaruh kamera ~2,3–2,9 m dari target di level lantai (y 0,6)
+// sambil menunduk ~40° — layar penuh lantai. Invarian yang dijaga untuk
+// SEMUA ruangan (0 agent, seluruh ayunan motion): jarak kamera ≥ 3,5 m;
+// bila jarak < 5 m (shot dekat — bukan overview jauh), target harus ≥ 1,0 m
+// di atas lantai setempat DAN sudut menunduk ≤ 40°. Shot jauh (≥ 5 m, mis.
+// exterior/bedrooms dari atas) dikecualikan dari dua syarat terakhir —
+// menunduk curam dari jauh adalah framing overview yang disengaja. 1 agent:
+// jarak ≥ 2,5 m (medium shot agent memang lebih dekat — targetnya agent,
+// bukan lantai).
+{
+  const floorY = (room: DemoRoom) => (room.floor - 1) * FLOOR_HEIGHT
+  const framing = (room: DemoRoom, agents: Vec3[], progress: number, label: string, minDist: number) => {
+    const view = demoRoomView(room, agents, progress)
+    const dx = view.position[0] - view.target[0]
+    const dy = view.position[1] - view.target[1]
+    const dz = view.position[2] - view.target[2]
+    const dist = Math.hypot(dx, dy, dz)
+    const horiz = Math.hypot(dx, dz)
+    const pitchDeg = (Math.atan2(dy, horiz) * 180) / Math.PI // > 0 = kamera di atas target (menunduk)
+    check(`framing §5k ${label}: jarak kamera ≥ ${minDist}`, dist >= minDist - 1e-9, `jarak=${dist.toFixed(2)}`)
+    if (dist < 5) {
+      check(`framing §5k ${label}: target ≥ 1,0 m di atas lantai (bukan lantai)`, view.target[1] - floorY(room) >= 1.0 - 1e-9, `targetY=${view.target[1].toFixed(2)} lantai=${floorY(room)}`)
+      check(`framing §5k ${label}: sudut menunduk ≤ 40°`, pitchDeg <= 40 + 1e-9, `pitch=${pitchDeg.toFixed(1)}°`)
+    }
+  }
+  const allRooms = demoRooms(layout)
+  for (const room of allRooms) {
+    for (const progress of [0, 0.25, 0.5, 0.75, 1]) framing(room, [], progress, `${room.key} 0 agent p=${progress}`, 3.5)
+  }
+  const oneAgent: [string, Vec3][] = [
+    ['mess-lobby', [30, 0, 1.0]],
+    ['mess-lobby', [27.5, 0, 1.5]],
+    ['mess-living', [25.5, 0, -4.5]],
+    ['mess-dining', [25.5, 0, 0.3]],
+    ['mess-bedrooms', BED_SPOT.k1depan],
+  ]
+  for (const [key, agent] of oneAgent) {
+    const room = allRooms.find((r) => r.key === key)!
+    for (const progress of [0, 0.25, 0.75]) framing(room, [agent], progress, `${key} 1 agent p=${progress}`, 2.5)
   }
 }
 

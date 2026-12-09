@@ -118,11 +118,19 @@ export function demoRooms(layout: OfficeLayout): DemoRoom[] {
     //   2026-12-06), jadi kamera membidik interior L1/L2 yang terbuka;
     //   motion 'arc' (bukan dolly) supaya jarak kamera tetap dan seluruh
     //   gedung tetap muat di frame selama ayunan.
-    // - Lobi: kamera di dalam sirkulasi timur (x 31, atas meja cuci) menghadap
-    //   barat lewat celah partisi x=29 (z 0,55..1,45, ambang y 2,1).
-    // - Ruang Keluarga: kamera dari barat-daya ruangan, di atas rak buku.
-    // - Ruang Makan: kamera dari timur ruangan, menghadap meja makan; offset
-    //   x hanya +2,4 supaya kamera tetap di barat partisi x=29 saat pan.
+    // - Lobi (2026-12-09, laporan user: kamera menyorot lantai): DULU kamera
+    //   2,3 m dari target di level lantai (y 0,6) menunduk 43° — layar penuh
+    //   lantai kayu. KINI kamera dari selatan-timur di luar fasad terbuka
+    //   (offset +y/+z, jarak ~3,9) membidik bangku + meja kecil; target
+    //   setinggi dada (y 1,3); motion 'arc' (bukan 'pan') supaya target
+    //   tidak bergeser melintasi partisi x=29 saat ayunan.
+    // - Ruang Keluarga: penyakit yang sama (jarak 2,9, target y 0,6,
+    //   menunduk 39°) — kini kamera dari sudut timur-laut ruangan
+    //   (offset [3,0, 1,3, 2,8], jarak ~4,3) membidik sofa + meja kopi;
+    //   target y 1,2.
+    // - Ruang Makan: target naik ke y 1,1 + kamera ditarik ke selatan-timur
+    //   (offset [2,8, 1,8, 2,2], jarak ~4,0); garis pandang bersih
+    //   (tidak menembus injakan — diverifikasi §5b).
     // - Kamar Tidur: Kamar 1–4 sebagai SATU ruangan; kamera dari selatan L2
     //   dengan offset tinggi (y +11) supaya garis pandang melompati dinding
     //   koridor (puncak y 5,4 di z −0,8); offset x hanya −2,5 supaya kamera
@@ -145,9 +153,9 @@ export function demoRooms(layout: OfficeLayout): DemoRoom[] {
     // - Jalur: kamera dari selatan, motion 'pan'; center = tengah jalur.
     { key: 'taman', building: 'office', label: 'Taman Antargedung', floor: 1, center: [18.75, 0.6, -1.2], offset: [0.5, 6, 10], motion: 'arc', bounds: { minX: GAME_ROOM.maxX, maxX: RESIDENCE.minX, minZ: -5.2, maxZ: 2 } },
     { key: 'jalur', building: 'residence', label: 'Jalur Pedestrian', floor: 1, center: [29, 0.6, 3.5], offset: [0.5, 5, 8], motion: 'pan', bounds: { minX: RESIDENCE_DOOR.minX, maxX: RESIDENCE_DOOR.maxX, minZ: RESIDENCE.maxZ, maxZ: 4.6 } },
-    { key: 'mess-lobby', building: 'residence', label: 'Mess — Lobi', floor: 1, center: [29.5, 0.6, 1.0], offset: [1.5, 1.6, -0.8], motion: 'pan', bounds: { minX: RESIDENCE.minX + 5, maxX: RESIDENCE.minX + 9, minZ: 0, maxZ: 2 } },
-    { key: 'mess-living', building: 'residence', label: 'Mess — Ruang Keluarga', floor: 1, center: [25.5, 0.6, -3.5], offset: [-2.0, 1.8, 1.0], motion: 'dolly', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -5.2, maxZ: -0.5 } },
-    { key: 'mess-dining', building: 'residence', label: 'Mess — Ruang Makan', floor: 1, center: [25.5, 0.7, 0.3], offset: [2.4, 1.6, 1.6], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -0.5, maxZ: 2 } },
+    { key: 'mess-lobby', building: 'residence', label: 'Mess — Lobi', floor: 1, center: [29.8, 1.3, 1.0], offset: [2.8, 1.5, 2.2], motion: 'arc', bounds: { minX: RESIDENCE.minX + 5, maxX: RESIDENCE.minX + 9, minZ: 0, maxZ: 2 } },
+    { key: 'mess-living', building: 'residence', label: 'Mess — Ruang Keluarga', floor: 1, center: [25.5, 1.2, -3.8], offset: [3.0, 1.3, 2.8], motion: 'dolly', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -5.2, maxZ: -0.5 } },
+    { key: 'mess-dining', building: 'residence', label: 'Mess — Ruang Makan', floor: 1, center: [25.5, 1.1, 0.3], offset: [2.8, 1.8, 2.2], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -0.5, maxZ: 2 } },
     { key: 'mess-bedrooms', building: 'residence', label: 'Mess — Kamar Tidur', floor: 2, center: [29, 3.4, -3.0], offset: [-2.5, 11, 5.8], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.maxX, minZ: -5.2, maxZ: -0.8 } },
   ]
 }

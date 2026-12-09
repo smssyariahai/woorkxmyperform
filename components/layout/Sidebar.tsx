@@ -720,13 +720,19 @@ export function Sidebar({
   // Favorit yang tersimpan tapi saat ini tidak terlihat TIDAK tampil (tetap
   // tersimpan di array). Bila favorit = semua modul terlihat (default) atau
   // kosong, sidebar tampil persis seperti sebelumnya (tanpa seksi Favorit).
+  // Dashboard BUKAN modul: item permanen di atas nav (2026-12-09) — tidak
+  // masuk Favorit, grup modul, maupun modal Pengaturan Modul Favorit.
+  // Favorit tersimpan yang masih berisi 'dashboard' diabaikan dengan aman
+  // oleh resolveFavorites (tidak tampil, tidak dobel, tidak crash).
   const visibleModuleKeys: ModularKey[] = MODULAR_MODULES.filter(
-    (m) => m.key !== 'pusat' && m.pages.some((p) => canItem(p, m.key))
+    (m) => m.key !== 'pusat' && m.key !== 'dashboard' && m.pages.some((p) => canItem(p, m.key))
   ).map((m) => m.key);
   const { favorites, others } = resolveFavorites(favoriteModuleKeys, visibleModuleKeys);
   const hasCustomFavorites = favorites.length > 0 && favorites.length < visibleModuleKeys.length;
   // Bila ada favorit kustom, grup Menu Utama/Sistem hanya menampilkan sisanya.
   const groupModuleKeys = hasCustomFavorites ? others : visibleModuleKeys;
+  /** Dashboard permanen aktif saat di /dashboard (atau sub-route-nya). */
+  const dashboardActive = isActive('/dashboard', [{ href: '/dashboard', label: 'Dashboard' }]);
 
   return (
     <aside
@@ -845,6 +851,31 @@ export function Sidebar({
           </div>
         ) : (
           <>
+          {/* Dashboard permanen — di atas Favorit dan grup modul, bukan
+              bagian dari modul mana pun (2026-12-09). Di area /admin
+              tidak tampil (menu mengikuti halaman/pintu). */}
+          <div className="space-y-1">
+            <Link
+              href="/dashboard"
+              onClick={onNavigate}
+              title="Dashboard"
+              className={cn(
+                'flex w-full items-center gap-2.5 rounded-btn text-[13px] font-semibold transition-colors',
+                dashboardActive
+                  ? isNavy
+                    ? 'bg-white/15 text-white'
+                    : 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-100'
+                  : isNavy
+                    ? 'text-white/85 hover:bg-white/10 hover:text-white'
+                    : 'text-ink/85 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
+                collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2'
+              )}
+            >
+              <LayoutDashboard className="h-[18px] w-[18px] shrink-0" />
+              {!collapsed && <span className="flex-1 text-left">Dashboard</span>}
+            </Link>
+          </div>
+          <div className={cn('mx-2 my-2 border-t', isNavy ? 'border-white/10' : 'border-line')} />
           {hasCustomFavorites && (
             <div>
               {!collapsed && (
