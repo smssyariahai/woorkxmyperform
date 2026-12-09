@@ -10,7 +10,8 @@ import type { FavoriteModuleMenu } from '@/lib/sidebar-favorites';
  * Tile + menu "Semua Modul" di halaman /dashboard.
  * Pemicunya satu tile di ujung grid Modul Favorit — bentuknya sama persis
  * dengan tile modul favorit (ikon di kotak membulat + label di bawah),
- * dengan badge kecil jumlah modul di sudut tile. Ketuk membuka sheet/modal.
+ * tanpa badge di sudut tile (jumlah modul hanya terlihat di dalam sheet).
+ * Ketuk membuka sheet/modal.
  * HP: bottom sheet yang geser dari bawah (gagang + tombol tutup + ketuk
  * backdrop untuk menutup); desktop (sm ke atas): modal tengah. Isi: grid
  * semua modul yang terlihat user ini + kolom pencarian berdasarkan nama.
@@ -50,19 +51,13 @@ export function AllModulesSheet({ modules }: { modules: FavoriteModuleMenu[] }) 
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Semua Modul (${modules.length} modul)`}
-        className="relative flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-xl px-2 py-3.5 text-center transition-colors hover:bg-slate-100 active:bg-slate-200 dark:hover:bg-slate-800 dark:active:bg-slate-700"
+        className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-xl px-2 py-3.5 text-center transition-colors hover:bg-slate-100 active:bg-slate-200 dark:hover:bg-slate-800 dark:active:bg-slate-700"
       >
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand dark:bg-brand-900/30">
           <LayoutGrid className="h-5 w-5" />
         </span>
         <span className="text-[12.5px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">
           Semua Modul
-        </span>
-        <span
-          aria-hidden
-          className="absolute right-2 top-2 rounded-full bg-brand-50 px-1.5 py-px text-[11px] font-bold leading-tight text-brand dark:bg-brand-900/30"
-        >
-          {modules.length}
         </span>
       </button>
 
