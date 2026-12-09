@@ -166,4 +166,18 @@
   .animate-fade-in {
     animation: fade-in 0.2s ease-out;
   }
+  /* Animasi bottom sheet mobile — geser dari bawah; di desktop (sm ke
+     atas) cukup fade-in seperti modal biasa. */
+  @keyframes sheet-up {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  .animate-sheet-up {
+    animation: sheet-up 0.28s ease-out;
+  }
+  @media (min-width: 640px) {
+    .animate-sheet-up {
+      animation: fade-in 0.2s ease-out;
+    }
+  }
 }

@@ -1,13 +1,16 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getAuthContext } from '@/lib/auth-helpers';
+import { getDashboardModuleMenus } from '@/lib/sidebar-favorites';
+import { AllModulesSheet } from '@/components/dashboard/AllModulesSheet';
+import { MODULE_ICONS } from '@/components/layout/module-icons';
 import { Card, CardTitle, Badge, Avatar } from '@/components/ui/primitives';
 import { SubscriptionBanner } from '@/components/dashboard/SubscriptionBanner';
 import { ConversationChart, PipelineChart } from '@/components/dashboard/charts';
 import { timeAgo } from '@/lib/utils';
 import {
   Users, UserPlus, MessagesSquare, TrendingUp, CalendarClock,
-  ArrowRight, Bot, Sparkles,
+  ArrowRight, Bot, Sparkles, Star,
 } from 'lucide-react';
 
 async function getStats(baseUrl: string, cookie: string) {
@@ -28,6 +31,17 @@ export default async function DashboardPage() {
   const { headers } = await import('next/headers');
   const cookie = headers().get('cookie') ?? '';
   const stats = await getStats(baseUrl, cookie);
+
+  // Modul Favorit + Semua Modul (2026-12-09): menu akses cepat di atas
+  // statistik. Best-effort seperti layout: bila gagal dibaca, seksi
+  // disembunyikan dan halaman tetap jalan. Perubahan favorit lewat modal
+  // sidebar terlihat setelah navigasi/refresh berikutnya (server-rendered).
+  // Seksi tampil selama ada modul terlihat selain Dashboard — tombol
+  // "Semua Modul" tetap berguna walau favorit sengaja dikosongkan [].
+  const { favorites: favoriteMenus, all: allMenus } = await getDashboardModuleMenus(ctx).catch(() => ({
+    favorites: [],
+    all: [],
+  }));
 
   const firstName = ctx.name.split(' ')[0];
   const hour = new Date().getHours();
@@ -59,6 +73,39 @@ export default async function DashboardPage() {
       </div>
 
       <SubscriptionBanner />
+
+      {allMenus.length > 0 && (
+        <Card className="!p-5">
+          <div className="flex items-center gap-1.5 mb-4">
+            <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+            <CardTitle>Modul Favorit</CardTitle>
+          </div>
+          {favoriteMenus.length === 0 && (
+            <p className="mb-4 text-[13px] text-muted">
+              Belum ada modul favorit. Atur lewat Pengaturan Modul Favorit di sidebar.
+            </p>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            {favoriteMenus.map((m) => {
+              const Icon = MODULE_ICONS[m.key];
+              return (
+                <Link
+                  key={m.key}
+                  href={m.href}
+                  className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-xl px-2 py-3.5 text-center transition-colors hover:bg-slate-100 active:bg-slate-200 dark:hover:bg-slate-800 dark:active:bg-slate-700"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand dark:bg-brand-900/30">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="text-[12.5px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">{m.label}</span>
+                </Link>
+              );
+            })}
+            {/* Tile "Semua Modul" — tile terakhir di grid yang sama. */}
+            <AllModulesSheet modules={allMenus} />
+          </div>
+        </Card>
+      )}
 
       {!stats ? (
         <Card>

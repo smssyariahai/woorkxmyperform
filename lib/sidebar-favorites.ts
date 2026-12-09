@@ -9,6 +9,7 @@
 // memakai proxy karena hanya menyentuh field yang ada di kedua skema.
 import { getUserPermissions, getUserPlatformPermissions, type AuthContext } from './auth-helpers';
 import { MODULAR_MODULES, type ModularKey, type ModularPageDef } from './modular';
+import { resolveFavorites } from './sidebar-favorites-order';
 import { activeModulesOf, getSubscription, getUserModuleLevels } from './subscription';
 import { masterPrisma } from './tenant/master';
 import { getTenantClientForCode } from './tenant/resolver';
@@ -47,7 +48,13 @@ export async function getSidebarFavorites(ctx: AuthContext): Promise<string[] | 
  * tidak menegakkan level setting di API, jadi tetap terlihat untuk semua
  * anggota aktif. Favorit adalah subset dari yang terlihat itu.
  */
-export async function getAllowedModuleKeys(ctx: AuthContext): Promise<ModularKey[]> {
+/**
+ * Akses halaman per modul — SATU sumber aturan visibilitas untuk
+ * getAllowedModuleKeys + getFavoriteModuleMenus (cerminan `canItem`/
+ * `pageLevel` di Sidebar). Dipindah dari getAllowedModuleKeys tanpa
+ * mengubah perilakunya.
+ */
+async function loadPageAccess(ctx: AuthContext) {
   const [levels, subscription, perms, platformPerms] = await Promise.all([
     getUserModuleLevels(ctx.userId, ctx.organizationId),
     getSubscription(ctx.organizationId),
@@ -74,7 +81,63 @@ export async function getAllowedModuleKeys(ctx: AuthContext): Promise<ModularKey
     if (ctx.isSuperAdmin) return true;
     return page.perms.some((p) => perms.has(p) || perms.has('*'));
   };
+  return { canPage };
+}
+
+export async function getAllowedModuleKeys(ctx: AuthContext): Promise<ModularKey[]> {
+  const { canPage } = await loadPageAccess(ctx);
   return MODULAR_MODULES.filter((m) => m.pages.some((p) => canPage(p, m.key))).map((m) => m.key);
+}
+
+export interface FavoriteModuleMenu {
+  key: ModularKey;
+  label: string;
+  /** Halaman utama modul — halaman pertama yang bisa dibuka user ini. */
+  href: string;
+}
+
+/**
+ * Menu modul untuk halaman /dashboard — SATU kali hitung akses untuk
+ * keduanya (aturan visibilitas SAMA dengan Sidebar):
+ * - all: semua modul yang terlihat user ini, tanpa 'dashboard' (user
+ *   sudah ada di halaman itu) dan tanpa 'pusat' (khusus area /admin),
+ *   dalam urutan default MODULAR_MODULES — dipakai menu "Semua Modul".
+ * - favorites: subset favorit user (resolveFavorites), dalam urutan
+ *   simpanan — dipakai seksi Modul Favorit.
+ * href = halaman pertama modul yang bisa dibuka user — bukan sekadar
+ * pages[0], supaya klik tidak mendarat di halaman yang tidak bisa dibuka.
+ * Bila tidak ada modul (selain Dashboard) yang terlihat, keduanya [].
+ */
+export async function getDashboardModuleMenus(ctx: AuthContext): Promise<{
+  favorites: FavoriteModuleMenu[];
+  all: FavoriteModuleMenu[];
+}> {
+  const [{ canPage }, saved] = await Promise.all([loadPageAccess(ctx), getSidebarFavorites(ctx)]);
+  const all = MODULAR_MODULES.filter(
+    (m) => m.key !== 'dashboard' && m.key !== 'pusat' && m.pages.some((p) => canPage(p, m.key)),
+  ).map((m) => {
+    const first = m.pages.find((p) => canPage(p, m.key))!;
+    return { key: m.key, label: m.label, href: first.href };
+  });
+  const { favorites } = resolveFavorites(saved, all.map((m) => m.key));
+  const byKey = new Map(all.map((m) => [m.key, m]));
+  return { all, favorites: favorites.map((key) => byKey.get(key)!) };
+}
+
+/**
+ * Menu Modul Favorit untuk halaman /dashboard (lihat
+ * getDashboardModuleMenus di atas).
+ */
+export async function getFavoriteModuleMenus(ctx: AuthContext): Promise<FavoriteModuleMenu[]> {
+  return (await getDashboardModuleMenus(ctx)).favorites;
+}
+
+/**
+ * Semua menu modul yang terlihat user ini (lihat getDashboardModuleMenus
+ * di atas) — dipakai menu "Semua Modul" di /dashboard.
+ */
+export async function getAllModuleMenus(ctx: AuthContext): Promise<FavoriteModuleMenu[]> {
+  return (await getDashboardModuleMenus(ctx)).all;
 }
 
 /**
