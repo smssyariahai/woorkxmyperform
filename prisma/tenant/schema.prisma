@@ -381,6 +381,13 @@ model Membership {
   // tersimpan (muncul lagi bila izin kembali); modul baru yang belum ada di
   // array masuk "Lainnya".
   favoriteModuleKeys Json?
+  // Kustomisasi Dashboard v2 Fase 1 (2026-12-09): layout seksi dashboard
+  // pengguna ini di kantor ini: { presetId, sections: [{id, visible}] }.
+  // NULL = belum pernah diatur = preset "Seimbang" (semua seksi tampil,
+  // urutan default). dashboardPresets dicadangkan untuk preset kustom
+  // (Fase 2) — belum dipakai. Id seksi tak dikenal diabaikan saat dibaca.
+  dashboardLayout  Json?
+  dashboardPresets Json?
   department     Department?        @relation(fields: [departmentId], references: [id])
   role           Role               @relation(fields: [roleId], references: [id])
   employment     UserEmployment?
