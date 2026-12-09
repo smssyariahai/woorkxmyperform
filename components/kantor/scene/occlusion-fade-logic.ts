@@ -21,6 +21,21 @@
  *   yang di baliknya benar-benar terlihat, bukan tertutup depth),
  *   `castShadow = false` (bayangan padat dari dinding yang sudah
  *   transparan akan terlihat aneh). Semua dikembalikan saat opak lagi.
+ * - **Anti-flicker (2026-12-09, laporan user: tembok kadang hilang-muncul):**
+ *   keputusan fade BUKAN biner satu sinar — satu sinar ke satu titik, dicek
+ *   tiap 120 ms, berbolak-balik saat kamera mengorbit menyapu tepi tembok,
+ *   dan lerp mengejar target yang ikut berbolak-balik (0,18 <-> 1) sehingga
+ *   tembok berdenyut. Perbaikannya dua lapis: (1) **multi-ray** — 5 sinar ke
+ *   target + 4 titik offset ±0,6 m (kanan/kiri/atas/bawah dalam ruang kamera),
+ *   jadi tembok tetap kena minimal satu sinar saat kamera bergerak dan
+ *   tembok yang menutupi area fokus (bukan hanya titik tengah) ikut fade;
+ *   (2) **hysteresis + hold 0,6 dtk** — mesh yang pernah kena sinar tetap
+ *   dianggap menghalangi selama 0,6 dtk setelah terakhir kena; restore
+ *   hanya bila sinar sudah meleset terus selama itu. Trade-off yang
+ *   disengaja: restore merespons ~0,6 dtk lebih lambat — dipilih stabil.
+ *   Lerp memakai `1 - exp(-rate·delta)` supaya kecepatan transisi sama di
+ *   semua frame rate (sebelumnya `delta·rate`: lebih cepat di 30 fps,
+ *   lebih lambat di 120 fps).
  * - `tvOccluded` (props.tsx) TIDAK diubah: iframe TV lounge tetap
  *   disembunyikan saat dinding (secara geometri) menghalangi, walau
  *   dinding itu sedang memudar — inkonsistensi kecil yang disengaja
@@ -38,6 +53,12 @@ const FADE_RATE = 8
 export const OCCLUSION_CHECK_INTERVAL_S = 0.12
 /** Sinar berhenti 0,25 m sebelum target supaya permukaan di titik fokus sendiri tidak ikut memudar. */
 const TARGET_EPSILON = 0.25
+/** Hold anti-flicker: mesh tetap dianggap menghalangi selama ini setelah terakhir kena sinar. */
+export const OCCLUSION_HOLD_S = 0.6
+/** Setengah bentang salib titik sampel multi-ray di sekitar target (meter, dalam ruang kamera). */
+export const OCCLUSION_RAY_SPREAD_M = 0.6
+/** Jumlah sinar per pengecekan: titik tengah + 4 offset salib. */
+export const OCCLUSION_RAY_COUNT = 5
 
 export interface OccluderEntry {
   mesh: THREE.Mesh
@@ -49,6 +70,8 @@ export interface OccluderEntry {
   /** Opacity saat ini (di-lerp tiap frame menuju `target`). */
   current: number
   target: number
+  /** Waktu (detik, jam clock yang sama) terakhir mesh ini kena sinar — untuk hold anti-flicker. */
+  lastHitAt: number
 }
 
 /** Apakah mesh ini boleh di-fade? (Lihat aturan di header file.) */
@@ -106,6 +129,68 @@ export function raycastOccluders(
   }
 }
 
+/**
+ * Isi `out` dengan 5 titik sampel di sekitar target: titik tengah + salib
+ * ±`spread` (kanan/kiri/atas/bawah dalam ruang kamera). Satu sinar ke titik
+ * tengah saja membuat keputusan rapuh — saat kamera mengorbit, sinar
+ * menyapu tepi tembok dan status fade berbolak-balik tiap pengecekan.
+ */
+export function sampleTargets(camera: THREE.Camera, target: THREE.Vector3, spread: number, out: THREE.Vector3[]): void {
+  out.length = 0
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
+  out.push(target.clone())
+  out.push(target.clone().addScaledVector(right, spread))
+  out.push(target.clone().addScaledVector(right, -spread))
+  out.push(target.clone().addScaledVector(up, spread))
+  out.push(target.clone().addScaledVector(up, -spread))
+}
+
+/**
+ * Multi-ray: tembak satu sinar ke tiap titik sampel; mesh menghalangi bila
+ * KENA sinar mana pun. Dipakai sekali per pengecekan (tiap 120 ms).
+ */
+export function raycastOccludersSpread(
+  raycaster: THREE.Raycaster,
+  camera: THREE.Camera,
+  target: THREE.Vector3,
+  meshes: THREE.Mesh[],
+  out: Set<THREE.Mesh>,
+): void {
+  const points: THREE.Vector3[] = []
+  sampleTargets(camera, target, OCCLUSION_RAY_SPREAD_M, points)
+  for (const point of points) {
+    raycastOccluders(raycaster, camera.position, point, meshes, out)
+  }
+}
+
+/**
+ * Hysteresis anti-flicker: gabungkan hasil raycast terbaru (`hits`) ke
+ * dalam `blocking` yang dipertahankan antar pengecekan. Mesh yang kena
+ * sinar dicatat waktunya; mesh yang sudah tidak kena sinar TETAP di
+ * `blocking` sampai `OCCLUSION_HOLD_S` berlalu sejak terakhir kena —
+ * jadi satu-dua check yang meleset saat sinar menyapu tepi tembok tidak
+ * membalikkan target lerp. `now` dalam detik, jam yang sama dengan
+ * `lastHitAt` (clock.elapsedTime).
+ */
+export function updateBlocking(
+  entries: Map<THREE.Mesh, OccluderEntry>,
+  hits: Set<THREE.Mesh>,
+  now: number,
+  blocking: Set<THREE.Mesh>,
+): void {
+  for (const mesh of hits) {
+    const entry = entries.get(mesh)
+    if (entry) entry.lastHitAt = now
+    blocking.add(mesh)
+  }
+  for (const mesh of [...blocking]) {
+    if (hits.has(mesh)) continue
+    const entry = entries.get(mesh)
+    if (!entry || now - entry.lastHitAt > OCCLUSION_HOLD_S) blocking.delete(mesh)
+  }
+}
+
 /** Kembalikan satu entry ke keadaan semula (dipakai saat unmount / mesh hilang dari scene). */
 export function restoreEntry(entry: OccluderEntry): void {
   const material = entry.material
@@ -118,11 +203,13 @@ export function restoreEntry(entry: OccluderEntry): void {
   entry.mesh.castShadow = entry.baseCastShadow
   entry.current = entry.baseOpacity
   entry.target = entry.baseOpacity
+  entry.lastHitAt = -Infinity
 }
 
 /** Lerp opacity semua entry menuju targetnya (menghalangi -> 0,18, bebas -> opacity penuh). */
 export function applyFade(entries: Map<THREE.Mesh, OccluderEntry>, blocking: Set<THREE.Mesh>, delta: number): void {
-  const step = Math.min(1, delta * FADE_RATE)
+  // Lerp eksponensial sejati — kecepatan transisi sama di semua frame rate.
+  const step = 1 - Math.exp(-FADE_RATE * delta)
   for (const [mesh, entry] of entries) {
     const want = blocking.has(mesh) ? OCCLUSION_FADED_OPACITY : entry.baseOpacity
     entry.target = want

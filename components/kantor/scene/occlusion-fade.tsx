@@ -6,8 +6,11 @@
  * Cara kerja tiap frame:
  * 1. Baca target orbit dari ViewHandle (fokus kamera — agent yang
  *    diikuti, ruangan demo, atau titik tengah gedung saat orbit bebas).
- * 2. Tiap 120 ms, raycast kamera -> target terhadap mesh kandidat di
- *    dalam grup environment (lihat `collectOccluders`).
+ * 2. Tiap 120 ms, raycast multi-ray (5 sinar: tengah + salib ±0,6 m)
+ *    kamera -> target terhadap mesh kandidat di dalam grup environment.
+ *    Hasilnya digabung ke `blocking` dengan hysteresis + hold 0,6 dtk
+ *    (lihat `updateBlocking` di logika) — satu-dua check yang meleset
+ *    saat kamera menyapu tepi tembok tidak membalikkan fade (anti-flicker).
  * 3. Tiap frame, lerp opacity mesh yang menghalangi -> 0,18 dan yang
  *    bebas -> 1 (`applyFade`).
  *
@@ -25,8 +28,9 @@ import {
   OCCLUSION_CHECK_INTERVAL_S,
   applyFade,
   collectOccluders,
-  raycastOccluders,
+  raycastOccludersSpread,
   restoreEntry,
+  updateBlocking,
   type OccluderEntry,
 } from './occlusion-fade-logic'
 import type { Building, FloorView, OfficeLayout } from './office3d-layout'
@@ -49,6 +53,7 @@ export function OcclusionFade({ envRef, view, floor, building, layout }: {
   const raycaster = useMemo(() => new THREE.Raycaster(), [])
   const entriesRef = useRef(new Map<THREE.Mesh, OccluderEntry>())
   const blockingRef = useRef(new Set<THREE.Mesh>())
+  const hitsRef = useRef(new Set<THREE.Mesh>())
   const lastCheckRef = useRef(-1)
   const targetPoint = useMemo(() => new THREE.Vector3(), [])
 
@@ -73,6 +78,7 @@ export function OcclusionFade({ envRef, view, floor, building, layout }: {
         baseCastShadow: mesh.castShadow,
         current: material.opacity,
         target: material.opacity,
+        lastHitAt: -Infinity,
       })
     }
     // Mesh yang hilang dari scene: kembalikan ke keadaan semula.
@@ -95,9 +101,12 @@ export function OcclusionFade({ envRef, view, floor, building, layout }: {
     const now = state.clock.elapsedTime
     if (now - lastCheckRef.current >= OCCLUSION_CHECK_INTERVAL_S) {
       lastCheckRef.current = now
-      const blocking = blockingRef.current
-      blocking.clear()
-      raycastOccluders(raycaster, camera.position, targetPoint, [...entriesRef.current.keys()], blocking)
+      const hits = hitsRef.current
+      hits.clear()
+      raycastOccludersSpread(raycaster, camera, targetPoint, [...entriesRef.current.keys()], hits)
+      // Hysteresis + hold: mesh yang sempat meleset satu-dua check tetap
+      // dianggap menghalangi sampai 0,6 dtk — tidak ada bolak-balik fade.
+      updateBlocking(entriesRef.current, hits, now, blockingRef.current)
     }
     applyFade(entriesRef.current, blockingRef.current, delta)
   })
