@@ -30,6 +30,7 @@ import { liftController } from './scene/lift-controller'
 import { Environment, EMPTY_SCENE_DATA, type KantorSceneData } from './scene/environment'
 import { DemoTour, demoRooms, type CameraView, type DemoPriority, type DemoRoom } from './scene/demo-tour'
 import { RBox, WorkDesk } from './scene/props'
+import { OcclusionFade } from './scene/occlusion-fade'
 
 // ---------------------------------------------------------------------------
 // Warna karakter — diadaptasi dari src/agents.ts Ruang (MIT © 2026 yugienugraha).
@@ -1114,6 +1115,10 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
     </span>
   )
   const agentRoots = useRef(new Map<string, THREE.Object3D>())
+  // Grup pembungkus scene environment (tembok/lantai/furnitur) — dipakai
+  // OcclusionFade sebagai batas raycast: agent + label DOM berada di luar
+  // grup ini, jadi tidak pernah ikut memudar.
+  const envGroupRef = useRef<THREE.Group>(null)
   const stopFollow = useCallback(() => { setFollowId(null) }, [])
   /** Pindah ke satu lantai dengan glide halus (SPEC §10: kamera berpindah
    *  dengan smooth transition). setPreserveView dulu supaya Controls tidak
@@ -1585,14 +1590,22 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
             kalau tidak Residence tampak kosong (laporan user 2026-12-06).
             building residence/campus tidak pernah menyembunyikan; toggle
             Tidur (sleep) juga selalu menampilkan kasur mess. */}
+        {/* Grup environment (tembok/lantai/furnitur) — OcclusionFade
+            me-raycast hanya di dalam grup ini; agent + label di luar. */}
+        <group ref={envGroupRef}>
         <Environment night={theme === 'dark'} layout={layout} floor={floor} scene={sceneData} onLiftRide={rideLift} activeDeskIds={activeDeskIds} deskDivisionNames={deskDivisionNames} highlightFloor={highlightFloor} onFloorClick={goFloor} onFocusDivision={focusDivision} hideResidenceInterior={building === 'office' && floor !== 'all' && !sleep}/>
         {/* Meja kerja lantai 1 — selalu dirender: lantai 1 kini tampil di
             semua mode (aturan tampil 2026-11-23: lantai terpilih + lantai di
             bawahnya), bukan hanya saat floor === 1. */}
         {layout.desks.map((position, index) => <WorkDesk key={index} position={position} active={activeDeskIds.has(`l1:${index}`)} divisionName={deskDivisionNames.get(`l1:${index}`)} withChair/>)}
+        </group>
         {stations.map((station) => <Character key={station.id} station={station} placement={placement(station)} layout={layout} floor={floor} onSelect={onSelectAgent} anchor={register(anchors, `agent-${station.id}`)} agentRoots={agentRoots} prayerStartedAt={prayer?.startedAt ?? null}/>)}
         <LabelProjector anchors={anchors} labels={labels}/>
         <Controls key={layout.deskCount} ref={view} panMode={panMode} keyTarget={keyTarget} layout={layout} viewMode={floor} building={building}/>
+        {/* Transparansi oklusi (2026-12-09): tembok/pelat/furnitur di antara
+            kamera dan fokus memudar supaya interior + agent terlihat;
+            dipasang setelah Controls supaya posisi kamera sudah final. */}
+        <OcclusionFade envRef={envGroupRef} view={view} floor={floor} building={building} layout={layout}/>
         {liftRide !== null && <LiftRideAnimator fromFloor={liftRide.from} toFloor={liftRide.to} layout={layout} view={view} onDone={() => setLiftRide(null)}/>}
         {glide !== null && <CameraGlide request={glide} layout={layout} view={view} onDone={() => setGlide(null)}/>}
         <FollowAgent followId={followId} agentRoots={agentRoots} view={view} building={building} floor={floor} onNavigate={(nextBuilding, nextFloor) => { view.current?.setPreserveView(true); setBuilding(nextBuilding); setFloor(nextFloor) }} glideActive={glide !== null}/>
