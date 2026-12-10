@@ -198,10 +198,13 @@ function Building({ night, layout, scene, onLiftRide, floor = 1 }: { night: bool
         supaya layar tidak tembus pelat lantai. */}
     <Television position={[TV[0], 1.35, minZ + 0.17]} live briefingContent={scene.briefingContent} building={layout.building} slabsAbove={floor !== 1}/>
     <Plant position={[2.1, 0, -4.6]}/>
-    {/* Pantry: galon dispenser, fridge and counter */}
+    {/* Pantry: galon dispenser, fridge and counter. Counter dipindah ke
+        utara (z 1,85, dulu 2,6): ujung selatannya dulu masuk ke shaft lift
+        (sampai z 3,6, menembus dinding utara shaft). Kulkas ikut geser
+        0,15 m ke utara supaya tidak bertabrakan dengan countertop. */}
     <GalonDispenser position={[maxX - 0.45, 0, -0.4]} rotation={-Math.PI / 2}/>
-    <Fridge position={[maxX - 0.5, 0, 0.6]} rotation={-Math.PI / 2}/>
-    <PantryCounter position={[maxX - 0.45, 0, 2.6]} rotation={-Math.PI / 2}/>
+    <Fridge position={[maxX - 0.5, 0, 0.45]} rotation={-Math.PI / 2}/>
+    <PantryCounter position={[maxX - 0.5, 0, 1.85]} rotation={-Math.PI / 2}/>
     {/* Split ACs high on the walls */}
     <AirConditioner position={[-5.3, 2.3, minZ + 0.125]}/>
     <AirConditioner position={[TV[0], 2.3, minZ + 0.125]}/>
@@ -334,12 +337,19 @@ function Musala({ night, layout, scene }: { night: boolean; layout: OfficeLayout
         <meshBasicMaterial map={arrowTex} transparent toneMapped={false}/>
       </mesh>
     </group>
-    {/* Rak Al-Qur'an di dinding timur (menghadap ke ruangan). */}
-    <Bookshelf position={[maxX - 0.2, 0, 1.7]} rotation={-Math.PI / 2}/>
-    {/* Lemari perlengkapan ibadah (sarung/mukena) di sudut tenggara. */}
-    <RBox position={[maxX - 0.25, 0.6, maxZ - 0.35]} size={[0.5, 1.2, 0.6]} radius={0.03} color="#6b4a32"/>
-    {/* Kaligrafi geometris di dinding timur. */}
-    <mesh position={[maxX - 0.06, 1.55, 2.9]} rotation={[0, -Math.PI / 2, 0]}>
+    {/* Rak Al-Qur'an di dinding timur (menghadap ke ruangan). Digser ke
+        selatan (z 2,9) dan 0,04 m dari dinding supaya punggung rak tidak
+        menembus dinding timur (13,5 cm) dan ujung utara tidak menembus
+        dinding utara (12,5 cm); tetap jauh dari saf baris 2. */}
+    <Bookshelf position={[maxX - 0.36, 0, 2.9]} rotation={-Math.PI / 2}/>
+    {/* Lemari perlengkapan ibadah (sarung/mukena) PINDAH ke dinding barat,
+        ujung selatan (dulu sudut tenggara): sudut tenggara tidak muat
+        untuk lemari + rak buku sekaligus tanpa menabrak saf baris 2. */}
+    <RBox position={[minX + 0.4, 0.6, maxZ - 0.45]} size={[0.5, 1.2, 0.6]} radius={0.03} color="#6b4a32"/>
+    {/* Kaligrafi geometris di dinding timur (digeser ke utara, z 1,6,
+        karena rak buku pindah ke selatan — kalau tidak, rak menutupi
+        sebagian besar kaligrafi). */}
+    <mesh position={[maxX - 0.06, 1.55, 1.6]} rotation={[0, -Math.PI / 2, 0]}>
       <planeGeometry args={[1.1, 0.69]}/>
       <meshBasicMaterial map={calligraphyTex} toneMapped={false}/>
     </mesh>
@@ -349,9 +359,11 @@ function Musala({ night, layout, scene }: { night: boolean; layout: OfficeLayout
     <group position={[-2.05, 1.55, minZ + 0.06]}>
       <PrayerBoard {...board}/>
     </group>
-    {/* Lampu hangat di atas musala + tanaman di sudut barat daya. */}
+    {/* Lampu hangat di atas musala + tanaman di sudut barat laut (dulu
+        barat daya: daunnya menembus dinding timur ruang meeting 12,7 cm).
+        z 1,42: daun 4,3 cm dari dinding utara, 8,8 cm dari imam. */}
     <OfficeLight position={[(minX + maxX) / 2, 2.4, (minZ + maxZ) / 2]} night={night}/>
-    <Plant position={[minX + 0.25, 0, maxZ - 0.45]} size={0.7}/>
+    <Plant position={[minX + 0.5, 0, minZ + 0.42]} size={0.7}/>
   </group>
 }
 
@@ -579,10 +591,14 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
           Offset 0,17: permukaan dalam dinding di minX+0,125 (tebal 0,25) + setengah tebal TV
           0,04 = 0,165 — offset lama 0,12 menenggelamkan 4,5 cm badan TV ke dalam tembok. */}
       <group rotation={[0, Math.PI / 2, 0]} position={[minX + 0.17, 1.5, -2.4]}><Television position={[0, 0, 0]}/></group>
-      {/* Rak buku tambahan di dinding barat, ujung utara (buku menghadap timur). */}
-      <Bookshelf position={[minX + 0.3, 0, -4.4]} rotation={Math.PI / 2}/>
-      {/* Whiteboard di dinding utara, ujung timur (menghadap selatan). */}
-      <Whiteboard position={[-0.5, 0, minZ + 0.3]}/>
+      {/* Rak buku tambahan di dinding barat, ujung utara (buku menghadap timur).
+          Digser 0,06 m ke timur + 0,05 m ke selatan: punggung rak menembus
+          dinding barat 3,5 cm dan ujung utara menembus dinding utara 2,5 cm. */}
+      <Bookshelf position={[minX + 0.36, 0, -4.35]} rotation={Math.PI / 2}/>
+      {/* Whiteboard di dinding utara, ujung timur (menghadap selatan).
+          Digser 0,2 m ke barat + 0,1 m ke selatan: kaki menembus dinding
+          utara 7,5 cm dan tiang/papan menembus dinding timur lounge 7 cm. */}
+      <Whiteboard position={[-0.7, 0, minZ + 0.4]}/>
       <AirConditioner position={[(minX + rooms.bedroom.maxX) / 2, 2.3, minZ + 0.125]}/>
       {/* Sudut TV barat: dua kursi menghadap monitor + meja samping di tengahnya
           (ujung barat ruangan, di barat kolom tidur paling barat — bebas
@@ -596,7 +612,7 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
           jalan paling timur). */}
       <SideTable position={[-0.35, 0, -3.55]}/>
       <SideTable position={[-0.35, 0, -1.25]}/>
-      <Plant position={[0.05, 0, -0.65]} size={0.8}/>
+      <Plant position={[-0.15, 0, -0.65]} size={0.8}/>
       <FloorCushion position={[-0.5, 0, -4.25]} color="#e9c46a"/>
       {/* Tengah: runner karpet di strip antar-baris (datar, dilewati agent
           seperti karpet besar) + beanbag tepat di kolom spot (di antara dua
@@ -606,19 +622,19 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
       {/* Dinding utara: wordmark WOORK.ID di atas tempat tidur + tanaman di
           tiap jalur genap (di utara ujung jalur jalan — agent tidak lewat). */}
       <WallWordmark position={[lounge.centerX, 1.6, minZ + 0.125]} width={lounge.wordmarkWidth}/>
-      {lounge.northPlantXs.map((x) => <Plant key={x} position={[x, 0, -4.9]} size={0.8}/>)}
+      {lounge.northPlantXs.map((x) => <Plant key={x} position={[x, 0, -4.75]} size={0.8}/>)}
       {/* Lesehan corner */}
       <LowTable position={[LESEHAN_TABLE[0], 0, LESEHAN_TABLE[2]]}/>
       <WallWordmark position={[4.5, 1.55, minZ + 0.125]} width={1.5}/>
       {[[-1, 0, '#e9c46a'], [1, 0, '#2a9d8f'], [0, -0.85, '#e76f51'], [0, 0.85, '#3d7fd6']].map(([dx, dz, color]) => <FloorCushion key={color as string} position={[LESEHAN_TABLE[0] + (dx as number), 0, LESEHAN_TABLE[2] + (dz as number)]} color={color as string}/>)}
-      <Bookshelf position={[6.5, 0, minZ + 0.3]}/>
+      <Bookshelf position={[6.5, 0, minZ + 0.36]}/>
       <Plant position={[1.1, 0, minZ + 0.5]} size={0.9}/>
-      <Plant position={[7.1, 0, 1.4]}/>
+      <Plant position={[7.6, 0, 1.4]}/>
       {/* Kamar mandi */}
       <Wall from={[BATHROOM.minX, minZ]} to={[BATHROOM.minX, BATHROOM.maxZ]} height={1.9}/>
       <Wall from={[BATHROOM.minX, BATHROOM.maxZ]} to={[8, BATHROOM.maxZ]} height={1}/>
       <Wall from={[8.9, BATHROOM.maxZ]} to={[maxX, BATHROOM.maxZ]} height={1}/>
-      <BathroomFittings position={[8.2, 0, -2.6]}/>
+      <BathroomFittings position={[8.29, 0, -2.6]}/>
       {/* ── RUANG EKSEKUTIF (strip selatan z 0.4–4.2) ── */}
       {/* Dinding utara penuh + pintu tiap ruangan */}
       <DoorWall z={0.4} fromX={cc.minX} toX={cc.maxX} doorCenter={ccX}/>
@@ -641,19 +657,27 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
           CEO / Strategy & PM / Legal menghadap +z (kursi di utara meja,
           agent berjalan lurus ke pintu). Meja menyala bila ditempati. */}
       {layout.execDesks.map((d) => <group key={d.id} rotation={[0, d.rotation, 0]} position={[d.desk[0], 0, d.desk[2]]}><WorkDesk position={[0, 0, 0]} active={activeDeskIds?.has(d.id) ?? false} divisionName={deskDivisionNames?.get(d.id)}/></group>)}
-      {/* CEO Office: rak + tanaman + AC (meja dari layout.execDesks di atas) */}
-      <Bookshelf position={[ceo.maxX - 0.3, 0, 0.7]}/>
+      {/* CEO Office: rak + tanaman + AC (meja dari layout.execDesks di atas).
+          Rak digeser 0,65 m ke barat + 0,06 m ke selatan: menembus pemisah
+          CEO–SPM 52,5 cm dan dinding utara 3,5 cm. */}
+      <Bookshelf position={[ceo.maxX - 0.95, 0, 0.76]}/>
       <Plant position={[cc.maxX + 0.5, 0, 3.7]}/>
       <AirConditioner position={[ceoX, 2.3, 0.525]}/>
-      {/* Strategy & PM (gabung): whiteboard timur + tanaman + AC */}
-      <Whiteboard position={[spm.maxX - 0.06, 1.55, 1.7]} rotation={-Math.PI / 2}/>
+      {/* Strategy & PM (gabung): whiteboard + tanaman + AC. Whiteboard
+          PINDAH ke dinding utara (dulu melayang 1,55 m di depan pemisah
+          SPM–Legal dan menembusnya sampai 31,5 cm); kini berdiri di lantai,
+          menghadap selatan, jauh dari pemisah dan kursi meja timur. */}
+      <Whiteboard position={[-1.5, 0, 0.8]}/>
       <Plant position={[ceo.maxX + 0.5, 0, 3.7]}/>
       <AirConditioner position={[spm.minX + 1.1, 2.3, 0.525]}/>
       {/* ── LEGAL & COMPLIANCE (x 0.4–4.2, z 0.4–2.95) ── */}
       <DoorWall z={legal.minZ} fromX={legal.minX} toX={legal.maxX} doorCenter={2.3}/>
       <Wall from={[legal.maxX, legal.minZ]} to={[legal.maxX, legal.maxZ]}/>
       <Wall from={[legal.minX, legal.maxZ]} to={[legal.maxX, legal.maxZ]}/>
-      <Bookshelf position={[legal.minX + 0.3, 0, legal.minZ + 0.3]}/>
+      {/* Rak Legal PINDAH ke dinding barat (dulu di sudut barat laut menghadap
+          timur, menembus pemisah SPM–Legal 52,5 cm + dinding utara 3,5 cm);
+          kini membelakangi pemisah, buku menghadap timur, di tengah ruangan. */}
+      <Bookshelf position={[legal.minX + 0.36, 0, (legal.minZ + legal.maxZ) / 2]} rotation={Math.PI / 2}/>
       <Plant position={[legal.maxX - 0.5, 0, legal.maxZ - 0.5]}/>
       <AirConditioner position={[2.3, 2.3, legal.minZ + 0.125]}/>
       {/* Plang nama ruangan lantai 3 (Fase 3b): di dinding ruangan, menghadap
@@ -663,9 +687,9 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
       <RoomNamePlate position={[BATHROOM.minX - 0.125, 1.5, -3.9]} rotation={-Math.PI / 2} text="Kamar Mandi" width={1.4}/>
       <RoomNamePlate position={[ceo.maxX - 0.125, 1.6, 2.3]} rotation={-Math.PI / 2} text="CEO Office" width={1.6}/>
       <RoomNamePlate position={[spm.maxX - 0.125, 1.6, 3.2]} rotation={-Math.PI / 2} text="Strategy & PM" width={1.6}/>
-      <RoomNamePlate position={[3.5, 1.6, 0.53]} text="Legal" width={1.2}/>
+      <RoomNamePlate position={[3.4, 1.6, 0.53]} text="Legal" width={1.2}/>
       <RoomNamePlate position={[cc.maxX - 0.125, 1.6, 2.3]} rotation={-Math.PI / 2} text="AI Command Center" width={1.6}/>
-      <RoomNamePlate position={[6.95, 1.6, 3.01]} text="Meeting Eksekutif" width={2.0}/>
+      <RoomNamePlate position={[7.45, 1.6, 3.01]} text="Meeting Eksekutif" width={2.0}/>
       <RoomNamePlate position={[minX + 4.1, 1.6, maxZ + 0.06]} text="Executive Lounge" width={1.8}/>
       <RoomNamePlate position={[8.0, 1.6, maxZ + 0.06]} text="Balkon" width={1.2}/>
       {/* ── EXECUTIVE MEETING ROOM (kaca, cerminan meeting room L1) ── */}
@@ -676,19 +700,23 @@ function TopFloor({ night, layout, activeDeskIds, deskDivisionNames }: { night: 
       <RBox position={[6.95, 2.35, meeting.minZ]} size={[0.9, 0.5, THICK]} radius={0.02} color={WALL} roughness={0.9}/>
       <Glass x={meeting.minX} fromZ={meeting.minZ} toZ={meeting.maxZ} bottom={0.9}/>
       <Wall from={[meeting.minX, meeting.minZ]} to={[meeting.minX, meeting.maxZ]} height={0.9}/>
-      <Glass x={meeting.maxX} fromZ={meeting.minZ} toZ={meeting.maxZ} bottom={0.9}/>
-      <Wall from={[meeting.maxX, meeting.minZ]} to={[meeting.maxX, meeting.maxZ]} height={0.9}/>
+      {/* Sisi timur = dinding luar gedung (x 9,5) — diperlebar 2026-12-10:
+          dinding kaca timur lama (x 8,5) dihapus, ruangan kini 5,4–9,5. */}
       <GlassZ z={meeting.maxZ} fromX={meeting.minX} toX={meeting.maxX} bottom={0.9} top={2.4}/>
       <Wall from={[meeting.minX, meeting.maxZ]} to={[meeting.maxX, meeting.maxZ]} height={0.9}/>
-      <LongTable position={[6.95, 0, 1.7]} length={2.8}/>
-      <OfficeChair position={[6.3, 0, 1.0]} rotation={Math.PI}/>
-      <OfficeChair position={[7.6, 0, 1.0]} rotation={Math.PI}/>
-      <OfficeChair position={[6.3, 0, 2.4]}/>
-      <OfficeChair position={[7.6, 0, 2.4]}/>
-      <Whiteboard position={[8.44, 1.55, 1.7]} rotation={-Math.PI / 2}/>
-      <WallLogo position={[6.95, 0.45, 2.82]} rotation={Math.PI}/>
+      <LongTable position={[7.45, 0, 1.7]} length={2.8}/>
+      <OfficeChair position={[6.8, 0, 1.0]} rotation={Math.PI}/>
+      <OfficeChair position={[8.1, 0, 1.0]} rotation={Math.PI}/>
+      <OfficeChair position={[6.8, 0, 2.4]}/>
+      <OfficeChair position={[8.1, 0, 2.4]}/>
+      {/* Whiteboard meeting eksekutif: diturunkan ke lantai (dulu melayang
+          1,55 m) dan digeser 0,39 m ke barat — kakinya menembus kaca timur
+          21,5 cm. Diperlebar 2026-12-10: ikut ke dinding timur baru (x 9,5),
+          0,45 m dari dinding seperti sebelumnya. */}
+      <Whiteboard position={[9.05, 0, 1.7]} rotation={-Math.PI / 2}/>
+      <WallLogo position={[7.45, 0.45, 2.82]} rotation={Math.PI}/>
       {/* Lampu */}
-      {[...layout.restSpots.filter((_, index) => index % 2 === 0).map(([x, , z]): Vec3 => [x, 2.4, z + 0.6]), [LESEHAN_TABLE[0], 2.4, LESEHAN_TABLE[2]] as Vec3, [doorX, 2.4, 2] as Vec3, [ceoX, 2.4, 2.3] as Vec3, [spm.minX + 1.1, 2.4, 2.3] as Vec3, [6.95, 2.4, 1.7] as Vec3, [ccX, 2.4, 2.3] as Vec3].map((position) => <OfficeLight key={position.join(',')} position={position} night={night}/>)}
+      {[...layout.restSpots.filter((_, index) => index % 2 === 0).map(([x, , z]): Vec3 => [x, 2.4, z + 0.6]), [LESEHAN_TABLE[0], 2.4, LESEHAN_TABLE[2]] as Vec3, [doorX, 2.4, 2] as Vec3, [ceoX, 2.4, 2.3] as Vec3, [spm.minX + 1.1, 2.4, 2.3] as Vec3, [7.45, 2.4, 1.7] as Vec3, [ccX, 2.4, 2.3] as Vec3].map((position) => <OfficeLight key={position.join(',')} position={position} night={night}/>)}
       {/* ── BALKON LANTAI 3 (z 4.2–6.6) ── */}
       <Railing position={[(minX + maxX) / 2, 0, BALCONY.maxZ - 0.05]} length={maxX - minX}/>
       <Railing position={[minX + 0.05, 0, (BALCONY.minZ + BALCONY.maxZ) / 2]} length={BALCONY.maxZ - BALCONY.minZ} rotation={Math.PI / 2}/>

@@ -1,8 +1,20 @@
 /**
  * Transparansi oklusi kamera (2026-12-09, permintaan user): objek yang
- * berada di antara kamera dan titik fokus orbit (tembok, pelat lantai,
- * furnitur) memudar transparan supaya interior + agent di baliknya tetap
- * terlihat dari sudut mana pun; kembali opak saat tidak lagi menghalangi.
+ * TERLALU DEKAT dengan kamera dan berada di antara kamera dan titik fokus
+ * orbit (tembok, pelat lantai, furnitur) memudar transparan supaya
+ * interior + agent di baliknya tetap terlihat; kembali opak saat tidak
+ * lagi menghalangi atau saat kamera menjauh.
+ *
+ * Aturan fade (diperbarui 2026-12-10, keluhan user: "semua object itu
+ * transparansi jatuhnya"): sebuah mesh HANYA memudar bila (a) memotong
+ * sinar kamera -> target, DAN (b) titik tabrakannya lebih dekat dari
+ * `OCCLUSION_NEAR_DISTANCE_M` (2,5 m) dari kamera. Tembok/furnitur yang
+ * jauh dari kamera — walau masih memotong sinar — TETAP opak. Ambang 2,5 m
+ * dipilih di bawah jarak kamera-target minimum (orbit 5 m; waypoint demo
+ * terdekat 3,86 m), jadi titik fokus sendiri tidak pernah masuk zona fade.
+ * Ambang absolut (bukan fraksi jarak kamera-target): fraksi akan membuat
+ * zona fade ikut membesar saat kamera menjauh (overview 48 m) dan
+ * mengembalikan keluhan yang sama.
  *
  * Logika murni di file ini (tanpa React) supaya bisa diuji headless di
  * Node; komponen R3F-nya ada di `occlusion-fade.tsx`.
@@ -33,6 +45,8 @@
  *   dianggap menghalangi selama 0,6 dtk setelah terakhir kena; restore
  *   hanya bila sinar sudah meleset terus selama itu. Trade-off yang
  *   disengaja: restore merespons ~0,6 dtk lebih lambat — dipilih stabil.
+ *   Hold yang sama menstabilkan batas ambang jarak dekat: tembok yang
+ *   berayun masuk-keluar zona 2,5 m saat kamera bergerak tidak berdenyut.
  *   Lerp memakai `1 - exp(-rate·delta)` supaya kecepatan transisi sama di
  *   semua frame rate (sebelumnya `delta·rate`: lebih cepat di 30 fps,
  *   lebih lambat di 120 fps).
@@ -59,6 +73,13 @@ export const OCCLUSION_HOLD_S = 0.6
 export const OCCLUSION_RAY_SPREAD_M = 0.6
 /** Jumlah sinar per pengecekan: titik tengah + 4 offset salib. */
 export const OCCLUSION_RAY_COUNT = 5
+/**
+ * Jarak "terlalu dekat" dari kamera (meter, konstanta bernama supaya mudah
+ * di-tune): hanya tabrakan sinar yang LEBIH DEKAT dari ini yang memicu
+ * fade. 2,5 m < jarak kamera-target minimum (orbit 5 m; waypoint demo
+ * terdekat 3,86 m), jadi titik fokus sendiri tidak pernah masuk zona fade.
+ */
+export const OCCLUSION_NEAR_DISTANCE_M = 2.5
 
 export interface OccluderEntry {
   mesh: THREE.Mesh
@@ -105,7 +126,11 @@ function isVisibleInChain(object: THREE.Object3D): boolean {
 }
 
 /**
- * Isi `out` dengan mesh kandidat yang memotong segmen kamera -> target.
+ * Isi `out` dengan mesh kandidat yang memotong segmen kamera -> target
+ * DALAM zona dekat kamera (`OCCLUSION_NEAR_DISTANCE_M`): sinar berhenti
+ * di ambang yang lebih dekat antara `distance - TARGET_EPSILON` dan
+ * ambang dekat, jadi tembok/furnitur yang jauh dari kamera — walau masih
+ * memotong sinar — tidak pernah masuk `out` dan tetap opak.
  * Raycaster three.js TIDAK melewati `visible = false`, jadi rantai
  * visibilitas dicek manual (interior mess yang disembunyikan tidak boleh
  * ikut memudar).
@@ -122,7 +147,9 @@ export function raycastOccluders(
   if (distance < 0.5) return
   direction.normalize()
   raycaster.set(cameraPosition, direction)
-  raycaster.far = distance - TARGET_EPSILON
+  // Zona dekat: sinar hanya "melihat" sampai ambang dekat — tabrakan di
+  // luar zona ini tidak dihitung, betapa pun sinar memotong mesh itu.
+  raycaster.far = Math.min(distance - TARGET_EPSILON, OCCLUSION_NEAR_DISTANCE_M)
   for (const hit of raycaster.intersectObjects(meshes, false)) {
     if (!isVisibleInChain(hit.object)) continue
     out.add(hit.object as THREE.Mesh)
@@ -148,7 +175,9 @@ export function sampleTargets(camera: THREE.Camera, target: THREE.Vector3, sprea
 
 /**
  * Multi-ray: tembak satu sinar ke tiap titik sampel; mesh menghalangi bila
- * KENA sinar mana pun. Dipakai sekali per pengecekan (tiap 120 ms).
+ * KENA sinar mana pun DALAM zona dekat kamera (aturan ambang 2,5 m
+ * berlaku per sinar — lihat `raycastOccluders`). Dipakai sekali per
+ * pengecekan (tiap 120 ms).
  */
 export function raycastOccludersSpread(
   raycaster: THREE.Raycaster,

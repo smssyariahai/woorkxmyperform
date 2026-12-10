@@ -23,6 +23,7 @@ export { haversineMeters };
 export interface AttendanceSetting {
   requireGeofence: boolean;
   allowRemoteCheckIn: boolean;
+  requireSelfie: boolean;
   defaultLocationId: string | null;
   graceLateMinutes: number;
   workDays: number[];
@@ -96,9 +97,11 @@ export interface AttendanceRecord {
   checkInAt: string | null;
   checkInMethod: string | null;
   checkInNote: string | null;
+  checkInPhotoUrl: string | null;
   checkOutAt: string | null;
   checkOutMethod: string | null;
   checkOutNote: string | null;
+  checkOutPhotoUrl: string | null;
   status: string;
   statusLabel: string;
   lateMinutes: number;
@@ -233,6 +236,8 @@ export interface TeamMember {
   status: string;
   checkInAt?: string;
   checkOutAt?: string;
+  checkInPhotoUrl?: string | null;
+  checkOutPhotoUrl?: string | null;
   locationName?: string | null;
   shiftName?: string | null;
   meeting?: { id: string; title: string; startsAt: string; endsAt: string | null } | null;
@@ -314,6 +319,8 @@ export interface ReportRow {
   absent: number;
   leaveDays: number;
   holidayDays: number;
+  /** Foto selfie terbaru di rentang laporan (null bila tidak ada). */
+  latestPhotoUrl: string | null;
 }
 
 export interface ReportResponse {

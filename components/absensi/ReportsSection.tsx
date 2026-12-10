@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { BarChart3, Download, Loader2 } from 'lucide-react';
+import { PhotoLightbox } from './PhotoLightbox';
 import {
   apiJson,
   formatMinutes,
@@ -20,6 +21,7 @@ export function ReportsSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [lightbox, setLightbox] = useState<{ src: string; label: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -153,6 +155,7 @@ export function ReportsSection() {
               <tr className="border-b border-line text-[12px] text-muted">
                 <th className="w-11 py-2 pr-2 text-center font-medium">No</th>
                 <th className="py-2 pr-2 font-medium">Karyawan</th>
+                <th className="py-2 pr-2 font-medium">Foto</th>
                 <th className="py-2 pr-2 font-medium">Hari Kerja</th>
                 <th className="py-2 pr-2 font-medium">Hadir</th>
                 <th className="py-2 pr-2 font-medium">Terlambat</th>
@@ -174,6 +177,21 @@ export function ReportsSection() {
                       {[r.position, r.department].filter(Boolean).join(' · ') || '—'}
                     </span>
                   </td>
+                  <td className="py-2 pr-2">
+                    {r.latestPhotoUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => setLightbox({ src: r.latestPhotoUrl!, label: 'Foto selfie terbaru' })}
+                        title="Foto selfie terbaru di rentang ini (klik untuk memperbesar)"
+                        aria-label="Foto selfie terbaru (klik untuk memperbesar)"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={r.latestPhotoUrl} alt="Foto selfie terbaru" className="h-9 w-9 rounded-btn border border-line object-cover" />
+                      </button>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
                   <td className="py-2 pr-2 text-ink">{r.workDays}</td>
                   <td className="py-2 pr-2 text-ink">{r.present}</td>
                   <td className="py-2 pr-2 text-ink">{r.late}</td>
@@ -188,6 +206,9 @@ export function ReportsSection() {
             </tbody>
           </table>
         </div>
+      )}
+      {lightbox && (
+        <PhotoLightbox src={lightbox.src} label={lightbox.label} onClose={() => setLightbox(null)} />
       )}
     </section>
   );

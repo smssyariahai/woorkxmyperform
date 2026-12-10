@@ -102,14 +102,14 @@ export async function GET(req: Request) {
       if (rec && rec.checkInAt && !rec.checkOutAt) {
         const meeting = meetingByUser.get(m.userId);
         if (meeting) {
-          inMeeting.push({ ...base, status: 'IN_MEETING', checkInAt: rec.checkInAt, locationName: rec.locationName, meeting });
+          inMeeting.push({ ...base, status: 'IN_MEETING', checkInAt: rec.checkInAt, checkInPhotoUrl: rec.checkInPhotoUrl, locationName: rec.locationName, meeting });
         } else {
-          online.push({ ...base, status: 'ONLINE', checkInAt: rec.checkInAt, locationName: rec.locationName, shiftName: rec.shiftName });
+          online.push({ ...base, status: 'ONLINE', checkInAt: rec.checkInAt, checkInPhotoUrl: rec.checkInPhotoUrl, locationName: rec.locationName, shiftName: rec.shiftName });
         }
         continue;
       }
       if (rec && rec.checkOutAt) {
-        off.push({ ...base, status: 'CHECKED_OUT', checkOutAt: rec.checkOutAt });
+        off.push({ ...base, status: 'CHECKED_OUT', checkOutAt: rec.checkOutAt, checkOutPhotoUrl: rec.checkOutPhotoUrl });
         continue;
       }
       off.push({

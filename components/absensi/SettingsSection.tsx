@@ -1008,6 +1008,7 @@ function GeneralSettings({
 }) {
   const [requireGeofence, setRequireGeofence] = useState(settings.requireGeofence);
   const [allowRemote, setAllowRemote] = useState(settings.allowRemoteCheckIn);
+  const [requireSelfie, setRequireSelfie] = useState(settings.requireSelfie ?? false);
   const [defaultLocationId, setDefaultLocationId] = useState(settings.defaultLocationId ?? '');
   const [grace, setGrace] = useState(String(settings.graceLateMinutes));
   const [workDays, setWorkDays] = useState<number[]>(settings.workDays ?? [1, 2, 3, 4, 5]);
@@ -1041,6 +1042,7 @@ function GeneralSettings({
         body: JSON.stringify({
           requireGeofence,
           allowRemoteCheckIn: allowRemote,
+          requireSelfie,
           defaultLocationId: defaultLocationId || null,
           graceLateMinutes: g,
           workDays,
@@ -1082,6 +1084,21 @@ function GeneralSettings({
           <span className="font-medium">Izinkan check in remote</span>
           <span className="block text-[12px] text-muted">
             Karyawan boleh menandai “Kerja remote” dan check in di luar lokasi kantor.
+          </span>
+        </span>
+      </label>
+      <label className="flex cursor-pointer items-start gap-2 text-[13px] text-ink">
+        <input
+          type="checkbox"
+          checked={requireSelfie}
+          onChange={(e) => setRequireSelfie(e.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-brand"
+        />
+        <span>
+          <span className="font-medium">Wajibkan foto selfie saat check in/out</span>
+          <span className="block text-[12px] text-muted">
+            Berlaku untuk check in/out via website. Check in WhatsApp dan koreksi manual dikecualikan
+            (tidak bisa difoto ulang secara retroaktif); koreksi juga tidak bisa mengubah foto yang sudah ada.
           </span>
         </span>
       </label>

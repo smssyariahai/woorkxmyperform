@@ -19,6 +19,8 @@ import {
   Settings2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SelfieCapture } from './SelfieCapture';
+import { compressImageWithProfile } from '@/lib/perusahaan/compress-client';
 import {
   apiJson,
   formatTimeSecondsId,
@@ -55,6 +57,9 @@ export function CheckInCard({
   const [isRemote, setIsRemote] = useState(false);
   const [submitting, setSubmitting] = useState<'in' | 'out' | null>(null);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
+  // Selfie (Fase 2): modal kamera dibuka setelah GPS lolos bila toggle ON.
+  const [selfieKind, setSelfieKind] = useState<'in' | 'out' | null>(null);
+  const [selfieBusy, setSelfieBusy] = useState(false);
   // Jam berjalan (WIB, dengan detik) — diperbarui tiap detik.
   const [now, setNow] = useState(() => new Date());
   const gpsRequestedRef = useRef(false);
@@ -154,6 +159,19 @@ export function CheckInCard({
       requestGps();
       return;
     }
+    // Selfie wajib (toggle ON): buka kamera dulu — submit tertahan sampai
+    // foto terkonfirmasi (lihat handleSelfieCapture). Toggle OFF: alur
+    // persis seperti sebelumnya, tanpa kamera.
+    if (status.setting.requireSelfie) {
+      setSelfieKind(kind);
+      return;
+    }
+    await doSubmit(kind, null);
+  }
+
+  /** Kirim check-in/out (dengan photoId bila ada). */
+  async function doSubmit(kind: 'in' | 'out', photoId: string | null) {
+    if (!status) return;
     setSubmitting(kind);
     setResultMsg(null);
     try {
@@ -162,6 +180,7 @@ export function CheckInCard({
         longitude: gps.longitude,
         note: note.trim() || null,
         isRemote: status.setting.allowRemoteCheckIn ? isRemote : false,
+        ...(photoId ? { photoId } : {}),
       };
       const data = await apiJson<{ message: string; record?: unknown }>(
         kind === 'in' ? '/api/absensi/check-in' : '/api/absensi/check-out',
@@ -181,6 +200,40 @@ export function CheckInCard({
       setResultMsg(msg);
     } finally {
       setSubmitting(null);
+    }
+  }
+
+  /** Foto selfie terkonfirmasi -> kompres (profil SELFIE) -> unggah -> submit. */
+  async function handleSelfieCapture(file: File) {
+    const kind = selfieKind;
+    if (!kind) return;
+    setSelfieKind(null);
+    setSelfieBusy(true);
+    try {
+      const compressed = await compressImageWithProfile(file, 'SELFIE');
+      if (compressed.inputTooLarge) {
+        toast.error('Foto terlalu besar (maksimal 20 MB). Ambil foto lain.');
+        return;
+      }
+      if (compressed.overLimit) {
+        toast.error('Foto masih di atas 2 MB setelah kompresi. Ambil foto lain.');
+        return;
+      }
+      const form = new FormData();
+      form.append('photo', compressed.file);
+      form.append('kind', kind);
+      const res = await fetch('/api/absensi/photo', { method: 'POST', body: form });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.message || `Gagal mengunggah foto (${res.status}).`);
+      const photoId = (body as { photoId?: string }).photoId;
+      if (!photoId) throw new Error('Server tidak mengembalikan photoId.');
+      await doSubmit(kind, photoId);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Gagal memproses foto selfie.';
+      toast.error(msg);
+      setResultMsg(msg);
+    } finally {
+      setSelfieBusy(false);
     }
   }
 
@@ -397,7 +450,7 @@ export function CheckInCard({
             <button
               type="button"
               onClick={() => void submit('in')}
-              disabled={!status.canCheckIn || submitting !== null}
+              disabled={!status.canCheckIn || submitting !== null || selfieBusy}
               className="flex flex-1 items-center justify-center gap-2 rounded-btn bg-brand px-4 py-3 text-[14px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
             >
               {submitting === 'in' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
@@ -406,13 +459,21 @@ export function CheckInCard({
             <button
               type="button"
               onClick={() => void submit('out')}
-              disabled={!status.canCheckOut || submitting !== null}
+              disabled={!status.canCheckOut || submitting !== null || selfieBusy}
               className="flex flex-1 items-center justify-center gap-2 rounded-btn border border-line bg-white px-4 py-3 text-[14px] font-semibold text-ink hover:bg-slate-50 disabled:opacity-40 dark:bg-slate-800 dark:hover:bg-slate-700"
             >
               {submitting === 'out' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
               Check Out
             </button>
           </div>
+          {status.setting.requireSelfie && (
+            <p className="mt-2 text-center text-[12px] text-muted">
+              Foto selfie wajib saat check in/out — kamera depan akan terbuka setelah lokasi lolos.
+            </p>
+          )}
+          {selfieBusy && (
+            <p className="mt-2 text-center text-[12px] text-muted">Mengunggah foto selfie…</p>
+          )}
           {!status.canCheckIn && !status.canCheckOut && rec?.checkOutAt && (
             <p className="mt-2 text-center text-[12px] text-muted">Absensi hari ini sudah lengkap. Selamat beristirahat.</p>
           )}
@@ -432,6 +493,14 @@ export function CheckInCard({
       {resultMsg && (
         <p className="mt-3 rounded-btn bg-slate-50 px-3 py-2 text-[13px] text-ink dark:bg-slate-800/60">{resultMsg}</p>
       )}
+
+      {/* Modal kamera selfie (hanya bila toggle requireSelfie ON). */}
+      <SelfieCapture
+        open={selfieKind !== null}
+        title={selfieKind === 'out' ? 'Foto Selfie — Check Out' : 'Foto Selfie — Check In'}
+        onClose={() => setSelfieKind(null)}
+        onCapture={(file) => void handleSelfieCapture(file)}
+      />
     </section>
   );
 }

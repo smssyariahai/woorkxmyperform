@@ -618,14 +618,19 @@ export function CarromTable({ position }: { position: Vec3 }) {
 
 /** Single bed, head (pillow) towards -z. */
 export function Bed({ position, color = '#3d7fd6' }: { position: Vec3; color?: string }) {
+  // Panjang 2,0 m (dulu 2,05): dua kasur 2,05 m = 4,10 m tidak muat di
+  // interior kamar 4,15 m — baris utara menembus dinding utara 5 cm DAN
+  // jalur jalan agent ke kasur belakang tertutup (tidak ada celah antar
+  // baris untuk kaki kasur). Dengan 2,0 m: celah antar baris 6 cm,
+  // 2,5 cm dari dinding utara, 6,5 cm dari dinding koridor.
   return <Group position={position}>
-    <RBox position={[0, 0.2, 0]} size={[1.05, 0.26, 2.05]} radius={0.04} color="#7a5232" roughness={0.6}/>
-    <RBox position={[0, 0.4, 0.02]} size={[0.98, 0.16, 1.96]} radius={0.06} color="#f3f1ec" roughness={0.95}/>
-    <RBox position={[0, 0.62, -1.0]} size={[1.05, 0.7, 0.08]} radius={0.03} color="#6b4a32"/>
-    <RBox position={[0, 0.53, -0.72]} size={[0.62, 0.11, 0.34]} radius={0.05} color="#ffffff" roughness={0.95}/>
+    <RBox position={[0, 0.2, 0]} size={[1.05, 0.26, 2.0]} radius={0.04} color="#7a5232" roughness={0.6}/>
+    <RBox position={[0, 0.4, 0.02]} size={[0.98, 0.16, 1.91]} radius={0.06} color="#f3f1ec" roughness={0.95}/>
+    <RBox position={[0, 0.62, -0.975]} size={[1.05, 0.7, 0.08]} radius={0.03} color="#6b4a32"/>
+    <RBox position={[0, 0.53, -0.7]} size={[0.62, 0.11, 0.34]} radius={0.05} color="#ffffff" roughness={0.95}/>
     {/* Blanket over the lower part of the bed */}
     <RBox position={[0, 0.5, 0.4]} size={[1.0, 0.06, 1.1]} radius={0.03} color={color} roughness={0.95}/>
-    {[[-0.47, 0.95], [0.47, 0.95]].map(([x, z]) => <RBox key={x} position={[x, 0.08, z]} size={[0.08, 0.16, 0.08]} radius={0.01} color="#5a3a24"/>)}
+    {[[-0.47, 0.925], [0.47, 0.925]].map(([x, z]) => <RBox key={x} position={[x, 0.08, z]} size={[0.08, 0.16, 0.08]} radius={0.01} color="#5a3a24"/>)}
   </Group>
 }
 
@@ -741,9 +746,13 @@ export function WaterTank({ position }: { position: Vec3 }) {
 /** Kamar mandi fittings: bak mandi with a gayung, and a toilet. */
 export function BathroomFittings({ position }: { position: Vec3 }) {
   return <Group position={position}>
-    <RBox position={[0.95, 0.4, -1.75]} size={[0.9, 0.8, 0.7]} radius={0.03} color="#5aa9c9" roughness={0.3}/>
-    <RBox position={[0.95, 0.79, -1.75]} size={[0.78, 0.02, 0.58]} radius={0.01} color="#9fd3ea" opacity={0.8} roughness={0.05} shadow={false}/>
-    <Cyl position={[0.75, 0.86, -1.6]} radius={0.09} height={0.12} color="#e63946"/>
+    {/* Bak dipersempit (0,9 → 0,85 m) dan digeser ke barat (pusat 0,95 →
+        0,6): total fitting 1,91 m lebih lebar dari interior kamar mandi
+        1,65 m — bak menembus dinding timur 22,5 cm, toilet menembus
+        dinding barat 3,5 cm. Air + gayung ikut geser. */}
+    <RBox position={[0.6, 0.4, -1.75]} size={[0.85, 0.8, 0.7]} radius={0.03} color="#5aa9c9" roughness={0.3}/>
+    <RBox position={[0.6, 0.79, -1.75]} size={[0.73, 0.02, 0.58]} radius={0.01} color="#9fd3ea" opacity={0.8} roughness={0.05} shadow={false}/>
+    <Cyl position={[0.4, 0.86, -1.6]} radius={0.09} height={0.12} color="#e63946"/>
     <RBox position={[-0.3, 0.2, -1.8]} size={[0.42, 0.4, 0.55]} radius={0.12} color="#f6f7f5" roughness={0.25}/>
     <RBox position={[-0.3, 0.6, -2.05]} size={[0.42, 0.45, 0.16]} radius={0.04} color="#f6f7f5" roughness={0.25}/>
   </Group>

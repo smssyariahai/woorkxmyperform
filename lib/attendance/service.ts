@@ -20,6 +20,7 @@ import {
   resolveShiftForDate,
 } from './schedule';
 import { attachRecordUsers, recordInclude } from './serialize';
+import { verifySelfiePhoto, isSelfieRequired } from './photo';
 
 export class AttendanceError extends Error {
   status: number;
@@ -32,6 +33,7 @@ export class AttendanceError extends Error {
 export interface AttendanceSettingResolved {
   requireGeofence: boolean;
   allowRemoteCheckIn: boolean;
+  requireSelfie: boolean;
   defaultLocationId: string | null;
   graceLateMinutes: number;
   workDays: number[];
@@ -42,6 +44,7 @@ export async function getSetting(organizationId: string): Promise<AttendanceSett
   return {
     requireGeofence: s?.requireGeofence ?? true,
     allowRemoteCheckIn: s?.allowRemoteCheckIn ?? false,
+    requireSelfie: s?.requireSelfie ?? false,
     defaultLocationId: s?.defaultLocationId ?? null,
     graceLateMinutes: s?.graceLateMinutes ?? 15,
     workDays: Array.isArray(s?.workDays) ? (s!.workDays as number[]) : [1, 2, 3, 4, 5],
@@ -212,6 +215,8 @@ export interface CheckInInput {
   note?: string | null;
   isRemote?: boolean;
   method: 'WEB' | 'WHATSAPP' | 'MANUAL';
+  /** photoId dari POST /api/absensi/photo (path `absensi/<file>`). */
+  photoId?: string | null;
   now?: Date;
 }
 
@@ -278,7 +283,7 @@ export async function checkIn(input: CheckInInput) {
         date: new Date(`${workDateKey}T00:00:00Z`),
       },
     },
-    select: { id: true, checkInAt: true },
+    select: { id: true, checkInAt: true, checkInPhotoPath: true },
   });
   if (existing?.checkInAt) {
     throw new AttendanceError('Anda sudah check in hari ini.', 409);
@@ -301,6 +306,28 @@ export async function checkIn(input: CheckInInput) {
     longitude: input.longitude,
     isRemote: input.isRemote,
   });
+
+  // Foto selfie (Fase 3 — kebijakan diformalkan di isSelfieRequired):
+  // wajib hanya untuk check in via WEB bila toggle ON. WhatsApp dan
+  // koreksi MANUAL DIKECUALIKAN — bot WA tidak punya alur ambil foto, dan
+  // koreksi mengubah momen lampau yang tidak bisa difoto ulang. Bila
+  // photoId disertakan (metode apa pun), tetap diverifikasi (milik user +
+  // hari ini + belum dipakai).
+  let photoPath: string | null = null;
+  if (isSelfieRequired({ method: input.method, requireSelfie: setting.requireSelfie }) && !input.photoId) {
+    throw new AttendanceError(
+      'Foto selfie wajib untuk check in di kantor ini. Ambil foto selfie dulu sebelum check in.',
+      400
+    );
+  }
+  if (input.photoId) {
+    photoPath = await verifySelfiePhoto({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      kind: 'in',
+      photoId: input.photoId,
+    });
+  }
 
   const breakMinutes = resolved.shift ? resolved.shift.breakMinutes : 0;
   const grace = resolved.shift ? resolved.shift.graceLateMinutes : setting.graceLateMinutes;
@@ -326,6 +353,9 @@ export async function checkIn(input: CheckInInput) {
       checkInLng: input.longitude ?? null,
       checkInMethod: input.method,
       checkInNote: input.note?.trim() || null,
+      // Jangan menimpa foto yang sudah ada bila check-in ini tanpa foto
+      // (mis. via WhatsApp/MANUAL saat toggle OFF).
+      ...(photoPath ? { checkInPhotoPath: photoPath } : {}),
       shiftId: resolved.shiftId,
       scheduleId: resolved.schedule?.id ?? null,
       locationId: geo.locationId,
@@ -346,6 +376,7 @@ export async function checkIn(input: CheckInInput) {
       checkInLng: input.longitude ?? null,
       checkInMethod: input.method,
       checkInNote: input.note?.trim() || null,
+      checkInPhotoPath: photoPath,
       breakMinutes,
       lateMinutes: calc.lateMinutes,
       status: 'INCOMPLETE',
@@ -358,8 +389,21 @@ export async function checkIn(input: CheckInInput) {
     userId: input.userId,
     action: 'ATTENDANCE_CHECK_IN',
     module: 'ATTENDANCE',
-    description: `Check in ${formatTimeWib(now)} WIB${geo.locationName ? ` di ${geo.locationName}` : ''}${calc.lateMinutes > 0 ? ` (terlambat ${calc.lateMinutes} menit)` : ''} via ${input.method}`,
+    description: `Check in ${formatTimeWib(now)} WIB${geo.locationName ? ` di ${geo.locationName}` : ''}${calc.lateMinutes > 0 ? ` (terlambat ${calc.lateMinutes} menit)` : ''} via ${input.method}${photoPath ? ' + foto selfie' : ''}${!photoPath && setting.requireSelfie && input.method !== 'WEB' ? ` (tanpa foto selfie — check in ${input.method === 'WHATSAPP' ? 'WhatsApp' : 'manual'} dikecualikan dari kewajiban selfie)` : ''}`,
   });
+
+  // Penggantian foto (Fase 3): record sudah punya foto check in lalu
+  // check-in ini menempel foto baru — jejak audit terpisah supaya riwayat
+  // foto bisa ditelusur. Foto lama TIDAK dihapus dari disk (bukti).
+  if (photoPath && existing?.checkInPhotoPath && existing.checkInPhotoPath !== photoPath) {
+    await audit({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      action: 'ATTENDANCE_REPLACE_SELFIE',
+      module: 'ATTENDANCE',
+      description: `Mengganti foto selfie check in (${existing.checkInPhotoPath} → ${photoPath})`,
+    });
+  }
 
   if (calc.lateMinutes > 0) {
     const name = input.userName ?? 'Karyawan';
@@ -410,6 +454,26 @@ export async function checkOut(input: CheckOutInput) {
 
   const setting = await getSetting(input.organizationId);
   const window = await loadShiftWindow(input.organizationId, open);
+
+  // Foto selfie (Fase 3 — kebijakan diformalkan di isSelfieRequired):
+  // wajib hanya untuk check out via WEB bila toggle ON; WhatsApp dan
+  // koreksi MANUAL DIKECUALIKAN (alasan sama seperti check in). photoId
+  // yang disertakan tetap diverifikasi.
+  let photoPath: string | null = null;
+  if (isSelfieRequired({ method: input.method, requireSelfie: setting.requireSelfie }) && !input.photoId) {
+    throw new AttendanceError(
+      'Foto selfie wajib untuk check out di kantor ini. Ambil foto selfie dulu sebelum check out.',
+      400
+    );
+  }
+  if (input.photoId) {
+    photoPath = await verifySelfiePhoto({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      kind: 'out',
+      photoId: input.photoId,
+    });
+  }
   const shift = open.shiftId
     ? await prisma.shift.findFirst({
         where: { id: open.shiftId, organizationId: input.organizationId },
@@ -440,6 +504,8 @@ export async function checkOut(input: CheckOutInput) {
       checkOutLng: input.longitude ?? null,
       checkOutMethod: input.method,
       checkOutNote: input.note?.trim() || null,
+      // Jangan menimpa foto yang sudah ada bila check-out ini tanpa foto.
+      ...(photoPath ? { checkOutPhotoPath: photoPath } : {}),
       locationId: geo.locationId ?? open.locationId,
       isRemote: geo.isRemote || open.isRemote,
       lateMinutes: calc.lateMinutes,
@@ -455,8 +521,19 @@ export async function checkOut(input: CheckOutInput) {
     userId: input.userId,
     action: 'ATTENDANCE_CHECK_OUT',
     module: 'ATTENDANCE',
-    description: `Check out ${formatTimeWib(now)} WIB (jam kerja ${calc.workMinutes} menit${calc.overtimeMinutes > 0 ? `, lembur ${calc.overtimeMinutes} menit` : ''}) via ${input.method}`,
+    description: `Check out ${formatTimeWib(now)} WIB (jam kerja ${calc.workMinutes} menit${calc.overtimeMinutes > 0 ? `, lembur ${calc.overtimeMinutes} menit` : ''}) via ${input.method}${photoPath ? ' + foto selfie' : ''}${!photoPath && setting.requireSelfie && input.method !== 'WEB' ? ` (tanpa foto selfie — check out ${input.method === 'WHATSAPP' ? 'WhatsApp' : 'manual'} dikecualikan dari kewajiban selfie)` : ''}`,
   });
+
+  // Penggantian foto (Fase 3) — jejak audit terpisah; foto lama tetap di disk.
+  if (photoPath && open.checkOutPhotoPath && open.checkOutPhotoPath !== photoPath) {
+    await audit({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      action: 'ATTENDANCE_REPLACE_SELFIE',
+      module: 'ATTENDANCE',
+      description: `Mengganti foto selfie check out (${open.checkOutPhotoPath} → ${photoPath})`,
+    });
+  }
 
   if (calc.earlyMinutes > 0) {
     const name = input.userName ?? 'Karyawan';
@@ -571,4 +648,50 @@ export async function recalcRecord(recordId: string) {
       status: calc.status,
     },
   });
+}
+
+export interface CorrectionPatch {
+  checkInAt?: Date;
+  checkInMethod?: string;
+  checkInNote?: string | null;
+  checkOutAt?: Date;
+  checkOutMethod?: string;
+  checkOutNote?: string | null;
+  date?: Date;
+}
+
+/**
+ * Patch record dari koreksi yang disetujui (Fase 3; dipakai PUT
+ * /api/absensi/corrections).
+ *
+ * KEPUTUSAN: koreksi TIDAK PERNAH mengubah foto selfie. Patch ini hanya
+ * membaca kunci jam/status/tanggal dari requestedValue — kunci foto
+ * (checkInPhotoPath / checkOutPhotoPath / photoId) SENGAJA tidak dibaca,
+ * dan pengajuan yang memuatnya sudah ditolak di POST
+ * (assertNoPhotoInCorrection). Alasan: foto adalah bukti kehadiran pada
+ * momen check in/out; koreksi mengubah waktu lampau, dan foto baru yang
+ * diambil hari ini tidak membuktikan kehadiran di waktu yang dikoreksi.
+ * Foto yang sudah menempel di record dibiarkan apa adanya oleh koreksi.
+ * Koreksi STATUS murni menghasilkan patch kosong — status diterapkan
+ * terpisah oleh pemanggil setelah hitung ulang (recalc menimpa status).
+ */
+export function buildCorrectionPatch(
+  type: 'CHECK_IN' | 'CHECK_OUT' | 'STATUS' | 'DATE',
+  requestedValue: Record<string, unknown>
+): CorrectionPatch {
+  const patch: CorrectionPatch = {};
+  if (type === 'CHECK_IN' && typeof requestedValue.checkInAt === 'string') {
+    patch.checkInAt = new Date(requestedValue.checkInAt);
+    patch.checkInMethod = 'MANUAL';
+    if (typeof requestedValue.note === 'string') patch.checkInNote = requestedValue.note;
+  }
+  if (type === 'CHECK_OUT' && typeof requestedValue.checkOutAt === 'string') {
+    patch.checkOutAt = new Date(requestedValue.checkOutAt);
+    patch.checkOutMethod = 'MANUAL';
+    if (typeof requestedValue.note === 'string') patch.checkOutNote = requestedValue.note;
+  }
+  if (type === 'DATE' && typeof requestedValue.date === 'string') {
+    patch.date = new Date(`${requestedValue.date}T00:00:00Z`);
+  }
+  return patch;
 }

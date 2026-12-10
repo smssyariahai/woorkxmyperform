@@ -8,9 +8,13 @@
  *    diikuti, ruangan demo, atau titik tengah gedung saat orbit bebas).
  * 2. Tiap 120 ms, raycast multi-ray (5 sinar: tengah + salib ±0,6 m)
  *    kamera -> target terhadap mesh kandidat di dalam grup environment.
- *    Hasilnya digabung ke `blocking` dengan hysteresis + hold 0,6 dtk
- *    (lihat `updateBlocking` di logika) — satu-dua check yang meleset
- *    saat kamera menyapu tepi tembok tidak membalikkan fade (anti-flicker).
+ *    HANYA tabrakan yang lebih dekat dari 2,5 m dari kamera yang dihitung
+ *    (`OCCLUSION_NEAR_DISTANCE_M`) — tembok/furnitur yang jauh dari kamera
+ *    tetap opak walau memotong sinar. Hasilnya digabung ke `blocking`
+ *    dengan hysteresis + hold 0,6 dtk (lihat `updateBlocking` di logika) —
+ *    satu-dua check yang meleset saat kamera menyapu tepi tembok tidak
+ *    membalikkan fade (anti-flicker), dan hold yang sama menstabilkan
+ *    batas ambang 2,5 m saat kamera berayun masuk-keluar zona dekat.
  * 3. Tiap frame, lerp opacity mesh yang menghalangi -> 0,18 dan yang
  *    bebas -> 1 (`applyFade`).
  *

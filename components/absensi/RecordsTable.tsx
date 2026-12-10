@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { PhotoLightbox } from './PhotoLightbox';
 import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import {
   apiJson,
@@ -31,6 +32,33 @@ const STATUS_OPTIONS = [
   { value: 'INCOMPLETE', label: 'Belum Check Out' },
 ];
 
+/** Thumbnail selfie (klik = buka lightbox dalam aplikasi). */
+function PhotoThumb({
+  url,
+  label,
+  onOpen,
+}: {
+  url: string | null;
+  label: string;
+  onOpen: (src: string, label: string) => void;
+}) {
+  if (!url) return <span className="text-muted">—</span>;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(url, label);
+      }}
+      title={`${label} (klik untuk memperbesar)`}
+      aria-label={`${label} (klik untuk memperbesar)`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt={label} className="h-9 w-9 rounded-btn border border-line object-cover" />
+    </button>
+  );
+}
+
 export function RecordsTable({ canManage }: { canManage: boolean }) {
   const today = todayKeyJakarta();
   const [from, setFrom] = useState(shiftDateKey(today, -30));
@@ -44,6 +72,8 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
   const [detail, setDetail] = useState<AttendanceRecord | null>(null);
   const [detailCorrections, setDetailCorrections] = useState<Correction[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [lightbox, setLightbox] = useState<{ src: string; label: string } | null>(null);
+  const openLightbox = useCallback((src: string, label: string) => setLightbox({ src, label }), []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -191,6 +221,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                   {canManage && <th className="py-2 pr-2 font-medium">Karyawan</th>}
                   <th className="py-2 pr-2 font-medium">Masuk</th>
                   <th className="py-2 pr-2 font-medium">Pulang</th>
+                  <th className="py-2 pr-2 font-medium">Foto</th>
                   <th className="py-2 pr-2 font-medium">Jam Kerja</th>
                   <th className="py-2 pr-2 font-medium">Status</th>
                   <th className="py-2 pr-2 font-medium">Terlambat</th>
@@ -215,6 +246,12 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                     )}
                     <td className="py-2 pr-2 text-ink">{r.checkInAt ? formatTimeId(r.checkInAt) : '—'}</td>
                     <td className="py-2 pr-2 text-ink">{r.checkOutAt ? formatTimeId(r.checkOutAt) : '—'}</td>
+                    <td className="py-2 pr-2">
+                      <span className="flex items-center gap-1">
+                        <PhotoThumb url={r.checkInPhotoUrl} label="Foto check in" onOpen={openLightbox} />
+                        <PhotoThumb url={r.checkOutPhotoUrl} label="Foto check out" onOpen={openLightbox} />
+                      </span>
+                    </td>
                     <td className="py-2 pr-2 text-ink">{r.workMinutes > 0 ? formatMinutes(r.workMinutes) : '—'}</td>
                     <td className="py-2 pr-2">
                       <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', recordStatusBadge(r.status))}>
@@ -358,6 +395,37 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                 {detail.checkOutNote && <p className="mt-1 text-muted">Catatan pulang: <span className="text-ink">{detail.checkOutNote}</span></p>}
               </div>
             )}
+            {(detail.checkInPhotoUrl || detail.checkOutPhotoUrl) && (
+              <div className="mt-4">
+                <p className="text-[12px] font-semibold text-ink">Foto Selfie</p>
+                <div className="mt-2 flex gap-3">
+                  {detail.checkInPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setLightbox({ src: detail.checkInPhotoUrl!, label: 'Foto selfie check in' })}
+                      className="block"
+                      title="Foto selfie check in (klik untuk memperbesar)"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={detail.checkInPhotoUrl} alt="Foto selfie check in" className="h-28 w-28 rounded-btn border border-line object-cover" />
+                      <span className="mt-1 block text-center text-[11px] text-muted">Check in</span>
+                    </button>
+                  )}
+                  {detail.checkOutPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setLightbox({ src: detail.checkOutPhotoUrl!, label: 'Foto selfie check out' })}
+                      className="block"
+                      title="Foto selfie check out (klik untuk memperbesar)"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={detail.checkOutPhotoUrl} alt="Foto selfie check out" className="h-28 w-28 rounded-btn border border-line object-cover" />
+                      <span className="mt-1 block text-center text-[11px] text-muted">Check out</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="mt-4 border-t border-line pt-3">
               <p className="text-[12px] font-semibold text-ink">Riwayat Koreksi</p>
               {detailLoading ? (
@@ -381,6 +449,11 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Lightbox foto selfie (di atas modal detail). */}
+      {lightbox && (
+        <PhotoLightbox src={lightbox.src} label={lightbox.label} onClose={() => setLightbox(null)} />
       )}
     </section>
   );

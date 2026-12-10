@@ -4,6 +4,7 @@
 
 import { prisma } from '../db';
 import { dbDateKey } from '../daily/helpers';
+import { selfiePhotoUrl } from './photo';
 
 export interface SerializedAttendanceRecord {
   id: string;
@@ -24,9 +25,12 @@ export interface SerializedAttendanceRecord {
   checkInAt: string | null;
   checkInMethod: string | null;
   checkInNote: string | null;
+  /** URL penyaji (otorisasi di /api/absensi/photo); null bila tanpa foto. */
+  checkInPhotoUrl: string | null;
   checkOutAt: string | null;
   checkOutMethod: string | null;
   checkOutNote: string | null;
+  checkOutPhotoUrl: string | null;
   status: string;
   statusLabel: string;
   lateMinutes: number;
@@ -63,6 +67,8 @@ type RecordWithRelations = {
   checkInAt: Date | null;
   checkInMethod: string | null;
   checkInNote: string | null;
+  checkInPhotoPath: string | null;
+  checkOutPhotoPath: string | null;
   checkOutAt: Date | null;
   checkOutMethod: string | null;
   checkOutNote: string | null;
@@ -122,9 +128,11 @@ export function serializeRecord(
     checkInAt: row.checkInAt?.toISOString() ?? null,
     checkInMethod: row.checkInMethod,
     checkInNote: row.checkInNote,
+    checkInPhotoUrl: selfiePhotoUrl(row.checkInPhotoPath),
     checkOutAt: row.checkOutAt?.toISOString() ?? null,
     checkOutMethod: row.checkOutMethod,
     checkOutNote: row.checkOutNote,
+    checkOutPhotoUrl: selfiePhotoUrl(row.checkOutPhotoPath),
     status: row.status,
     statusLabel: recordStatusLabel(row.status),
     lateMinutes: row.lateMinutes,

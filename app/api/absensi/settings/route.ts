@@ -11,6 +11,7 @@ export const dynamic = 'force-dynamic';
 const schema = z.object({
   requireGeofence: z.boolean(),
   allowRemoteCheckIn: z.boolean(),
+  requireSelfie: z.boolean(),
   defaultLocationId: z.string().nullable().optional(),
   graceLateMinutes: z.number().int().min(0).max(120),
   workDays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
@@ -21,6 +22,7 @@ function serialize(row: any) {
     id: row.id,
     requireGeofence: row.requireGeofence,
     allowRemoteCheckIn: row.allowRemoteCheckIn,
+    requireSelfie: row.requireSelfie,
     defaultLocationId: row.defaultLocationId,
     graceLateMinutes: row.graceLateMinutes,
     workDays: row.workDays,
@@ -32,6 +34,7 @@ function serialize(row: any) {
 const DEFAULTS = {
   requireGeofence: true,
   allowRemoteCheckIn: false,
+  requireSelfie: false,
   defaultLocationId: null,
   graceLateMinutes: 15,
   workDays: [1, 2, 3, 4, 5],

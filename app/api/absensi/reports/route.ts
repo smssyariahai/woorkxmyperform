@@ -1,10 +1,12 @@
 // GET /api/absensi/reports — laporan rekap absensi (ATTENDANCE_MANAGE).
 // ?from=&to= (wajib, maks 62 hari), ?userId=&departmentId=, ?format=json|csv.
 // CSV: header Indonesia, tanggal Asia/Jakarta. Alasan cuti TIDAK disertakan.
+import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { parseDateKey, getManageScope } from '@/lib/attendance/http';
 import { computeRangeStats, loadScopeMembers } from '@/lib/attendance/stats';
+import { selfiePhotoUrl } from '@/lib/attendance/photo';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +51,27 @@ export async function GET(req: Request) {
     }
 
     const stats = await computeRangeStats(ctx.organizationId, members, fromKey, toKey);
+    // Foto selfie terbaru tiap karyawan di rentang ini (untuk kolom Foto).
+    const memberIds = members.map((m) => m.userId);
+    const photoRows =
+      memberIds.length === 0
+        ? []
+        : await prisma.attendanceRecord.findMany({
+            where: {
+              organizationId: ctx.organizationId,
+              userId: { in: memberIds },
+              date: { gte: new Date(`${fromKey}T00:00:00Z`), lte: new Date(`${toKey}T00:00:00Z`) },
+              OR: [{ checkInPhotoPath: { not: null } }, { checkOutPhotoPath: { not: null } }],
+            },
+            select: { userId: true, date: true, checkInPhotoPath: true, checkOutPhotoPath: true },
+            orderBy: { date: 'desc' },
+          });
+    const latestPhotoByUser = new Map<string, string | null>();
+    for (const r of photoRows) {
+      if (!latestPhotoByUser.has(r.userId)) {
+        latestPhotoByUser.set(r.userId, selfiePhotoUrl(r.checkOutPhotoPath ?? r.checkInPhotoPath));
+      }
+    }
     const rows = stats.users.map((u) => ({
       userId: u.userId,
       name: u.name,
@@ -67,6 +90,7 @@ export async function GET(req: Request) {
       absent: u.absent,
       leaveDays: u.leaveDays,
       holidayDays: u.holidayDays,
+      latestPhotoUrl: latestPhotoByUser.get(u.userId) ?? null,
     }));
 
     if (format === 'csv') {

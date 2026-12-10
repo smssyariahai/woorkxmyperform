@@ -12,6 +12,8 @@ const schema = z.object({
   longitude: z.number().min(-180).max(180).nullable().optional(),
   note: z.string().trim().max(500).nullable().optional(),
   isRemote: z.boolean().optional().default(false),
+  // photoId dari POST /api/absensi/photo (wajib bila requireSelfie ON).
+  photoId: z.string().max(200).nullable().optional(),
 });
 
 export async function POST(req: Request) {
@@ -32,6 +34,7 @@ export async function POST(req: Request) {
       note: d.note ?? null,
       isRemote: d.isRemote,
       method: 'WEB',
+      photoId: d.photoId ?? null,
     });
     return apiOk({
       record: serializeRecord(result.record),

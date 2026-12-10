@@ -322,7 +322,7 @@ const OFFICE_SNAPSHOT: RoomExpect[] = [
   { key: 'ceo', label: 'CEO Office', floor: 3, center: [-5.975, 5.6, 2.3], offset: [1, 6, 9], motion: 'arc', bounds: { minX: -7.975, maxX: -3.975, minZ: 0.4, maxZ: 4.2 } },
   { key: 'command', label: 'AI Command Center', floor: 3, center: [-10.038, 5.6, 2.3], offset: [1, 6, 9], motion: 'dolly', bounds: { minX: -12.1, maxX: -7.975, minZ: 0.4, maxZ: 4.2 } },
   { key: 'strategy', label: 'Strategy & PM', floor: 3, center: [-1.787, 5.6, 2.3], offset: [1, 6, 9], motion: 'arc', bounds: { minX: -3.975, maxX: 0.4, minZ: 0.4, maxZ: 4.2 } },
-  { key: 'execMeeting', label: 'Ruang Meeting Eksekutif', floor: 3, center: [6.95, 5.6, 1.675], offset: [1, 6, 9], motion: 'dolly', bounds: { minX: 5.4, maxX: 8.5, minZ: 0.4, maxZ: 2.95 } },
+  { key: 'execMeeting', label: 'Ruang Meeting Eksekutif', floor: 3, center: [7.45, 5.6, 1.675], offset: [1, 6, 9], motion: 'dolly', bounds: { minX: 5.4, maxX: 9.5, minZ: 0.4, maxZ: 2.95 } },
   { key: 'execLounge', label: 'Executive Lounge', floor: 3, center: [-8, 5.6, 5.9], offset: [2, 6, 9], motion: 'pan', bounds: { minX: -12.1, maxX: -4.1, minZ: 4.2, maxZ: 6.6 } },
 ]
 const MESS_EXPECTED: RoomExpect[] = [
@@ -330,7 +330,10 @@ const MESS_EXPECTED: RoomExpect[] = [
   { key: 'mess-lobby', label: 'Mess — Lobi', floor: 1, center: [29.8, 1.3, 1.0], offset: [2.8, 1.5, 2.2], motion: 'arc', bounds: { minX: RESIDENCE.minX + 5, maxX: RESIDENCE.minX + 9, minZ: 0, maxZ: 2 } },
   { key: 'mess-living', label: 'Mess — Ruang Keluarga', floor: 1, center: [25.5, 1.2, -3.8], offset: [3.0, 1.3, 2.8], motion: 'dolly', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -5.2, maxZ: -0.5 } },
   { key: 'mess-dining', label: 'Mess — Ruang Makan', floor: 1, center: [25.5, 1.1, 0.3], offset: [2.8, 1.8, 2.2], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -0.5, maxZ: 2 } },
-  { key: 'mess-bedrooms', label: 'Mess — Kamar Tidur', floor: 2, center: [29, 3.4, -3.0], offset: [-2.5, 11, 5.8], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.maxX, minZ: -5.2, maxZ: -0.8 } },
+  // Center z -3,3 (dulu -3,0): garis pandang ke tengah ruangan menyerempet
+  // kasur baris depan setelah kasur dipersingkat/digeser — target kini di
+  // atas kasur baris belakang (kotaknya dikecualikan sebagai target).
+  { key: 'mess-bedrooms', label: 'Mess — Kamar Tidur', floor: 2, center: [29, 3.4, -3.3], offset: [-2.5, 11, 5.8], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.maxX, minZ: -5.2, maxZ: -0.8 } },
 ]
 // 2 stop outdoor AI Campus Fase 3 (disisipkan setelah mess-exterior):
 // taman = zona taman Fase 2 (sayap Game Room..mess), jalur = strip
@@ -453,10 +456,10 @@ const MESS_FURNITURE: Box3[] = [
   { min: [MX + 7.95, 0, -0.3], max: [MX + 8.45, 0.87, 0.2], name: 'mesin cuci 2' },
 ]
 // Kasur mess (16): pusat kamar x 17,75/21,25/24,75/28,25, kolom ±0,8,
-// baris z −4,1/−2,0, y 2,8 (ukuran kasur 1,05×2,05, tinggi s/d 0,97).
+// baris z −4,05/−1,99, y 2,8 (ukuran kasur 1,05×2,0, tinggi s/d 0,97).
 const MESS_BEDS: Box3[] = RES_BEDROOM_DOORS.flatMap((cx) =>
   [-0.8, 0.8].flatMap((dx) =>
-    [-4.1, -2.0].map((z) => ({ min: [cx + dx - 0.55, 2.8, z - 1.05] as Vec3, max: [cx + dx + 0.55, 3.77, z + 1.05] as Vec3, name: `kasur mess [${(cx + dx).toFixed(2)}, ${z}]` })),
+    [-4.05, -1.99].map((z) => ({ min: [cx + dx - 0.55, 2.8, z - 1.0] as Vec3, max: [cx + dx + 0.55, 3.77, z + 1.0] as Vec3, name: `kasur mess [${(cx + dx).toFixed(2)}, ${z}]` })),
   ),
 )
 function pointInBox(p: Vec3, box: Box3): boolean {
@@ -550,12 +553,12 @@ const MESS_ROOMS = demoRooms(layout).filter((r) => r.building === 'residence')
 const messRoom = (key: string) => MESS_ROOMS.find((r) => r.key === key) as DemoRoom
 // Posisi kasur mess (y 2,8) — placement agent tidur.
 const BED_SPOT: Record<string, Vec3> = {
-  k1belakang: [RES_BEDROOM_DOORS[0], 2.8, -4.1],
-  k1depan: [RES_BEDROOM_DOORS[0], 2.8, -2.0],
-  k2depan: [RES_BEDROOM_DOORS[1] + 0.8, 2.8, -2.0],
-  k4belakang: [RES_BEDROOM_DOORS[3], 2.8, -4.1],
+  k1belakang: [RES_BEDROOM_DOORS[0], 2.8, -4.05],
+  k1depan: [RES_BEDROOM_DOORS[0], 2.8, -1.99],
+  k2depan: [RES_BEDROOM_DOORS[1] + 0.8, 2.8, -1.99],
+  k4belakang: [RES_BEDROOM_DOORS[3], 2.8, -4.05],
 }
-const ALL_BED_SPOTS: Vec3[] = RES_BEDROOM_DOORS.flatMap((cx) => [-0.8, 0.8].flatMap((dx) => [-4.1, -2.0].map((z) => [cx + dx, 2.8, z] as Vec3)))
+const ALL_BED_SPOTS: Vec3[] = RES_BEDROOM_DOORS.flatMap((cx) => [-0.8, 0.8].flatMap((dx) => [-4.05, -1.99].map((z) => [cx + dx, 2.8, z] as Vec3)))
 /** Satu sampel demoRoomView: posisi kamera (mode cutaway yang benar) +
  *  garis pandang bersih + kamera tidak di dalam perabot. */
 function sampleRoom(room: DemoRoom, agents: Vec3[], progress: number, expect: 'ground' | 'noroof' | 'outside', label: string) {

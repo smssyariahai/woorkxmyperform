@@ -82,10 +82,11 @@ const DOOR_W = 0.9
  * Baris kasur (pusat, z): baris utara sama dengan dorm (-4,1); baris
  * kedua digeser ke -2,0 (dorm -1,6) supaya kaki kasur tidak menembus
  * dinding koridor — interior kamar hanya 4,15 m (z -5,075..-0,925),
- * dua kasur 2,05 m = 4,10 m, sisa 0,05 m; celah antar baris seperti
- * dorm tidak muat tanpa menggeser dinding koridor.
+ * dua kasur 2,0 m = 4,00 m, sisa 0,15 m; celah antar baris 6 cm
+ * (jalur kaki kasur belakang). Baris 1 di 2,5 cm dari dinding utara,
+ * baris 2 di 6,5 cm dari dinding koridor.
  */
-const RES_BED_ROWS_Z = [-4.1, -2.0]
+const RES_BED_ROWS_Z = [-4.05, -1.99]
 /**
  * Tangga mess (Fase 4a): lurus di dinding selatan ruang makan,
  * x 22,5→26,5, z 1,2..2,0, naik y 0→2,8 (17 anak, naik ±0,16 m per
@@ -153,7 +154,7 @@ export function ResL1Interior({ minX, maxX, minZ, maxZ, doorCx, night }: { minX:
     <Sofa position={[minX + 3.5, 0, -4.5]}/>
     <CoffeeTable position={[minX + 3.5, 0, -3.3]}/>
     <Bookshelf position={[minX + 0.5, 0, -2.5]} rotation={Math.PI / 2}/>
-    <Plant position={[minX + 6.2, 0, -4.6]}/>
+    <Plant position={[minX + 5.9, 0, -4.6]}/>
     <RoomNamePlate position={[minX + 3.5, 2.3, -0.375]} text="Ruang Keluarga" width={1.2}/>
     {/* Ruang Makan (x minX..doorCx, z -0,5..2): meja makan + 4 kursi RBox.
         Fase 4a: meja digeser ke z 0,3 (dulu 0,7) supaya strip tangga
@@ -180,10 +181,15 @@ export function ResL1Interior({ minX, maxX, minZ, maxZ, doorCx, night }: { minX:
       <RBox position={[minX + 4.6, 0.225, 0.48]} size={[0.4, 0.45, 0.05]} radius={0.01} color="#2a2f33"/>
     </group>
     {[minX + 2.9, minX + 4.1].map((x) => <group key={x}>
-      <RBox position={[x, 0.45, -0.45]} size={[0.45, 0.08, 0.45]} radius={0.03} color="#5b6f8c" roughness={0.9}/>
-      <RBox position={[x, 0.75, -0.65]} size={[0.45, 0.5, 0.06]} radius={0.03} color="#5b6f8c" roughness={0.9}/>
-      <RBox position={[x - 0.18, 0.225, -0.45]} size={[0.05, 0.45, 0.4]} radius={0.01} color="#2a2f33"/>
-      <RBox position={[x + 0.18, 0.225, -0.45]} size={[0.05, 0.45, 0.4]} radius={0.01} color="#2a2f33"/>
+      {/* Kursi selatan digeser 0,34 m ke selatan (z -0,11): dudukan dulu
+          menembus partisi z -0,5 sedalam 30 cm — komentar lama mengira
+          dinding itu garis tanpa tebal. Sandaran kini 3,5 cm dari muka
+          partisi; meja tidak ikut digeser (kursi tetap terselip di
+          tepi utara meja). */}
+      <RBox position={[x, 0.45, -0.11]} size={[0.45, 0.08, 0.45]} radius={0.03} color="#5b6f8c" roughness={0.9}/>
+      <RBox position={[x, 0.75, -0.31]} size={[0.45, 0.5, 0.06]} radius={0.03} color="#5b6f8c" roughness={0.9}/>
+      <RBox position={[x - 0.18, 0.225, -0.11]} size={[0.05, 0.45, 0.4]} radius={0.01} color="#2a2f33"/>
+      <RBox position={[x + 0.18, 0.225, -0.11]} size={[0.05, 0.45, 0.4]} radius={0.01} color="#2a2f33"/>
     </group>)}
     <RoomNamePlate position={[minX + 7.125, 2.3, 1.0]} rotation={Math.PI / 2} text="Ruang Makan" width={1.2}/>
     {/* Tangga lurus (Fase 4a) di dinding selatan ruang makan: 17 anak

@@ -171,8 +171,8 @@ const RES_RAILINGS: Rect[] = [
   { minX: RES_STAIRS_ENTRY[0], maxX: RES_STAIRS_LANDING[0], minZ: 1.16, maxZ: 1.24 },
   { minX: RES_STAIRS_ENTRY[0] - 0.04, maxX: RES_STAIRS_ENTRY[0] + 0.04, minZ: 1.2, maxZ: 2.0 },
 ]
-/** Kasur: Bed 1,05 x 2,05 (props.tsx). */
-const bedRect = (bed: Vec3): Rect => ({ minX: bed[0] - 0.525, maxX: bed[0] + 0.525, minZ: bed[2] - 1.025, maxZ: bed[2] + 1.025 })
+/** Kasur: Bed 1,05 x 2,0 (props.tsx — dulu 2,05). */
+const bedRect = (bed: Vec3): Rect => ({ minX: bed[0] - 0.525, maxX: bed[0] + 0.525, minZ: bed[2] - 1.0, maxZ: bed[2] + 1.0 })
 /** Lubang pelat L2 di atas tangga (x masuk..pendaratan, z 1,2..2,0) — tanpa ekspansi (agent hanya boleh di sana lewat tangga). */
 const RES_HOLE: Rect = { minX: RES_STAIRS_ENTRY[0], maxX: RES_STAIRS_LANDING[0], minZ: 1.2, maxZ: 2.0 }
 /** Dinding/furnitur/railing/kasur diperlebar 0,19 (x) / 0,10 (z) — setengah badan dikurangi toleransi gesekan 0,05 m (lihat header). */
@@ -270,7 +270,7 @@ function usesMessStairs(path: Vec3[]): boolean {
   let match = true
   for (let i = 0; i < 4; i += 1) {
     const cx = RESIDENCE.minX + i * 3.5 + 1.75
-    for (const z of [-4.1, -2.0]) {
+    for (const z of [-4.05, -1.99]) {
       for (const dx of [-0.8, 0.8]) {
         if (!beds.some((b) => eq(b[0], cx + dx) && eq(b[2], z))) match = false
       }

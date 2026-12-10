@@ -12,10 +12,26 @@ import {
   type TeamMember,
 } from '@/lib/attendance/client';
 
-function MemberRow({ m }: { m: TeamMember }) {
+import { PhotoLightbox } from './PhotoLightbox';
+
+function MemberRow({ m, onOpenPhoto }: { m: TeamMember; onOpenPhoto: (src: string, label: string) => void }) {
+  const photoUrl = m.checkInPhotoUrl ?? m.checkOutPhotoUrl ?? null;
   return (
     <li className="flex items-start justify-between gap-2 rounded-btn border border-line px-3 py-2">
-      <div>
+      <div className="flex items-start gap-2">
+        {photoUrl && (
+          <button
+            type="button"
+            onClick={() => onOpenPhoto(photoUrl, 'Foto selfie')}
+            title="Foto selfie (klik untuk memperbesar)"
+            aria-label="Foto selfie (klik untuk memperbesar)"
+            className="shrink-0"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photoUrl} alt="Foto selfie" className="h-9 w-9 rounded-btn border border-line object-cover" />
+          </button>
+        )}
+        <div>
         <p className="text-[13px] font-medium text-ink">{m.name ?? m.email ?? '—'}</p>
         <p className="text-[12px] text-muted">
           {m.position ?? ''}
@@ -31,6 +47,7 @@ function MemberRow({ m }: { m: TeamMember }) {
         )}
         {m.locationName && <p className="mt-0.5 text-[12px] text-muted">di {m.locationName}</p>}
         {m.note && <p className="mt-0.5 text-[12px] text-muted">{m.note}</p>}
+        </div>
       </div>
       <div className="shrink-0 text-right text-[12px] text-muted">
         {m.checkInAt && <p className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{formatTimeId(m.checkInAt)}</p>}
@@ -45,6 +62,8 @@ export function TeamSection() {
   const [data, setData] = useState<TeamResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ src: string; label: string } | null>(null);
+  const openLightbox = useCallback((src: string, label: string) => setLightbox({ src, label }), []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -137,7 +156,7 @@ export function TeamSection() {
               ) : (
                 <ul className="mt-2 space-y-2">
                   {g.members.map((m) => (
-                    <MemberRow key={m.userId} m={m} />
+                    <MemberRow key={m.userId} m={m} onOpenPhoto={openLightbox} />
                   ))}
                 </ul>
               )}
@@ -145,6 +164,9 @@ export function TeamSection() {
           );
         })}
       </div>
+      {lightbox && (
+        <PhotoLightbox src={lightbox.src} label={lightbox.label} onClose={() => setLightbox(null)} />
+      )}
     </section>
   );
 }

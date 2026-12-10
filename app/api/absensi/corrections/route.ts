@@ -4,6 +4,10 @@
 // PUT: setujui/tolak (MANAGE) — bila disetujui, terapkan requestedValue ke
 // record + hitung ulang + audit + notifikasi pemohon. TIDAK ada perubahan
 // record langsung tanpa persetujuan.
+// FASE 3 — koreksi TIDAK BOLEH mengubah foto selfie (lihat
+// assertNoPhotoInCorrection + buildCorrectionPatch): foto adalah bukti
+// kehadiran pada momen check in/out, sedangkan koreksi mengubah waktu
+// lampau yang tidak bisa dibuktikan foto baru.
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
@@ -11,7 +15,8 @@ import { requirePermission, getUserPermissions } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { parseDateKey, parsePagination, getManageScope } from '@/lib/attendance/http';
-import { recalcRecord, notifyUser, notifyManagers, AttendanceError } from '@/lib/attendance/service';
+import { recalcRecord, notifyUser, notifyManagers, AttendanceError, buildCorrectionPatch } from '@/lib/attendance/service';
+import { assertNoPhotoInCorrection } from '@/lib/attendance/photo';
 import { parseHHMM } from '@/lib/attendance/calc';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +33,15 @@ const postSchema = z
   })
   .superRefine((d, ctx) => {
     const v = d.requestedValue as Record<string, unknown>;
+    // Fase 3 — KEPUTUSAN: koreksi TIDAK BOLEH mengubah/menambah foto selfie
+    // (foto = bukti momen check in/out; lihat assertNoPhotoInCorrection).
+    try {
+      assertNoPhotoInCorrection(v);
+    } catch (e) {
+      if (e instanceof AttendanceError) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: e.message });
+      }
+    }
     if (d.type === 'CHECK_IN' || d.type === 'CHECK_OUT') {
       const key = d.type === 'CHECK_IN' ? 'checkInAt' : 'checkOutAt';
       const raw = v[key];
@@ -202,17 +216,7 @@ export async function PUT(req: Request) {
     const record = correction.record;
     if (action === 'approve') {
       const v = correction.requestedValue as Record<string, unknown>;
-      const patch: Prisma.AttendanceRecordUpdateInput = {};
-      if (correction.type === 'CHECK_IN' && typeof v.checkInAt === 'string') {
-        patch.checkInAt = new Date(v.checkInAt);
-        patch.checkInMethod = 'MANUAL';
-        if (typeof v.note === 'string') patch.checkInNote = v.note;
-      }
-      if (correction.type === 'CHECK_OUT' && typeof v.checkOutAt === 'string') {
-        patch.checkOutAt = new Date(v.checkOutAt);
-        patch.checkOutMethod = 'MANUAL';
-        if (typeof v.note === 'string') patch.checkOutNote = v.note;
-      }
+      // Cek bentrok tanggal (khusus DATE) sebelum menerapkan patch.
       if (correction.type === 'DATE' && typeof v.date === 'string') {
         const newDate = new Date(`${v.date}T00:00:00Z`);
         const clash = await prisma.attendanceRecord.findUnique({
@@ -228,8 +232,13 @@ export async function PUT(req: Request) {
         if (clash && clash.id !== record.id) {
           return apiErr('Sudah ada record absensi untuk pengguna itu pada tanggal tersebut.', 409);
         }
-        patch.date = newDate;
       }
+      // Patch dari buildCorrectionPatch — TIDAK PERNAH menyentuh kolom foto
+      // (Fase 3: koreksi tidak boleh mengubah foto selfie yang sudah ada).
+      const patch = buildCorrectionPatch(
+        correction.type as 'CHECK_IN' | 'CHECK_OUT' | 'STATUS' | 'DATE',
+        v
+      );
       // STATUS diterapkan setelah hitung ulang (recalc menimpa status dari
       // jam check in/out); bila koreksi STATUS murni, set langsung sesudahnya.
       await prisma.$transaction(async (tx) => {

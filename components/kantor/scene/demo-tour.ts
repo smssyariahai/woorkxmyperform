@@ -156,7 +156,10 @@ export function demoRooms(layout: OfficeLayout): DemoRoom[] {
     { key: 'mess-lobby', building: 'residence', label: 'Mess — Lobi', floor: 1, center: [29.8, 1.3, 1.0], offset: [2.8, 1.5, 2.2], motion: 'arc', bounds: { minX: RESIDENCE.minX + 5, maxX: RESIDENCE.minX + 9, minZ: 0, maxZ: 2 } },
     { key: 'mess-living', building: 'residence', label: 'Mess — Ruang Keluarga', floor: 1, center: [25.5, 1.2, -3.8], offset: [3.0, 1.3, 2.8], motion: 'dolly', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -5.2, maxZ: -0.5 } },
     { key: 'mess-dining', building: 'residence', label: 'Mess — Ruang Makan', floor: 1, center: [25.5, 1.1, 0.3], offset: [2.8, 1.8, 2.2], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.minX + 7, minZ: -0.5, maxZ: 2 } },
-    { key: 'mess-bedrooms', building: 'residence', label: 'Mess — Kamar Tidur', floor: 2, center: [29, 3.4, -3.0], offset: [-2.5, 11, 5.8], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.maxX, minZ: -5.2, maxZ: -0.8 } },
+    // Center z -3,3 (dulu -3,0): garis pandang kamera ke tengah ruangan
+    // menyerempet kasur baris depan setelah kasur dipersingkat (2,0 m)
+    // dan digeser — target kini di atas kasur baris belakang.
+    { key: 'mess-bedrooms', building: 'residence', label: 'Mess — Kamar Tidur', floor: 2, center: [29, 3.4, -3.3], offset: [-2.5, 11, 5.8], motion: 'pan', bounds: { minX: RESIDENCE.minX, maxX: RESIDENCE.maxX, minZ: -5.2, maxZ: -0.8 } },
   ]
 }
 
