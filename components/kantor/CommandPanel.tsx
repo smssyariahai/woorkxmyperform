@@ -46,7 +46,7 @@ const STATUS_LABEL: Record<string, string> = {
   CANCELLED: 'Dibatalkan',
   // Fase 2 delegasi berjenjang.
   WAITING_SUBTASKS: 'Menunggu subtask',
-  DELIVERED: 'Terkirim — menunggu konfirmasi atasan',
+  DELIVERED: 'Terkirim — diterima otomatis setelah diantar',
 };
 
 const ACTIVE_STATUSES = ['QUEUED', 'RUNNING', 'WAITING_APPROVAL', 'WAITING_SUBTASKS', 'DELIVERED'];
@@ -1231,7 +1231,7 @@ export function CommandPanel({
                             )}
                             {t.status === 'DELIVERED' && (
                               <div>
-                                <p className="text-sm">Hasil sudah diantar ke atasan — menunggu konfirmasi.</p>
+                                <p className="text-sm">Hasil sudah diantar ke atasan — diterima otomatis setelah sesi antar selesai (±3 menit), kecuali Anda minta revisi.</p>
                                 {detail?.summary && <p className="mt-1 text-sm text-muted">{detail.summary}</p>}
                                 {/* Fase 3 — Terima / Minta revisi (tugas ini
                                     sendiri tampil di thread; tombol yang sama
@@ -1386,6 +1386,9 @@ export function CommandPanel({
                                         >
                                           Minta revisi
                                         </button>
+                                        <p className="w-full text-[11px] text-muted">
+                                          Diterima otomatis setelah sesi antar selesai (±3 menit) bila tidak ada revisi.
+                                        </p>
                                         {reviseForId === s.id && (
                                           <div className="flex w-full flex-col gap-1.5">
                                             <input

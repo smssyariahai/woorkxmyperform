@@ -93,7 +93,7 @@ export const CHAIN_STATUS_LABEL: Record<string, string> = {
   RUNNING: 'Berjalan',
   WAITING_APPROVAL: 'Menunggu persetujuan',
   WAITING_SUBTASKS: 'Menunggu subtask',
-  DELIVERED: 'Terkirim — menunggu konfirmasi atasan',
+  DELIVERED: 'Terkirim — diterima otomatis setelah diantar',
   COMPLETED: 'Selesai',
   FAILED: 'Gagal',
   CANCELLED: 'Dibatalkan',

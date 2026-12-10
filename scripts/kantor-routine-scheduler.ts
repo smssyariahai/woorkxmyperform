@@ -15,6 +15,13 @@
  *     (retryDeferredDeliveries): subtask DELIVERED <30 menit yang
  *     atasannya sedang tidak di meja saat diserahkan, dicoba lagi
  *     tiap tick sampai atasan kembali ke mejanya.
+ *  1c. Terima otomatis hasil subtask (keputusan user 2026-12-10 —
+ *     autoAcceptExpiredDeliveries): subtask DELIVERED yang sudah lewat
+ *     deliveredAt + 3 menit dan belum diputuskan user diterima otomatis
+ *     supaya rantai tidak menunggu klik Terima di tiap level. Pemicu
+ *     deliveredAt (bukan sesi) — pengantaran yang ditunda pun tidak
+ *     macet. Idempotent + klaim atomik; Minta revisi dalam jendela
+ *     membatalkan (status sudah QUEUED lagi).
  *  2. Tidur/bangun terjadwal (22:00 / 06:00 waktu lokal tenant):
  *     jam tidur -> startScheduledSleep (agent ber-kasur, TANPA tugas
  *     RUNNING — agent sibuk menyelesaikan tugas dulu, tick berikutnya
@@ -58,6 +65,7 @@ import {
   transitionActivity,
 } from '../lib/kantor/activity-state';
 import { retryDeferredDeliveries } from '../lib/kantor/delivery';
+import { autoAcceptExpiredDeliveries, drainStuckQueuedTasks } from '../lib/agents/scheduler';
 import { kindOfState, resolveSwitch } from '../lib/kantor/priority';
 import type { KantorStationState } from '../lib/kantor/types';
 import { listActiveTenants, withTenant, type ActiveTenant } from './tenant-cron';
@@ -92,6 +100,8 @@ interface RoutineStats {
   blocked: number;
   deliveriesStarted: number;
   deliveriesDeferred: number;
+  autoAccepted: number;
+  queueDrained: number;
 }
 
 async function processRoutineTenant(tenant: ActiveTenant, stats: RoutineStats, label: string): Promise<void> {
@@ -119,6 +129,41 @@ async function processRoutineTenant(tenant: ActiveTenant, stats: RoutineStats, l
     }
   } catch (e) {
     console.error(`[routine] ${label}: retry pengantaran gagal — ${(e as Error).message}`);
+  }
+
+  // 1c. Terima otomatis hasil subtask (keputusan user 2026-12-10):
+  // subtask DELIVERED yang sudah lewat deliveredAt + 3 menit dan belum
+  // diputuskan user (Terima/Minta revisi) diterima otomatis supaya
+  // rantai tidak macet menunggu klik di tiap level. Minta revisi dalam
+  // jendela sudah mengubah status jadi QUEUED, jadi tidak ikut diterima.
+  try {
+    const acc = await autoAcceptExpiredDeliveries(tenant.id, now);
+    stats.autoAccepted += acc.accepted;
+    if (acc.accepted > 0) {
+      console.log(`[routine] ${label}: terima otomatis — ${acc.accepted} hasil subtask diterima (sesi antar selesai)`);
+    }
+  } catch (e) {
+    console.error(`[routine] ${label}: terima otomatis gagal — ${(e as Error).message}`);
+  }
+
+  // 1d. Drain antrean macet (pelengkap wajib 1c — 2026-12-10): finalize
+  // induk yang diantrekan ulang maybeCompleteParent TIDAK PERNAH jalan
+  // bila hanya dipicu setImmediate dari proses tick (process.exit(0)
+  // menggugurkan worker) — jadi tick mengeksekusi langsung tugas QUEUED
+  // yang sudah >2 menit. Tanpa ini rantai berhenti di finalize induk
+  // meski semua subtask sudah diterima. Hanya tugas macet yang disentuh;
+  // tugas QUEUED segar tetap urusan server. Finalize dilewati tick
+  // (skipFinalize) — sintesis AI-nya panjang dan tick pernah mati di
+  // tengahnya (Citra yatim RUNNING); finalize dikerjakan interval drain
+  // server (instrumentation.ts).
+  try {
+    const drained = await drainStuckQueuedTasks(tenant.id, now, 3, { skipFinalize: true });
+    stats.queueDrained += drained.processed;
+    if (drained.processed > 0) {
+      console.log(`[routine] ${label}: antrean macet — ${drained.processed} tugas QUEUED dijalankan`);
+    }
+  } catch (e) {
+    console.error(`[routine] ${label}: drain antrean gagal — ${(e as Error).message}`);
   }
 
   // 2. Tidur/bangun terjadwal (jendela, bukan menit tepat).
@@ -339,6 +384,8 @@ async function main(): Promise<void> {
     blocked: 0,
     deliveriesStarted: 0,
     deliveriesDeferred: 0,
+    autoAccepted: 0,
+    queueDrained: 0,
   };
 
   const tenants = await listActiveTenants().catch((e: unknown) => {
@@ -358,7 +405,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `[routine] selesai: ${stats.tenants} tenant, tidur dimulai ${stats.sleepStarted}, tidur diakhiri ${stats.sleepEnded}, transisi ${stats.transitions}, dibersihkan ${stats.cleared}, dipertahankan ${stats.kept}, ditunda ${stats.deferred}, diblokir ${stats.blocked}, pengantaran dimulai ${stats.deliveriesStarted}, pengantaran masih ditunda ${stats.deliveriesDeferred}.`,
+    `[routine] selesai: ${stats.tenants} tenant, tidur dimulai ${stats.sleepStarted}, tidur diakhiri ${stats.sleepEnded}, transisi ${stats.transitions}, dibersihkan ${stats.cleared}, dipertahankan ${stats.kept}, ditunda ${stats.deferred}, diblokir ${stats.blocked}, pengantaran dimulai ${stats.deliveriesStarted}, pengantaran masih ditunda ${stats.deliveriesDeferred}, terima otomatis ${stats.autoAccepted}, antrean macet dijalankan ${stats.queueDrained}.`,
   );
 }
 

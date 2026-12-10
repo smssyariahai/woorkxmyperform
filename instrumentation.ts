@@ -12,8 +12,44 @@ export async function register() {
     // Dilewati saat build agar tidak menyentuh DB saat `next build`.
     if (process.env.NEXT_PHASE !== 'phase-production-build') {
       import('@/lib/agents/scheduler')
-        .then(({ sweepOrphanedTasks }) => sweepOrphanedTasks())
+        .then(({ sweepOrphanedTasks, drainAllStuckQueuedTasks }) => {
+          sweepOrphanedTasks().catch((e) => console.error('[agents] orphan sweep gagal:', e));
+          // Drain antrean macet (2026-12-10, pelengkap auto-accept): tugas
+          // QUEUED yang sudah >2 menit TIDAK PERNAH jalan bila hanya dipicu
+          // setImmediate dari proses berumur pendek (tick rutinitas diakhiri
+          // process.exit(0)) — interval ini mengeksekusinya di dalam proses
+          // server yang berumur panjang, termasuk finalize induk (sintesis
+          // AI ±30–90 dtk) yang TIDAK BOLEH dieksekusi tick (tick pernah mati
+          // di tengah finalize — Citra yatim RUNNING 2026-12-10). Interval
+          // 60 dtk, satu jalan per waktu (flag anti-tumpang-tindih); klaim
+          // tetap atomik di processQueueInner, jadi aman berdampingan
+          // dengan drain tick. unref supaya tidak menahan shutdown.
+          startQueueDrainInterval(drainAllStuckQueuedTasks);
+        })
         .catch((e) => console.error('[agents] orphan sweep gagal:', e));
     }
   }
+}
+
+let queueDrainTimer: ReturnType<typeof setInterval> | null = null;
+let queueDrainRunning = false;
+
+function startQueueDrainInterval(
+  drainAllStuckQueuedTasks: (now?: Date, maxTasks?: number) => Promise<{ tenants: number; processed: number }>,
+) {
+  if (queueDrainTimer) return;
+  queueDrainTimer = setInterval(() => {
+    if (queueDrainRunning) return;
+    queueDrainRunning = true;
+    void (async () => {
+      try {
+        await drainAllStuckQueuedTasks();
+      } catch (e) {
+        console.error('[agents] queue-drain server gagal:', (e as Error).message);
+      } finally {
+        queueDrainRunning = false;
+      }
+    })();
+  }, 60_000);
+  queueDrainTimer.unref?.();
 }

@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
-import { endDeliverySession, maybeStartDelivery } from '@/lib/kantor/delivery';
+import { DELIVERY_DURATION_MINUTES, endDeliverySession, maybeStartDelivery } from '@/lib/kantor/delivery';
 import { runWithTenant, getTenantClientForCode } from '@/lib/tenant/resolver';
 import { getTool, allowedTools, type ToolDef } from './tools';
 import { planWithAI, composeReportWithAI, composeDocumentWithAI, decomposeTaskWithAI, synthesizeFinalReportWithAI, type AgentAiProfile, type AgentAiToolInfo, type DirectReportInfo, type DecomposeResult, type SubtaskResultInput } from './ai';
@@ -194,6 +194,7 @@ export async function hasPendingSubtasks(organizationId: string, taskId: string)
 export async function maybeCompleteParent(
   organizationId: string,
   parentTaskId: string | null | undefined,
+  opts: { deferExecution?: boolean } = {},
 ): Promise<boolean> {
   if (!parentTaskId) return false;
   const parent = await prisma.agentTask.findUnique({
@@ -234,7 +235,12 @@ export async function maybeCompleteParent(
       data: { status: 'QUEUED', inputPayload: JSON.stringify(ip) },
     });
     await addEvent(organizationId, parent.id, 'finalizing', `${parent.agent?.name ?? 'Agent'} menyusun laporan akhir dari hasil subtask…`);
-    await enqueueTask(organizationId, parent.id);
+    // deferExecution: pemanggil dari proses berumur pendek (sweep
+    // auto-accept di tick) TIDAK BOLEH memicu worker setImmediate —
+    // worker yang sempat mengklaim lalu mati bersama process.exit(0)
+    // meninggalkan finalize yatim RUNNING. Finalize tetap QUEUED dan
+    // dikerjakan interval drain server.
+    await enqueueTask(organizationId, parent.id, { trigger: opts.deferExecution !== true });
     return true;
   }
   // Fase 3 — induk yang sendiri subtask: serahkan hasilnya ke atas,
@@ -268,8 +274,9 @@ export async function maybeCompleteParent(
  * status DELIVERED dengan deliveredAt + deliveredToAgentId = atasan
  * langsung (assignedByAgentId = pemberi subtask; fallback agent induk),
  * + AgentMessage ke atasan + notifikasi TASK_DELIVERED. Parent TIDAK
- * diselesaikan di sini — ia menunggu konfirmasi Terima lewat
- * reviewTaskResult.
+ * diselesaikan di sini — ia menunggu konfirmasi: Terima manual lewat
+ * reviewTaskResult, atau terima otomatis oleh sweep tick rutinitas bila
+ * sudah lewat deliveredAt + 3 menit tanpa revisi (autoAcceptExpiredDeliveries).
  *
  * Notifikasi hari ini broadcast ke semua client org (pola yang sama
  * dengan TASK_COMPLETED); payload diberi tag `receiverAgentId` (atasan)
@@ -347,8 +354,10 @@ export async function deliverSubtaskResult(organizationId: string, taskId: strin
  * Fase 3 — Terima / Minta revisi hasil subtask yang sudah DELIVERED.
  *
  * Siapa menekan: user manusia di Command Center, atas nama atasan
- * (pemberi subtask). Agent atasan TIDAK menilai lewat AI di Fase 3 —
- * tidak ada loop review otomatis.
+ * (pemberi subtask). Agent atasan TIDAK menilai lewat AI di Fase 3.
+ * Terima otomatis (autoAcceptExpiredDeliveries, tick rutinitas 1 menit)
+ * adalah jalur kedua: subtask DELIVERED yang sudah lewat deliveredAt +
+ * 3 menit tanpa revisi diterima otomatis dengan penanda auto.
  *
  * Terima: subtask kembali COMPLETED (penanda penerimaan: acceptedAt +
  * acceptedByUserId digabung ke resultPayload, event `accepted`) +
@@ -470,6 +479,350 @@ export async function reviewTaskResult(
     await endDeliverySession(prisma as unknown as TenantPrismaClient, executorId);
   }
   return updated;
+}
+
+/**
+ * Terima otomatis hasil subtask (keputusan user 2026-12-10): subtask
+ * DELIVERED yang sudah lewat `deliveredAt` + AUTO_ACCEPT_AFTER_MINUTES
+ * (3 menit — sama dengan durasi sesi pengantaran DELIVERY_DURATION_
+ * MINUTES) dan belum diputuskan user (Terima/Minta revisi manual)
+ * DITERIMA OTOMATIS — kembali COMPLETED + acceptedAt tercatat +
+ * parent lanjut via maybeCompleteParent (rantai naik seperti biasa).
+ *
+ * KEPUTUSAN PEMICU: memakai `deliveredAt` + 3 menit, BUKAN berakhirnya
+ * sesi Delivering. Alasannya: pengantaran yang DITUNDA (atasan tidak di
+ * meja, tanpa sesi — jendela coba-ulang 30 menit) pun tidak boleh macet
+ * menunggu Terima; sesi antar hanya pelengkap visual, bukan syarat
+ * penerimaan. Untuk kasus normal (sesi mulai langsung saat DELIVERED),
+ * deliveredAt + 3 menit = saat sesi berakhir (±1 menit tick).
+ *
+ * KEAMANAN RACE: klaim atomik `updateMany` dengan guard
+ * status='DELIVERED' — Terima/Minta revisi manual yang menang race
+ * membuat klaim gagal (count 0) dan sweep skip. Sebaliknya, review
+ * manual yang SUDAH membaca baris DELIVERED sebelum klaim sweep masih
+ * bisa menulis event 'accepted' kedua dalam jendela sub-detik; state
+ * akhir tetap sama (COMPLETED sekali; maybeCompleteParent idempotent
+ * karena induk sudah bukan WAITING_SUBTASKS di panggilan kedua) —
+ * hanya jejak event/notifikasi ganda yang mungkin muncul. Jendela ini
+ * <1 detik per tick 1 menit, jadi diterima sebagai risiko kecil.
+ *
+ * Penanda auto: event `accepted` membawa payload { auto: true,
+ * acceptedBy: 'auto' } + `resultPayload.acceptedBy = 'auto'` (tanpa
+ * kolom baru) + pesan "diterima otomatis" — supaya jejak di tab Rantai
+ * Tugas jelas berbeda dari Terima manual.
+ *
+ * Dipanggil tick rutinitas 1 menit (scripts/kantor-routine-scheduler.ts,
+ * cron kantor-routine-scheduler) per tenant ACTIVE — dan HANYA di sana,
+ * supaya satu penjadwalan yang mengatur. TIDAK PERNAH melempar untuk
+ * satu subtask (kegagalan per subtask dicatat + skip, sweep lanjut).
+ */
+export const AUTO_ACCEPT_AFTER_MINUTES = DELIVERY_DURATION_MINUTES;
+
+export async function autoAcceptExpiredDeliveries(
+  organizationId: string,
+  now: Date = new Date(),
+): Promise<{ checked: number; accepted: number; skipped: number }> {
+  const cutoff = new Date(now.getTime() - AUTO_ACCEPT_AFTER_MINUTES * 60 * 1000);
+  const candidates = await prisma.agentTask.findMany({
+    where: {
+      organizationId,
+      status: 'DELIVERED',
+      parentTaskId: { not: null },
+      deliveredAt: { lte: cutoff },
+    },
+    select: {
+      id: true, title: true, agentId: true, parentTaskId: true,
+      deliveredToAgentId: true, assignedByAgentId: true,
+      resultPayload: true, deliveredAt: true,
+    },
+    orderBy: { deliveredAt: 'asc' },
+  });
+  let accepted = 0;
+  let skipped = 0;
+  for (const t of candidates) {
+    try {
+      if (await autoAcceptOneDeliveredTask(organizationId, t)) accepted += 1;
+      else skipped += 1;
+    } catch (e) {
+      skipped += 1;
+      console.error(`[auto-accept] ${t.id}: gagal — ${(e as Error).message}`);
+    }
+  }
+  return { checked: candidates.length, accepted, skipped };
+}
+
+async function autoAcceptOneDeliveredTask(
+  organizationId: string,
+  task: {
+    id: string; title: string; agentId: string | null; parentTaskId: string | null;
+    deliveredToAgentId: string | null; assignedByAgentId: string | null;
+    resultPayload: string | null;
+  },
+): Promise<boolean> {
+  const executor = task.agentId
+    ? await prisma.agent.findUnique({ where: { id: task.agentId }, select: { name: true } })
+    : null;
+  const executorName = executor?.name ?? 'Agent';
+  let rp: Record<string, any> = {};
+  try {
+    rp = JSON.parse(task.resultPayload || '{}');
+    if (typeof rp !== 'object' || rp === null) rp = {};
+  } catch {
+    rp = {};
+  }
+  rp.acceptedAt = new Date().toISOString();
+  rp.acceptedBy = 'auto';
+  // Klaim atomik — lihat komentar di autoAcceptExpiredDeliveries.
+  const claimed = await prisma.agentTask.updateMany({
+    where: { id: task.id, organizationId, status: 'DELIVERED' },
+    data: { status: 'COMPLETED', resultPayload: JSON.stringify(rp) },
+  });
+  if (claimed.count === 0) return false;
+  await addEvent(
+    organizationId,
+    task.id,
+    'accepted',
+    `Hasil "${task.title}" dari ${executorName} diterima otomatis — sesi antar selesai tanpa revisi.`,
+    { auto: true, acceptedBy: 'auto' },
+  );
+  await publishAgentEvent(organizationId, 'task.progress', {
+    taskId: task.id, status: 'COMPLETED', progress: 100,
+  });
+  const superiorId = task.deliveredToAgentId ?? task.assignedByAgentId ?? null;
+  if (task.agentId && superiorId) {
+    await prisma.agentMessage.create({
+      data: {
+        organizationId,
+        conversationId: `dlv-${task.id}`,
+        senderAgentId: superiorId,
+        receiverAgentId: task.agentId,
+        taskId: task.id,
+        content: `Hasil "${task.title}" dari ${executorName} diterima otomatis (sesi antar selesai, tanpa revisi).`,
+      },
+    });
+  }
+  await publishAgentEvent(organizationId, 'notification.created', {
+    type: 'TASK_ACCEPTED', title: 'Hasil diterima otomatis',
+    message: `${executorName}: ${task.title}`,
+    taskId: task.id, receiverAgentId: task.agentId ?? undefined,
+  });
+  await maybeCompleteParent(organizationId, task.parentTaskId, { deferExecution: true });
+  if (task.agentId) {
+    await endDeliverySession(prisma as unknown as TenantPrismaClient, task.agentId);
+  }
+  return true;
+}
+
+/**
+ * Drain tugas QUEUED yang macet — pelengkap wajib auto-accept
+ * (ditemukan 2026-12-10 saat rantai user 15:44 diperiksa: 2 subtask Eko
+ * diterima otomatis 15:59, tapi finalize induk Citra tetap QUEUED
+ * 10+ menit dan rantai tidak menutup).
+ *
+ * AKAR MASALAH: `enqueueTask` hanya memicu worker lewat `setImmediate`
+ * di PROSES PEMANGGIL. Tick rutinitas (`kantor-routine-scheduler.ts`)
+ * adalah proses tsx berumur pendek yang diakhiri `process.exit(0)` —
+ * setImmediate yang dijadwalkan `maybeCompleteParent` (finalize induk
+ * diantrekan ulang) GUGUR bersama proses, jadi finalize tidak pernah
+ * dieksekusi. Server tidak punya poller antrean periodik; worker hanya
+ * jalan bila dipicu dari dalam proses server (API) — tugas yang
+ * diantrekan dari proses tick tidak pernah disentuh.
+ *
+ * PERBAIKAN: tick, setelah sweep auto-accept, memanggil fungsi ini —
+ * mengeksekusi langsung (await) tugas QUEUED yang sudah macet, jadi
+ * tidak bergantung pada setImmediate proses berumur pendek.
+ *
+ * BATASAN (supaya tick TIDAK berubah menjadi worker umum):
+ * - Hanya tugas QUEUED yang `updatedAt`-nya sudah lebih dari
+ *   STUCK_QUEUED_MINUTES (2 menit) — tugas segar adalah urusan server
+ *   (setImmediate-nya jalan dalam hitungan detik); yang sudah >2 menit
+ *   QUEUED pasti macet (server pasti sudah mengklaimnya bila bisa).
+ * - Maks `maxTasks` (3) per tick — satu finalize ≈ satu panggilan AI,
+ *   jadi tick tidak tertahan lama; sisa macet dikerjakan tick berikut.
+ * - Klaim tetap atomik di processQueueInner (QUEUED→RUNNING via
+ *   updateMany) + cek agent sibuk — dua proses tidak mengeksekusi
+ *   tugas yang sama; bila tidak ada yang bisa diklaim, berhenti.
+ * - `opts.skipFinalize`: tick 1 menit MEMINTA ini (true) — finalize
+ *   induk butuh sintesis AI (±30–90 dtk) dan proses tick terbukti bisa
+ *   mati di tengah eksekusi panjang (finalize Citra 2026-12-10 15:59
+ *   yatim RUNNING setelah tick 16:12 mengklaimnya); finalize HANYA
+ *   dieksekusi server (interval drain di instrumentation.ts, proses
+ *   berumur panjang) atau pemicu dalam proses server. Tugas finalize
+ *   yang macet tetap terhitung "ada" tapi tidak disentuh tick.
+ * - TIDAK PERNAH melempar (kegagalan satu tugas dicatat + berhenti,
+ *   tick lanjut).
+ */
+export const STUCK_QUEUED_MINUTES = 2;
+
+export async function drainStuckQueuedTasks(
+  organizationId: string,
+  now: Date = new Date(),
+  maxTasks = 3,
+  opts: { skipFinalize?: boolean } = {},
+): Promise<{ processed: number }> {
+  return withOrgContext(organizationId, async () => {
+    const staleBefore = new Date(now.getTime() - STUCK_QUEUED_MINUTES * 60 * 1000);
+    let processed = 0;
+    for (let i = 0; i < maxTasks; i++) {
+      // Kandidat macet (bila skipFinalize: lewati tugas finalize —
+      // lihat penjelasan di bawah, dan di processQueueInner).
+      const stuckList = await prisma.agentTask.findMany({
+        where: { organizationId, status: 'QUEUED', updatedAt: { lte: staleBefore } },
+        orderBy: { updatedAt: 'asc' },
+        select: { id: true, title: true, inputPayload: true },
+        take: maxTasks + 2,
+      });
+      const stuck = opts.skipFinalize
+        ? stuckList.find((t) => !isFinalizePayload(t.inputPayload))
+        : stuckList[0];
+      if (!stuck) break;
+      const before = await prisma.agentTask.count({ where: { organizationId, status: 'QUEUED' } });
+      try {
+        await processQueueInner(organizationId, { excludeFinalize: opts.skipFinalize === true });
+      } catch (e) {
+        console.error(`[queue-drain] ${stuck.id}: gagal — ${(e as Error).message}`);
+        break;
+      }
+      const after = await prisma.agentTask.count({ where: { organizationId, status: 'QUEUED' } });
+      if (after >= before) break; // tidak ada yang bisa diklaim (agent sibuk) — jangan putar
+      processed += 1;
+    }
+    return { processed };
+  });
+}
+
+/**
+ * Drain antrean macet untuk SEMUA tenant ACTIVE — dipakai interval
+ * drain server (instrumentation.ts). Daftar tenant dibaca dari master
+ * DI SINI (bukan di instrumentation.ts): import langsung
+ * `@/lib/tenant/master` dari instrumentation.ts membuat build gagal
+ * (webpack: `lib/tenant/env.ts` butuh `fs`/`path` di bundle
+ * instrumentation) — sedangkan scheduler.ts sudah mengimpor master
+ * dan terbukti lolos build.
+ */
+export async function drainAllStuckQueuedTasks(
+  now: Date = new Date(),
+  maxTasks = 3,
+): Promise<{ tenants: number; processed: number }> {
+  let tenants: Array<{ id: string }> = [];
+  try {
+    tenants = await masterPrisma.tenant.findMany({
+      where: { tenantStatus: 'ACTIVE' },
+      select: { id: true },
+    });
+  } catch (e) {
+    console.error(`[queue-drain] daftar tenant tidak bisa dibaca — ${(e as Error).message}`);
+    return { tenants: 0, processed: 0 };
+  }
+  let processed = 0;
+  for (const t of tenants) {
+    try {
+      // Pulihkan dulu tugas RUNNING yatim (proses pelaksana mati di tengah
+      // eksekusi — mis. tick mati saat finalize) supaya bisa diantrekan
+      // ulang dan dikerjakan drain di bawah; tanpa ini tugas yatim hanya
+      // pulih saat server restart (orphan sweep).
+      const recovered = await recoverStaleRunningTasksForOrg(t.id, now, STALE_RUNNING_MINUTES);
+      if (recovered > 0) {
+        console.log(`[agents] queue-drain server: ${recovered} tugas RUNNING yatim diantrekan ulang (org ${t.id})`);
+      }
+      const r = await drainStuckQueuedTasks(t.id, now, maxTasks);
+      if (r.processed > 0) {
+        console.log(`[agents] queue-drain server: ${r.processed} tugas macet dijalankan (org ${t.id})`);
+      }
+      processed += r.processed;
+    } catch (e) {
+      console.error(`[agents] queue-drain server gagal (org ${t.id}): ${(e as Error).message}`);
+    }
+  }
+  return { tenants: tenants.length, processed };
+}
+
+/**
+ * Ambang tugas RUNNING dianggap yatim (menit). Eksekusi tugas normal
+ * (termasuk finalize AI) selesai dalam ~1–3 menit; 10 menit berarti
+ * proses pelaksananya pasti sudah mati (tick diakhiri process.exit(0)
+ * / crash) — aman diantrekan ulang tanpa risiko eksekusi ganda.
+ */
+export const STALE_RUNNING_MINUTES = 10;
+
+/**
+ * Pulihkan tugas RUNNING yatim di SEMUA tenant ACTIVE — dipakai interval
+ * drain server (proses berumur panjang). Tugas RUNNING yang `updatedAt`-
+ * nya sudah lebih dari STALE_RUNNING_MINUTES diantrekan ulang (QUEUED)
+ * + agent dikembalikan IDLE, supaya drain mengeksekusi ulangnya.
+ * TIDAK PERNAH melempar (kegagalan per tenant dicatat + lanjut).
+ */
+export async function recoverStaleRunningTasks(
+  now: Date = new Date(),
+  staleMinutes: number = STALE_RUNNING_MINUTES,
+): Promise<{ tenants: number; recovered: number }> {
+  let tenants: Array<{ id: string }> = [];
+  try {
+    tenants = await masterPrisma.tenant.findMany({
+      where: { tenantStatus: 'ACTIVE' },
+      select: { id: true },
+    });
+  } catch (e) {
+    console.error(`[queue-drain] daftar tenant tidak bisa dibaca — ${(e as Error).message}`);
+    return { tenants: 0, recovered: 0 };
+  }
+  let recovered = 0;
+  for (const t of tenants) {
+    try {
+      recovered += await recoverStaleRunningTasksForOrg(t.id, now, staleMinutes);
+    } catch (e) {
+      console.error(`[agents] recover stale RUNNING gagal (org ${t.id}): ${(e as Error).message}`);
+    }
+  }
+  return { tenants: tenants.length, recovered };
+}
+
+async function recoverStaleRunningTasksForOrg(
+  organizationId: string,
+  now: Date,
+  staleMinutes: number,
+): Promise<number> {
+  return withOrgContext(organizationId, async () => {
+    const staleBefore = new Date(now.getTime() - staleMinutes * 60 * 1000);
+    const stale = await prisma.agentTask.findMany({
+      where: { organizationId, status: 'RUNNING', updatedAt: { lte: staleBefore } },
+      select: { id: true, title: true, agentId: true },
+    });
+    for (const t of stale) {
+      await prisma.agentTask.update({
+        where: { id: t.id },
+        data: { status: 'QUEUED', errorMessage: null },
+      });
+      await addEvent(
+        organizationId, t.id, 'queued',
+        `Tugas yatim RUNNING >${staleMinutes} menit (proses pelaksana terhenti) — diantrekan ulang.`,
+      );
+      if (t.agentId) {
+        await prisma.agent.updateMany({
+          where: { id: t.agentId, currentTaskId: t.id },
+          data: { currentStatus: 'IDLE', currentTaskId: null },
+        });
+        await prisma.agentActivity.updateMany({
+          where: { agentId: t.agentId, activityType: 'EXECUTING_TASK', endedAt: null },
+          data: { endedAt: now },
+        });
+      }
+    }
+    return stale.length;
+  });
+}
+
+/**
+ * Apakah inputPayload tugas ini menandai cabang finalize
+ * (maybeCompleteParent: `finalize: true`)? Dipakai drain untuk
+ * memilah tugas finalize dari tugas biasa.
+ */
+function isFinalizePayload(inputPayload: string | null): boolean {
+  try {
+    return JSON.parse(inputPayload || '{}')?.finalize === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Kedalaman tugas dalam rantai delegasi (0 = tugas mandiri / induk akar). */
@@ -745,10 +1098,22 @@ export async function tryDecomposeTask(
 }
 
 /** Masukkan tugas ke antrean dan picu worker. */
-export async function enqueueTask(organizationId: string, taskId: string) {
+export async function enqueueTask(
+  organizationId: string,
+  taskId: string,
+  opts: { trigger?: boolean } = {},
+) {
   await addEvent(organizationId, taskId, 'queued', 'Tugas masuk antrean.');
-  // picu pemrosesan async (tidak menahan request HTTP — Master Prompt §7)
-  setImmediate(() => void processQueue(organizationId).catch((e) => console.error('[agents] queue error:', e)));
+  // Picu pemrosesan async (tidak menahan request HTTP — Master Prompt §7).
+  // trigger:false = HANYA antrekan, jangan jalankan worker di proses ini —
+  // dipakai pemanggil dari proses berumur pendek (sweep auto-accept di tick
+  // 1 menit): setImmediate worker yang sempat mengklaim lalu mati bersama
+  // process.exit(0) meninggalkan tugas yatim RUNNING (finalize induk
+  // 2026-12-10). Tugasnya tetap QUEUED dan dikerjakan interval drain
+  // server (proses berumur panjang).
+  if (opts.trigger !== false) {
+    setImmediate(() => void processQueue(organizationId).catch((e) => console.error('[agents] queue error:', e)));
+  }
 }
 
 /**
@@ -796,7 +1161,10 @@ async function processQueue(organizationId: string) {
   return withOrgContext(organizationId, () => processQueueInner(organizationId));
 }
 
-async function processQueueInner(organizationId: string) {
+async function processQueueInner(
+  organizationId: string,
+  opts: { excludeFinalize?: boolean } = {},
+) {
   // Ambil kandidat QUEUED (maks 10, prioritas tertinggi dulu) lalu klaim
   // yang pertama yang BISA jalan.
   //
@@ -808,6 +1176,12 @@ async function processQueueInner(organizationId: string) {
   // diklaim). Tugas yang agentnya tidak ada tidak akan pernah bisa jalan
   // -> CANCELLED dengan jejak jujur; tugas agent sibuk dilewati dan
   // kandidat berikutnya dicoba.
+  //
+  // excludeFinalize (hanya dipakai drain tick 1 menit): lewati tugas
+  // cabang finalize — sintesis AI-nya panjang dan proses tick bisa mati
+  // di tengah eksekusi (finalize Citra yatim RUNNING 2026-12-10);
+  // finalize hanya dieksekusi server (interval drain instrumentation.ts)
+  // atau pemicu dalam proses server.
   const candidates = await prisma.agentTask.findMany({
     where: { organizationId, status: 'QUEUED' },
     orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
@@ -817,6 +1191,8 @@ async function processQueueInner(organizationId: string) {
   let task: (typeof candidates)[number] | null = null;
   for (const cand of candidates) {
     if (running.has(cand.id)) continue;
+    // Drain tick: jangan eksekusi finalize (sintesis AI panjang).
+    if (opts.excludeFinalize && isFinalizePayload(cand.inputPayload)) continue;
     if (!cand.agent) {
       await setTask(organizationId, cand.id, { status: 'CANCELLED' }, 'cancelled', 'Agent pelaksana tidak ditemukan (mungkin sudah dihapus) — tugas dibatalkan.');
       continue;
@@ -1380,7 +1756,7 @@ export async function sweepOrphanedTasks(): Promise<number> {
   // tenant ACTIVE. Sebelum perbaikan ini (Phase 4) hanya legacy yang
   // disapu — tugas RUNNING milik tenant yang yatim akibat restart VM tidak
   // pernah ditandai FAILED dan agent-nya tampil "Bekerja" selamanya.
-  let total = await sweepOrphanedTasksForOrg();
+  let total = await sweepOrphanedTasksForOrg(false);
   let tenants: Array<{ id: string; tenantCode: string }> = [];
   try {
     tenants = await masterPrisma.tenant.findMany({
@@ -1392,7 +1768,7 @@ export async function sweepOrphanedTasks(): Promise<number> {
   }
   for (const t of tenants) {
     try {
-      total += await withOrgContext(t.id, () => sweepOrphanedTasksForOrg());
+      total += await withOrgContext(t.id, () => sweepOrphanedTasksForOrg(true));
     } catch (e: any) {
       console.log(`[agents] orphan sweep: tenant ${t.tenantCode} gagal — ${String(e?.message ?? e).slice(0, 120)}`);
     }
@@ -1400,11 +1776,15 @@ export async function sweepOrphanedTasks(): Promise<number> {
   return total;
 }
 
-async function sweepOrphanedTasksForOrg(): Promise<number> {
+async function sweepOrphanedTasksForOrg(withParentAdvance = false): Promise<number> {
   const now = new Date();
   const orphaned = await prisma.agentTask.findMany({
     where: { status: 'RUNNING' },
-    select: { id: true, organizationId: true, agentId: true, title: true },
+    // withParentAdvance HANYA true untuk pass tenant: kolom delegasi
+    // (`parentTaskId`, migrasi Fase 1) TIDAK ADA di DB legacy — select
+    // `parentTaskId` di pass legacy melempar P2022 dan menggagalkan
+    // SELURUH sweep (insiden 2026-12-10 saat server start).
+    select: { id: true, organizationId: true, agentId: true, title: true, ...(withParentAdvance ? { parentTaskId: true } : {}) },
   });
   // COMPLETED tertinggal: agent yang selesai ≤4 detik sebelum restart tidak
   // pernah sampai ke setTimeout IDLE — tanpa ini ia tampil "Bekerja"
@@ -1455,6 +1835,17 @@ async function sweepOrphanedTasksForOrg(): Promise<number> {
       data: { status: 'FAILED', errorMessage: 'Tugas terhenti karena server restart.', completedAt: now },
     });
     await addEvent(t.organizationId, t.id, 'failed', 'Tugas terhenti karena server restart.').catch(() => {});
+    // Backstop rantai (2026-12-10): subtask yang FAILED dihitung terminal
+    // (Fase 2) — induk yang menunggu HARUS lanjut, bukan menggantung.
+    // Jalur FAILED normal (executeTask catch) sudah memanggil ini; sweep
+    // yatim sebelumnya tidak, jadi induk bisa macet WAITING_SUBTASKS
+    // selamanya setelah restart. maybeCompleteParent idempotent +
+    // ter-guard (no-op bila induk bukan WAITING_SUBTASKS / masih ada
+    // subtask belum terminal); kegagalan di sini tidak boleh menggagalkan
+    // sweep. Hanya di pass tenant (legacy tidak punya parentTaskId).
+    if (withParentAdvance && t.parentTaskId) {
+      await maybeCompleteParent(t.organizationId, t.parentTaskId).catch(() => {});
+    }
   }
   // (b) agent yang menunjuk tugas yang baru di-FAILED-kan -> IDLE
   const agents = await prisma.agent.findMany({
