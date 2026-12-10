@@ -4,7 +4,8 @@ import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import { endDeliverySession, maybeStartDelivery } from '@/lib/kantor/delivery';
 import { runWithTenant, getTenantClientForCode } from '@/lib/tenant/resolver';
 import { getTool, allowedTools, type ToolDef } from './tools';
-import { planWithAI, composeReportWithAI, composeDocumentWithAI, type AgentAiProfile, type AgentAiToolInfo } from './ai';
+import { planWithAI, composeReportWithAI, composeDocumentWithAI, decomposeTaskWithAI, synthesizeFinalReportWithAI, type AgentAiProfile, type AgentAiToolInfo, type DirectReportInfo, type DecomposeResult, type SubtaskResultInput } from './ai';
+import { getDirectReports } from './hierarchy';
 import { formatBulanTahun } from './month';
 import { generateTaskReport, type ReportFileInfo } from './reports';
 import { publishAgentEvent } from './events';
@@ -207,6 +208,35 @@ export async function maybeCompleteParent(
   if (parent.subtasks.length === 0) return false;
   if (parent.subtasks.some((s) => !SUBTASK_DONE_STATUSES.includes(s.status))) return false;
   const failed = parent.subtasks.filter((s) => s.status === 'FAILED' || s.status === 'CANCELLED').length;
+  // Pemecahan otomatis — induk yang menunda sintesisnya (penanda
+  // decomposition dengan subtaskIds, belum difinalisasi) TIDAK langsung
+  // COMPLETED / diserahkan ke atas: ia diantrekan ulang dengan flag
+  // finalize supaya executeTask menyusun laporan akhir dari hasil
+  // subtask (cabang finalize), lalu COMPLETED / DELIVERED lewat ekor
+  // normal executeTask. Tanpa ini induk selesai dengan laporan kosong
+  // (hasil subtask tidak pernah digabung).
+  let parentPayload: Record<string, any> = {};
+  try {
+    parentPayload = JSON.parse(parent.inputPayload || '{}');
+    if (typeof parentPayload !== 'object' || parentPayload === null) parentPayload = {};
+  } catch {
+    parentPayload = {};
+  }
+  const decomp = parentPayload.decomposition;
+  const needsFinalize =
+    decomp && typeof decomp === 'object' &&
+    Array.isArray(decomp.subtaskIds) && decomp.subtaskIds.length > 0 &&
+    !decomp.finalizeDone && !parentPayload.finalize;
+  if (needsFinalize) {
+    const ip = { ...parentPayload, finalize: true };
+    await prisma.agentTask.update({
+      where: { id: parent.id },
+      data: { status: 'QUEUED', inputPayload: JSON.stringify(ip) },
+    });
+    await addEvent(organizationId, parent.id, 'finalizing', `${parent.agent?.name ?? 'Agent'} menyusun laporan akhir dari hasil subtask…`);
+    await enqueueTask(organizationId, parent.id);
+    return true;
+  }
   // Fase 3 — induk yang sendiri subtask: serahkan hasilnya ke atas,
   // bukan langsung COMPLETED (menunggu konfirmasi atasan berikutnya).
   if (parent.parentTaskId) {
@@ -505,6 +535,22 @@ export async function delegateToSubordinate(
     where: { id: task.agentId },
     select: { name: true },
   });
+  // Perbaikan bug 2026-12-10: subtask HARUS mewarisi useAi (+ format
+  // laporan + command) dari induk. Tanpanya worker mengeksekusi subtask
+  // dengan useAi=false + toolKey null dan langsung FAILED permanen
+  // ("Tidak ada tool yang cocok..."). Bug ini tidak pernah teruji
+  // sebelumnya karena skrip uji memakai blocker + set status manual,
+  // bukan eksekusi worker. Bila induk tidak membawa useAi (tugas lama),
+  // default true — delegasi hanya terjadi di alur AI.
+  let parentPayload: Record<string, any> = {};
+  try {
+    parentPayload = JSON.parse(task.inputPayload || '{}');
+    if (typeof parentPayload !== 'object' || parentPayload === null) parentPayload = {};
+  } catch {
+    parentPayload = {};
+  }
+  const subUseAi = typeof parentPayload.useAi === 'boolean' ? parentPayload.useAi : true;
+  const subReportFormat = typeof parentPayload.reportFormat === 'string' ? parentPayload.reportFormat : undefined;
   const sub = await prisma.agentTask.create({
     data: {
       organizationId,
@@ -519,6 +565,9 @@ export async function delegateToSubordinate(
         delegatedBy: delegator?.name ?? '',
         depth: depth + 1,
         delegatedVia: 'command-center',
+        useAi: subUseAi,
+        ...(subReportFormat ? { reportFormat: subReportFormat } : {}),
+        command: title,
       }),
     },
   });
@@ -535,6 +584,164 @@ export async function delegateToSubordinate(
   await addEvent(organizationId, task.id, 'progress', `Mendelegasikan "${title}" ke ${target.name}.`);
   await enqueueTask(organizationId, sub.id);
   return sub;
+}
+
+/**
+ * Pemecahan otomatis (perbaikan bug 2026-12-10): SEBELUM agent mengerjakan
+ * apa pun, bila ia punya bawahan langsung, minta AI memecah perintah
+ * menjadi subtask dan buat subtask itu lewat delegateToSubordinate.
+ *
+ * Latar: delegasi sebelumnya HANYA terjadi bila planWithAI kebetulan
+ * memilih tool delegasi_tugas — untuk perintah dokumen (toolKey null)
+ * scheduler jatuh ke jalur susun-dokumen langsung dan Aria menyelesaikan
+ * sendiri, walau hierarki sudah diatur (tugas cmxh7gnez000h523jqc53771b).
+ *
+ * Aturan:
+ * - Tanpa bawahan langsung -> { created: [], reason: 'no-reports' },
+ *   tanpa penanda (hierarki bisa berubah sebelum percobaan berikut).
+ * - Sudah pernah dipecah (penanda decomposition) atau sudah punya anak
+ *   (percobaan revisi) -> dilewati, tanpa panggilan AI lagi.
+ * - AI tidak tersedia / jawaban tidak bisa diparse -> created [], pemanggil
+ *   lanjut eksekusi biasa (fail-open: agent mengerjakan sendiri).
+ * - AI menilai tidak bisa dipecah (0 subtask) -> penanda 'none', pemanggil
+ *   lanjut eksekusi biasa; percobaan berikut tidak memanggil AI lagi.
+ * - Assignee HARUS bawahan langsung (cocok nama, case-insensitive) dan
+ *   maks 5 subtask; yang tidak cocok dilewati. delegateToSubordinate
+ *   menegakkan lagi (bawahan langsung + kedalaman maks 3) per subtask —
+ *   kegagalan satu subtask tidak menggagalkan yang lain.
+ * - Bila >= 1 subtask terbentuk, penanda decomposition { at, subtaskIds }
+ *   disimpan di inputPayload supaya percobaan ulang (retry/revisi) tidak
+ *   membuat subtask ganda, dan maybeCompleteParent tahu induk ini menunda
+ *   sintesisnya ke cabang finalize.
+ *
+ * Mengembalikan daftar subtask yang terbentuk + daftar bawahan langsung
+ * (dipakai pemanggil untuk memperkaya prompt planWithAI).
+ * TIDAK PERNAH melempar (kecuali DB tidak terjangkau — itu sudah fatal
+ * bagi executeTask sendiri).
+ */
+export async function tryDecomposeTask(
+  organizationId: string,
+  taskId: string,
+  agent: { id: string; name: string; role: string; tools?: string | null; systemInstructions?: string | null },
+  command: string,
+  opts?: { decomposer?: typeof decomposeTaskWithAI },
+): Promise<{
+  created: string[];
+  reason: 'delegated' | 'not-decomposable' | 'no-reports' | 'no-ai' | 'already-decomposed' | 'has-subtasks' | 'all-failed' | 'depth-limit';
+  directReports: DirectReportInfo[];
+}> {
+  const empty: DirectReportInfo[] = [];
+  const task = await prisma.agentTask.findUnique({
+    where: { id: taskId },
+    select: { inputPayload: true, organizationId: true },
+  });
+  if (!task || task.organizationId !== organizationId) {
+    return { created: [], reason: 'no-ai', directReports: empty };
+  }
+  let payload: Record<string, any> = {};
+  try {
+    payload = JSON.parse(task.inputPayload || '{}');
+    if (typeof payload !== 'object' || payload === null) payload = {};
+  } catch {
+    payload = {};
+  }
+  if (payload.decomposition && typeof payload.decomposition === 'object') {
+    return { created: [], reason: 'already-decomposed', directReports: empty };
+  }
+  const existingChildren = await prisma.agentTask.count({
+    where: { organizationId, parentTaskId: taskId },
+  });
+  if (existingChildren > 0) {
+    return { created: [], reason: 'has-subtasks', directReports: empty };
+  }
+  const reports = await getDirectReports(organizationId, agent.id);
+  if (reports.length === 0) {
+    return { created: [], reason: 'no-reports', directReports: empty };
+  }
+  // Perkaya dengan nama divisi (best-effort; skema legacy tidak punya
+  // departmentId — gagal baca = lanjut tanpa nama divisi). Cast any:
+  // proxy `prisma` diketik PrismaClient legacy yang tidak kenal relasi
+  // department (hanya ada di skema tenant).
+  let deptNameByAgentId = new Map<string, string>();
+  try {
+    const rows = await (prisma as any).agent.findMany({
+      where: { id: { in: reports.map((r) => r.id) } },
+      select: { id: true, department: { select: { name: true } } },
+    });
+    for (const row of rows as any[]) {
+      if (row?.department?.name) deptNameByAgentId.set(row.id, row.department.name);
+    }
+  } catch {
+    deptNameByAgentId = new Map();
+  }
+  const directReports: DirectReportInfo[] = reports.map((r) => ({
+    id: r.id,
+    name: r.name,
+    role: r.role,
+    departmentName: deptNameByAgentId.get(r.id) ?? null,
+  }));
+  // Batas kedalaman: tugas di kedalaman 3 tidak bisa mendelegasikan lagi
+  // (delegateToSubordinate akan menolak) — jangan buang panggilan AI.
+  const depth = await getTaskDepth(organizationId, taskId);
+  if (depth >= 3) {
+    return { created: [], reason: 'depth-limit', directReports };
+  }
+  const agentProfile = buildAgentProfile(agent, organizationId);
+  const decomposer = opts?.decomposer ?? decomposeTaskWithAI;
+  const result: DecomposeResult | null = await decomposer(command, agentProfile, directReports);
+  if (!result || !Array.isArray(result.subtasks) || result.subtasks.length === 0) {
+    // AI tidak tersedia (null) atau menilai tidak bisa dipecah ([]):
+    // tandai hanya bila AI menjawab (bukan null) supaya percobaan
+    // berikut tidak memanggil AI lagi untuk perintah yang sama; bila
+    // AI null (gangguan sesaat), jangan tandai — retry boleh mencoba lagi.
+    if (result) {
+      // Simpan reasoning AI di penanda: bila mode 'none', alasan inilah
+      // yang menjelaskan KENAPA AI menilai tugas tak bisa dipecah
+      // (penting untuk diagnosis — 2026-12-10: E2E pertama mendapat
+      // 'none' tanpa jejak alasan, ternyata fixture tidak punya bawahan
+      // divisi IT).
+      const next = { ...payload, decomposition: { at: new Date().toISOString(), mode: 'none' as const, subtaskIds: [] as string[], reasoning: result.reasoning ?? '' } };
+      await prisma.agentTask.update({ where: { id: taskId }, data: { inputPayload: JSON.stringify(next) } });
+      return { created: [], reason: 'not-decomposable', directReports };
+    }
+    return { created: [], reason: 'no-ai', directReports };
+  }
+  const byName = new Map(directReports.map((r) => [r.name.trim().toLowerCase(), r]));
+  const created: string[] = [];
+  for (const sub of result.subtasks.slice(0, 5)) {
+    const target = byName.get((sub.assigneeName || '').trim().toLowerCase());
+    if (!target) continue;
+    const title = (sub.title || '').trim();
+    if (!title) continue;
+    try {
+      const createdSub = await delegateToSubordinate(organizationId, taskId, {
+        agentId: target.id,
+        title,
+        description: (sub.description || '').trim() || `Bagian dari: ${command}`,
+      });
+      created.push(createdSub.id);
+    } catch (e: any) {
+      // Satu subtask gagal (mis. batas kedalaman) tidak menggagalkan
+      // yang lain — dicatat sebagai event supaya terlihat di jejak.
+      await addEvent(organizationId, taskId, 'progress', `Subtask "${title}" untuk ${target.name} gagal dibuat: ${String(e?.message ?? e).slice(0, 160)}`).catch(() => undefined);
+    }
+  }
+  const next = {
+    ...payload,
+    decomposition: { at: new Date().toISOString(), mode: 'auto' as const, subtaskIds: created, reasoning: result.reasoning ?? '' },
+  };
+  await prisma.agentTask.update({ where: { id: taskId }, data: { inputPayload: JSON.stringify(next) } });
+  if (created.length > 0) {
+    await addEvent(
+      organizationId,
+      taskId,
+      'decomposed',
+      `${agent.name} memecah tugas menjadi ${created.length} subtask untuk bawahan langsung.`,
+      { subtaskIds: created },
+    );
+    return { created, reason: 'delegated', directReports };
+  }
+  return { created, reason: 'all-failed', directReports };
 }
 
 /** Masukkan tugas ke antrean dan picu worker. */
@@ -590,22 +797,43 @@ async function processQueue(organizationId: string) {
 }
 
 async function processQueueInner(organizationId: string) {
-  // ambil 1 tugas QUEUED prioritas tertinggi yang agentnya tidak sibuk
-  const task = await prisma.agentTask.findFirst({
+  // Ambil kandidat QUEUED (maks 10, prioritas tertinggi dulu) lalu klaim
+  // yang pertama yang BISA jalan.
+  //
+  // Perbaikan 2026-12-10 (ditemukan saat uji decompose): sebelumnya hanya
+  // melihat QUEUED PERTAMA — bila agentnya sudah dihapus (task.agent
+  // null) atau sedang sibuk, worker langsung return dan SELURUH antrean
+  // org macet selamanya. Terbukti: 5 subtask yatim dari agent uji yang
+  // dihapus memblokir antrean WOORK 12 menit (root E2E tidak pernah
+  // diklaim). Tugas yang agentnya tidak ada tidak akan pernah bisa jalan
+  // -> CANCELLED dengan jejak jujur; tugas agent sibuk dilewati dan
+  // kandidat berikutnya dicoba.
+  const candidates = await prisma.agentTask.findMany({
     where: { organizationId, status: 'QUEUED' },
     orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
     include: { agent: true },
+    take: 10,
   });
-  if (!task || !task.agent || running.has(task.id)) return;
-  if (!task.agent.isEnabled) {
-    await setTask(organizationId, task.id, { status: 'CANCELLED' }, 'cancelled', 'Agent nonaktif — tugas dibatalkan.');
-    return setImmediate(() => void processQueue(organizationId));
+  let task: (typeof candidates)[number] | null = null;
+  for (const cand of candidates) {
+    if (running.has(cand.id)) continue;
+    if (!cand.agent) {
+      await setTask(organizationId, cand.id, { status: 'CANCELLED' }, 'cancelled', 'Agent pelaksana tidak ditemukan (mungkin sudah dihapus) — tugas dibatalkan.');
+      continue;
+    }
+    if (!cand.agent.isEnabled) {
+      await setTask(organizationId, cand.id, { status: 'CANCELLED' }, 'cancelled', 'Agent nonaktif — tugas dibatalkan.');
+      continue;
+    }
+    // agent sibuk? lewati kandidat ini, coba berikutnya
+    const busy = await prisma.agentTask.count({
+      where: { agentId: cand.agentId, status: 'RUNNING', id: { not: cand.id } },
+    });
+    if (busy > 0) continue;
+    task = cand;
+    break;
   }
-  // agent sibuk? biarkan antre
-  const busy = await prisma.agentTask.count({
-    where: { agentId: task.agentId, status: 'RUNNING', id: { not: task.id } },
-  });
-  if (busy > 0) return;
+  if (!task) return;
 
   // P0-5 — klaim atomik: hanya satu pemicu yang berhasil mengubah
   // QUEUED -> RUNNING (sekaligus menaikkan attempts). Bila count 0,
@@ -668,6 +896,11 @@ async function executeTask(organizationId: string, taskId: string) {
     // berhasil merencanakan, diganti hasil plan di bawah.
     let effectiveToolKey: string | null = payload.toolKey ?? null;
     let effectiveToolArgs: Record<string, any> = payload.toolArgs || {};
+    // Cabang finalize (pemecahan otomatis): tugas ini diantrekan ulang
+    // oleh maybeCompleteParent setelah semua subtask diterima — laporan
+    // akhir disusun dari hasil subtask, BUKAN dari tool sendiri.
+    const isFinalize = payload.finalize === true;
+    if (isFinalize) effectiveToolKey = null;
     // P0-3 — bila hasil parsial tool sudah tersimpan (approval di tengah),
     // JANGAN rencanakan ulang: pakai tool + hasil tersimpan itu.
     let storedResult: any = null;
@@ -693,6 +926,83 @@ async function executeTask(organizationId: string, taskId: string) {
       ? null
       : `${directAnswerCore}\n\nYang bisa saya bantu dari data nyata:\n${buildToolInfos(agent).map((ti) => `- ${ti.name}: ${ti.description}`).join('\n')}`;
 
+    // --- pemecahan otomatis (perbaikan bug 2026-12-10) ---
+    // SEBELUM merencanakan / mengerjakan apa pun: bila agent punya
+    // bawahan langsung, pecah perintah menjadi subtask (tryDecomposeTask).
+    // Tanpa langkah ini delegasi hanya terjadi bila planWithAI kebetulan
+    // memilih tool delegasi_tugas — untuk perintah dokumen (toolKey null)
+    // scheduler jatuh ke jalur susun-dokumen langsung dan agent puncak
+    // menyelesaikan sendiri (tugas cmxh7gnez000h523jqc53771b).
+    // Bila subtask terbentuk -> induk langsung WAITING_SUBTASKS (tanpa
+    // mengerjakan bagiannya sendiri); sintesis laporan akhir ditunda ke
+    // cabang finalize setelah semua subtask diterima.
+    // Bila tidak terbentuk (AI menilai tidak bisa dipecah / tidak ada
+    // bawahan / AI tidak tersedia) -> lanjut eksekusi biasa di bawah.
+    let directReports: DirectReportInfo[] = [];
+    if (useAi && !isDirectAnswer && !hasStoredToolResult && !isFinalize) {
+      await setTask(organizationId, taskId, { progress: 8 }, 'progress', 'Memecah tugas ke bawahan…');
+      const decomp = await tryDecomposeTask(organizationId, taskId, agent, command);
+      directReports = decomp.directReports;
+      await assertStillRunning(taskId);
+      if (decomp.created.length > 0) {
+        await setTask(organizationId, taskId, {
+          status: 'WAITING_SUBTASKS', progress: 20,
+        }, 'waiting_subtasks', `${agent.name} memecah tugas menjadi ${decomp.created.length} subtask — menunggu hasil bawahan.`);
+        await setAgentStatus(organizationId, agent.id, 'IDLE', null);
+        await logActivity(organizationId, agent.id, 'EXECUTING_TASK', task.title, true);
+        return;
+      }
+    }
+
+    // --- cabang finalize (pemecahan otomatis) ---
+    // Tugas ini kembali dari maybeCompleteParent setelah semua subtask
+    // diterima: kumpulkan hasil subtask dan sintesis laporan akhir.
+    // Tanpa cabang ini induk yang menunda sintesisnya akan COMPLETED
+    // dengan laporan kosong (hasil subtask tidak pernah digabung).
+    let finalSummaryFromSubtasks: string | null = null;
+    let finalDataFromSubtasks: any = null;
+    if (isFinalize) {
+      const children = await prisma.agentTask.findMany({
+        where: { organizationId, parentTaskId: taskId },
+        orderBy: { createdAt: 'asc' },
+        include: { agent: { select: { name: true } } },
+      });
+      const inputs: SubtaskResultInput[] = children.map((c: any) => {
+        let summary = '';
+        try {
+          const rp = JSON.parse(c.resultPayload || '{}');
+          summary = typeof rp?.summary === 'string' ? rp.summary : '';
+        } catch {
+          summary = '';
+        }
+        if (!summary && c.status !== 'COMPLETED') {
+          summary = c.errorMessage || `Subtask ${String(c.status).toLowerCase()} tanpa ringkasan hasil.`;
+        }
+        return { agentName: c.agent?.name ?? 'Agent', title: c.title, status: c.status, summary };
+      });
+      const synthesized = useAi
+        ? await synthesizeFinalReportWithAI(agentProfile, command, inputs, { organizationId })
+        : null;
+      await assertStillRunning(taskId);
+      if (!synthesized) {
+        throw new Error('AI tidak tersedia — laporan akhir tidak bisa disusun dari hasil subtask. Coba lagi nanti.');
+      }
+      finalSummaryFromSubtasks = synthesized;
+      finalDataFromSubtasks = { subtasks: inputs };
+      // Tandai sudah difinalisasi supaya maybeCompleteParent tidak
+      // mengantrekan ulang tugas ini — simpan sekarang, sebelum ekor
+      // finalisasi (progress/file/COMPLETED) di bawah. Flag HARUS di
+      // dalam marker decomposition: gerbang maybeCompleteParent membaca
+      // decomp.finalizeDone (2026-12-10: sempat tertulis di level atas
+      // payload sehingga gerbang tidak pernah melihatnya).
+      const ipNext = {
+        ...payload,
+        finalize: false,
+        decomposition: { ...(payload.decomposition ?? {}), finalizeDone: true },
+      };
+      await prisma.agentTask.update({ where: { id: taskId }, data: { inputPayload: JSON.stringify(ipNext) } });
+    }
+
     // --- fase 1: memahami perintah (~1,5 detik, TERLIHAT di UI) ---
     // Tool-nya memang query DB yang cepat (milisdetik); fase ini dibuat
     // terlihat supaya pengguna bisa mengikuti agent bekerja — hasil tool
@@ -706,9 +1016,9 @@ async function executeTask(organizationId: string, taskId: string) {
     // { toolKey: null } = AI menjawab "tidak ada tool yang cocok" -> jalan
     // tanpa tool, tapi tetap lanjut ke langkah compose supaya AI menjelaskan
     // dengan jujur apa yang ia pahami dan alternatifnya.
-    if (useAi && !hasStoredToolResult && !isDirectAnswer) {
+    if (useAi && !hasStoredToolResult && !isDirectAnswer && !isFinalize) {
       const toolInfos = buildToolInfos(agent);
-      const plan = await planWithAI(command, agentProfile, toolInfos);
+      const plan = await planWithAI(command, agentProfile, toolInfos, { directReports });
       // P0-2 — batal selama AI merencanakan (bisa 10–30 detik) -> buang
       // hasil, jangan lanjut, jangan tulis COMPLETED.
       await assertStillRunning(taskId);
@@ -793,7 +1103,13 @@ async function executeTask(organizationId: string, taskId: string) {
     await setTask(organizationId, taskId, { progress: 60 }, 'progress', 'Hasil diperoleh — menyusun laporan detail…');
     let finalSummary = resultSummary;
     let aiReport = false;
-    if (useAi && !isDirectAnswer) {
+    if (isFinalize) {
+      // Laporan akhir sudah disintesis dari hasil subtask di cabang
+      // finalize di atas — jangan susun ulang dari perintah kosong.
+      finalSummary = finalSummaryFromSubtasks as string;
+      resultData = finalDataFromSubtasks ?? {};
+      aiReport = true;
+    } else if (useAi && !isDirectAnswer) {
       let monthLabel: string | undefined;
       if (effectiveToolKey === 'rekap_keuangan') {
         const y = Number(effectiveToolArgs?.year);

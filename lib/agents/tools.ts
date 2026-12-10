@@ -277,7 +277,7 @@ export const TOOLS: Record<string, ToolDef> = {
       if (!parentTaskId) throw new Error('parentTaskId wajib diisi (tugas induk tidak diketahui).');
       const parent = await prisma.agentTask.findFirst({
         where: { id: parentTaskId, organizationId: ctx.organizationId },
-        select: { id: true },
+        select: { id: true, inputPayload: true },
       });
       if (!parent) {
         throw new Error(
@@ -286,6 +286,19 @@ export const TOOLS: Record<string, ToolDef> = {
             : 'Tugas yang sedang dijalankan tidak ditemukan — delegasi dibatalkan.',
         );
       }
+      // Perbaikan bug 2026-12-10 (sama seperti delegateToSubordinate):
+      // subtask HARUS mewarisi useAi (+ format laporan + command) dari
+      // induk — tanpanya worker mengeksekusi subtask dengan useAi=false
+      // + toolKey null dan langsung FAILED permanen.
+      let parentPayload: Record<string, any> = {};
+      try {
+        parentPayload = JSON.parse(parent.inputPayload || '{}');
+        if (typeof parentPayload !== 'object' || parentPayload === null) parentPayload = {};
+      } catch {
+        parentPayload = {};
+      }
+      const subUseAi = typeof parentPayload.useAi === 'boolean' ? parentPayload.useAi : true;
+      const subReportFormat = typeof parentPayload.reportFormat === 'string' ? parentPayload.reportFormat : undefined;
       const sub = await prisma.agentTask.create({
         data: {
           organizationId: ctx.organizationId,
@@ -296,7 +309,13 @@ export const TOOLS: Record<string, ToolDef> = {
           status: 'QUEUED',
           parentTaskId: parent.id,
           assignedByAgentId: ctx.agentId,
-          inputPayload: JSON.stringify({ delegatedBy: ctx.agentName, depth: depth + 1 }),
+          inputPayload: JSON.stringify({
+            delegatedBy: ctx.agentName,
+            depth: depth + 1,
+            useAi: subUseAi,
+            ...(subReportFormat ? { reportFormat: subReportFormat } : {}),
+            command: title,
+          }),
         },
       });
       // catat pesan antar-agent (Master Prompt §6)
