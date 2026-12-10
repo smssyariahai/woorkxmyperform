@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
   Bot,
+  LayoutGrid,
+  Network,
   Pencil,
   Plus,
   Power,
@@ -13,6 +15,21 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { OrgChart } from '@/components/kantor/OrgChart';
+import { descendantIds } from '@/lib/kantor/org-tree';
+
+/** Mode tampilan /kantor/agents — disimpan per-pengguna di localStorage. */
+type AgentsViewMode = 'card' | 'tree';
+const VIEW_MODE_KEY = 'woork-agents-view-mode';
+
+function readViewMode(): AgentsViewMode {
+  if (typeof window === 'undefined') return 'card';
+  try {
+    return window.localStorage.getItem(VIEW_MODE_KEY) === 'tree' ? 'tree' : 'card';
+  } catch {
+    return 'card';
+  }
+}
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: 'no-store', ...init });
@@ -38,6 +55,15 @@ interface AgentListItem {
   isEnabled: boolean;
   description: string | null;
   isBuiltin: boolean;
+  // Fase 1 hierarki (API sudah mengembalikan; UI Fase 2/3 yang memakai).
+  reportsToId?: string | null;
+  departmentId?: string | null;
+  departmentName?: string | null;
+}
+
+interface DepartmentOption {
+  id: string;
+  name: string;
 }
 
 interface AgentDetail extends AgentListItem {
@@ -89,6 +115,10 @@ interface FormState {
   tools: string[];
   systemInstructions: string;
   isEnabled: boolean;
+  /** Fase 3: atasan langsung (null = tanpa atasan / root). */
+  reportsToId: string | null;
+  /** Fase 3: divisi (null = tanpa divisi). */
+  departmentId: string | null;
 }
 
 const EMPTY_FORM: FormState = {
@@ -100,6 +130,8 @@ const EMPTY_FORM: FormState = {
   tools: [],
   systemInstructions: '',
   isEnabled: true,
+  reportsToId: null,
+  departmentId: null,
 };
 
 function detailToForm(a: AgentDetail): FormState {
@@ -112,6 +144,8 @@ function detailToForm(a: AgentDetail): FormState {
     tools: a.tools,
     systemInstructions: a.systemInstructions,
     isEnabled: a.isEnabled,
+    reportsToId: a.reportsToId ?? null,
+    departmentId: a.departmentId ?? null,
   };
 }
 
@@ -126,6 +160,20 @@ export function AgentManager() {
   const [saving, setSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Fase 2: mode tampilan Kartu/Struktur, per-pengguna di localStorage.
+  const [viewMode, setViewMode] = useState<AgentsViewMode>(readViewMode);
+  // Fase 3: daftar divisi untuk dropdown "Divisi" di form (endpoint yang
+  // sudah ada; OWNER/ADMIN kantor punya DEPARTMENTS_VIEW).
+  const [departments, setDepartments] = useState<DepartmentOption[]>([]);
+
+  const changeViewMode = (mode: AgentsViewMode) => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_KEY, mode);
+    } catch {
+      // localStorage tidak tersedia — mode tetap berlaku untuk sesi ini.
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -142,7 +190,35 @@ export function AgentManager() {
 
   useEffect(() => {
     void load();
+    // Divisi gagal dimuat (mis. permission) bukan fatal: dropdown tetap
+    // tampil dengan opsi "Tanpa divisi" + divisi agent yang sedang diedit.
+    fetchJson<DepartmentOption[]>('/api/admin/departments')
+      .then((d) => setDepartments(Array.isArray(d) ? d : []))
+      .catch(() => setDepartments([]));
   }, [load]);
+
+  /**
+   * Fase 3 — pilihan atasan di form: semua agent lain di kantor ini,
+   * KECUALI keturunannya sendiri (validasi siklus di client; server tetap
+   * penegak terakhir). Saat tambah agent baru, semua agent bisa dipilih.
+   */
+  const managerOptions = useMemo(() => {
+    const blocked = editing ? descendantIds(agents, editing.id) : new Set<string>();
+    return agents
+      .filter((a) => a.id !== editing?.id && !blocked.has(a.id))
+      .sort((x, y) => x.name.localeCompare(y.name, 'id'));
+  }, [agents, editing]);
+
+  /** Divisi yang ditampilkan di dropdown: daftar API + divisi agent yang
+   *  sedang diedit bila tidak ada di daftar (mis. daftar gagal dimuat). */
+  const departmentOptions = useMemo(() => {
+    const list = [...departments];
+    const cur = editing?.departmentId;
+    if (cur && !list.some((d) => d.id === cur)) {
+      list.push({ id: cur, name: editing.departmentName ?? 'Divisi saat ini' });
+    }
+    return list.sort((x, y) => x.name.localeCompare(y.name, 'id'));
+  }, [departments, editing]);
 
   const openCreate = () => {
     setEditing(null);
@@ -189,6 +265,10 @@ export function AgentManager() {
         tools: form.tools,
         systemInstructions: form.systemInstructions,
         isEnabled: form.isEnabled,
+        // Fase 3: atasan + divisi (server memvalidasi se-org + anti-siklus;
+        // ubah divisi ikut menyinkronkan AgentWorkstationAssignment).
+        reportsToId: form.reportsToId,
+        departmentId: form.departmentId,
       };
       if (editing) {
         await fetchJson(`/api/kantor/agents/${editing.id}`, {
@@ -211,6 +291,47 @@ export function AgentManager() {
       setNotice({ type: 'err', text: e instanceof Error ? e.message : 'Gagal menyimpan agent.' });
     } finally {
       setSaving(false);
+    }
+  };
+
+  /**
+   * Fase 3 — ubah atasan dari chart (drag & drop): optimistic update,
+   * satu PATCH; bila server menolak (mis. siklus yang lolos validasi
+   * client), tampilan dikembalikan ke keadaan sebelum drag + pesan error.
+   * Mengubah atasan saja TIDAK mengubah apa pun di 3D (keputusan Fase 1).
+   */
+  const changeManager = async (agentId: string, reportsToId: string | null) => {
+    const snapshot = agents;
+    const target = agents.find((a) => a.id === agentId);
+    const targetName = reportsToId
+      ? agents.find((a) => a.id === reportsToId)?.name ?? 'atasan baru'
+      : null;
+    setAgents((prev) =>
+      prev.map((a) => (a.id === agentId ? { ...a, reportsToId } : a))
+    );
+    setNotice(null);
+    try {
+      const d = await fetchJson<{ agent: AgentListItem }>(`/api/kantor/agents/${agentId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reportsToId }),
+      });
+      // Pakai agent hasil PATCH (tanpa load ulang supaya chart tidak berkedip).
+      setAgents((prev) => prev.map((a) => (a.id === agentId ? { ...a, ...d.agent } : a)));
+      setNotice({
+        type: 'ok',
+        text: target
+          ? reportsToId
+            ? `Atasan "${target.name}" diubah ke ${targetName}.`
+            : `Atasan "${target.name}" dilepas — kini tanpa atasan (root).`
+          : 'Atasan diubah.',
+      });
+    } catch (e) {
+      setAgents(snapshot);
+      setNotice({
+        type: 'err',
+        text: e instanceof Error ? e.message : 'Gagal mengubah atasan.',
+      });
     }
   };
 
@@ -265,6 +386,32 @@ export function AgentManager() {
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-semibold text-ink">Kelola Agent</h1>
         </div>
+        <div className="inline-flex rounded-lg border bg-white p-0.5 dark:bg-slate-900" role="group" aria-label="Mode tampilan">
+          <button
+            type="button"
+            onClick={() => changeViewMode('card')}
+            aria-pressed={viewMode === 'card'}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors',
+              viewMode === 'card' ? 'bg-brand text-white' : 'text-muted hover:text-ink'
+            )}
+          >
+            <LayoutGrid className="h-4 w-4" />
+            Kartu
+          </button>
+          <button
+            type="button"
+            onClick={() => changeViewMode('tree')}
+            aria-pressed={viewMode === 'tree'}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors',
+              viewMode === 'tree' ? 'bg-brand text-white' : 'text-muted hover:text-ink'
+            )}
+          >
+            <Network className="h-4 w-4" />
+            Struktur
+          </button>
+        </div>
         <button
           type="button"
           onClick={openCreate}
@@ -297,6 +444,47 @@ export function AgentManager() {
           <Bot className="mx-auto mb-2 h-8 w-8 text-muted" />
           <p className="text-sm text-muted">Belum ada agent di kantor ini.</p>
         </div>
+      ) : viewMode === 'tree' ? (
+        <>
+          <OrgChart
+            agents={agents}
+            onSelect={(a) => void openEdit(a)}
+            onChangeManager={(id, reportsToId) => changeManager(id, reportsToId)}
+            onRequestDelete={(a) => {
+              setNotice(null);
+              setConfirmDeleteId(a.id);
+            }}
+            onError={(text) => setNotice({ type: 'err', text })}
+          />
+          {!agents.find((a) => a.id === confirmDeleteId)?.isBuiltin &&
+            confirmDeleteId && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+                <span>
+                  Hapus agent &ldquo;
+                  {agents.find((a) => a.id === confirmDeleteId)?.name}&rdquo;? Agent yang sudah
+                  punya riwayat tugas tidak bisa dihapus.
+                </span>
+                <button
+                  type="button"
+                  disabled={busyId === confirmDeleteId}
+                  onClick={() => {
+                    const item = agents.find((a) => a.id === confirmDeleteId);
+                    if (item) void remove(item);
+                  }}
+                  className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                >
+                  Ya, hapus
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(null)}
+                  className="rounded-lg border border-red-300 px-2.5 py-1.5 text-xs font-medium text-red-800 dark:border-red-800 dark:text-red-200"
+                >
+                  Batal
+                </button>
+              </div>
+            )}
+        </>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {agents.map((a) => (
@@ -455,6 +643,57 @@ export function AgentManager() {
                   className="rounded-lg border bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand dark:bg-slate-900"
                 />
               </label>
+
+              {/* Fase 3: atasan + divisi. Dropdown atasan adalah jalur utama
+                  yang pasti jalan di HP (drag & drop chart tidak jalan di
+                  layar sentuh); keturunan sendiri tidak ditawarkan supaya
+                  siklus dicegah sebelum PATCH (server tetap penegak).
+                  Mengubah atasan saja TIDAK mengubah apa pun di 3D — hanya
+                  divisi yang memindahkan meja. */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-sm">
+                  <span className="font-medium text-ink">Atasan</span>
+                  <select
+                    value={form.reportsToId ?? ''}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, reportsToId: e.target.value || null }))
+                    }
+                    className="rounded-lg border bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand dark:bg-slate-900"
+                  >
+                    <option value="">Tanpa atasan (root)</option>
+                    {managerOptions.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} — {a.role}
+                      </option>
+                    ))}
+                  </select>
+                  {editing && managerOptions.length !== agents.length - 1 && (
+                    <span className="text-xs text-muted">
+                      Bawahan agent ini tidak ditawarkan sebagai atasan (mencegah siklus).
+                    </span>
+                  )}
+                </label>
+                <label className="flex flex-col gap-1 text-sm">
+                  <span className="font-medium text-ink">Divisi</span>
+                  <select
+                    value={form.departmentId ?? ''}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, departmentId: e.target.value || null }))
+                    }
+                    className="rounded-lg border bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand dark:bg-slate-900"
+                  >
+                    <option value="">Tanpa divisi</option>
+                    {departmentOptions.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-xs text-muted">
+                    Divisi menentukan penempatan meja di kantor virtual.
+                  </span>
+                </label>
+              </div>
 
               <div className="flex flex-col gap-1 text-sm">
                 <span className="font-medium text-ink">Warna avatar</span>

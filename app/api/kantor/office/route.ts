@@ -17,6 +17,8 @@ import {
   type KantorTaskStatus,
 } from '@/lib/kantor/types';
 import { createLayout, execRoomForZone, IDLE_STOP_MS, idlePlan } from '@/components/kantor/scene/office3d-layout';
+import { applyDeliveryOverride } from '@/lib/kantor/delivery';
+import { getCurrentActivityStates } from '@/lib/kantor/activity-state';
 import { computeSleepers, getRestingAgents } from '@/lib/kantor/rest';
 import { isWorkHours } from '@/lib/kantor/work-hours';
 import { getSceneTheme } from '@/lib/kantor/theme';
@@ -57,7 +59,7 @@ export async function GET() {
     const ctx = await requireAuth();
     await requireModule(ctx, 'kantor');
 
-    const [agents, activeTasks, activities, runningTasks, pendingApprovals, prayerState, briefingState, resting, briefingSettings, prayerSettings, workstationAssignments, routineSettings] = await Promise.all([
+    const [agents, activeTasks, activities, runningTasks, pendingApprovals, prayerState, briefingState, resting, briefingSettings, prayerSettings, workstationAssignments, routineSettings, activityStates] = await Promise.all([
       tprisma.agent.findMany({
         where: { organizationId: ctx.organizationId, isEnabled: true },
         orderBy: { name: 'asc' },
@@ -109,6 +111,10 @@ export async function GET() {
       // Jadwal + perilaku harian tenant (Fase 2): dibuat default §5 bila
       // belum ada (pola yang sama dengan getPrayerSettings di atas).
       getRoutineSettings(tprisma, ctx.organizationId),
+      // Baris state aktivitas berjalan (Fase 4): sumber sesi pengantaran
+      // `Delivering` (metadata membawa atasan tujuan) — dibaca di sini
+      // supaya snapshot menempatkan pengantar di meja atasan.
+      getCurrentActivityStates(tprisma, ctx.organizationId),
     ]);
 
     // Tugas aktif terbaru per agent (QUEUED/RUNNING/WAITING_APPROVAL, terbaru dulu).
@@ -273,6 +279,23 @@ export async function GET() {
       }
     }
 
+    // Fase 4 — override pengantaran hasil (lib/kantor/delivery.ts):
+    // agent dengan sesi `Delivering` yang masih berlaku ditempatkan di
+    // meja atasan langsungnya (room + deliveryTo dari station atasan),
+    // dengan label "Mengantar hasil ke <nama atasan>". Salat/briefing di
+    // atas tetap menang (pengantar yang ikut sesi tidak di-override);
+    // sesi kedaluwarsa diabaikan (recovery tick yang menghapus barisnya
+    // — snapshot tidak pernah menampilkan sesi basi); atasan yang sudah
+    // tidak di mejanya membuat pengantar tetap di mejanya sendiri.
+    // Override rutinitas di bawah hanya menyentuh Available/Idle, jadi
+    // station Delivering tidak pernah tertimpa di sana.
+    const deliveringCount = applyDeliveryOverride(
+      stations,
+      activityStates,
+      new Set(taskByAgent.keys()),
+      now,
+    );
+
     // Fase 2 — routine override: agent TANPA tugas (state dasar Available
     // / Idle) mengikuti jadwal harian tenant. Urutan prioritas dijaga:
     // override sesi di atas sudah didahulukan (Praying/Briefing tidak
@@ -384,6 +407,7 @@ export async function GET() {
         afterWork: stations.filter((s) => s.state === 'AfterWork').length,
         atResidence: stations.filter((s) => s.state === 'AtResidence').length,
         sleeping: stations.filter((s) => s.state === 'Sleeping').length,
+        delivering: deliveringCount,
         runningTasks,
         pendingApprovals,
       },

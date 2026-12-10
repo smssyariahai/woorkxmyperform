@@ -18,6 +18,8 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
   const [items, setItems] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
   const [unassigned, setUnassigned] = useState<any[]>([]);
+  // Fase 5: semua agent aktif kantor ini — kandidat kepala divisi (AI).
+  const [allAgents, setAllAgents] = useState<any[]>([]);
   const [modal, setModal] = useState<null | 'add' | 'edit'>(null);
   const [sel, setSel] = useState<any>(null);
   const [form, setForm] = useState({
@@ -27,6 +29,7 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
     zone: '',
     capacity: '',
     headUserId: '',
+    headAgentId: '',
     isActive: true,
   });
   const [assignSel, setAssignSel] = useState<Record<string, string>>({});
@@ -42,13 +45,14 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
       setItems(j.data.items ?? []);
       setMembers(j.data.members ?? []);
       setUnassigned(j.data.unassignedAgents ?? []);
+      setAllAgents(j.data.allAgents ?? []);
     }
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
   function openAdd() {
-    setForm({ name: '', description: '', floor: '', zone: '', capacity: '', headUserId: '', isActive: true });
+    setForm({ name: '', description: '', floor: '', zone: '', capacity: '', headUserId: '', headAgentId: '', isActive: true });
     setModal('add');
   }
 
@@ -61,6 +65,7 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
       zone: d.zone ?? '',
       capacity: d.capacity != null ? String(d.capacity) : '',
       headUserId: d.headUserId ?? '',
+      headAgentId: d.headAgentId ?? '',
       isActive: d.isActive !== false,
     });
     setModal('edit');
@@ -81,6 +86,7 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
           zone: form.zone.trim(),
           capacity: form.capacity === '' ? null : Number(form.capacity),
           headUserId: form.headUserId === '' ? null : form.headUserId,
+          headAgentId: form.headAgentId === '' ? null : form.headAgentId,
           isActive: form.isActive,
         }),
       });
@@ -205,6 +211,9 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
             {d.headName && (
               <p className="mt-2 text-[12.5px] text-muted">Pimpinan: <span className="font-semibold text-ink">{d.headName}</span></p>
             )}
+            {d.headAgentName && (
+              <p className="mt-1 text-[12.5px] text-muted">Kepala divisi (AI): <span className="font-semibold text-ink">{d.headAgentName}</span></p>
+            )}
             {d.description && <p className="mt-2 text-[12.5px] text-muted">{d.description}</p>}
 
             <div className="mt-3 border-t border-line pt-3">
@@ -216,6 +225,9 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
                       <span className="inline-flex items-center gap-1.5 text-ink">
                         <Bot className="h-3.5 w-3.5 text-muted" /> {a.name}
                         <span className="text-muted text-[12px]">— {a.role}</span>
+                        {a.id === d.headAgentId && (
+                          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10.5px] font-bold text-violet-700">Kepala divisi</span>
+                        )}
                       </span>
                       {canManage && (
                         <ActionMenu
@@ -297,6 +309,15 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
                   <option key={m.id} value={m.id}>{m.name}</option>
                 ))}
               </select>
+            </Field>
+            <Field label="Kepala divisi (agent AI)">
+              <select value={form.headAgentId} onChange={(e) => setForm({ ...form, headAgentId: e.target.value })} className="input">
+                <option value="">— Tidak ada —</option>
+                {allAgents.map((a: any) => (
+                  <option key={a.id} value={a.id}>{a.name} — {a.role}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-[11.5px] text-muted">Agent yang ditunjuk sebagai kepala divisi ini. Satu agent boleh mengepalai beberapa divisi; agent tidak harus menjadi anggota divisi ini.</p>
             </Field>
             <label className="flex items-center gap-2 text-[13px] text-ink cursor-pointer">
               <input

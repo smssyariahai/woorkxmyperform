@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Boxes, Gauge, ListChecks, MessageSquareText, MoonStar, PanelRight, PanelRightClose, Settings2 } from 'lucide-react';
+import { Boxes, Gauge, ListChecks, MessageSquareText, MoonStar, Network, PanelRight, PanelRightClose, Settings2 } from 'lucide-react';
 import { KantorClient } from '@/components/kantor/KantorClient';
 import KantorRoom from '@/components/kantor/KantorRoom';
 import { CommandPanel } from '@/components/kantor/CommandPanel';
 import { CommandCenterPanel } from '@/components/kantor/CommandCenterPanel';
+import { TaskChainPanel } from '@/components/kantor/TaskChainPanel';
 import { KantorActivityPanels } from '@/components/kantor/KantorActivityPanels';
 import { cn } from '@/lib/utils';
 
@@ -15,11 +16,14 @@ type ViewMode = '3d' | '2d';
 /** Tab mobile (<xl): di HP scene 3D dan chat TIDAK ditumpuk — satu layar
  *  penuh per tab, seperti aplikasi chat. Di desktop (xl ke atas) keduanya
  *  berdampingan seperti biasa dan tab ini tidak tampil. */
-type MobileTab = 'scene' | 'chat' | 'command';
+type MobileTab = 'scene' | 'chat' | 'command' | 'chain';
 
-/** Tab panel kanan desktop: AI Chat atau Pusat Kendali (Fase 7a1). Di HP
- *  disinkronkan dengan MobileTab ('chat'/'command'). */
-type RightPanelTab = 'chat' | 'command';
+/** Tab panel kanan desktop: AI Chat, Pusat Kendali (Fase 7a1), atau
+ *  Rantai Tugas (Fase 6 — tree delegasi berjenjang). Di HP disinkronkan
+ *  dengan MobileTab ('chat'/'command'/'chain'). Rantai Tugas terlihat
+ *  semua pengguna kantor (guard API: modul kantor), tidak digate
+ *  canViewCommandCenter seperti Pusat Kendali. */
+type RightPanelTab = 'chat' | 'command' | 'chain';
 
 const STORAGE_KEY = 'woork.kantorView';
 const PANEL_STORAGE_KEY = 'woork.kantorPanel';
@@ -81,9 +85,9 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
       const panel = localStorage.getItem(PANEL_STORAGE_KEY);
       if (panel === 'closed') setPanelOpen(false);
       const tab = localStorage.getItem(MOBILE_TAB_KEY);
-      if (tab === 'scene' || tab === 'chat' || tab === 'command') setMobileTab(tab);
+      if (tab === 'scene' || tab === 'chat' || tab === 'command' || tab === 'chain') setMobileTab(tab);
       const right = localStorage.getItem(RIGHT_TAB_KEY);
-      if (right === 'chat' || right === 'command') setRightTab(right);
+      if (right === 'chat' || right === 'command' || right === 'chain') setRightTab(right);
     } catch {
       // abaikan — localStorage tidak tersedia
     }
@@ -91,8 +95,8 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
 
   const pickMobileTab = (next: MobileTab) => {
     setMobileTab(next);
-    // Tab mobile chat/command = tab panel kanan yang sama.
-    if (next === 'chat' || next === 'command') pickRightTab(next);
+    // Tab mobile chat/command/chain = tab panel kanan yang sama.
+    if (next === 'chat' || next === 'command' || next === 'chain') pickRightTab(next);
     try {
       localStorage.setItem(MOBILE_TAB_KEY, next);
     } catch {
@@ -241,6 +245,19 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
             Pusat Kendali
           </button>
         )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'chain'}
+          onClick={() => pickMobileTab('chain')}
+          className={cn(
+            'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+            mobileTab === 'chain' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
+          )}
+        >
+          <Network className="h-4 w-4" />
+          Rantai Tugas
+        </button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row xl:items-stretch xl:gap-4">
@@ -267,21 +284,26 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
               mobileTab === 'scene' && 'hidden xl:flex',
             )}
           >
-            {canViewCommandCenter && (
-              <div className="flex shrink-0 rounded-lg border bg-white dark:bg-slate-900 p-1" role="tablist" aria-label="Panel kanan">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rightTab === 'chat'}
-                  onClick={() => pickRightTab('chat')}
-                  className={cn(
-                    'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-                    rightTab === 'chat' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
-                  )}
-                >
-                  <MessageSquareText className="h-3.5 w-3.5" />
-                  AI Chat
-                </button>
+            {/* Tab panel kanan: AI Chat (semua) / Pusat Kendali (hanya
+                canViewCommandCenter) / Rantai Tugas (semua, Fase 6).
+                Switcher selalu tampil — sebelumnya hanya saat
+                canViewCommandCenter, sehingga pengguna tanpa izin itu
+                tidak punya jalan ke Rantai Tugas. */}
+            <div className="flex shrink-0 rounded-lg border bg-white dark:bg-slate-900 p-1" role="tablist" aria-label="Panel kanan">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rightTab === 'chat'}
+                onClick={() => pickRightTab('chat')}
+                className={cn(
+                  'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                  rightTab === 'chat' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
+                )}
+              >
+                <MessageSquareText className="h-3.5 w-3.5" />
+                AI Chat
+              </button>
+              {canViewCommandCenter && (
                 <button
                   type="button"
                   role="tab"
@@ -295,10 +317,25 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
                   <Gauge className="h-3.5 w-3.5" />
                   Pusat Kendali
                 </button>
-              </div>
-            )}
+              )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rightTab === 'chain'}
+                onClick={() => pickRightTab('chain')}
+                className={cn(
+                  'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                  rightTab === 'chain' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
+                )}
+              >
+                <Network className="h-3.5 w-3.5" />
+                Rantai Tugas
+              </button>
+            </div>
             {rightTab === 'command' && canViewCommandCenter ? (
               <CommandCenterPanel className="min-h-0 flex-1" />
+            ) : rightTab === 'chain' ? (
+              <TaskChainPanel className="min-h-0 flex-1" />
             ) : (
               <CommandPanel
                 className="min-h-0 flex-1"

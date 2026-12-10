@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import type { AuthContext } from '@/lib/auth-helpers';
+import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import { AGENT_DEFINITIONS } from './registry';
 import { TOOLS } from './tools';
 
@@ -43,6 +44,10 @@ export interface AgentInput {
   tools: string[];
   systemInstructions: string;
   isEnabled: boolean;
+  /** Fase 1 hierarki: id atasan langsung, NULL = root (tanpa atasan). */
+  reportsToId: string | null;
+  /** Divisi agent, NULL = Tanpa divisi. */
+  departmentId: string | null;
 }
 
 export interface AgentInputResult {
@@ -143,10 +148,168 @@ export function validateAgentInput(
   const isEnabled =
     typeof rawEnabled === 'boolean' ? rawEnabled : existing?.isEnabled ?? true;
 
+  // Fase 1 hierarki: reportsToId + departmentId. Tidak dikirim = pertahankan
+  // nilai lama (PATCH) / NULL (create). null atau string kosong = lepas
+  // (jadi root / Tanpa divisi). Tipe lain = error. Validasi keberadaan +
+  // org + siklus dilakukan server di validateReportsToId /
+  // validateDepartmentId (butuh akses DB) — di sini hanya bentuknya.
+  const parseNullableId = (
+    key: string,
+    label: string
+  ): { ok: true; value: string | null } | { ok: false; message: string } => {
+    const raw = pick(key);
+    if (raw === undefined) return { ok: true, value: existing?.[key as 'reportsToId' | 'departmentId'] ?? null };
+    if (raw === null) return { ok: true, value: null };
+    if (typeof raw === 'string') {
+      const v = raw.trim();
+      return { ok: true, value: v === '' ? null : v };
+    }
+    return { ok: false, message: `${label} tidak valid.` };
+  };
+  const parsedReportsTo = parseNullableId('reportsToId', 'Atasan');
+  if (!parsedReportsTo.ok) return { ok: false, message: parsedReportsTo.message };
+  const parsedDept = parseNullableId('departmentId', 'Divisi');
+  if (!parsedDept.ok) return { ok: false, message: parsedDept.message };
+
   return {
     ok: true,
-    data: { name, role, description, avatarColor, skills, tools, systemInstructions, isEnabled },
+    data: {
+      name,
+      role,
+      description,
+      avatarColor,
+      skills,
+      tools,
+      systemInstructions,
+      isEnabled,
+      reportsToId: parsedReportsTo.value,
+      departmentId: parsedDept.value,
+    },
   };
+}
+
+/**
+ * Validasi server hierarki (Fase 1) — butuh DB, jadi terpisah dari
+ * validateAgentInput. `client` harus client tenant (tipe TenantPrismaClient);
+ * `selfId` null saat create, id agent saat PATCH.
+ * - Atasan harus agent di organisasi yang sama.
+ * - Tidak boleh diri sendiri.
+ * - Tidak boleh keturunannya sendiri: rantai ke atas dari calon atasan
+ *   ditelusuri sampai root; bila bertemu selfId berarti siklus.
+ * - Atasan nonaktif BOLEH: relasi tidak berubah, chart nanti yang menandai
+ *   subtree nonaktif (diputuskan Fase 1).
+ */
+export async function validateReportsToId(
+  client: TenantPrismaClient,
+  organizationId: string,
+  selfId: string | null,
+  reportsToId: string | null
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (reportsToId === null) return { ok: true };
+  if (selfId !== null && reportsToId === selfId) {
+    return { ok: false, message: 'Agent tidak bisa melapor ke dirinya sendiri.' };
+  }
+  const manager = await client.agent.findFirst({
+    where: { id: reportsToId, organizationId },
+    select: { id: true, reportsToId: true },
+  });
+  if (!manager) {
+    return { ok: false, message: 'Atasan tidak ditemukan di kantor ini.' };
+  }
+  if (selfId === null) return { ok: true };
+  // Telusuri rantai ke atas dari calon atasan: bila bertemu diri sendiri,
+  // calon atasan adalah keturunan kita — menolak mencegah segala siklus.
+  let current: string | null = manager.reportsToId;
+  let depth = 0;
+  while (current !== null) {
+    if (current === selfId) {
+      return {
+        ok: false,
+        message: 'Atasan tidak boleh bawahan agent ini (akan membentuk siklus).',
+      };
+    }
+    depth += 1;
+    if (depth > 500) {
+      return { ok: false, message: 'Rantai atasan terlalu dalam / rusak.' };
+    }
+    const next = await client.agent.findFirst({
+      where: { id: current, organizationId },
+      select: { reportsToId: true },
+    });
+    if (!next) {
+      return { ok: false, message: 'Rantai atasan terputus (atasan di atas tidak ditemukan).' };
+    }
+    current = next.reportsToId;
+  }
+  return { ok: true };
+}
+
+/** Validasi server divisi: harus department di organisasi yang sama (atau null). */
+export async function validateDepartmentId(
+  client: TenantPrismaClient,
+  organizationId: string,
+  departmentId: string | null
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (departmentId === null) return { ok: true };
+  const dept = await client.department.findFirst({
+    where: { id: departmentId, organizationId },
+    select: { id: true },
+  });
+  if (!dept) {
+    return { ok: false, message: 'Divisi tidak ditemukan di kantor ini.' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Fase 5 — validasi server kepala divisi (agent AI): harus agent di
+ * organisasi yang sama (atau null = tidak ada kepala divisi).
+ * - Agent yang sama BOLEH menjadi kepala beberapa divisi (tidak ada
+ *   batasan unik di skema; tenant kecil sering satu agent memegang
+ *   dua divisi). Keputusan Fase 5 — dicatat, bukan dibatasi kode.
+ * - Agent nonaktif BOLEH ditunjuk: penunjukan tidak berubah, chart
+ *   nanti yang menandai kepala nonaktif (konsisten dengan keputusan
+ *   Fase 1 untuk atasan nonaktif).
+ * - Agent TIDAK wajib menjadi anggota divisi itu (Agent.departmentId
+ *   boleh berbeda/null): kepala divisi adalah jabatan, bukan
+ *   keanggotaan — mis. Aria bisa mengepalai divisi tanpa duduk di sana.
+ */
+export async function validateHeadAgentId(
+  client: TenantPrismaClient,
+  organizationId: string,
+  headAgentId: string | null
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (headAgentId === null) return { ok: true };
+  const agent = await client.agent.findFirst({
+    where: { id: headAgentId, organizationId },
+    select: { id: true },
+  });
+  if (!agent) {
+    return { ok: false, message: 'Kepala divisi (agent) tidak ditemukan di kantor ini.' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Fase 3 — sinkronisasi salinan denormalisasi `departmentId` di
+ * `AgentWorkstationAssignment` dengan `Agent.departmentId`.
+ *
+ * Salinan itu hanya ditulis route workstations saat assign (PUT, dari
+ * `agent.departmentId` saat itu) dan dibaca GET workstations — jadi
+ * begitu divisi agent diubah dari tempat lain, salinan itu basi.
+ * SEMUA penulis `Agent.departmentId` wajib memanggil helper ini setelah
+ * update: PATCH agent, assign/lepas divisi, hapus divisi. `updateMany`
+ * adalah no-op (tanpa error) bila agent belum punya assignment.
+ */
+export async function syncWorkstationAssignmentDepartment(
+  client: TenantPrismaClient,
+  agentId: string,
+  departmentId: string | null
+): Promise<void> {
+  await client.agentWorkstationAssignment.updateMany({
+    where: { agentId },
+    data: { departmentId },
+  });
 }
 
 /** Bentuk baris Agent DB menjadi input yang sudah dinormalisasi. */
@@ -159,6 +322,8 @@ export function agentRowToInput(row: {
   tools: string | null;
   systemInstructions: string | null;
   isEnabled: boolean;
+  reportsToId?: string | null;
+  departmentId?: string | null;
 }): AgentInput {
   let skills: string[] = [];
   let tools: string[] = [];
@@ -181,6 +346,8 @@ export function agentRowToInput(row: {
     tools: Array.isArray(tools) ? tools : [],
     systemInstructions: row.systemInstructions ?? '',
     isEnabled: row.isEnabled,
+    reportsToId: row.reportsToId ?? null,
+    departmentId: row.departmentId ?? null,
   };
 }
 

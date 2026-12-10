@@ -15,6 +15,15 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
         agent: { select: { id: true, name: true, role: true, avatarColor: true } },
         events: { orderBy: { createdAt: 'asc' } },
         approvals: { orderBy: { createdAt: 'desc' } },
+        // Fase 2 — rantai parent→subtask terbaca dari detail tugas.
+        subtasks: {
+          select: {
+            id: true, title: true, status: true, progress: true,
+            agent: { select: { id: true, name: true } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+        parent: { select: { id: true, title: true, status: true } },
       },
     });
     if (!task) return apiErr('Tugas tidak ditemukan.', 404);

@@ -113,6 +113,7 @@ const STATE_BADGE: Record<KantorStation['state'] | RoutineStationState, string> 
   WaitingElevator: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200',
   InElevator: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200',
   Returning: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
+  Delivering: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
 }
 
 /** Label state berbahasa Indonesia — SAMA dengan KANTOR_STATE_LABEL
@@ -142,6 +143,7 @@ const STATE_LABEL: Record<KantorStation['state'] | RoutineStationState, string> 
   WaitingElevator: 'Menunggu lift',
   InElevator: 'Di lift',
   Returning: 'Kembali bekerja',
+  Delivering: 'Mengantar',
 }
 
 export default function KantorRoom({

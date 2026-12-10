@@ -3,6 +3,7 @@ import { requirePermission, requireModule } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { parseCommand } from '@/lib/agents/intent';
+import { resolveCommandTargetAgent, adjustToolKeyForTop } from '@/lib/agents/hierarchy';
 import { parseReportFormat } from '@/lib/agents/format';
 import { getNineRouterConfig } from '@/lib/bot/ninerouter';
 import { ensureAgents, enqueueTask, cancelTask, retryTask } from '@/lib/agents/scheduler';
@@ -34,6 +35,16 @@ export async function GET(req: Request) {
       include: {
         agent: { select: { id: true, name: true, avatarColor: true } },
         events: { orderBy: { createdAt: 'desc' }, take: 1, select: { eventType: true, message: true, createdAt: true } },
+        // Fase 2 — rantai parent→subtask terbaca dari daftar: tiap tugas
+        // membawa subtask-nya (judul + status + agent) dan induknya.
+        subtasks: {
+          select: {
+            id: true, title: true, status: true,
+            agent: { select: { id: true, name: true } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+        parent: { select: { id: true, title: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: 50,
@@ -52,6 +63,14 @@ export async function GET(req: Request) {
       updatedAt: t.updatedAt,
       agent: t.agent,
       inputPayload: t.inputPayload || '{}',
+      parentTaskId: t.parentTaskId ?? null,
+      parentTitle: t.parent?.title ?? null,
+      subtasks: (t.subtasks ?? []).map((s: any) => ({
+        id: s.id,
+        title: s.title,
+        status: s.status,
+        agentName: s.agent?.name ?? null,
+      })),
       latestEvent: t.events?.[0]
         ? { eventType: t.events[0].eventType, message: t.events[0].message, createdAt: t.events[0].createdAt }
         : null,
@@ -141,11 +160,35 @@ export async function POST(req: Request) {
     }
 
     // --- buat tugas baru ---
-    const agent = await prisma.agent.findFirst({
-      where: { organizationId: ctx.organizationId, name: { equals: intent.agentName, mode: 'insensitive' } },
-    });
+    // Fase 2 — perintah user SELALU masuk ke puncak hierarki (Agent
+    // Manager, lib/agents/hierarchy.ts): walau perintah menyebut nama
+    // agent lain, tugas dibuat untuk puncak dan puncak yang
+    // mendelegasikan ke bawah. Bila tidak ada puncak yang memenuhi
+    // aturan, fallback ke perilaku lama (agent dari parseCommand).
+    const target = await resolveCommandTargetAgent(ctx.organizationId, intent);
+    const agent = target.agent;
     if (!agent) return apiErr(`Agent ${intent.agentName} tidak ditemukan.`, 404);
     if (!agent.isEnabled) return apiErr(`Agent ${agent.name} sedang nonaktif.`, 422);
+    const routedToTop = target.routedToTop;
+
+    // Fase 2 — tool topik (mis. rekap_keuangan milik Dian, status_sistem
+    // milik Citra) belum tentu dipegang puncak. Bila puncak tidak
+    // memegang tool itu, kosongkan toolKey supaya scheduler merencanakan
+    // lewat AI (planWithAI memilih delegasi_tugas ke pemilik tool);
+    // bila AI nonaktif, tugas gagal dengan jujur, bukan FAILED permanen
+    // karena "tidak diizinkan memakai tool". ToolKey asli disimpan di
+    // inputPayload (originalToolKey) untuk jejak.
+    let toolKey = intent.toolKey;
+    let originalToolKey: string | null = null;
+    if (routedToTop && toolKey) {
+      if (adjustToolKeyForTop(agent.tools, toolKey) === null) {
+        originalToolKey = toolKey;
+        toolKey = null;
+      }
+    }
+    const reply = routedToTop
+      ? `${agent.name} menerima perintah sebagai puncak hierarki${target.namedAgent && target.namedAgent.toLowerCase() !== agent.name.toLowerCase() ? ` — perintah ke ${target.namedAgent} diteruskan ke ${agent.name}` : ''}.`
+      : intent.reply;
 
     // Wave 4 — tandai tugas untuk AI: scheduler memakai planWithAI +
     // composeReportWithAI bila gateway 9Router aktif; bila nonaktif (atau
@@ -169,10 +212,16 @@ export async function POST(req: Request) {
         status: 'QUEUED',
         requiresApproval: intent.requiresApproval,
         inputPayload: JSON.stringify({
-          toolKey: intent.toolKey,
+          toolKey,
           toolArgs: intent.toolArgs,
           command,
           useAi,
+          // Fase 2 — jejak routing ke puncak (topRule null = fallback
+          // perilaku lama); originalToolKey = tool topik yang dikosongkan
+          // karena puncak tidak memegangnya (lihat di atas).
+          routedToTop,
+          topRule: target.topRule,
+          originalToolKey,
           // Jawaban langsung router (topik tanpa tool/data, mis. rekap
           // gaji) — scheduler menyelesaikan tugas dengan teks ini.
           directAnswer: intent.directAnswer ?? null,
@@ -198,7 +247,7 @@ export async function POST(req: Request) {
       ipAddress: getClientIp(req),
     });
 
-    return apiOk({ reply: intent.reply, taskId: task.id, agent: task.agent }, 201);
+    return apiOk({ reply, taskId: task.id, agent: task.agent, routedToTop, topRule: target.topRule }, 201);
   } catch (e: any) {
     if (e instanceof Response) return e;
     return apiErr('Gagal memproses perintah.', 500);

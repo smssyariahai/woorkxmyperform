@@ -26,6 +26,7 @@ import {
   PanelRightClose,
   RotateCcw,
   Send,
+  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -43,9 +44,12 @@ const STATUS_LABEL: Record<string, string> = {
   COMPLETED: 'Selesai',
   FAILED: 'Gagal',
   CANCELLED: 'Dibatalkan',
+  // Fase 2 delegasi berjenjang.
+  WAITING_SUBTASKS: 'Menunggu subtask',
+  DELIVERED: 'Terkirim — menunggu konfirmasi atasan',
 };
 
-const ACTIVE_STATUSES = ['QUEUED', 'RUNNING', 'WAITING_APPROVAL'];
+const ACTIVE_STATUSES = ['QUEUED', 'RUNNING', 'WAITING_APPROVAL', 'WAITING_SUBTASKS', 'DELIVERED'];
 const FINAL_STATUSES = ['COMPLETED', 'FAILED', 'CANCELLED'];
 
 /** Urutan kanonik agent — dipakai untuk default + pemilik tool. */
@@ -166,6 +170,8 @@ interface WorkspaceAgent {
   currentStatus?: string;
   isEnabled: boolean;
   description: string | null;
+  /** id atasan langsung (null = root) — dipakai menghitung bawahan langsung. */
+  reportsToId?: string | null;
 }
 
 /** GET /api/kantor/workspace — bila endpoint belum ada / gagal muat,
@@ -177,15 +183,27 @@ interface WorkspaceInfo {
   aiEnabled: boolean;
 }
 
+interface TaskSubtask {
+  id: string;
+  title: string;
+  status: string;
+  agentName: string | null;
+}
+
 interface CommandTask {
   id: string;
   title: string;
+  agentId?: string | null;
   agentName: string | null;
   status: string;
   progress: number;
   createdAt: string;
   /** Teks perintah asli (optimistic); diganti inputPayload.command bila ada. */
   commandText?: string;
+  /** Fase 2 — rantai parent→subtask (dari GET /api/kantor/tasks). */
+  parentTaskId?: string | null;
+  parentTitle?: string | null;
+  subtasks?: TaskSubtask[];
 }
 
 interface ReportFile {
@@ -446,6 +464,15 @@ export function CommandPanel({
   const [loadingTasks, setLoadingTasks] = useState(true);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [busyApprovalId, setBusyApprovalId] = useState<string | null>(null);
+  // Fase 2 — form delegasi manual ("Delegasikan ke bawahan") per tugas.
+  const [delegateForTaskId, setDelegateForTaskId] = useState<string | null>(null);
+  const [delegateAgentId, setDelegateAgentId] = useState('');
+  const [delegateTitle, setDelegateTitle] = useState('');
+  const [delegateBusy, setDelegateBusy] = useState(false);
+  // Fase 3 — Terima / Minta revisi hasil subtask DELIVERED (per subtask).
+  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+  const [reviseForId, setReviseForId] = useState<string | null>(null);
+  const [reviseNote, setReviseNote] = useState('');
   // Detail per tugas (command + hasil) dari /api/agent-tasks.
   const [details, setDetailsState] = useState<Record<string, TaskDetail>>({});
   const detailsRef = useRef<Record<string, TaskDetail>>({});
@@ -491,11 +518,15 @@ export function CommandPanel({
           return {
             id: t.id,
             title: t.title,
+            agentId: t.agent?.id ?? null,
             agentName: t.agent?.name ?? null,
             status: t.status,
             progress: t.progress ?? 0,
             createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date(t.createdAt).toISOString(),
             commandText: detail?.command,
+            parentTaskId: t.parentTaskId ?? null,
+            parentTitle: t.parentTitle ?? null,
+            subtasks: Array.isArray(t.subtasks) ? t.subtasks : [],
           };
         });
       }
@@ -628,6 +659,10 @@ export function CommandPanel({
   const avatarColor = (name: string | null | undefined): string =>
     (name ? agentColorByName[name] : undefined) ?? '#007AFD';
 
+  /** Fase 2 — bawahan langsung seorang agent (reportsToId == agentId). */
+  const directReportsOf = (agentId: string | null | undefined): WorkspaceAgent[] =>
+    !agentId ? [] : agents.filter((a) => a.reportsToId === agentId);
+
   const showReply = (msg: string, kind: 'ok' | 'error' = 'ok') => {
     setReply(msg);
     setReplyKind(kind);
@@ -722,6 +757,62 @@ export function CommandPanel({
       );
     } finally {
       setBusyApprovalId(null);
+    }
+  };
+
+  /** Fase 3 — Terima / Minta revisi hasil subtask DELIVERED, atas nama
+   *  atasan (pemberi subtask). Server menolak bila tugas bukan DELIVERED
+   *  atau catatan revisi kosong. */
+  const reviewSubtask = async (subtaskId: string, accept: boolean) => {
+    if (reviewBusyId) return;
+    if (!accept && !reviseNote.trim()) return;
+    setReviewBusyId(subtaskId);
+    try {
+      await fetchJson(`/api/agent-tasks/${subtaskId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: accept ? 'accept' : 'request_revision',
+          note: accept ? undefined : reviseNote.trim(),
+        }),
+      });
+      showReply(
+        accept
+          ? 'Hasil diterima — tugas induk lanjut bila semua subtask sudah diterima.'
+          : 'Revisi diminta — subtask masuk antrean untuk dikerjakan ulang.',
+      );
+      setReviseForId(null);
+      setReviseNote('');
+      void load(true);
+    } catch (e: unknown) {
+      showReply(e instanceof Error ? e.message : 'Gagal mengonfirmasi hasil.', 'error');
+    } finally {
+      setReviewBusyId(null);
+    }
+  };
+
+  /** Fase 2 — kirim delegasi manual ke bawahan langsung agent pelaksana
+   *  tugas. Server menolak bila target bukan bawahan langsung, kedalaman
+   *  maks terlampaui, atau tugas sudah final. */
+  const delegateTask = async (taskId: string) => {
+    const title = delegateTitle.trim();
+    if (!delegateAgentId || !title || delegateBusy) return;
+    setDelegateBusy(true);
+    try {
+      await fetchJson(`/api/agent-tasks/${taskId}/delegate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId: delegateAgentId, title }),
+      });
+      showReply('Subtask dibuat untuk bawahan — tugas masuk antrean.');
+      setDelegateForTaskId(null);
+      setDelegateAgentId('');
+      setDelegateTitle('');
+      void load(true);
+    } catch (e: unknown) {
+      showReply(e instanceof Error ? e.message : 'Gagal mendelegasikan tugas.', 'error');
+    } finally {
+      setDelegateBusy(false);
     }
   };
 
@@ -1063,6 +1154,13 @@ export function CommandPanel({
                   const agentInitialChar = agentInitial(t.agentName ?? '?');
                   const taskApprovals = approvalsByTask.get(t.id) ?? [];
                   const isActive = ACTIVE_STATUSES.includes(t.status);
+                  // Fase 2 — delegasi manual hanya dari tugas yang masih
+                  // berjalan/menunggu dan hanya bila pelaksananya punya
+                  // bawahan langsung.
+                  const directReports = directReportsOf(t.agentId);
+                  const canDelegate =
+                    ['QUEUED', 'RUNNING', 'WAITING_APPROVAL', 'WAITING_SUBTASKS'].includes(t.status) &&
+                    directReports.length > 0;
                   return (
                     <div key={t.id} className="space-y-2">
                       {/* Bubble user (kanan) */}
@@ -1119,6 +1217,84 @@ export function CommandPanel({
                                 {detail && <div className="mt-2"><ResultData data={detail.data} /></div>}
                               </div>
                             )}
+                            {t.status === 'WAITING_SUBTASKS' && (
+                              <div>
+                                <p className="flex items-center gap-2 text-sm">
+                                  <Loader2 className="h-4 w-4 animate-spin text-brand" />
+                                  Menunggu subtask selesai…
+                                </p>
+                                <p className="mt-1 text-sm text-muted">
+                                  Bagian {t.agentName ?? 'agent'} sudah selesai — tugas ini selesai setelah semua
+                                  subtask di bawah selesai.
+                                </p>
+                              </div>
+                            )}
+                            {t.status === 'DELIVERED' && (
+                              <div>
+                                <p className="text-sm">Hasil sudah diantar ke atasan — menunggu konfirmasi.</p>
+                                {detail?.summary && <p className="mt-1 text-sm text-muted">{detail.summary}</p>}
+                                {/* Fase 3 — Terima / Minta revisi (tugas ini
+                                    sendiri tampil di thread; tombol yang sama
+                                    juga ada di kotak rantai induknya). */}
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => void reviewSubtask(t.id, true)}
+                                    disabled={reviewBusyId === t.id}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    Terima hasil
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReviseForId(t.id);
+                                      setReviseNote('');
+                                    }}
+                                    disabled={reviewBusyId === t.id}
+                                    className="inline-flex items-center rounded-lg border px-3 py-1.5 text-xs font-medium text-muted hover:text-ink disabled:opacity-50"
+                                  >
+                                    Minta revisi
+                                  </button>
+                                </div>
+                                {reviseForId === t.id && (
+                                  <div className="mt-2 flex flex-col gap-2">
+                                    <input
+                                      type="text"
+                                      value={reviseNote}
+                                      onChange={(e) => setReviseNote(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          void reviewSubtask(t.id, false);
+                                        }
+                                      }}
+                                      placeholder="Catatan revisi untuk pelaksana…"
+                                      aria-label="Catatan revisi"
+                                      className="w-full rounded-md border bg-white dark:bg-slate-900 px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                                    />
+                                    <div className="flex gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => void reviewSubtask(t.id, false)}
+                                        disabled={!reviseNote.trim() || reviewBusyId === t.id}
+                                        className="inline-flex items-center rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                                      >
+                                        Kirim revisi
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setReviseForId(null)}
+                                        className="inline-flex items-center rounded-lg border px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
+                                      >
+                                        Batal
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                             {t.status === 'COMPLETED' && (
                               <div className="space-y-2">
                                 {ackByTask[t.id] && (
@@ -1168,6 +1344,89 @@ export function CommandPanel({
                               </p>
                             )}
                             {t.status === 'CANCELLED' && <p className="text-sm text-muted">Tugas dibatalkan.</p>}
+                            {/* Fase 2 — rantai parent→subtask */}
+                            {(t.parentTitle || (t.subtasks?.length ?? 0) > 0) && (
+                              <div className="mt-2 rounded-lg border bg-muted/40 px-2.5 py-2 text-xs">
+                                {t.parentTitle && (
+                                  <p className="text-muted">
+                                    ↳ Subtask dari: <span className="font-medium text-ink">{t.parentTitle}</span>
+                                  </p>
+                                )}
+                                {(t.subtasks ?? []).map((s) => (
+                                  <div key={s.id} className="mt-1.5">
+                                    <p className="text-muted">
+                                      ↳ <span className="font-medium text-ink">{s.agentName ?? 'Agent'}</span>
+                                      {': '}
+                                      {s.title}
+                                      {' · '}
+                                      {STATUS_LABEL[s.status] ?? s.status}
+                                    </p>
+                                    {/* Fase 3 — Terima / Minta revisi hasil
+                                        subtask DELIVERED, atas nama atasan.
+                                        Ditekan user manusia di Command Center. */}
+                                    {s.status === 'DELIVERED' && (
+                                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => void reviewSubtask(s.id, true)}
+                                          disabled={reviewBusyId === s.id}
+                                          className="inline-flex items-center gap-1 rounded-md bg-brand px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-50"
+                                        >
+                                          <Check className="h-3 w-3" />
+                                          Terima
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setReviseForId(s.id);
+                                            setReviseNote('');
+                                          }}
+                                          disabled={reviewBusyId === s.id}
+                                          className="inline-flex items-center rounded-md border px-2.5 py-1 text-[11px] font-medium text-muted hover:text-ink disabled:opacity-50"
+                                        >
+                                          Minta revisi
+                                        </button>
+                                        {reviseForId === s.id && (
+                                          <div className="flex w-full flex-col gap-1.5">
+                                            <input
+                                              type="text"
+                                              value={reviseNote}
+                                              onChange={(e) => setReviseNote(e.target.value)}
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                  e.preventDefault();
+                                                  void reviewSubtask(s.id, false);
+                                                }
+                                              }}
+                                              placeholder="Catatan revisi untuk pelaksana…"
+                                              aria-label="Catatan revisi"
+                                              className="w-full rounded-md border bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] text-ink outline-none focus:border-brand"
+                                            />
+                                            <div className="flex gap-2">
+                                              <button
+                                                type="button"
+                                                onClick={() => void reviewSubtask(s.id, false)}
+                                                disabled={!reviseNote.trim() || reviewBusyId === s.id}
+                                                className="inline-flex items-center rounded-md bg-brand px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-50"
+                                              >
+                                                Kirim revisi
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => setReviseForId(null)}
+                                                className="inline-flex items-center rounded-md border px-2.5 py-1 text-[11px] font-medium text-muted hover:text-ink"
+                                              >
+                                                Batal
+                                              </button>
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                             {/* Persetujuan menempel pada pesan agent tugasnya */}
                             {taskApprovals.map(approvalCard)}
                             {/* Aksi tugas */}
@@ -1193,6 +1452,18 @@ export function CommandPanel({
                                       },
                                     },
                                     {
+                                      // Fase 2 — delegasi manual ke bawahan
+                                      // langsung pelaksana tugas ini.
+                                      label: 'Delegasikan ke bawahan',
+                                      icon: Users,
+                                      hidden: !canDelegate,
+                                      onClick: () => {
+                                        setDelegateForTaskId(t.id);
+                                        setDelegateAgentId(directReports[0]?.id ?? '');
+                                        setDelegateTitle('');
+                                      },
+                                    },
+                                    {
                                       label: 'Batal',
                                       icon: X,
                                       danger: true,
@@ -1211,6 +1482,64 @@ export function CommandPanel({
                                 />
                               )}
                             </div>
+                            {/* Fase 2 — form delegasi manual ke bawahan langsung */}
+                            {delegateForTaskId === t.id && (
+                              <div className="mt-2 rounded-lg border bg-muted/40 px-2.5 py-2">
+                                <p className="text-xs font-medium">
+                                  Delegasikan ke bawahan {t.agentName ?? 'agent'}
+                                </p>
+                                <div className="mt-2 flex flex-col gap-2">
+                                  <select
+                                    value={delegateAgentId}
+                                    onChange={(e) => setDelegateAgentId(e.target.value)}
+                                    aria-label="Pilih bawahan"
+                                    className="w-full rounded-md border bg-white dark:bg-slate-900 px-2 py-1.5 text-xs text-ink"
+                                  >
+                                    {directReports.map((a) => (
+                                      <option key={a.id} value={a.id}>
+                                        {a.name} — {a.role}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    type="text"
+                                    value={delegateTitle}
+                                    onChange={(e) => setDelegateTitle(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        void delegateTask(t.id);
+                                      }
+                                    }}
+                                    placeholder="Judul subtask…"
+                                    aria-label="Judul subtask"
+                                    className="w-full rounded-md border bg-white dark:bg-slate-900 px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                                  />
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => void delegateTask(t.id)}
+                                      disabled={!delegateAgentId || !delegateTitle.trim() || delegateBusy}
+                                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                                    >
+                                      {delegateBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                                      Kirim subtask
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setDelegateForTaskId(null)}
+                                      className="inline-flex items-center rounded-lg border px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
+                                    >
+                                      Batal
+                                    </button>
+                                  </div>
+                                  <p className="text-[11px] leading-snug text-muted">
+                                    Hanya bawahan langsung {t.agentName ?? 'agent'} yang bisa dipilih — delegasi
+                                    selalu turun satu level.
+                                  </p>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>

@@ -94,6 +94,13 @@ model Agent {
   currentStatus        String                     @default("IDLE")
   currentTaskId        String?
   departmentId         String?
+  // Fase 1 hierarki agent (2026-12-10): atasan langsung (self-relation).
+  // NULL = root (tanpa atasan); 5 agent bawaan tetap NULL. Hapus atasan
+  // => anak naik jadi root (onDelete SetNull). Atasan DIKUNCI id, bukan
+  // nama — rename agent tidak memutus hierarki.
+  reportsToId          String?
+  reportsTo            Agent?                 @relation("AgentReportsTo", fields: [reportsToId], references: [id], onDelete: SetNull)
+  subordinates         Agent[]                @relation("AgentReportsTo")
   // Fase 4 (§13): instance dari katalog template (master AgentTemplate).
   // String polos TANPA FK lintas DB (pola Opsi A); NULL = dibuat manual via UI.
   templateSlug         String?
@@ -122,6 +129,7 @@ model Agent {
   @@index([organizationId])
   @@index([organizationId, currentStatus])
   @@index([departmentId])
+  @@index([organizationId, reportsToId])
   @@index([templateSlug])
 }
 
@@ -258,6 +266,19 @@ model AgentTask {
   startedAt        DateTime?
   completedAt      DateTime?
   updatedAt        DateTime       @updatedAt
+  // Fase 1 alur delegasi berjenjang (2026-12-10): rantai induk↔subtask.
+  // parentTaskId = tugas induk yang mendelegasikan (self-relation);
+  // hapus induk => subtask naik jadi tugas mandiri (onDelete SetNull).
+  // assignedByAgentId = agent pemberi tugas (id saja, tanpa FK — agent
+  // bisa dihapus tanpa memutus jejak tugas).
+  // deliveredAt + deliveredToAgentId = jejak penyerahan hasil ke atasan
+  // (konfirmasi atasan dikerjakan Fase 2).
+  parentTaskId       String?
+  parent             AgentTask?  @relation("TaskSubtasks", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  subtasks           AgentTask[] @relation("TaskSubtasks")
+  assignedByAgentId  String?
+  deliveredAt        DateTime?
+  deliveredToAgentId String?
   messages         AgentMessage[]
   agent            Agent?         @relation("TaskAgent", fields: [agentId], references: [id])
   approvals        Approval[]
@@ -266,6 +287,7 @@ model AgentTask {
   @@index([organizationId])
   @@index([organizationId, status])
   @@index([agentId])
+  @@index([organizationId, parentTaskId])
 }
 
 model TaskEvent {
@@ -498,6 +520,10 @@ model Department {
   zone           String?
   capacity       Int?
   headUserId     String?
+  // Fase 1 alur delegasi berjenjang (2026-12-10): agent kepala divisi.
+  // Id saja, tanpa FK — hindari siklus Department↔Agent (Agent sudah
+  // ber-FK ke Department); validasi keberadaan agent di lapisan aplikasi.
+  headAgentId    String?
   isActive       Boolean             @default(true)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
@@ -509,6 +535,7 @@ model Department {
 
   @@unique([organizationId, name])
   @@index([organizationId])
+  @@index([organizationId, headAgentId])
 }
 
 model Channel {
@@ -2379,6 +2406,9 @@ model AttendanceRecord {
   // WEB | WHATSAPP | MANUAL (koreksi HRD)
   checkInMethod   String?
   checkInNote     String?
+  // Path RELATIF foto selfie check-in (absensi/<file>) — Fase 1 absensi selfie.
+  checkInPhotoPath  String?
+  checkOutPhotoPath String?
   checkOutAt      DateTime?
   checkOutLat     Float?
   checkOutLng     Float?
@@ -2453,6 +2483,8 @@ model AttendanceSetting {
   organizationId     String   @unique
   requireGeofence    Boolean  @default(true)
   allowRemoteCheckIn Boolean  @default(false)
+  // Fase 1 absensi selfie: wajibkan foto selfie saat check in/out via website.
+  requireSelfie      Boolean  @default(false)
   defaultLocationId  String?
   graceLateMinutes   Int      @default(15)
   // Hari kerja default (1=Senin .. 5=Jumat); 0=Minggu, 6=Sabtu.

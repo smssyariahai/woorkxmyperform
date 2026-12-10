@@ -107,6 +107,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
   if (/\b(hentikan|batalkan|cancel)\b/.test(t) && /\btugas\b/.test(t)) {
     return {
       agentName: named ?? 'Aria', title: 'Batalkan tugas berjalan', description: text,
+      namedAgent: named,
       toolKey: null, toolArgs: {}, priority, requiresApproval: false,
       reply: 'Siap, saya hentikan tugas yang sedang berjalan.',
       kind: 'control', control: 'cancel',
@@ -115,6 +116,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
   if (/\b(lanjut|lanjutkan|retry|coba lagi)\b/.test(t) && /\b(tugas|pekerjaan)\b/.test(t)) {
     return {
       agentName: named ?? 'Aria', title: 'Lanjutkan tugas tertunda', description: text,
+      namedAgent: named,
       toolKey: null, toolArgs: {}, priority, requiresApproval: false,
       reply: 'Siap, saya lanjutkan pekerjaan yang tertunda.',
       kind: 'control', control: 'retry',
@@ -123,6 +125,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
   if (/\b(setuju|approve)\b/.test(t)) {
     return {
       agentName: named ?? 'Aria', title: 'Setujui pengajuan', description: text,
+      namedAgent: named,
       toolKey: null, toolArgs: {}, priority, requiresApproval: false,
       reply: 'Baik, saya teruskan persetujuan Anda.',
       kind: 'control', control: 'approve',
@@ -131,6 +134,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
   if (/\b(tampilkan|tampil|lihat|daftar|semua)\b/.test(t) && /\b(pekerjaan|tugas)\b/.test(t) && /\b(berlangsung|berjalan|aktif)\b/.test(t)) {
     return {
       agentName: named ?? 'Aria', title: 'Tampilkan pekerjaan berlangsung', description: text,
+      namedAgent: named,
       toolKey: 'daftar_tugas', toolArgs: { status: 'RUNNING' }, priority: 'LOW', requiresApproval: false,
       reply: `Perintah diterima — ${named ?? 'Aria'} sedang menampilkan pekerjaan yang sedang berlangsung.`,
       kind: 'query',
@@ -145,6 +149,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
       const [from, to] = mentioned;
       return {
         agentName: from, title: `Koordinasi: ${from} → ${to}`, description: text,
+        namedAgent: mentioned[0],
         toolKey: 'delegasi_tugas',
         toolArgs: { agentName: to, title: `Koordinasi dengan ${from}: ${text.slice(0, 60)}` },
         priority, requiresApproval: false,
@@ -173,6 +178,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
       : '';
     return {
       agentName: agent, title: `Rekap Tagihan WOORK: ${periode}`,
+      namedAgent: named,
       description: `Permintaan: ${text}. Sumber data nyata: tagihan langganan modul WOORK (Invoice) kantor ini untuk ${periode}.${catatanKas}`,
       toolKey: 'rekap_keuangan', toolArgs: { year, month },
       priority,
@@ -191,6 +197,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
     const agent = named ?? 'Aria';
     return {
       agentName: agent, title: `Dokumen: ${text.slice(0, 60)}`, description: text,
+      namedAgent: named,
       toolKey: null, toolArgs: {}, priority, requiresApproval: false,
       reply: `${agent} menerima permintaan dokumen dan akan menyusun drafnya.`,
       kind: 'task',
@@ -211,6 +218,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
     const agent = named ?? 'Aria';
     return {
       agentName: agent, title: `Di luar jangkauan: ${text.slice(0, 60)}`, description: text,
+      namedAgent: named,
       toolKey: null, toolArgs: {}, priority, requiresApproval: false,
       reply: `${agent} menjelaskan di hasil tugas kenapa rekap gaji belum bisa dibuat.`,
       kind: 'task',
@@ -221,6 +229,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
     const agent = named ?? 'Aria';
     return {
       agentName: agent, title: `Laporan: ${text.slice(0, 60)}`, description: text,
+      namedAgent: named,
       toolKey: 'laporan_kinerja', toolArgs: {}, priority, requiresApproval: sensitive,
       reply: `${agent} menerima perintah dan mulai menyusun laporan.`,
       kind: 'task',
@@ -230,6 +239,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
     const agent = named ?? 'Aria';
     return {
       agentName: agent, title: `Rekap pelanggan: ${text.slice(0, 60)}`, description: text,
+      namedAgent: named,
       toolKey: 'rekap_pelanggan', toolArgs: {}, priority, requiresApproval: sensitive,
       reply: `${agent} mulai merekap data pelanggan dari CRM.`,
       kind: 'task',
@@ -239,6 +249,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
     const agent = named ?? 'Aria';
     return {
       agentName: agent, title: `Status kampanye: ${text.slice(0, 60)}`, description: text,
+      namedAgent: named,
       toolKey: 'status_kampanye', toolArgs: {}, priority, requiresApproval: sensitive,
       reply: `${agent} memeriksa status kampanye.`,
       kind: 'task',
@@ -248,6 +259,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
     const agent = named ?? 'Citra';
     return {
       agentName: agent, title: `Pemeriksaan teknis: ${text.slice(0, 60)}`, description: text,
+      namedAgent: named,
       toolKey: 'status_sistem', toolArgs: {}, priority, requiresApproval: sensitive,
       reply: `${agent} mulai pemeriksaan teknis.`,
       kind: 'task',
@@ -257,6 +269,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
     const agent = named ?? 'Aria';
     return {
       agentName: agent, title: `Rapat virtual: ${text.slice(0, 60)}`, description: text,
+      namedAgent: named,
       toolKey: 'delegasi_tugas', toolArgs: { agentName: 'Bima', title: 'Siapkan agenda rapat virtual' },
       priority, requiresApproval: sensitive,
       reply: `${agent} menyiapkan rapat virtual dan mendelegasikan agenda ke Bima.`,
@@ -274,6 +287,7 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
   const agent = named ?? 'Aria';
   return {
     agentName: agent, title: text.slice(0, 80), description: text,
+    namedAgent: named,
     toolKey: null, toolArgs: {}, priority, requiresApproval: sensitive,
     reply: `${agent} menerima perintah "${text.slice(0, 50)}" dan mulai mengerjakan.`,
     kind: 'task',

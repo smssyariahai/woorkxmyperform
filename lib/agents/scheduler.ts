@@ -1,5 +1,7 @@
 import { prisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
+import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
+import { endDeliverySession, maybeStartDelivery } from '@/lib/kantor/delivery';
 import { runWithTenant, getTenantClientForCode } from '@/lib/tenant/resolver';
 import { getTool, allowedTools, type ToolDef } from './tools';
 import { planWithAI, composeReportWithAI, composeDocumentWithAI, type AgentAiProfile, type AgentAiToolInfo } from './ai';
@@ -145,6 +147,394 @@ async function setTask(orgId: string, taskId: string, data: any, eventType?: str
     taskId, status: task.status, progress: task.progress,
   });
   return task;
+}
+
+/**
+ * Fase 3 — status subtask yang dianggap "selesai" oleh gerbang induk.
+ *
+ * KEPUTUSAN FASE 3 (penegakan penerimaan penuh, menyempurnakan Fase 2):
+ * DELIVERED TIDAK LAGI dihitung selesai — subtask yang hasilnya sudah
+ * diantar tapi BELUM diterima atasan MENAHAN induk di WAITING_SUBTASKS.
+ * Induk hanya lanjut bila SEMUA subtask-nya DITERIMA (kembali COMPLETED
+ * lewat reviewTaskResult) atau terminal FAILED/CANCELLED. FAILED/
+ * CANCELLED tetap dihitung terminal — kalau tidak, satu subtask gagal
+ * akan menahan induk di WAITING_SUBTASKS selamanya; induk yang selesai
+ * dengan subtask gagal mencatatnya di event `completed`.
+ * Invarian Fase 3: subtask hanya mencapai COMPLETED lewat penerimaan
+ * (Terima di reviewTaskResult) — executeTask / maybeCompleteParent
+ * mengantar subtask ke DELIVERED, bukan COMPLETED. Jejak penerimaan:
+ * `resultPayload.acceptedAt` + event `accepted` + deliveredAt yang
+ * tetap tersimpan sebagai riwayat penyerahan.
+ */
+export const SUBTASK_DONE_STATUSES = ['COMPLETED', 'FAILED', 'CANCELLED'];
+
+/** True bila tugas ini masih punya subtask yang belum terminal. */
+export async function hasPendingSubtasks(organizationId: string, taskId: string): Promise<boolean> {
+  const n = await prisma.agentTask.count({
+    where: { organizationId, parentTaskId: taskId, status: { notIn: SUBTASK_DONE_STATUSES } },
+  });
+  return n > 0;
+}
+
+/**
+ * Fase 2 — selesaikan induk yang sedang WAITING_SUBTASKS bila SEMUA
+ * subtask-nya sudah terminal (lihat SUBTASK_DONE_STATUSES). Dipanggil
+ * setiap kali sebuah subtask mencapai status akhir (diterima di
+ * reviewTaskResult, FAILED di jalur error, CANCELLED di cancelTask).
+ * Mengembalikan true bila induk diselesaikan / diserahkan di panggilan ini.
+ * No-op bila parentTaskId kosong, induk bukan WAITING_SUBTASKS, induk
+ * beda org, atau masih ada subtask yang belum terminal.
+ *
+ * Fase 3 — bila induk ini sendiri subtask dari induk lain (punya
+ * parentTaskId), ia TIDAK langsung COMPLETED: hasilnya diserahkan ke
+ * atas lewat deliverSubtaskResult (status DELIVERED, menunggu konfirmasi
+ * atasan berikutnya). Rantai penyerahan naik satu level demi satu level.
+ */
+export async function maybeCompleteParent(
+  organizationId: string,
+  parentTaskId: string | null | undefined,
+): Promise<boolean> {
+  if (!parentTaskId) return false;
+  const parent = await prisma.agentTask.findUnique({
+    where: { id: parentTaskId },
+    include: {
+      agent: { select: { name: true } },
+      subtasks: { select: { id: true, status: true } },
+    },
+  });
+  if (!parent || parent.organizationId !== organizationId) return false;
+  if (parent.status !== 'WAITING_SUBTASKS') return false;
+  if (parent.subtasks.length === 0) return false;
+  if (parent.subtasks.some((s) => !SUBTASK_DONE_STATUSES.includes(s.status))) return false;
+  const failed = parent.subtasks.filter((s) => s.status === 'FAILED' || s.status === 'CANCELLED').length;
+  // Fase 3 — induk yang sendiri subtask: serahkan hasilnya ke atas,
+  // bukan langsung COMPLETED (menunggu konfirmasi atasan berikutnya).
+  if (parent.parentTaskId) {
+    await deliverSubtaskResult(organizationId, parent.id);
+    return true;
+  }
+  const agentName = parent.agent?.name ?? 'Agent';
+  await setTask(
+    organizationId,
+    parent.id,
+    { status: 'COMPLETED', completedAt: new Date() },
+    'completed',
+    failed > 0
+      ? `${agentName} menyelesaikan tugas — ${failed} subtask gagal/dibatalkan (Fase 2: subtask gagal dianggap terminal supaya induk tidak menunggu selamanya).`
+      : `${agentName} menyelesaikan tugas setelah semua subtask diterima.`,
+  );
+  await publishAgentEvent(organizationId, 'notification.created', {
+    type: 'TASK_COMPLETED', title: 'Tugas selesai', message: `${agentName}: ${parent.title}`,
+  });
+  return true;
+}
+
+/**
+ * Fase 3 — serahkan hasil subtask ke atasan langsungnya.
+ *
+ * Dipanggil saat subtask selesai dikerjakan (executeTask) atau saat
+ * induk WAITING_SUBTASKS menyelesaikan semua subtask-nya tapi ia sendiri
+ * masih subtask dari induk lain (maybeCompleteParent). Subtask masuk
+ * status DELIVERED dengan deliveredAt + deliveredToAgentId = atasan
+ * langsung (assignedByAgentId = pemberi subtask; fallback agent induk),
+ * + AgentMessage ke atasan + notifikasi TASK_DELIVERED. Parent TIDAK
+ * diselesaikan di sini — ia menunggu konfirmasi Terima lewat
+ * reviewTaskResult.
+ *
+ * Notifikasi hari ini broadcast ke semua client org (pola yang sama
+ * dengan TASK_COMPLETED); payload diberi tag `receiverAgentId` (atasan)
+ * + `taskId` supaya UI bisa menyaringnya nanti.
+ * Idempotent: memanggil dua kali pada subtask yang sudah DELIVERED
+ * mengembalikan baris yang sama tanpa pesan/notifikasi ganda.
+ */
+export async function deliverSubtaskResult(organizationId: string, taskId: string) {
+  const task = await prisma.agentTask.findUnique({
+    where: { id: taskId },
+    include: {
+      agent: { select: { id: true, name: true } },
+      parent: { select: { id: true, agentId: true, title: true } },
+    },
+  });
+  if (!task || task.organizationId !== organizationId) throw new Error('Tugas tidak ditemukan.');
+  if (!task.parentTaskId) throw new Error('Hanya subtask yang bisa diserahkan ke atasan.');
+  if (task.status === 'DELIVERED') return task;
+  if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(task.status)) {
+    throw new Error('Tugas sudah final — tidak bisa diserahkan lagi.');
+  }
+  const deliveredTo: string | null = task.assignedByAgentId ?? task.parent?.agentId ?? null;
+  const executorName = task.agent?.name ?? 'Agent';
+  const superior = deliveredTo
+    ? await prisma.agent.findUnique({ where: { id: deliveredTo }, select: { name: true } })
+    : null;
+  const superiorName = superior?.name ?? 'atasan';
+  const updated = await setTask(
+    organizationId,
+    task.id,
+    {
+      status: 'DELIVERED', progress: 100,
+      deliveredAt: new Date(), deliveredToAgentId: deliveredTo,
+      completedAt: task.completedAt ?? new Date(),
+    },
+    'delivered',
+    `${executorName} menyerahkan hasil "${task.title}" ke ${superiorName} — menunggu konfirmasi.`,
+  );
+  if (deliveredTo && task.agentId) {
+    await prisma.agentMessage.create({
+      data: {
+        organizationId,
+        conversationId: `dlv-${task.id}`,
+        senderAgentId: task.agentId,
+        receiverAgentId: deliveredTo,
+        taskId: task.id,
+        content: `${executorName} → ${superiorName}: hasil "${task.title}" sudah siap — mohon konfirmasi (Terima / Minta revisi).`,
+      },
+    });
+    await publishAgentEvent(organizationId, 'notification.created', {
+      type: 'TASK_DELIVERED', title: 'Hasil subtask diserahkan',
+      message: `${executorName}: ${task.title}`,
+      taskId: task.id, receiverAgentId: deliveredTo,
+    });
+  }
+  // Fase 4 — pengantaran fisik 3D: pelaksana berjalan ke meja atasan
+  // (sesi Delivering 3 menit, lib/kantor/delivery.ts). Atasan sedang
+  // salat/briefing/istirahat -> DITUNDA (event delivery_deferred +
+  // coba-ulang tick rutinitas 1 menit), bukan dilewati diam-diam.
+  // maybeStartDelivery tidak pernah melempar — penyerahan tugas (di
+  // atas) tidak boleh gagal gara-gara sesi 3D.
+  await maybeStartDelivery(prisma as unknown as TenantPrismaClient, organizationId, task.id);
+  if (task.agentId) {
+    await setAgentStatus(organizationId, task.agentId, 'COMPLETED', null);
+    await logActivity(organizationId, task.agentId, 'EXECUTING_TASK', task.title, true);
+    // kembali siaga setelah jeda singkat (pola sama seperti COMPLETED).
+    setTimeout(() => {
+      void withOrgContext(organizationId, () => setAgentStatus(organizationId, task.agentId as string, 'IDLE', null)).catch(() => {});
+    }, 4000);
+  }
+  return updated;
+}
+
+/**
+ * Fase 3 — Terima / Minta revisi hasil subtask yang sudah DELIVERED.
+ *
+ * Siapa menekan: user manusia di Command Center, atas nama atasan
+ * (pemberi subtask). Agent atasan TIDAK menilai lewat AI di Fase 3 —
+ * tidak ada loop review otomatis.
+ *
+ * Terima: subtask kembali COMPLETED (penanda penerimaan: acceptedAt +
+ * acceptedByUserId digabung ke resultPayload, event `accepted`) +
+ * AgentMessage atasan→pelaksana + notifikasi TASK_ACCEPTED (tag
+ * receiverAgentId = pelaksana) + maybeCompleteParent (induk boleh lanjut).
+ *
+ * Minta revisi: subtask kembali QUEUED + catatan revisi (wajib) disimpan
+ * di inputPayload.revisionNotes[] (+ revisionCount) + AgentMessage +
+ * notifikasi TASK_REVISION_REQUESTED + di-enqueue supaya scheduler
+ * mengerjakannya ulang. Penanganan attempts: direset ke 0 (budget fresh
+ * untuk pengerjaan revisi — subtask yang tadinya selesai di percobaan ke-3
+ * tidak langsung FAILED bila pengerjaan revisinya gagal sekali);
+ * revisionCount di inputPayload menjadi jejak audit jumlah revisi.
+ * resultPayload DIBERSIHKAN (P0-3: penanda toolExecuted lama tidak boleh
+ * membuat scheduler melewati tool saat pengerjaan ulang) dan
+ * deliveredAt/deliveredToAgentId/completedAt dikosongkan — penyerahan
+ * berikutnya mengisi ulang semuanya.
+ */
+export async function reviewTaskResult(
+  organizationId: string,
+  taskId: string,
+  userId: string,
+  input: { accept: boolean; note?: string; reviewerName?: string },
+) {
+  const task = await prisma.agentTask.findFirst({
+    where: { id: taskId, organizationId },
+    include: {
+      agent: { select: { id: true, name: true } },
+      parent: { select: { id: true, title: true } },
+    },
+  });
+  if (!task) throw new Error('Tugas tidak ditemukan.');
+  if (task.status !== 'DELIVERED') {
+    throw new Error('Hanya hasil yang sudah diserahkan (DELIVERED) yang bisa dikonfirmasi.');
+  }
+  const executorId: string | null = task.agentId;
+  const superiorId: string | null = task.deliveredToAgentId ?? task.assignedByAgentId ?? null;
+  const executorName = task.agent?.name ?? 'Agent';
+  const reviewer = (input.reviewerName ?? '').trim() || 'Pengguna';
+  const notify = async (type: string, title: string, message: string) => {
+    await publishAgentEvent(organizationId, 'notification.created', {
+      type, title, message, taskId: task.id, receiverAgentId: executorId ?? undefined,
+    });
+  };
+  const tellExecutor = async (content: string) => {
+    if (!executorId || !superiorId) return;
+    await prisma.agentMessage.create({
+      data: {
+        organizationId,
+        conversationId: `dlv-${task.id}`,
+        senderAgentId: superiorId,
+        receiverAgentId: executorId,
+        taskId: task.id,
+        content,
+      },
+    });
+  };
+
+  if (input.accept) {
+    let rp: Record<string, any> = {};
+    try {
+      rp = JSON.parse(task.resultPayload || '{}');
+      if (typeof rp !== 'object' || rp === null) rp = {};
+    } catch {
+      rp = {};
+    }
+    rp.acceptedAt = new Date().toISOString();
+    rp.acceptedByUserId = userId;
+    const updated = await setTask(
+      organizationId,
+      task.id,
+      { status: 'COMPLETED', resultPayload: JSON.stringify(rp) },
+      'accepted',
+      `${reviewer} menerima hasil "${task.title}" dari ${executorName}.`,
+    );
+    await tellExecutor(`${reviewer} (atas nama atasan) menerima hasil "${task.title}" dari ${executorName}.`);
+    await notify('TASK_ACCEPTED', 'Hasil diterima', `${executorName}: ${task.title}`);
+    await maybeCompleteParent(organizationId, task.parentTaskId);
+    // Fase 4 — hasil diterima: pengantaran selesai, pelaksana kembali
+    // ke mejanya sendiri (tidak menunggu endsAt sesi 3 menit).
+    if (executorId) {
+      await endDeliverySession(prisma as unknown as TenantPrismaClient, executorId);
+    }
+    return updated;
+  }
+
+  const note = String(input.note || '').trim();
+  if (!note) throw new Error('Catatan revisi wajib diisi.');
+  let ip: Record<string, any> = {};
+  try {
+    ip = JSON.parse(task.inputPayload || '{}');
+    if (typeof ip !== 'object' || ip === null) ip = {};
+  } catch {
+    ip = {};
+  }
+  const notes = Array.isArray(ip.revisionNotes) ? ip.revisionNotes : [];
+  notes.push({ note, at: new Date().toISOString(), by: userId, byName: reviewer });
+  ip.revisionNotes = notes;
+  ip.revisionCount = notes.length;
+  const updated = await setTask(
+    organizationId,
+    task.id,
+    {
+      status: 'QUEUED', progress: 0, errorMessage: null,
+      attempts: 0, resultPayload: null,
+      deliveredAt: null, deliveredToAgentId: null, completedAt: null,
+      inputPayload: JSON.stringify(ip),
+    },
+    'revision_requested',
+    `${reviewer} meminta revisi "${task.title}" — ${note}`,
+  );
+  await tellExecutor(`Minta revisi "${task.title}": ${note}`);
+  await notify('TASK_REVISION_REQUESTED', 'Minta revisi', `${executorName}: ${task.title} — ${note}`);
+  await enqueueTask(organizationId, task.id);
+  // Fase 4 — minta revisi: pengantaran selesai (pelaksana kembali ke
+  // mejanya untuk mengerjakan revisi); penyerahan berikutnya memulai
+  // sesi pengantaran baru.
+  if (executorId) {
+    await endDeliverySession(prisma as unknown as TenantPrismaClient, executorId);
+  }
+  return updated;
+}
+
+/** Kedalaman tugas dalam rantai delegasi (0 = tugas mandiri / induk akar). */
+export async function getTaskDepth(organizationId: string, taskId: string): Promise<number> {
+  let depth = 0;
+  let cur: string = taskId;
+  for (let i = 0; i < 5; i++) {
+    const t: { parentTaskId: string | null } | null = await prisma.agentTask.findFirst({
+      where: { id: cur, organizationId },
+      select: { parentTaskId: true },
+    });
+    if (!t?.parentTaskId) break;
+    depth += 1;
+    cur = t.parentTaskId;
+  }
+  return depth;
+}
+
+/**
+ * Fase 2 — delegasi manual dari Command Center: user meminta agent
+ * pelaksana sebuah tugas mendelegasikan (bagian) tugasnya ke bawahan
+ * langsungnya. Aturan yang ditegakkan di sini SAMA dengan tool
+ * `delegasi_tugas`: target HARUS bawahan langsung agent pelaksana
+ * (reportsToId target == agentId tugas), kedalaman maks 3, dan tugas
+ * induk yang sudah final (COMPLETED/FAILED/CANCELLED) tidak bisa
+ * didelegasikan lagi (subtask baru tidak akan pernah ditunggu induk
+ * yang sudah selesai — pengguna harus membuat tugas baru).
+ */
+export async function delegateToSubordinate(
+  organizationId: string,
+  taskId: string,
+  input: { agentId?: string; agentName?: string; title: string; description?: string },
+) {
+  const task = await prisma.agentTask.findFirst({ where: { id: taskId, organizationId } });
+  if (!task) throw new Error('Tugas tidak ditemukan.');
+  if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(task.status)) {
+    throw new Error('Tugas sudah final — tidak bisa didelegasikan lagi.');
+  }
+  if (!task.agentId) throw new Error('Tugas ini tidak punya agent pelaksana.');
+  const title = String(input.title || '').trim();
+  if (!title) throw new Error('Judul subtask wajib diisi.');
+  const target = input.agentId
+    ? await prisma.agent.findFirst({ where: { id: input.agentId, organizationId } })
+    : await prisma.agent.findFirst({
+        where: {
+          organizationId,
+          name: { equals: String(input.agentName || ''), mode: 'insensitive' },
+        },
+      });
+  if (!target || !target.isEnabled) {
+    throw new Error(`Agent "${input.agentName ?? input.agentId}" tidak ditemukan / nonaktif.`);
+  }
+  const targetReportsToId =
+    (target as unknown as { reportsToId?: string | null }).reportsToId ?? null;
+  if (targetReportsToId !== task.agentId) {
+    throw new Error(
+      `Agent "${target.name}" bukan bawahan langsung pelaksana tugas ini — delegasi hanya boleh ke bawahan langsung.`,
+    );
+  }
+  const depth = await getTaskDepth(organizationId, taskId);
+  if (depth + 1 > 3) throw new Error('Batas kedalaman delegasi tercapai (maks 3).');
+  const delegator = await prisma.agent.findUnique({
+    where: { id: task.agentId },
+    select: { name: true },
+  });
+  const sub = await prisma.agentTask.create({
+    data: {
+      organizationId,
+      title,
+      description: input.description || `Didelegasikan oleh ${delegator?.name ?? 'agent'} lewat Command Center`,
+      agentId: target.id,
+      priority: 'NORMAL',
+      status: 'QUEUED',
+      parentTaskId: task.id,
+      assignedByAgentId: task.agentId,
+      inputPayload: JSON.stringify({
+        delegatedBy: delegator?.name ?? '',
+        depth: depth + 1,
+        delegatedVia: 'command-center',
+      }),
+    },
+  });
+  await prisma.agentMessage.create({
+    data: {
+      organizationId,
+      conversationId: `dlg-${task.id}`,
+      senderAgentId: task.agentId,
+      receiverAgentId: target.id,
+      taskId: sub.id,
+      content: `${delegator?.name ?? 'Agent'} → ${target.name}: ${title}`,
+    },
+  });
+  await addEvent(organizationId, task.id, 'progress', `Mendelegasikan "${title}" ke ${target.name}.`);
+  await enqueueTask(organizationId, sub.id);
+  return sub;
 }
 
 /** Masukkan tugas ke antrean dan picu worker. */
@@ -468,13 +858,46 @@ async function executeTask(organizationId: string, taskId: string) {
     }
     // Batal selama pembuatan file -> jangan tulis COMPLETED.
     await assertStillRunning(taskId);
+    const resultPayloadJson = JSON.stringify({ summary: finalSummary, data: resultData, reportFile, aiReport, directAnswer: isDirectAnswer });
+    // Fase 2 — gerbang induk: tugas yang masih punya subtask belum
+    // terminal TIDAK langsung COMPLETED — ia masuk WAITING_SUBTASKS
+    // (hasil + file laporannya sudah tersimpan di resultPayload) dan
+    // baru COMPLETED lewat maybeCompleteParent saat subtask terakhir
+    // DITERIMA (Fase 3: DELIVERED saja tidak cukup). Agent-nya bebas
+    // (IDLE) karena bagiannya sudah selesai.
+    if (await hasPendingSubtasks(organizationId, taskId)) {
+      const pendingCount = await prisma.agentTask.count({
+        where: { organizationId, parentTaskId: taskId, status: { notIn: SUBTASK_DONE_STATUSES } },
+      });
+      await setTask(organizationId, taskId, {
+        status: 'WAITING_SUBTASKS', progress: 100, resultPayload: resultPayloadJson,
+      }, 'waiting_subtasks', `${agent.name} menyelesaikan bagiannya — menunggu ${pendingCount} subtask selesai.`);
+      await setAgentStatus(organizationId, agent.id, 'IDLE', null);
+      await logActivity(organizationId, agent.id, 'EXECUTING_TASK', task.title, true);
+      return;
+    }
+    // Fase 3 — subtask yang selesai dikerjakan TIDAK langsung COMPLETED:
+    // hasilnya diserahkan ke atasan langsung (DELIVERED + AgentMessage +
+    // notifikasi via deliverSubtaskResult) dan induk baru lanjut setelah
+    // atasan MENERIMA lewat reviewTaskResult. Tugas mandiri (tanpa induk)
+    // tetap COMPLETED seperti semula.
+    if (task.parentTaskId) {
+      await prisma.agentTask.update({ where: { id: taskId }, data: { resultPayload: resultPayloadJson } });
+      await deliverSubtaskResult(organizationId, taskId);
+      return;
+    }
     await setTask(organizationId, taskId, {
       status: 'COMPLETED', progress: 100, completedAt: new Date(),
       // aiReport: true bila summary final adalah teks AI (UI merendernya
       // sebagai Markdown + menyembunyikan tabel mentah); false bila fallback
       // ringkasan tool — UI menampilkan pesan jujur "AI tidak tersedia".
-      resultPayload: JSON.stringify({ summary: finalSummary, data: resultData, reportFile, aiReport, directAnswer: isDirectAnswer }),
+      resultPayload: resultPayloadJson,
     }, 'completed', `${agent.name} menyelesaikan tugas.`);
+    // Fase 2 — subtask yang selesai bisa membebaskan induknya yang
+    // sedang WAITING_SUBTASKS (berantai ke atas bila induk itu sendiri
+    // subtask dari induk lain). Tugas mandiri tidak punya induk —
+    // panggilan ini no-op.
+    await maybeCompleteParent(organizationId, task.parentTaskId);
     await setAgentStatus(organizationId, agent.id, 'COMPLETED', null);
     await logActivity(organizationId, agent.id, 'EXECUTING_TASK', task.title, true);
     await publishAgentEvent(organizationId, 'notification.created', {
@@ -524,6 +947,9 @@ async function executeTask(organizationId: string, taskId: string) {
       await enqueueTask(organizationId, taskId); // retry via antrean
     } else {
       await setTask(organizationId, taskId, { status: 'FAILED', errorMessage: msg, completedAt: new Date() });
+      // Fase 2 — subtask yang gagal dihitung terminal (SUBTASK_DONE_STATUSES):
+      // induk yang menunggu bisa lanjut, bukan menggantung selamanya.
+      await maybeCompleteParent(organizationId, task.parentTaskId);
       await setAgentStatus(organizationId, agent.id, 'ERROR', taskId);
       await logActivity(organizationId, agent.id, 'EXECUTING_TASK', task.title, true);
       await publishAgentEvent(organizationId, 'notification.created', {
@@ -566,8 +992,11 @@ export async function cancelTask(organizationId: string, taskId: string, userId:
   // Wave 16 — riwayat per-user: hanya pemilik tugas yang bisa membatalkannya
   // (tugas lama tanpa createdById tetap bisa dibatalkan anggota kantor).
   if (task.createdById && task.createdById !== userId) throw new Error('Tugas tidak ditemukan.');
-  if (!['QUEUED', 'RUNNING', 'WAITING_APPROVAL'].includes(task.status)) throw new Error('Tugas sudah final.');
+  if (!['QUEUED', 'RUNNING', 'WAITING_APPROVAL', 'WAITING_SUBTASKS'].includes(task.status)) throw new Error('Tugas sudah final.');
   await setTask(organizationId, taskId, { status: 'CANCELLED', completedAt: new Date() }, 'cancelled', 'Tugas dibatalkan pengguna.');
+  // Fase 2 — subtask yang dibatalkan dihitung terminal: induk yang
+  // menunggu bisa lanjut.
+  await maybeCompleteParent(organizationId, task.parentTaskId);
   if (task.agentId) {
     await setAgentStatus(organizationId, task.agentId, 'IDLE', null);
     await logActivity(organizationId, task.agentId, 'EXECUTING_TASK', task.title, true);

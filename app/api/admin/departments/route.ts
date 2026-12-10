@@ -3,6 +3,7 @@ import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
+import { validateHeadAgentId } from '@/lib/agents/manage';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,13 @@ export async function GET(req: Request) {
       ? await tprisma.user.findMany({ where: { id: { in: headIds } }, select: { id: true, name: true } })
       : [];
     const headById = new Map(heads.map((u) => [u.id, u.name]));
+    // Fase 5: kepala divisi (agent AI) — headAgentId tanpa FK, nama
+    // diambil dari Agent di organisasi yang sama.
+    const headAgentIds = [...new Set(items.map((d) => d.headAgentId).filter((x): x is string => !!x))];
+    const headAgents = headAgentIds.length
+      ? await tprisma.agent.findMany({ where: { id: { in: headAgentIds }, organizationId: ctx.organizationId }, select: { id: true, name: true } })
+      : [];
+    const headAgentById = new Map(headAgents.map((a) => [a.id, a.name]));
     const mapped = items.map((d) => ({
       id: d.id,
       name: d.name,
@@ -56,6 +64,8 @@ export async function GET(req: Request) {
       capacity: d.capacity,
       headUserId: d.headUserId,
       headName: d.headUserId ? headById.get(d.headUserId) ?? null : null,
+      headAgentId: d.headAgentId,
+      headAgentName: d.headAgentId ? headAgentById.get(d.headAgentId) ?? null : null,
       isActive: d.isActive,
       memberCount: d._count.memberships,
       agentCount: d._count.agents,
@@ -77,7 +87,14 @@ export async function GET(req: Request) {
       select: { id: true, name: true, role: true },
       orderBy: { name: 'asc' },
     });
-    return apiOk({ items: mapped, members: memberUsers, unassignedAgents });
+    // Fase 5: semua agent aktif kantor ini — kandidat kepala divisi
+    // (tidak harus anggota divisi itu; lihat validateHeadAgentId).
+    const allAgents = await tprisma.agent.findMany({
+      where: { organizationId: ctx.organizationId, isEnabled: true },
+      select: { id: true, name: true, role: true },
+      orderBy: { name: 'asc' },
+    });
+    return apiOk({ items: mapped, members: memberUsers, unassignedAgents, allAgents });
   } catch (e: any) {
     if (e instanceof Response) return e;
     return apiErr('Gagal memuat divisi.', 500);
@@ -85,7 +102,7 @@ export async function GET(req: Request) {
 }
 
 /** POST /api/admin/departments — buat divisi.
- *  Body: { name, description?, floor?, zone?, capacity?, headUserId?, isActive? } */
+ *  Body: { name, description?, floor?, zone?, capacity?, headUserId?, headAgentId?, isActive? } */
 export async function POST(req: Request) {
   try {
     const ctx = await requirePermission('DEPARTMENTS_MANAGE', req);
@@ -101,6 +118,11 @@ export async function POST(req: Request) {
       const head = await tprisma.user.findFirst({ where: { id: headUserId }, select: { id: true } });
       if (!head) return apiErr('Pimpinan divisi tidak ditemukan.', 422);
     }
+    // Fase 5: kepala divisi (agent AI) — agent harus ada di organisasi
+    // yang sama; boleh mengepalai beberapa divisi.
+    const headAgentId = body?.headAgentId ? String(body.headAgentId) : null;
+    const headAgentCheck = await validateHeadAgentId(tprisma, ctx.organizationId, headAgentId);
+    if (!headAgentCheck.ok) return apiErr(headAgentCheck.message, 422);
     const dept = await tprisma.department.create({
       data: {
         organizationId: ctx.organizationId,
@@ -110,6 +132,7 @@ export async function POST(req: Request) {
         zone: body?.zone ? String(body.zone).trim() : null,
         capacity: capacity ?? null,
         headUserId,
+        headAgentId,
         isActive: body?.isActive === undefined ? true : !!body.isActive,
       },
     });

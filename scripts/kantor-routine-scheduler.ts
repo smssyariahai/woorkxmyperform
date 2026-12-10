@@ -11,6 +11,10 @@
  *  1. Recovery: tutup state aktivitas yang sudah lewat endsAt-nya
  *     (recoverStaleActivityStates — rehidrasi setelah VM reset; TANPA
  *     timer in-memory, pola yang sama dengan prayer/briefing).
+ *  1b. Fase 4 delegasi — coba-ulang pengantaran hasil yang ditunda
+ *     (retryDeferredDeliveries): subtask DELIVERED <30 menit yang
+ *     atasannya sedang tidak di meja saat diserahkan, dicoba lagi
+ *     tiap tick sampai atasan kembali ke mejanya.
  *  2. Tidur/bangun terjadwal (22:00 / 06:00 waktu lokal tenant):
  *     jam tidur -> startScheduledSleep (agent ber-kasur, TANPA tugas
  *     RUNNING — agent sibuk menyelesaikan tugas dulu, tick berikutnya
@@ -53,6 +57,7 @@ import {
   recoverStaleActivityStates,
   transitionActivity,
 } from '../lib/kantor/activity-state';
+import { retryDeferredDeliveries } from '../lib/kantor/delivery';
 import { kindOfState, resolveSwitch } from '../lib/kantor/priority';
 import type { KantorStationState } from '../lib/kantor/types';
 import { listActiveTenants, withTenant, type ActiveTenant } from './tenant-cron';
@@ -85,6 +90,8 @@ interface RoutineStats {
   kept: number;
   deferred: number;
   blocked: number;
+  deliveriesStarted: number;
+  deliveriesDeferred: number;
 }
 
 async function processRoutineTenant(tenant: ActiveTenant, stats: RoutineStats, label: string): Promise<void> {
@@ -96,6 +103,22 @@ async function processRoutineTenant(tenant: ActiveTenant, stats: RoutineStats, l
   const rec = await recoverStaleActivityStates(tprisma, now);
   if (rec.statesClosed > 0 || rec.logsClosed > 0) {
     console.log(`[routine] ${label}: recovery: ${rec.statesClosed} state basi ditutup, ${rec.logsClosed} log yatim ditutup`);
+  }
+
+  // 1b. Fase 4 delegasi — coba-ulang pengantaran yang ditunda (atasan
+  // sedang salat/briefing/istirahat saat subtask DELIVERED): subtask
+  // yang masih DELIVERED dalam 30 menit terakhir dan belum punya sesi
+  // berjalan dicoba lagi sekarang; atasan yang sudah kembali ke mejanya
+  // langsung didatangi. Idempotent — sesi berjalan tidak dibuat ganda.
+  try {
+    const del = await retryDeferredDeliveries(tprisma, tenant.id, now);
+    stats.deliveriesStarted += del.started;
+    stats.deliveriesDeferred += del.deferred;
+    if (del.started > 0) {
+      console.log(`[routine] ${label}: pengantaran ditunda dimulai — ${del.started} agent mengantar hasil`);
+    }
+  } catch (e) {
+    console.error(`[routine] ${label}: retry pengantaran gagal — ${(e as Error).message}`);
   }
 
   // 2. Tidur/bangun terjadwal (jendela, bukan menit tepat).
@@ -185,6 +208,22 @@ async function processRoutineTenant(tenant: ActiveTenant, stats: RoutineStats, l
         if (current && (await clearActivityState(tprisma, agent.id, now))) {
           stats.cleared++;
         }
+        continue;
+      }
+
+      // Fase 4 delegasi — pengantaran yang masih berjalan (endsAt belum
+      // lewat) TIDAK diganggu rutinitas: agent tetap di meja atasan
+      // sampai sesi berakhir (atau review menutupnya). Sesi basi sudah
+      // dihapus langkah 1, jadi yang masih ada di sini pasti berlaku.
+      // Salat/briefing di bawah tetap menang (cabang sesi berikutnya).
+      if (
+        currentActivity === 'Delivering' &&
+        current?.endsAt &&
+        now < current.endsAt &&
+        !inPrayer &&
+        !inBriefing
+      ) {
+        stats.kept++;
         continue;
       }
 
@@ -298,6 +337,8 @@ async function main(): Promise<void> {
     kept: 0,
     deferred: 0,
     blocked: 0,
+    deliveriesStarted: 0,
+    deliveriesDeferred: 0,
   };
 
   const tenants = await listActiveTenants().catch((e: unknown) => {
@@ -317,7 +358,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `[routine] selesai: ${stats.tenants} tenant, tidur dimulai ${stats.sleepStarted}, tidur diakhiri ${stats.sleepEnded}, transisi ${stats.transitions}, dibersihkan ${stats.cleared}, dipertahankan ${stats.kept}, ditunda ${stats.deferred}, diblokir ${stats.blocked}.`,
+    `[routine] selesai: ${stats.tenants} tenant, tidur dimulai ${stats.sleepStarted}, tidur diakhiri ${stats.sleepEnded}, transisi ${stats.transitions}, dibersihkan ${stats.cleared}, dipertahankan ${stats.kept}, ditunda ${stats.deferred}, diblokir ${stats.blocked}, pengantaran dimulai ${stats.deliveriesStarted}, pengantaran masih ditunda ${stats.deliveriesDeferred}.`,
   );
 }
 

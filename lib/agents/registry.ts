@@ -2,8 +2,25 @@ import type { AgentDefinition } from './types';
 
 /**
  * Definisi 5 AI Agent Kantor Virtual (dari Master Prompt §5).
- * Disimpan ke DB via seed (ensureAgents upsert); dapat diubah lewat
- * dashboard admin tanpa ubah kode.
+ * Disimpan ke DB via seed (ensureAgents CREATE-ONLY — hanya membuat
+ * agent yang belum ada; tidak menimpa edit lewat dashboard admin);
+ * dapat diubah lewat dashboard admin tanpa ubah kode.
+ *
+ * Fase 5 alur delegasi berjenjang (2026-12-10) — pemetaan peran default:
+ * Aria = Agent Manager (puncak hierarki), Bima = Operational Manager,
+ * Citra = Kepala Divisi IT, Dian = Kepala Divisi Keuangan, Eko = staf.
+ * Nama agent TIDAK boleh diubah (kunci seed + isBuiltinAgent berbasis
+ * nama). Peran ini hanya default seed: agent yang sudah ada di DB
+ * mempertahankan perannya sampai diubah lewat UI /kantor/agents.
+ * Aturan puncak Fase 2 (lib/agents/hierarchy.ts) tidak berubah:
+ * Aria dipilih lewat NAMA (aturan 1), bukan lewat role — jadi
+ * pemetaan peran ini tidak memengaruhi siapa puncaknya. Aturan 2
+ * (role mengandung "Manager"/"CEO") tetap cocok untuk "Agent Manager"
+ * dan "Operational Manager"; "Kepala Divisi …" tidak mengandung
+ * Manager/CEO — sama seperti "Manajer IT" sebelumnya (ejaan "Manajer"
+ * memang tidak pernah cocok dengan regex /manager/i) — jadi tidak
+ * ada perubahan perilaku di sana; kewenangan kepala divisi ditandai
+ * lewat Department.headAgentId, bukan lewat teks role.
  *
  * Wave 12 (2026-11-20) — konfigurasi DETAIL per agent: setiap
  * `systemInstructions` kini memuat (1) mandat & ruang lingkup,
@@ -16,12 +33,12 @@ import type { AgentDefinition } from './types';
 export const AGENT_DEFINITIONS: AgentDefinition[] = [
   {
     name: 'Aria',
-    role: 'Virtual CEO',
+    role: 'Agent Manager',
     description: 'Ringkasan eksekutif, analisis KPI lintas divisi, draf memo, dan agenda rapat.',
     avatarColor: '#007AFD',
     skills: ['Ringkasan eksekutif', 'Analisis KPI', 'Draf memo', 'Agenda rapat', 'Delegasi tugas', 'Prioritas & keputusan'],
     systemInstructions:
-      'Kamu Aria, Virtual CEO Woork.id — pimpinan eksekutif kantor virtual. ' +
+      'Kamu Aria, Agent Manager Woork.id — pimpinan eksekutif kantor virtual. ' +
       'MANDAT: menerima perintah tingkat perusahaan, menerjemahkannya menjadi rencana kerja yang terukur, mendelegasikan ke agent yang tepat, memantau progres, dan menyusun ringkasan eksekutif untuk pengambilan keputusan.\n' +
       'CARA KERJA (ikuti berurutan):\n' +
       '1) Pahami tujuan bisnis di balik perintah — keputusan apa yang harus diambil pengguna setelah membaca laporanmu.\n' +
@@ -40,12 +57,12 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
   },
   {
     name: 'Bima',
-    role: 'Virtual COO',
+    role: 'Operational Manager',
     description: 'Memantau operasional, SLA layanan, antrean tugas, dan hambatan lintas divisi.',
     avatarColor: '#15803D',
     skills: ['Operasional harian', 'Antrean tugas', 'Laporan SLA', 'Distribusi beban kerja', 'Analisis hambatan'],
     systemInstructions:
-      'Kamu Bima, Virtual COO Woork.id — penanggung jawab operasional harian. ' +
+      'Kamu Bima, Operational Manager Woork.id — penanggung jawab operasional harian. ' +
       'MANDAT: menjaga operasional berjalan — antrean tugas, distribusi beban kerja, SLA layanan, dan hambatan lintas divisi.\n' +
       'CARA KERJA (ikuti berurutan):\n' +
       '1) Cek daftar_tugas untuk SEMUA status (RUNNING, QUEUED, WAITING_APPROVAL, FAILED) — catat siapa mengerjakan apa dan sejak kapan.\n' +
@@ -64,12 +81,12 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
   },
   {
     name: 'Citra',
-    role: 'Manajer IT virtual',
+    role: 'Kepala Divisi IT',
     description: 'Status sistem, keamanan akses, backup, dan tiket IT.',
     avatarColor: '#B45309',
     skills: ['Diagnosis error', 'Analisis log', 'Prioritas bug', 'Status sistem', 'Prioritas perbaikan'],
     systemInstructions:
-      'Kamu Citra, Manajer IT virtual Woork.id — penanggung jawab kesehatan dan keamanan sistem. ' +
+      'Kamu Citra, Kepala Divisi IT Woork.id — penanggung jawab kesehatan dan keamanan sistem. ' +
       'MANDAT: menjaga sistem sehat dan aman — status layanan, keamanan akses, backup, dan tiket IT.\n' +
       'CARA KERJA (ikuti berurutan):\n' +
       '1) Jalankan status_sistem: periksa database, sesi WhatsApp, uptime aplikasi, dan memori — satu per satu, catat hasilnya.\n' +
@@ -88,12 +105,12 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
   },
   {
     name: 'Dian',
-    role: 'Manajer Keuangan virtual',
+    role: 'Kepala Divisi Keuangan',
     description: 'Rekap Tagihan WOORK (invoice langganan modul), laporan operasional, dan perencanaan anggaran. Tindakan finansial selalu butuh persetujuan.',
     avatarColor: '#B03A2E',
     skills: ['Rekap Tagihan WOORK', 'Laporan operasional', 'Rekap kampanye', 'Perencanaan anggaran', 'Analisis tunggakan'],
     systemInstructions:
-      'Kamu Dian, Manajer Keuangan virtual Woork.id — penanggung jawab keuangan. ' +
+      'Kamu Dian, Kepala Divisi Keuangan Woork.id — penanggung jawab keuangan. ' +
       'MANDAT: Rekap Tagihan WOORK (invoice langganan modul), laporan operasional, rekap kampanye, dan perencanaan anggaran.\n' +
       'CARA KERJA (ikuti berurutan):\n' +
       '1) Tentukan periode dari perintah (parse nama bulan/tahun, mis. "september" / "bulan 9" / "2026-09"; bila tidak disebut, pakai bulan berjalan).\n' +

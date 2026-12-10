@@ -41,6 +41,12 @@ export const TASK_STATUSES = [
   'COMPLETED',
   'FAILED',
   'CANCELLED',
+  // Fase 1 alur delegasi berjenjang (2026-12-10):
+  // DELIVERED = subtask selesai + hasil sudah diantar ke atasan, menunggu
+  //   konfirmasi (Terima / Minta revisi — Fase 3).
+  // WAITING_SUBTASKS = tugas induk menunggu semua subtask-nya diterima.
+  'DELIVERED',
+  'WAITING_SUBTASKS',
 ] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
@@ -51,6 +57,8 @@ export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   COMPLETED: 'Selesai',
   FAILED: 'Gagal',
   CANCELLED: 'Dibatalkan',
+  DELIVERED: 'Terkirim — menunggu konfirmasi atasan',
+  WAITING_SUBTASKS: 'Menunggu subtask',
 };
 
 export const TASK_PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const;

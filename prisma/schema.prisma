@@ -257,6 +257,18 @@ model AgentTask {
   startedAt        DateTime?
   completedAt      DateTime?
   updatedAt        DateTime       @updatedAt
+  // Fase 1 alur delegasi berjenjang (2026-12-10) — CERMIN skema tenant
+  // (preseden kolom token BotUsage): proxy `prisma` di lib/db.ts diketik
+  // PrismaClient legacy, jadi tools.ts/scheduler.ts hanya bisa memakai
+  // kolom ini bila tipenya ada di sini. TIDAK ada migrasi legacy untuk
+  // kolom ini (sama seperti token BotUsage) — jalur runtime agent
+  // berjalan dalam konteks tenant, bukan DB legacy.
+  parentTaskId       String?
+  parent             AgentTask?  @relation("TaskSubtasks", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  subtasks           AgentTask[] @relation("TaskSubtasks")
+  assignedByAgentId  String?
+  deliveredAt        DateTime?
+  deliveredToAgentId String?
   messages         AgentMessage[]
   agent            Agent?         @relation("TaskAgent", fields: [agentId], references: [id])
   createdBy        User?          @relation("AgentTaskCreator", fields: [createdById], references: [id])
@@ -267,6 +279,7 @@ model AgentTask {
   @@index([organizationId])
   @@index([organizationId, status])
   @@index([agentId])
+  @@index([organizationId, parentTaskId])
 }
 
 model TaskEvent {
@@ -664,6 +677,9 @@ model Department {
   organizationId String
   name           String
   description    String?
+  // Fase 1 alur delegasi berjenjang (2026-12-10) — CERMIN skema tenant
+  // (alasan sama seperti AgentTask di atas: tipe proxy legacy).
+  headAgentId    String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -672,6 +688,7 @@ model Department {
 
   @@unique([organizationId, name])
   @@index([organizationId])
+  @@index([organizationId, headAgentId])
 }
 
 model Channel {
@@ -2717,6 +2734,11 @@ model AttendanceRecord {
   // WEB | WHATSAPP | MANUAL (koreksi HRD)
   checkInMethod  String?
   checkInNote    String?
+  // Cermin skema tenant (Fase 1 absensi selfie) — proxy `prisma` bertipe
+  // client utama, jadi kolom ini harus ada di kedua skema. Path RELATIF
+  // foto selfie (absensi/<file>). TANPA migrasi legacy.
+  checkInPhotoPath  String?
+  checkOutPhotoPath String?
   checkOutAt     DateTime?
   checkOutLat    Float?
   checkOutLng    Float?
@@ -2800,6 +2822,9 @@ model AttendanceSetting {
   organizationId String   @unique
   requireGeofence Boolean @default(true)
   allowRemoteCheckIn Boolean @default(false)
+  // Cermin skema tenant (Fase 1 absensi selfie) — proxy `prisma` bertipe
+  // client utama, jadi kolom ini harus ada di kedua skema. TANPA migrasi legacy.
+  requireSelfie Boolean @default(false)
   defaultLocationId String?
   graceLateMinutes Int    @default(15)
   // Hari kerja default (1=Senin .. 5=Jumat); 0=Minggu, 6=Sabtu.

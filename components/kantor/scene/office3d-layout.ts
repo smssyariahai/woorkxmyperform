@@ -40,7 +40,7 @@ export const PING_PONG: Vec3 = [12.6, 0, -1.4]
 export const ARCADES: Vec3[] = [[10.6, 0, -4.75], [11.6, 0, -4.75]]
 export const GAME_TV: Vec3 = [14.2, 0, -5.05]
 export const BEANBAGS: Vec3[] = [[13.7, 0, -4.35], [14.7, 0, -4.35]]
-export const CARROM: Vec3 = [10.6, 0, -0.1]
+export const CARROM: Vec3 = [10.6, 0, -0.5]
 
 /** Walkway in front of the desks; agents walk along it between areas instead of through furniture. */
 export const AISLE_Z = 0.4
@@ -136,8 +136,11 @@ export const RES_CORRIDOR_Z = 0.2
  *  kasur Kamar 4 tak terjangkau. Kamar mandi kini menyempit, dinding
  *  barat x 28,7 — lihat residence.tsx). */
 export const RES_BEDROOM_DOORS = Array.from({ length: 4 }, (_, i) => RESIDENCE.minX + i * 3.5 + 1.75)
-/** Baris kasur mess (pusat, z): sama dengan RES_BED_ROWS_Z di residence.tsx. */
-export const RES_BED_ROWS_Z = [-4.1, -2.0]
+/** Baris kasur mess (pusat, z): sama dengan RES_BED_ROWS_Z di residence.tsx.
+ *  Kasur 2,0 m (dulu 2,05): baris 1 di 2,5 cm dari dinding utara, baris 2
+ *  di 6,5 cm dari dinding koridor, celah antar baris 6 cm (jalur kaki
+ *  kasur belakang tetap terbuka). */
+export const RES_BED_ROWS_Z = [-4.05, -1.99]
 /** Di dalam footprint mess (x,z)? Dipakai walkPath3 + Character (Fase 5)
  *  supaya tujuan mess tidak dikira lantai 2 kantor. */
 export const inResidenceXZ = (x: number, z: number): boolean =>
@@ -201,7 +204,7 @@ export const LIFT_APPROACH: [number, number] = [8.0, LIFT_DOOR_Z]
 export const LIFT_CABIN_Z = 3.85
 
 /** Koridor lift lantai 3 (lift-only 2026-11-23): jalur x = 5,2 dari gang
- *  ke strip depan, menghindari ruang rapat eksekutif (x 5,4–8,5,
+ *  ke strip depan, menghindari ruang rapat eksekutif (x 5,4–9,5,
  *  z 0,4–2,95). */
 export const LIFT_LANE_X = 5.2
 /** Slot antre lift (lift-only 2026-11-23): 6 slot di strip depan
@@ -331,7 +334,7 @@ export function floor3Rooms(building: { minX: number; maxX: number; minZ: number
     ceoOffice: { minX: minX + w * 0.33, maxX: minX + w * 0.65, minZ: 0.4, maxZ },
     strategyPm: { minX: minX + w * 0.65, maxX: PARTITION_X, minZ: 0.4, maxZ },
     legal: { minX: PARTITION_X, maxX: 4.2, minZ: 0.4, maxZ: 2.95 },
-    execMeeting: { minX: 5.4, maxX: 8.5, minZ: 0.4, maxZ: 2.95 },
+    execMeeting: { minX: 5.4, maxX: 9.5, minZ: 0.4, maxZ: 2.95 },
     execLoungeBalcony: { minX, maxX, minZ: BALCONY.minZ, maxZ: BALCONY.maxZ },
   }
 }
@@ -579,8 +582,10 @@ export function creativeLoungeGeometry(building: { minX: number }, restSpots: Ve
 export function restroomSpots(): Placement[] {
   const y = 2 * FLOOR_HEIGHT
   return [
-    { position: [8.3, y, -4.5], facing: Math.PI, seated: false, label: 'In the restroom' },
-    { position: [8.6, y, -4.5], facing: Math.PI, seated: false, label: 'In the restroom' },
+    // Dua spot pertama digeser ke z -3,2 (dulu -4,5): berdiri di dalam
+    // toilet/tangki dan bak mandi. Kini di lantai terbuka, segaris celah pintu.
+    { position: [8.3, y, -3.2], facing: Math.PI, seated: false, label: 'In the restroom' },
+    { position: [8.6, y, -3.2], facing: Math.PI, seated: false, label: 'In the restroom' },
     { position: [8.3, y, -3.5], facing: Math.PI, seated: false, label: 'In the restroom' },
     { position: [8.6, y, -3.5], facing: Math.PI, seated: false, label: 'In the restroom' },
   ]
@@ -672,10 +677,13 @@ function buildTechClusters(building: OfficeLayout['building']): TechCluster[] {
       rotation: j === 0 ? 0 : Math.PI,
     }))
     const totemWidth = Math.min(1.6, Math.max(1.2, div.short.length * 0.11))
+    // Totem dijepit ke dinding timur (muka dalam maxX-0,125, jarak 2,5 cm):
+    // klaster paling timur (DevOps) menembus dinding timur 4,5 cm.
+    const totemX = Math.min(cx + 1.68 + totemWidth / 2, building.maxX - 0.125 - totemWidth / 2 - 0.025)
     clusters.push({
       key: div.name, name: div.name, short: div.short, row: 'back', centerX: cx, desks,
       rug: { center: [cx, y, -2.75], size: [3.4, 3.8], color: TECH_RUG_COLORS[clusters.length % TECH_RUG_COLORS.length] },
-      totem: [cx + 1.68 + totemWidth / 2, y, -2.75],
+      totem: [totemX, y, -2.75],
       totemWidth,
     })
   })
@@ -687,10 +695,11 @@ function buildTechClusters(building: OfficeLayout['building']): TechCluster[] {
       rotation: 0,
     }))
     const totemWidth = Math.min(1.6, Math.max(1.2, div.short.length * 0.11))
+    const totemX = Math.min(cx + 1.68 + totemWidth / 2, building.maxX - 0.125 - totemWidth / 2 - 0.025)
     clusters.push({
       key: div.name, name: div.name, short: div.short, row: 'front', centerX: cx, desks,
       rug: { center: [cx, y, 1.6], size: [4.0, 2.2], color: TECH_RUG_COLORS[clusters.length % TECH_RUG_COLORS.length] },
-      totem: [cx + 1.68 + totemWidth / 2, y, 0.85],
+      totem: [totemX, y, 0.85],
       totemWidth,
     })
   })
@@ -952,6 +961,26 @@ export function diningSpots(layout: OfficeLayout = DEFAULT_LAYOUT): Placement[] 
 }
 
 /**
+ * Spot berdiri pengantar di samping kursi atasan (Fase 4 delegasi):
+ * 0,9 m ke sisi kursi — tidak menumpuk dengan atasan yang duduk di
+ * kursinya, dan tidak mencapai meja sebelah (jarak antar kolom meja
+ * 2,6 m) — menghadap atasan. `facing` kursi = rotasi meja; arah sisi
+ * di bidang xz = (cos f, -sin f); menghadap kursi berarti
+ * facing = f - PI/2 (sin/cos-nya terpenuhi: sin(f-PI/2) = -cos f,
+ * cos(f-PI/2) = sin f).
+ */
+function deliverySpot(chair: Placement, superiorName: string): Placement {
+  const f = chair.facing
+  const [x, y, z] = chair.position
+  return {
+    position: [x + Math.cos(f) * 0.9, y, z - Math.sin(f) * 0.9],
+    facing: f - Math.PI / 2,
+    seated: false,
+    label: `Mengantar hasil ke ${superiorName}`,
+  }
+}
+
+/**
  * Where a station stands: a desk (seat n uses desk n; desks have no names), a place at the
  * meeting table (`meetingIndex` counts the agents already there), or a lounge seat.
  * Bekerja/meninjau/standby/error SELALU di meja komputernya sendiri — tidak mengembara dan tidak duduk di
@@ -970,6 +999,8 @@ export function diningSpots(layout: OfficeLayout = DEFAULT_LAYOUT): Placement[] 
  *   residenceBeds()[seat-1]); TIDUR HANYA DI RESIDENCE — tidak ada kasur
  *   di kantor, tidak ada fallback ke restSpot lounge.
  * - 'Returning' → kursi meja sendiri, langsung duduk (tiba = kembali bekerja)
+ * - 'Delivering' (Fase 4) → berdiri di samping kursi atasan
+ *   (`station.deliveryTo.seat`; tanpa itu → meja sendiri)
  * `spotIndex` = urutan agent di antara agent yang berbagi roomPosition
  * yang sama (dihitung Office3D dari urutan snapshot) — supaya tidak ada
  * dua agent di spot yang sama selagi ada spot kosong.
@@ -987,6 +1018,19 @@ export function placementFor(station: KantorStation, layout: OfficeLayout = DEFA
   // Kembali bekerja: langsung duduk di kursi meja sendiri (tiba = kembali
   // bekerja; state segera berganti Available/Working di snapshot berikut).
   if (state === 'Returning') return { ...deskPlacement(station, layout), seated: true }
+  // Fase 4 delegasi — mengantar hasil ke meja atasan langsung:
+  // berdiri di samping kursi atasan (deliverySpot), BUKAN duduk di
+  // kursinya dan BUKAN di meja sendiri. `station.deliveryTo.seat` =
+  // kursi atasan (diisi snapshot dari metadata sesi Delivering).
+  // Tanpa deliveryTo / kursi tak dikenal: kembali ke meja sendiri
+  // (aman — agent tidak nyangkut di tempat tak dikenal).
+  if (state === 'Delivering') {
+    if (station.deliveryTo) {
+      const target = layout.deskForSeat.get(station.deliveryTo.seat)
+      if (target) return deliverySpot(target.placement, station.deliveryTo.name)
+    }
+    return deskPlacement(station, layout)
+  }
   // Kelompok salat ke-2 (menunggu giliran): area tunggu musala — BUKAN
   // saf, dan Character TIDAK memberi pose salat di sini (lihat Office3D).
   if (roomPosition === 'musala-wait') {
@@ -1248,7 +1292,7 @@ function upperRoute(from: [number, number], to: [number, number], layout: Office
   const toAisle = (point: [number, number]): [number, number][] => {
     if (onBalcony(point)) {
       // Lantai 3 (Fase 5b): pintu balkon (x 6,2–7,4) terhalang ruang rapat
-      // eksekutif (x 5,4–8,5, z 0,4–2,95) — ke balkon lewat koridor
+      // eksekutif (x 5,4–9,5, z 0,4–2,95) — ke balkon lewat koridor
       // x 5,2 + strip depan z 3,55 (jalur lift), bukan lurus ke selatan
       // menembus ruangan. Lantai 2: strip depan terbuka, lurus saja —
       // TAPI kaki terakhir (pintu balkon -> gang) lewat celah antar meja

@@ -56,6 +56,7 @@ const STATE_TONE: Record<KantorStation['state'] | RoutineStationState, 'green' |
   WaitingElevator: 'blue',
   InElevator: 'blue',
   Returning: 'green',
+  Delivering: 'green',
 };
 
 const STATE_LABEL: Record<KantorStation['state'] | RoutineStationState, string> = {
@@ -80,6 +81,7 @@ const STATE_LABEL: Record<KantorStation['state'] | RoutineStationState, string> 
   WaitingElevator: 'Menunggu lift',
   InElevator: 'Di lift',
   Returning: 'Kembali bekerja',
+  Delivering: 'Mengantar',
 };
 
 interface KantorTaskItem {

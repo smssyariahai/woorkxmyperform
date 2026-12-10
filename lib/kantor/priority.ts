@@ -87,6 +87,10 @@ export function kindOfState(state: KantorStationState, opts: KindOfStateOpts = {
       return opts.hasRunningTask ? 'criticalTask' : 'assignedTask';
     case 'Reviewing':
     case 'Collaborating':
+    // Fase 4 delegasi — mengantar hasil = pekerjaan tugas (di atas
+    // standby/rekreasi, di bawah salat/briefing): rutinitas tidak boleh
+    // memutus pengantaran yang masih berjalan; salat/briefing boleh.
+    case 'Delivering':
       return 'assignedTask';
     case 'Error':
       return 'criticalTask';

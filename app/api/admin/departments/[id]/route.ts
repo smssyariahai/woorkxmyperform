@@ -3,6 +3,7 @@ import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
+import { syncWorkstationAssignmentDepartment, validateHeadAgentId } from '@/lib/agents/manage';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ function parseCapacity(v: unknown): number | null | undefined {
 }
 
 /** PATCH /api/admin/departments/:id — edit divisi.
- *  Body: { name?, description?, floor?, zone?, capacity?, headUserId?, isActive? } */
+ *  Body: { name?, description?, floor?, zone?, capacity?, headUserId?, headAgentId?, isActive? } */
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   try {
     const ctx = await requirePermission('DEPARTMENTS_MANAGE', req);
@@ -40,6 +41,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       zone?: string | null;
       capacity?: number | null;
       headUserId?: string | null;
+      headAgentId?: string | null;
       isActive?: boolean;
     } = {};
     if (body?.name !== undefined) {
@@ -71,6 +73,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       }
       data.headUserId = headUserId;
     }
+    // Fase 5: kepala divisi (agent AI). Tidak dikirim = tidak diubah;
+    // null / string kosong = lepas; string = set (validasi org sama).
+    if (body?.headAgentId !== undefined) {
+      const headAgentId = body.headAgentId ? String(body.headAgentId) : null;
+      const headAgentCheck = await validateHeadAgentId(tprisma, ctx.organizationId, headAgentId);
+      if (!headAgentCheck.ok) return apiErr(headAgentCheck.message, 422);
+      data.headAgentId = headAgentId;
+    }
     if (body?.isActive !== undefined) {
       data.isActive = !!body.isActive;
     }
@@ -92,7 +102,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 }
 
 /** DELETE /api/admin/departments/:id — hapus divisi (anggota manusia dan
- *  agent AI dilepas dari divisi). */
+ *  agent AI dilepas dari divisi). Fase 5: `headAgentId` ikut terhapus
+ *  bersama baris divisi — kolomnya String? polos tanpa FK, jadi tidak
+ *  ada baris yatim / referensi menggantung yang perlu dibersihkan. */
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   try {
     const ctx = await requirePermission('DEPARTMENTS_MANAGE', req);
@@ -101,6 +113,12 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
       include: { _count: { select: { memberships: true, agents: true } } },
     });
     if (!dept) return apiErr('Divisi tidak ditemukan.', 404);
+    // Fase 3: hapus divisi melepaskan agent dari divisi — salinan
+    // departmentId di AgentWorkstationAssignment ikut disinkronkan ke null.
+    const releasedAgents = await tprisma.agent.findMany({
+      where: { organizationId: ctx.organizationId, departmentId: dept.id },
+      select: { id: true },
+    });
     await tprisma.$transaction([
       tprisma.membership.updateMany({
         where: { departmentId: dept.id },
@@ -112,6 +130,9 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
       }),
       tprisma.department.delete({ where: { id: dept.id } }),
     ]);
+    for (const a of releasedAgents) {
+      await syncWorkstationAssignmentDepartment(tprisma, a.id, null);
+    }
     await audit({
       organizationId: ctx.organizationId,
       userId: ctx.userId,

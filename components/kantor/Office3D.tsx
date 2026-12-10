@@ -87,6 +87,7 @@ const KANTOR_STATE_LABEL: Record<KantorStation['state'] | RoutineStationState, s
   WaitingElevator: 'Menunggu lift',
   InElevator: 'Di lift',
   Returning: 'Kembali bekerja',
+  Delivering: 'Mengantar',
 }
 
 function kantorStateBadge(state: KantorStation['state']): { label: string; tone: BadgeTone } {
@@ -1615,7 +1616,7 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       {stations.map((station) => {
         const badge = kantorStateBadge(station.state)
-        const busy = ['Working', 'Reviewing', 'Collaborating'].includes(station.state)
+        const busy = ['Working', 'Reviewing', 'Collaborating', 'Delivering'].includes(station.state)
         // Available = standby tanpa tugas: JANGAN tampilkan teks aktivitas
         // palsu (bubble hanya bila ada tugas — dan Available tidak punya
         // tugas). Error = tampilkan judul tugas terakhir bila ada

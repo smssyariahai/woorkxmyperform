@@ -38,27 +38,42 @@ export type ActivityStateName = KantorStationState;
  * Offline/Unknown.
  */
 export const ACTIVITY_TRANSITIONS: Record<ActivityStateName, ActivityStateName[]> = {
-  Idle: ['Available', 'Working', 'Reviewing', 'Collaborating', 'Praying', 'Briefing', 'Restroom', 'Drinking', 'Lunch', 'Resting', 'AfterWork', 'GoingHome', 'AtResidence', 'Sleeping', 'Returning', 'WaitingElevator', 'Error', 'Offline', 'Unknown'],
-  Available: ['Working', 'Reviewing', 'Collaborating', 'Praying', 'Briefing', 'Restroom', 'Drinking', 'Lunch', 'Resting', 'AfterWork', 'GoingHome', 'Returning', 'WaitingElevator', 'Idle', 'Error', 'Offline'],
-  Working: ['Reviewing', 'Collaborating', 'Praying', 'Briefing', 'Available', 'Idle', 'Resting', 'Error', 'Offline'],
-  Reviewing: ['Working', 'Collaborating', 'Praying', 'Briefing', 'Available', 'Idle', 'Error', 'Offline'],
-  Collaborating: ['Working', 'Reviewing', 'Praying', 'Briefing', 'Available', 'Idle', 'Error', 'Offline'],
+  Idle: ['Available', 'Working', 'Reviewing', 'Collaborating', 'Praying', 'Briefing', 'Restroom', 'Drinking', 'Lunch', 'Resting', 'AfterWork', 'GoingHome', 'AtResidence', 'Sleeping', 'Returning', 'WaitingElevator', 'Error', 'Offline', 'Unknown', 'Delivering'],
+  Available: ['Working', 'Reviewing', 'Collaborating', 'Praying', 'Briefing', 'Restroom', 'Drinking', 'Lunch', 'Resting', 'AfterWork', 'GoingHome', 'Returning', 'WaitingElevator', 'Idle', 'Error', 'Offline', 'Delivering'],
+  Working: ['Reviewing', 'Collaborating', 'Praying', 'Briefing', 'Available', 'Idle', 'Resting', 'Error', 'Offline', 'Delivering'],
+  Reviewing: ['Working', 'Collaborating', 'Praying', 'Briefing', 'Available', 'Idle', 'Error', 'Offline', 'Delivering'],
+  Collaborating: ['Working', 'Reviewing', 'Praying', 'Briefing', 'Available', 'Idle', 'Error', 'Offline', 'Delivering'],
+  // Fase 4 delegasi — state baru `Delivering` (mengantar hasil ke meja
+  // atasan, sesi singkat 3 menit, lib/kantor/delivery.ts):
+  // - MASUK dari: Idle / Available / Working / Reviewing /
+  //   Collaborating / Returning (pengantar baru selesai mengerjakan
+  //   subtask) + Resting / Restroom / Drinking / Lunch (agent di
+  //   sekitar kantor yang kebetulan sedang jeda — ia tetap bisa
+  //   mengantar; pengantaran TIDAK boleh membatalkan jeda salat/
+  //   briefing: Praying/Briefing TIDAK boleh ke Delivering, dan
+  //   TIDAK boleh dari Sleeping/AfterWork/AtResidence/GoingHome
+  //   (agent tidak di kantor) atau dari transit lift (trip dulu).
+  // - KELUAR ke: Available / Working / Idle / Returning (kembali ke
+  //   meja sendiri) + Praying / Briefing (sesi menang atas pengantaran,
+  //   sesuai aturan "tugas/sesi selalu boleh masuk") + Error.
+  // - Transisi Praying/Briefing yang sudah dilarang TIDAK disentuh.
+  Delivering: ['Available', 'Working', 'Idle', 'Returning', 'Praying', 'Briefing', 'Error'],
   Praying: ['Available', 'Idle', 'Working', 'Reviewing', 'Resting', 'Lunch', 'Returning', 'Error'],
   Briefing: ['Available', 'Idle', 'Working', 'Reviewing', 'Returning', 'Error'],
-  Restroom: ['Available', 'Working', 'Reviewing', 'Drinking', 'Lunch', 'Resting', 'Praying', 'Briefing', 'Returning', 'Error'],
-  Drinking: ['Available', 'Working', 'Reviewing', 'Restroom', 'Lunch', 'Resting', 'Praying', 'Briefing', 'Returning', 'Error'],
-  Lunch: ['Available', 'Working', 'Reviewing', 'Resting', 'Praying', 'Briefing', 'Returning', 'Error'],
-  Resting: ['Available', 'Working', 'Reviewing', 'Lunch', 'Praying', 'Briefing', 'AfterWork', 'Sleeping', 'AtResidence', 'Returning', 'Error'],
+  Restroom: ['Available', 'Working', 'Reviewing', 'Drinking', 'Lunch', 'Resting', 'Praying', 'Briefing', 'Returning', 'Error', 'Delivering'],
+  Drinking: ['Available', 'Working', 'Reviewing', 'Restroom', 'Lunch', 'Resting', 'Praying', 'Briefing', 'Returning', 'Error', 'Delivering'],
+  Lunch: ['Available', 'Working', 'Reviewing', 'Resting', 'Praying', 'Briefing', 'Returning', 'Error', 'Delivering'],
+  Resting: ['Available', 'Working', 'Reviewing', 'Lunch', 'Praying', 'Briefing', 'AfterWork', 'Sleeping', 'AtResidence', 'Returning', 'Error', 'Delivering'],
   AfterWork: ['AtResidence', 'Sleeping', 'Resting', 'Available', 'Working', 'Reviewing', 'Returning', 'Error'],
   GoingHome: ['AfterWork', 'AtResidence', 'Sleeping', 'Available', 'Returning', 'Error'],
   AtResidence: ['Sleeping', 'Returning', 'AfterWork', 'Available', 'Working', 'Reviewing', 'Error'],
   Sleeping: ['AtResidence', 'Returning', 'Available', 'Working', 'Reviewing', 'Error'],
-  Returning: ['Available', 'Working', 'Reviewing', 'Briefing', 'Praying', 'AtResidence', 'WaitingElevator', 'InElevator', 'Error'],
+  Returning: ['Available', 'Working', 'Reviewing', 'Briefing', 'Praying', 'AtResidence', 'WaitingElevator', 'InElevator', 'Error', 'Delivering'],
   WaitingElevator: ['InElevator', 'Returning', 'Available', 'Error'],
   InElevator: ['Returning', 'Available', 'Error'],
   Error: ['Available', 'Idle', 'Working', 'Offline'],
   Offline: ['Available', 'Idle'],
-  Unknown: ['Idle', 'Available', 'Working', 'Reviewing', 'Collaborating', 'Praying', 'Briefing', 'Error', 'Offline', 'Restroom', 'Drinking', 'Lunch', 'Resting', 'AfterWork', 'GoingHome', 'AtResidence', 'Sleeping', 'Returning', 'WaitingElevator', 'InElevator'],
+  Unknown: ['Idle', 'Available', 'Working', 'Reviewing', 'Collaborating', 'Praying', 'Briefing', 'Error', 'Offline', 'Restroom', 'Drinking', 'Lunch', 'Resting', 'AfterWork', 'GoingHome', 'AtResidence', 'Sleeping', 'Returning', 'WaitingElevator', 'InElevator', 'Delivering'],
 };
 
 /** True bila transisi `from` -> `to` diizinkan (termasuk from === to). */
@@ -170,12 +185,12 @@ export async function transitionActivity(
 export async function getCurrentActivityStates(
   client: TenantPrismaClient,
   organizationId: string,
-): Promise<Map<string, { activity: string; room: string | null; roomPosition: string | null; startedAt: Date; endsAt: Date | null; source: string }>> {
+): Promise<Map<string, { activity: string; room: string | null; roomPosition: string | null; startedAt: Date; endsAt: Date | null; source: string; metadata: Prisma.JsonValue }>> {
   const rows = await client.agentActivityState.findMany({
     where: { organizationId },
-    select: { agentId: true, activity: true, room: true, roomPosition: true, startedAt: true, endsAt: true, source: true },
+    select: { agentId: true, activity: true, room: true, roomPosition: true, startedAt: true, endsAt: true, source: true, metadata: true },
   });
-  return new Map(rows.map((r) => [r.agentId, { activity: r.activity, room: r.room, roomPosition: r.roomPosition, startedAt: r.startedAt, endsAt: r.endsAt, source: r.source }]));
+  return new Map(rows.map((r) => [r.agentId, { activity: r.activity, room: r.room, roomPosition: r.roomPosition, startedAt: r.startedAt, endsAt: r.endsAt, source: r.source, metadata: r.metadata }]));
 }
 
 /**

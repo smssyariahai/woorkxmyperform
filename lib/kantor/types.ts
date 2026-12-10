@@ -23,6 +23,8 @@ export type KantorStationState =
   // istirahat siang; Sleeping = tidur 22:00-06:00; WaitingElevator /
   // InElevator = transit lift (dipakai Fase 3); Returning = kembali
   // bekerja (perjalanan ke kantor / ke meeting / pulang dari sesi).
+  // Fase 4 delegasi (2026-12-10): Delivering = mengantar hasil subtask
+  // ke meja atasan langsung (sesi singkat 3 menit, lib/kantor/delivery.ts).
   | 'Restroom'
   | 'Drinking'
   | 'Lunch'
@@ -33,7 +35,8 @@ export type KantorStationState =
   | 'Sleeping'
   | 'WaitingElevator'
   | 'InElevator'
-  | 'Returning';
+  | 'Returning'
+  | 'Delivering';
 
 export interface KantorStationTask {
   id: string;
@@ -107,6 +110,13 @@ export interface KantorStation {
    * agent belum punya assignment.
    */
   workstationId?: string | null;
+  /**
+   * Tujuan pengantaran (Fase 4 delegasi): atasan yang mejanya didatangi
+   * agent saat state `Delivering`. Diisi snapshot dari metadata sesi
+   * pengantaran (`AgentActivityState`); null/absen bila tidak mengantar.
+   * `seat` = kursi atasan (kunci ke `layout.deskForSeat` di placementFor).
+   */
+  deliveryTo?: { agentId: string; name: string; seat: number } | null;
 }
 
 export interface KantorOfficeSummary {
@@ -130,6 +140,8 @@ export interface KantorOfficeSummary {
   atResidence: number;
   /** Agent tidur di mess 22:00-06:00 (Fase 2). */
   sleeping: number;
+  /** Agent sedang mengantar hasil subtask ke meja atasan (Fase 4). */
+  delivering: number;
   runningTasks: number;
   pendingApprovals: number;
 }
@@ -184,7 +196,10 @@ export type KantorTaskStatus =
   | 'WAITING_APPROVAL'
   | 'COMPLETED'
   | 'FAILED'
-  | 'CANCELLED';
+  | 'CANCELLED'
+  // Fase 1 alur delegasi berjenjang (2026-12-10): status baru AgentTask.
+  | 'DELIVERED'
+  | 'WAITING_SUBTASKS';
 
 export type KanbanStatus =
   | 'todo'
@@ -202,4 +217,9 @@ export const KANTOR_KANBAN_MAP: Record<KantorTaskStatus, KanbanStatus> = {
   COMPLETED: 'done',
   FAILED: 'blocked',
   CANCELLED: 'archived',
+  // Fase 1 delegasi: DELIVERED = hasil diantar, menunggu konfirmasi atasan
+  // (belum selesai final) → review. WAITING_SUBTASKS = induk masih
+  // berjalan, menunggu subtask → running.
+  DELIVERED: 'review',
+  WAITING_SUBTASKS: 'running',
 };

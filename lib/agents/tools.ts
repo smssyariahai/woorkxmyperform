@@ -233,7 +233,7 @@ export const TOOLS: Record<string, ToolDef> = {
   delegasi_tugas: {
     key: 'delegasi_tugas',
     name: 'Delegasi tugas',
-    description: 'Buatkan subtask untuk agent lain (maksimal kedalaman delegasi 2).',
+    description: 'Buatkan subtask untuk bawahan langsung agent ini (maksimal kedalaman delegasi 3).',
     simulated: false,
     needsApproval: false,
     run: async (ctx, args) => {
@@ -248,8 +248,44 @@ export const TOOLS: Record<string, ToolDef> = {
         },
       });
       if (!target) throw new Error(`Agent "${targetName}" tidak ditemukan / nonaktif.`);
+      // Fase 2 — delegasi HANYA ke bawahan langsung: reportsToId target
+      // HARUS sama dengan id pemberi. Tanpa ini siapa pun bisa memerintah
+      // siapa pun dan rantai hierarki tidak ditegakkan. `reportsToId`
+      // hanya ada di skema tenant (bukan legacy) — dibaca lewat cast;
+      // di konteks legacy nilainya undefined → null → delegasi ditolak
+      // (fail-closed: tanpa data hierarki, tidak ada bawahan).
+      const targetReportsToId =
+        (target as unknown as { reportsToId?: string | null }).reportsToId ?? null;
+      if (targetReportsToId !== ctx.agentId) {
+        throw new Error(
+          targetReportsToId
+            ? `Agent "${targetName}" bukan bawahan langsung ${ctx.agentName} — atasannya agent lain. Delegasi hanya boleh ke bawahan langsung.`
+            : `Agent "${targetName}" bukan bawahan langsung ${ctx.agentName} — ia tidak punya atasan (atau hierarki belum diatur). Delegasi hanya boleh ke bawahan langsung.`,
+        );
+      }
       const depth = Number(args.depth || 0);
-      if (depth >= 2) throw new Error('Batas kedalaman delegasi tercapai (maks 2).');
+      if (depth >= 3) throw new Error('Batas kedalaman delegasi tercapai (maks 3).');
+      // Fase 1 alur delegasi berjenjang (2026-12-10): subtask WAJIB berkait
+      // ke tugas induk via parentTaskId (bukan hanya inputPayload).
+      // Induk = args.parentTaskId bila disebut eksplisit, jika tidak tugas
+      // yang sedang dijalankan agent pendelegasi (ctx.taskId — selalu id
+      // nyata dari scheduler). Induk harus ada + se-organisasi, kalau
+      // tidak delegasi DITOLAK (fail closed — subtask tanpa induk akan
+      // hilang dari rantai dan tidak bisa diantar naik).
+      const rawParentId = String(args.parentTaskId || '').trim();
+      const parentTaskId = rawParentId || ctx.taskId;
+      if (!parentTaskId) throw new Error('parentTaskId wajib diisi (tugas induk tidak diketahui).');
+      const parent = await prisma.agentTask.findFirst({
+        where: { id: parentTaskId, organizationId: ctx.organizationId },
+        select: { id: true },
+      });
+      if (!parent) {
+        throw new Error(
+          rawParentId
+            ? `Tugas induk "${rawParentId}" tidak ditemukan di organisasi ini.`
+            : 'Tugas yang sedang dijalankan tidak ditemukan — delegasi dibatalkan.',
+        );
+      }
       const sub = await prisma.agentTask.create({
         data: {
           organizationId: ctx.organizationId,
@@ -258,6 +294,8 @@ export const TOOLS: Record<string, ToolDef> = {
           agentId: target.id,
           priority: 'NORMAL',
           status: 'QUEUED',
+          parentTaskId: parent.id,
+          assignedByAgentId: ctx.agentId,
           inputPayload: JSON.stringify({ delegatedBy: ctx.agentName, depth: depth + 1 }),
         },
       });
@@ -273,7 +311,7 @@ export const TOOLS: Record<string, ToolDef> = {
           content: `${ctx.agentName} → ${target.name}: ${title}`,
         },
       });
-      return { summary: `Subtask "${title}" dibuat untuk ${target.name}.`, data: { subtaskId: sub.id } };
+      return { summary: `Subtask "${title}" dibuat untuk ${target.name}.`, data: { subtaskId: sub.id, parentTaskId: parent.id } };
     },
   },
 

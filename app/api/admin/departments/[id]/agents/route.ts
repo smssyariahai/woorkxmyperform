@@ -3,6 +3,7 @@ import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
+import { syncWorkstationAssignmentDepartment } from '@/lib/agents/manage';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     });
     if (!agent) return apiErr('Agent tidak ditemukan.', 404);
     await tprisma.agent.update({ where: { id: agent.id }, data: { departmentId: dept.id } });
+    // Fase 3: sinkronkan salinan departmentId di AgentWorkstationAssignment.
+    await syncWorkstationAssignmentDepartment(tprisma, agent.id, dept.id);
     await audit({
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -64,6 +67,8 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
       return apiErr(`Agent "${agent.name}" tidak berada di divisi ini.`, 409);
     }
     await tprisma.agent.update({ where: { id: agent.id }, data: { departmentId: null } });
+    // Fase 3: sinkronkan salinan departmentId di AgentWorkstationAssignment.
+    await syncWorkstationAssignmentDepartment(tprisma, agent.id, null);
     await audit({
       organizationId: ctx.organizationId,
       userId: ctx.userId,
