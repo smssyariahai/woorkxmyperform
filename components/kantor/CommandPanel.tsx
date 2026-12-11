@@ -445,12 +445,18 @@ export function CommandPanel({
   onCommandSent,
   className,
   onHide,
+  /** 2026-12-11 — peringan /kantor: false saat panel tidak terlihat
+   *  (tab HP lain / panel ditutup). Saat tidak aktif, polling + reload
+   *  SSE dijeda; data dimuat ulang saat kembali aktif. State lokal
+   *  (teks input, riwayat) tetap terjaga karena komponen tidak di-unmount. */
+  active = true,
 }: {
   onCommandSent?: () => void;
   /** className tambahan untuk root Card — dipakai parent untuk h-full di panel samping. */
   className?: string;
   /** Bila ada, tampilkan tombol sembunyikan panel di bar atas. */
   onHide?: () => void;
+  active?: boolean;
 }) {
   const [command, setCommand] = useState('');
   const [sending, setSending] = useState(false);
@@ -604,11 +610,22 @@ export function CommandPanel({
   }, [load]);
 
   useEffect(() => {
+    if (!active) return;
     const timer = setInterval(() => {
       if (!document.hidden) void load(true);
     }, hasActiveTask ? 1000 : 10000);
     return () => clearInterval(timer);
-  }, [load, hasActiveTask]);
+  }, [load, hasActiveTask, active]);
+
+  // Kembali aktif (mis. pindah tab HP ke AI Chat) -> muat ulang segera
+  // supaya daftar tugas tidak tertinggal selama dijeda. Lewati mount
+  // pertama (load() awal sudah jalan di effect mount di atas).
+  const prevActiveRef = useRef(active);
+  useEffect(() => {
+    const was = prevActiveRef.current;
+    prevActiveRef.current = active;
+    if (!was && active) void load(true);
+  }, [active, load]);
 
   // Wave 10 — sinkronisasi realtime: event Kantor (task.* / agent.* /
   // notification.created) dari user lain di kantor yang sama memicu reload
@@ -618,9 +635,10 @@ export function CommandPanel({
   const loadSoon = useCallback(() => {
     if (sseDebounceRef.current) clearTimeout(sseDebounceRef.current);
     sseDebounceRef.current = setTimeout(() => {
-      if (!document.hidden) void load(true);
+      if (!active || document.hidden) return;
+      void load(true);
     }, 250);
-  }, [load]);
+  }, [load, active]);
   useKantorRealtime(loadSoon);
 
   // Auto-scroll ke bawah bila pengguna sedang di ujung bawah thread.

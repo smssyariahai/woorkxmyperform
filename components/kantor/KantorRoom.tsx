@@ -149,12 +149,19 @@ const STATE_LABEL: Record<KantorStation['state'] | RoutineStationState, string> 
 export default function KantorRoom({
   refreshSignal = 0,
   fillHeight = false,
+  /** 2026-12-11 — peringan /kantor: false saat scene tidak terlihat
+   *  (tab HP lain / tampilan 2D). Saat tidak aktif, polling + reload SSE
+   *  dijeda dan render loop 3D dimatikan (prop diteruskan ke Office3D)
+   *  supaya HP tidak terus me-render canvas yang tersembunyi. Snapshot
+   *  dimuat ulang saat kembali aktif. */
+  active = true,
 }: {
   refreshSignal?: number
   /** Wave 8: bila true, KantorRoom mengisi tinggi parent (flex h-full);
    *  stage 3D ikut mengisi sisa tinggi lewat prop fillHeight Office3D.
    *  Dipakai halaman /kantor yang tingginya dinamis (dvh). */
   fillHeight?: boolean
+  active?: boolean
 }) {
   const [snapshot, setSnapshot] = useState<KantorOfficeSnapshot | null>(null)
   const [stale, setStale] = useState(false)
@@ -214,9 +221,10 @@ export default function KantorRoom({
   const loadSoon = useCallback(() => {
     if (sseDebounceRef.current) clearTimeout(sseDebounceRef.current)
     sseDebounceRef.current = setTimeout(() => {
-      if (!document.hidden) void load()
+      if (!active || document.hidden) return
+      void load()
     }, 250)
-  }, [load])
+  }, [load, active])
   useKantorRealtime(loadSoon)
 
   // Wave 11 — tombol Tidur mengubah state BERSAMA per kantor di server
@@ -275,12 +283,13 @@ export default function KantorRoom({
   const isBusy = snapshot?.stations.some((s) => s.state !== 'Idle') ?? false
 
   useEffect(() => {
+    if (!active) return
     const timer = window.setInterval(() => {
       if (document.hidden) return
       void load()
     }, isBusy ? POLL_MS_BUSY : POLL_MS_IDLE)
     return () => window.clearInterval(timer)
-  }, [load, isBusy])
+  }, [load, isBusy, active])
 
   // Wave 10 — timer batas langkah idle: reload tepat saat langkah idle
   // server berganti (tiap 32 dtk), supaya semua client berpindah spot
@@ -288,22 +297,32 @@ export default function KantorRoom({
   // ulang boundaryDelayRef). Polling 10 dtk di atas tetap sebagai fallback
   // bila timer ini terlewat (mis. tab tersembunyi saat batas lewat).
   useEffect(() => {
-    if (!snapshot) return
+    if (!snapshot || !active) return
     const delay = boundaryDelayRef.current
     if (!delay || delay <= 0 || delay > IDLE_STOP_MS) return
     const timer = window.setTimeout(() => {
       if (!document.hidden) void load()
     }, delay)
     return () => window.clearTimeout(timer)
-  }, [snapshot, load])
+  }, [snapshot, load, active])
 
   // Perintah baru dikirim dari CommandPanel -> muat ulang segera. Tanpa ini,
   // transisi idle → bekerja baru terlihat di poll berikutnya (s.d. 10 detik),
   // padahal eksekusi hanya ~4 detik — agent sudah selesai sebelum snapshot
   // sempat menangkapnya.
   useEffect(() => {
-    if (refreshSignal > 0) void load()
-  }, [refreshSignal, load])
+    if (refreshSignal > 0 && active) void load()
+  }, [refreshSignal, load, active])
+
+  // Kembali aktif (mis. pindah tab HP ke scene) -> muat ulang segera supaya
+  // snapshot tidak tertinggal selama dijeda. Lewati mount pertama (load()
+  // awal sudah jalan di effect mount di atas).
+  const prevActiveRef = useRef(active)
+  useEffect(() => {
+    const was = prevActiveRef.current
+    prevActiveRef.current = active
+    if (!was && active) void load()
+  }, [active, load])
 
   // Pilih agent baru dari snapshot bila yang sedang dipilih ikut berubah datanya.
   useEffect(() => {
@@ -370,7 +389,7 @@ export default function KantorRoom({
         ) : snapshot ? (
           <>
             <div className={fillHeight ? 'min-h-0 flex-1' : undefined}>
-              <Office3D stations={snapshot.stations} onSelectAgent={setSelected} fillHeight={fillHeight} sleep={snapshot.sleep ?? false} onToggleSleep={toggleSleep} theme={snapshot.theme ?? 'light'} onToggleTheme={toggleTheme} prayer={snapshot.prayer} briefing={snapshot.briefing} />
+              <Office3D stations={snapshot.stations} onSelectAgent={setSelected} fillHeight={fillHeight} active={active} sleep={snapshot.sleep ?? false} onToggleSleep={toggleSleep} theme={snapshot.theme ?? 'light'} onToggleTheme={toggleTheme} prayer={snapshot.prayer} briefing={snapshot.briefing} />
             </div>
             <p className="mt-2 shrink-0 text-xs text-slate-400 dark:text-slate-500">
               <span className="sm:hidden">Satu jari untuk memutar · dua jari untuk geser &amp; zoom · ketuk agent untuk detail</span>

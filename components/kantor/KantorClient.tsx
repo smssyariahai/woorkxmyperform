@@ -111,7 +111,10 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone: 
   );
 }
 
-export function KantorClient() {
+/** 2026-12-11 — peringan /kantor: `active` false saat tampilan 2D tidak
+ *  terlihat (tab HP lain). Saat tidak aktif, polling + reload SSE dijeda;
+ *  data dimuat ulang saat kembali aktif. */
+export function KantorClient({ active = true }: { active?: boolean }) {
   const [snapshot, setSnapshot] = useState<KantorOfficeSnapshot | null>(null);
   const [tasks, setTasks] = useState<KantorTaskItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -155,7 +158,9 @@ export function KantorClient() {
   }, [load]);
 
   useEffect(() => {
-    // Polling adaptif; jeda saat tab tersembunyi.
+    // Polling adaptif; jeda saat tab tersembunyi atau saat tampilan 2D
+    // tidak aktif (tab HP lain).
+    if (!active) return;
     const tick = () => {
       if (document.visibilityState === 'hidden') return;
       void load(true);
@@ -164,7 +169,16 @@ export function KantorClient() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [load, isBusy]);
+  }, [load, isBusy, active]);
+
+  // Kembali aktif -> muat ulang segera (lewati mount pertama; load() awal
+  // sudah jalan di effect mount di atas).
+  const prevActiveRef = useRef(active);
+  useEffect(() => {
+    const was = prevActiveRef.current;
+    prevActiveRef.current = active;
+    if (!was && active) void load(true);
+  }, [active, load]);
 
   // Wave 10 — sinkronisasi realtime: event Kantor dari user lain di kantor
   // yang sama memicu reload segera (debounce ~250 ms). Polling di atas
@@ -173,9 +187,10 @@ export function KantorClient() {
   const loadSoon = useCallback(() => {
     if (sseDebounceRef.current) clearTimeout(sseDebounceRef.current);
     sseDebounceRef.current = setTimeout(() => {
-      if (document.visibilityState !== 'hidden') void load(true);
+      if (!active || document.visibilityState === 'hidden') return;
+      void load(true);
     }, 250);
-  }, [load]);
+  }, [load, active]);
   useKantorRealtime(loadSoon);
 
   const summary = snapshot?.summary;

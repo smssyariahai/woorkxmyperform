@@ -1047,6 +1047,11 @@ export interface Office3DProps {
   stations: KantorStation[]
   /** Dipanggil saat agent diklik di scene (dialog detail dibuat di Wave 2). */
   onSelectAgent: (station: KantorStation) => void
+  /** 2026-12-11 — peringan /kantor: false saat scene tidak terlihat
+   *  (tab HP lain / tampilan 2D). Render loop dimatikan (`frameloop:
+   *  'never'`) supaya canvas yang tersembunyi tidak terus me-render
+   *  60 fps; loop hidup lagi begitu terlihat. */
+  active?: boolean
   /** Wave 11: status "Tidur" BERSAMA per kantor, dari snapshot server
    *  (`snapshot.sleep`). Bukan lagi preferensi per-browser — semua user
    *  kantor yang sama melihat nilai yang sama. */
@@ -1075,7 +1080,7 @@ export interface Office3DProps {
   briefing?: KantorBriefingState
 }
 
-export default function Office3D({ stations = [], onSelectAgent, sleep = false, onToggleSleep, theme: sharedTheme, onToggleTheme, fillHeight = false, prayer, briefing }: Office3DProps) {
+export default function Office3D({ stations = [], onSelectAgent, active = true, sleep = false, onToggleSleep, theme: sharedTheme, onToggleTheme, fillHeight = false, prayer, briefing }: Office3DProps) {
   const anchors = useRef(new Map<string, THREE.Object3D>())
   const labels = useRef(new Map<string, HTMLElement>())
   const view = useRef<ViewHandle>(null)
@@ -1581,7 +1586,7 @@ export default function Office3D({ stations = [], onSelectAgent, sleep = false, 
     }
   }}>
     <div className="absolute inset-0" onPointerDown={() => { setLiftRide(null); setGlide(null); if (demo) { setDemo(false); setDemoRoom(null) } }}>
-      <Canvas shadows={quality !== 'rendah'} dpr={quality === 'rendah' ? 1 : [1, 2]} camera={{ position: [-3, 13, 16], fov: 40, near: 0.5, far: 150 }} gl={{ antialias: true }}>
+      <Canvas shadows={quality !== 'rendah'} dpr={quality === 'rendah' ? 1 : [1, 2]} frameloop={active ? 'always' : 'never'} camera={{ position: [-3, 13, 16], fov: 40, near: 0.5, far: 150 }} gl={{ antialias: true }}>
         <Lighting theme={theme}/>
         <LiftUpdater/>
         {/* Interior mess HANYA disembunyikan saat fokus 1 lantai kantor

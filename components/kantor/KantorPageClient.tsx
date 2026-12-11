@@ -1,15 +1,46 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Boxes, Gauge, ListChecks, MessageSquareText, MoonStar, Network, PanelRight, PanelRightClose, Settings2 } from 'lucide-react';
-import { KantorClient } from '@/components/kantor/KantorClient';
-import KantorRoom from '@/components/kantor/KantorRoom';
-import { CommandPanel } from '@/components/kantor/CommandPanel';
-import { CommandCenterPanel } from '@/components/kantor/CommandCenterPanel';
-import { TaskChainPanel } from '@/components/kantor/TaskChainPanel';
-import { KantorActivityPanels } from '@/components/kantor/KantorActivityPanels';
 import { cn } from '@/lib/utils';
+
+/** Code-splitting (2026-12-11 — peringan /kantor): semua panel berat
+ *  dimuat lazy, bukan bagian dari bundle awal halaman. Sebelumnya semua
+ *  diimpor statis sehingga sekali buka /kantor browser mengunduh Kantor
+ *  3D + daftar 2D + semua panel sekaligus. Panel yang tab-nya tidak aktif
+ *  (Pusat Kendali, Rantai Tugas, Musala & Briefing, tampilan 2D) tidak
+ *  diunduh sama sekali sampai dibuka; CommandPanel (tab default) tetap
+ *  dimuat tapi sebagai chunk terpisah sesudah shell halaman. */
+const KantorRoom = dynamic(() => import('@/components/kantor/KantorRoom'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full min-h-[220px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+      Memuat tampilan 3D…
+    </div>
+  ),
+});
+const KantorClient = dynamic(
+  () => import('@/components/kantor/KantorClient').then((m) => m.KantorClient),
+  { loading: () => <div className="p-4 text-sm text-muted">Memuat daftar agent…</div> },
+);
+const CommandPanel = dynamic(
+  () => import('@/components/kantor/CommandPanel').then((m) => m.CommandPanel),
+  { loading: () => <div className="flex min-h-0 flex-1 items-center justify-center p-4 text-sm text-muted">Memuat AI Chat…</div> },
+);
+const CommandCenterPanel = dynamic(
+  () => import('@/components/kantor/CommandCenterPanel').then((m) => m.CommandCenterPanel),
+  { loading: () => <div className="flex min-h-0 flex-1 items-center justify-center p-4 text-sm text-muted">Memuat Pusat Kendali…</div> },
+);
+const TaskChainPanel = dynamic(
+  () => import('@/components/kantor/TaskChainPanel').then((m) => m.TaskChainPanel),
+  { loading: () => <div className="flex min-h-0 flex-1 items-center justify-center p-4 text-sm text-muted">Memuat Rantai Tugas…</div> },
+);
+const KantorActivityPanels = dynamic(
+  () => import('@/components/kantor/KantorActivityPanels').then((m) => m.KantorActivityPanels),
+  { loading: () => null },
+);
 
 type ViewMode = '3d' | '2d';
 
@@ -77,6 +108,24 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
   const [mobileTab, setMobileTab] = useState<MobileTab>('scene');
   const [rightTab, setRightTab] = useState<RightPanelTab>('chat');
   const [activityOpen, setActivityOpen] = useState(false);
+  // `hydrated`: true setelah preferensi localStorage dibaca (effect di
+  // bawah). Sebelum itu scene TIDAK di-mount — supaya pengguna yang
+  // tersimpan di tampilan 2D tidak ikut mengunduh Three.js (~1,2 MB) hanya
+  // karena default state '3d' lalu langsung dibatalkan effect.
+  const [hydrated, setHydrated] = useState(false);
+  // Lebar desktop (breakpoint xl Tailwind = 1280px). Default false aman
+  // untuk SSR — nilai ini hanya mengendalikan efek (polling/render loop),
+  // bukan struktur DOM, jadi tidak ada hydration mismatch.
+  const [isXl, setIsXl] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const update = () => setIsXl(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     try {
@@ -88,10 +137,24 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
       if (tab === 'scene' || tab === 'chat' || tab === 'command' || tab === 'chain') setMobileTab(tab);
       const right = localStorage.getItem(RIGHT_TAB_KEY);
       if (right === 'chat' || right === 'command' || right === 'chain') setRightTab(right);
+      setHydrated(true);
     } catch {
       // abaikan — localStorage tidak tersedia
+      setHydrated(true);
     }
   }, []);
+
+  // Panel/scene yang tersembunyi TIDAK boleh tetap bekerja: sebelumnya
+  // KantorRoom + CommandPanel tetap mount (hanya CSS-hidden) saat tab HP
+  // lain aktif — canvas 3D tetap me-render tiap frame + polling 1-2 dtk
+  // tetap jalan, padahal tidak terlihat. Di desktop (xl) scene dan panel
+  // berdampingan sehingga keduanya aktif; di HP hanya tab yang tampil
+  // yang aktif. `active` diteruskan sebagai prop ke tiap panel.
+  const sceneVisible = isXl || mobileTab === 'scene';
+  const panelVisible = isXl || mobileTab !== 'scene';
+  const roomActive = view === '3d' && sceneVisible;
+  const clientActive = view === '2d' && sceneVisible;
+  const panelActive = panelOpen && panelVisible;
 
   const pickMobileTab = (next: MobileTab) => {
     setMobileTab(next);
@@ -269,7 +332,15 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
             panelOpen ? 'xl:h-auto' : 'xl:h-[calc(100vh-11rem)] supports-[height:100dvh]:xl:h-[calc(100dvh-11rem)]',
           )}
         >
-          {view === '3d' ? <KantorRoom refreshSignal={commandSignal} fillHeight /> : <KantorClient />}
+          {!hydrated ? (
+            <div className="flex h-full min-h-[220px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+              Memuat kantor…
+            </div>
+          ) : view === '3d' ? (
+            <KantorRoom refreshSignal={commandSignal} fillHeight active={roomActive} />
+          ) : (
+            <KantorClient active={clientActive} />
+          )}
         </div>
 
         {panelOpen && (
@@ -335,12 +406,13 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
             {rightTab === 'command' && canViewCommandCenter ? (
               <CommandCenterPanel className="min-h-0 flex-1" />
             ) : rightTab === 'chain' ? (
-              <TaskChainPanel className="min-h-0 flex-1" />
+              <TaskChainPanel className="min-h-0 flex-1" active={panelActive} />
             ) : (
               <CommandPanel
                 className="min-h-0 flex-1"
                 onHide={togglePanel}
                 onCommandSent={() => setCommandSignal((n) => n + 1)}
+                active={panelActive}
               />
             )}
           </div>

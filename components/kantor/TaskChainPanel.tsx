@@ -183,7 +183,10 @@ function ChainNode({
   );
 }
 
-export function TaskChainPanel({ className }: { className?: string }) {
+/** 2026-12-11 — peringan /kantor: `active` false saat tab Rantai Tugas
+ *  tidak terlihat (tab HP lain). Saat tidak aktif, polling + reload SSE
+ *  dijeda; data dimuat ulang saat kembali aktif. */
+export function TaskChainPanel({ className, active = true }: { className?: string; active?: boolean }) {
   const [tasks, setTasks] = useState<ChainTaskNode[]>([]);
   const [agents, setAgents] = useState<AgentLite[]>([]);
   const [departmentId, setDepartmentId] = useState<string>('all');
@@ -214,18 +217,29 @@ export function TaskChainPanel({ className }: { className?: string }) {
   // Segar tiap 10 dtk + segera saat event realtime Kantor tiba
   // (task.* / notification.created) — pola yang sama dengan CommandPanel.
   useEffect(() => {
+    if (!active) return;
     const id = window.setInterval(() => {
       if (!document.hidden) void load(true);
     }, 10_000);
     return () => window.clearInterval(id);
-  }, [load]);
+  }, [load, active]);
+
+  // Kembali aktif -> muat ulang segera (lewati mount pertama; load() awal
+  // sudah jalan di effect mount di atas).
+  const prevActiveRef = useRef(active);
+  useEffect(() => {
+    const was = prevActiveRef.current;
+    prevActiveRef.current = active;
+    if (!was && active) void load(true);
+  }, [active, load]);
   const sseDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadSoon = useCallback(() => {
     if (sseDebounceRef.current) clearTimeout(sseDebounceRef.current);
     sseDebounceRef.current = setTimeout(() => {
-      if (!document.hidden) void load(true);
+      if (!active || document.hidden) return;
+      void load(true);
     }, 250);
-  }, [load]);
+  }, [load, active]);
   useKantorRealtime(loadSoon);
 
   const roleByAgentId = useMemo(() => {

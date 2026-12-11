@@ -26,6 +26,15 @@ import { useEffect, useRef } from 'react';
  * `app/api/kantor/sleep/route.ts` saat status Tidur bersama berubah.
  * `kantor.theme_changed` didengarkan juga (Wave 15) — dipublish
  * `app/api/kantor/theme/route.ts` saat tema scene bersama berubah.
+ *
+ * Koneksi BERSAMA (2026-12-11 — peringan /kantor): sebelumnya SETIAP
+ * komponen yang memakai hook ini (KantorRoom, KantorClient, CommandPanel,
+ * TaskChainPanel) membuka EventSource-nya SENDIRI — halaman /kantor
+ * memegang 2-4 koneksi SSE paralel ke `/api/realtime` sekaligus, masing-
+ * masing dengan heartbeat 25 dtk. Sekarang koneksinya SATU per halaman,
+ * dipakai bersama semua subscriber (refcount): dibuka saat subscriber
+ * pertama mount, ditutup saat subscriber terakhir unmount. Perilaku tiap
+ * pemanggil tidak berubah — event tetap di-fan-out ke semua callback.
  */
 export const KANTOR_REALTIME_EVENTS = [
   'agent.status_changed',
@@ -48,6 +57,38 @@ export const KANTOR_REALTIME_EVENTS = [
 
 export type KantorRealtimeEvent = (typeof KANTOR_REALTIME_EVENTS)[number];
 
+type KantorRealtimeListener = (event: string, data: unknown) => void;
+
+const listeners = new Set<KantorRealtimeListener>();
+let sharedEs: EventSource | null = null;
+
+function ensureSharedConnection(): void {
+  if (sharedEs) return;
+  const es = new EventSource('/api/realtime');
+  const handler = (e: MessageEvent) => {
+    let data: unknown;
+    try {
+      data = JSON.parse(e.data);
+    } catch {
+      /* abaikan payload yang bukan JSON */
+      return;
+    }
+    // Salin set supaya unsubscribe di tengah fan-out tidak merusak iterasi.
+    for (const cb of [...listeners]) cb(e.type, data);
+  };
+  for (const ev of KANTOR_REALTIME_EVENTS) {
+    es.addEventListener(ev, handler as EventListener);
+  }
+  sharedEs = es;
+}
+
+function releaseSharedConnection(): void {
+  if (listeners.size === 0 && sharedEs) {
+    sharedEs.close();
+    sharedEs = null;
+  }
+}
+
 export function useKantorRealtime(
   onEvent: (event: string, data: unknown) => void,
 ): void {
@@ -55,17 +96,12 @@ export function useKantorRealtime(
   cbRef.current = onEvent;
 
   useEffect(() => {
-    const es = new EventSource('/api/realtime');
-    const handler = (e: MessageEvent) => {
-      try {
-        cbRef.current(e.type, JSON.parse(e.data));
-      } catch {
-        /* abaikan payload yang bukan JSON */
-      }
+    const listener: KantorRealtimeListener = (event, data) => cbRef.current(event, data);
+    listeners.add(listener);
+    ensureSharedConnection();
+    return () => {
+      listeners.delete(listener);
+      releaseSharedConnection();
     };
-    for (const ev of KANTOR_REALTIME_EVENTS) {
-      es.addEventListener(ev, handler as EventListener);
-    }
-    return () => es.close();
   }, []);
 }
