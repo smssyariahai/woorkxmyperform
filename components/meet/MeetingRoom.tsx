@@ -1526,21 +1526,21 @@ export default function MeetingRoom({
                     <MessageSquare size={15} /> Chat Meeting
                   </h2>
                 </div>
-                <div className="flex-1 space-y-3 overflow-y-auto p-3">
+                <div className="flex flex-1 flex-col items-start gap-1.5 overflow-y-auto p-3">
                   {chatMessages.length === 0 ? (
                     <p className="text-xs text-slate-400">Belum ada pesan. Mulai percakapan di sini.</p>
                   ) : (
                     chatMessages.map((m) => {
                       const mine = m.senderId === myPeerId || m.senderName === identity.displayName;
                       return (
-                        <div key={m.id} className={`max-w-[90%] rounded-xl px-3 py-2 ${mine ? 'ml-auto bg-sky-600/30' : 'bg-slate-800'}`}>
-                          <p className="text-[11px] font-medium text-slate-300">
+                        <div key={m.id} className={`w-fit max-w-[85%] shrink-0 rounded-xl px-2.5 py-1.5 ${mine ? 'self-end bg-sky-600/30' : 'bg-slate-800'}`}>
+                          <p className="text-[11px] font-medium leading-tight text-slate-300">
                             {m.senderName}
                             <span className="ml-2 font-normal text-slate-500">
                               {new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </p>
-                          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-100">{m.body}</p>
+                          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-snug text-slate-100">{m.body}</p>
                         </div>
                       );
                     })
