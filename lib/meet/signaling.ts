@@ -413,6 +413,56 @@ export async function resolveSignalIdentity(
   };
 }
 
+/** Input untuk membangun payload broadcast chat (pesan yang baru disimpan
+ * lewat POST /api/meet/[id]/chat, dikirim client sebagai `data` signal). */
+export interface ChatBroadcastInput {
+  id?: unknown;
+  senderId?: unknown;
+  body: string;
+  isPrivate?: unknown;
+  recipientId?: string | null;
+  createdAt?: unknown;
+}
+
+/**
+ * Bentuk payload broadcast event SSE `chat` dari pesan yang baru disimpan.
+ *
+ * Payload WAJIB memuat `id`, `senderId`, `senderName`, dan `createdAt` yang
+ * sama dengan pesan tersimpan, karena:
+ * - server mem-broadcast ke SEMUA peer aktif termasuk pengirim (echo);
+ * - client men-dedup pesan masuk HANYA berdasarkan `id` (`appendChat`);
+ * - client menampilkan `senderName` (fallback "Peserta" bila kosong).
+ * Bila field ini hilang, echo pengirim tiba dengan id acak + nama
+ * "Peserta" sehingga dedup gagal dan pesan sendiri muncul dua kali, dan
+ * pesan lawan pun tampil sebagai "Peserta" (bug chat double, 2026-12-11).
+ *
+ * `senderId`/`senderName` diambil dari identitas server (sumber yang sama
+ * dengan POST /api/meet/[id]/chat), bukan dari kiriman client;
+ * `id`/`createdAt` diteruskan dari pesan tersimpan.
+ */
+export function buildChatBroadcastPayload(
+  identity: Pick<SignalIdentity, 'peerId' | 'displayName' | 'userId'>,
+  input: ChatBroadcastInput
+): Record<string, unknown> {
+  return {
+    from: identity.peerId,
+    displayName: identity.displayName,
+    id:
+      typeof input.id === 'string' && input.id.trim() ? input.id.trim() : undefined,
+    senderId:
+      identity.userId ?? (typeof input.senderId === 'string' ? input.senderId : null),
+    senderName: identity.displayName,
+    body: input.body,
+    isPrivate: !!input.isPrivate,
+    recipientId: input.recipientId ?? null,
+    createdAt:
+      typeof input.createdAt === 'string' && input.createdAt
+        ? input.createdAt
+        : new Date().toISOString(),
+    at: new Date().toISOString(),
+  };
+}
+
 /** Apakah peer ini harus menunggu di waiting room? (host/co-host bebas.) */
 export function isWaitingPeer(meeting: MeetingRow, identity: SignalIdentity): boolean {
   return !!meeting.waitingRoom && !identity.isHost && identity.role !== 'CO_HOST';

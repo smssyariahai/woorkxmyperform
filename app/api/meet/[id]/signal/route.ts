@@ -20,6 +20,7 @@ import {
   revokeAllGuestTokens,
 } from '@/lib/meet/server';
 import {
+  buildChatBroadcastPayload,
   getPeer,
   getRoomState,
   heartbeatPeer,
@@ -228,13 +229,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           typeof input.recipientId === 'string' && input.recipientId.trim()
             ? input.recipientId.trim()
             : null;
-        const payload = {
-          ...from,
+        // Payload dibangun lewat helper (lihat lib/meet/signaling.ts):
+        // memuat id/senderId/senderName/createdAt pesan tersimpan supaya
+        // echo ke pengirim bisa ter-dedup dan nama pengirim tampil benar.
+        const payload = buildChatBroadcastPayload(identity, {
+          id: input.id,
+          senderId: input.senderId,
           body: text,
-          isPrivate: !!input.isPrivate,
+          isPrivate: input.isPrivate,
           recipientId: recipient,
-          at: new Date().toISOString(),
-        };
+          createdAt: input.createdAt,
+        });
         if (recipient) {
           const target = getPeer(meeting.id, recipient);
           if (!target || target.status !== 'active') {

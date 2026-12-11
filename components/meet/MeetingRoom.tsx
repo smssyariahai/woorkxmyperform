@@ -413,8 +413,17 @@ export default function MeetingRoom({
           if (raw && typeof raw.body === 'string') {
             appendChat({
               id: String(raw.id ?? `${Date.now()}-${Math.random()}`),
-              senderId: typeof raw.senderId === 'string' ? raw.senderId : null,
-              senderName: String(raw.senderName ?? 'Peserta'),
+              // Fallback pertahanan: server baru mengirim senderId/senderName
+              // asli; bila payload lama (tanpa keduanya) tiba, pakai `from`
+              // (peerId == userId untuk user login) dan `displayName` agar
+              // pesan tidak jatuh ke "Peserta" dan echo bisa ter-dedup.
+              senderId:
+                typeof raw.senderId === 'string'
+                  ? raw.senderId
+                  : typeof raw.from === 'string'
+                    ? raw.from
+                    : null,
+              senderName: String(raw.senderName ?? raw.displayName ?? 'Peserta'),
               body: raw.body,
               createdAt: String(raw.createdAt ?? new Date().toISOString()),
             });
