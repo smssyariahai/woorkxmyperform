@@ -6,12 +6,14 @@
  * lagi menghalangi atau saat kamera menjauh.
  *
  * Aturan fade (diperbarui 2026-12-10, keluhan user: "semua object itu
- * transparansi jatuhnya"): sebuah mesh HANYA memudar bila (a) memotong
- * sinar kamera -> target, DAN (b) titik tabrakannya lebih dekat dari
- * `OCCLUSION_NEAR_DISTANCE_M` (2,5 m) dari kamera. Tembok/furnitur yang
- * jauh dari kamera — walau masih memotong sinar — TETAP opak. Ambang 2,5 m
- * dipilih di bawah jarak kamera-target minimum (orbit 5 m; waypoint demo
- * terdekat 3,86 m), jadi titik fokus sendiri tidak pernah masuk zona fade.
+ * transparansi jatuhnya"; diperbarui 2026-12-11, permintaan user: objek
+ * transparan hanya bila tepat di depan kamera, 0–50 cm): sebuah mesh
+ * HANYA memudar bila (a) memotong sinar kamera -> target, DAN (b) titik
+ * tabrakannya lebih dekat dari `OCCLUSION_NEAR_DISTANCE_M` (0,5 m) dari
+ * kamera. Tembok/furnitur yang jauh dari kamera — walau masih memotong
+ * sinar — TETAP opak. Ambang 0,5 m jauh di bawah jarak kamera-target
+ * minimum (orbit 5 m; waypoint demo terdekat 3,86 m), jadi titik fokus
+ * sendiri tidak pernah masuk zona fade.
  * Ambang absolut (bukan fraksi jarak kamera-target): fraksi akan membuat
  * zona fade ikut membesar saat kamera menjauh (overview 48 m) dan
  * mengembalikan keluhan yang sama.
@@ -46,7 +48,7 @@
  *   hanya bila sinar sudah meleset terus selama itu. Trade-off yang
  *   disengaja: restore merespons ~0,6 dtk lebih lambat — dipilih stabil.
  *   Hold yang sama menstabilkan batas ambang jarak dekat: tembok yang
- *   berayun masuk-keluar zona 2,5 m saat kamera bergerak tidak berdenyut.
+ *   berayun masuk-keluar zona 0,5 m saat kamera bergerak tidak berdenyut.
  *   Lerp memakai `1 - exp(-rate·delta)` supaya kecepatan transisi sama di
  *   semua frame rate (sebelumnya `delta·rate`: lebih cepat di 30 fps,
  *   lebih lambat di 120 fps).
@@ -76,10 +78,10 @@ export const OCCLUSION_RAY_COUNT = 5
 /**
  * Jarak "terlalu dekat" dari kamera (meter, konstanta bernama supaya mudah
  * di-tune): hanya tabrakan sinar yang LEBIH DEKAT dari ini yang memicu
- * fade. 2,5 m < jarak kamera-target minimum (orbit 5 m; waypoint demo
+ * fade. 0,5 m << jarak kamera-target minimum (orbit 5 m; waypoint demo
  * terdekat 3,86 m), jadi titik fokus sendiri tidak pernah masuk zona fade.
  */
-export const OCCLUSION_NEAR_DISTANCE_M = 2.5
+export const OCCLUSION_NEAR_DISTANCE_M = 0.5
 
 export interface OccluderEntry {
   mesh: THREE.Mesh
@@ -175,7 +177,7 @@ export function sampleTargets(camera: THREE.Camera, target: THREE.Vector3, sprea
 
 /**
  * Multi-ray: tembak satu sinar ke tiap titik sampel; mesh menghalangi bila
- * KENA sinar mana pun DALAM zona dekat kamera (aturan ambang 2,5 m
+ * KENA sinar mana pun DALAM zona dekat kamera (aturan ambang 0,5 m
  * berlaku per sinar — lihat `raycastOccluders`). Dipakai sekali per
  * pengecekan (tiap 120 ms).
  */

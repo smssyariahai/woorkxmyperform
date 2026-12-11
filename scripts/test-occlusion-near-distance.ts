@@ -1,7 +1,8 @@
 /**
  * Uji headless aturan jarak dekat occlusion fade (2026-12-10, keluhan user:
  * "semua object itu transparansi jatuhnya" — fade HANYA untuk object yang
- * terlalu dekat dengan kamera).
+ * terlalu dekat dengan kamera; diperbarui 2026-12-11, permintaan user:
+ * objek transparan hanya bila tepat di depan kamera, 0–50 cm).
  *
  * Dijalankan: `npx tsx scripts/test-occlusion-near-distance.ts` — exit 0
  * bila semua cek lolos, exit 1 bila ada yang gagal. TIDAK mengubah data /
@@ -9,7 +10,7 @@
  *
  * Geometri uji: kamera di (0, 1.5, 10) melihat target (0, 1.5, 0) — sinar
  * sepanjang -Z; tembok diletakkan di z = 10 - d (d = jarak dari kamera).
- * Ambang dekat: OCCLUSION_NEAR_DISTANCE_M = 2,5 m; jarak kamera-target
+ * Ambang dekat: OCCLUSION_NEAR_DISTANCE_M = 0,5 m; jarak kamera-target
  * minimum orbit 5 m, waypoint demo terdekat 3,86 m.
  */
 import * as THREE from 'three'
@@ -91,19 +92,23 @@ console.log(`Ambang dekat: ${OCCLUSION_NEAR_DISTANCE_M} m (hold ${OCCLUSION_HOLD
 
 console.log('§1 Sinar tunggal: dekat memudar, jauh tetap opak')
 {
-  const near = wallAt(1.0)
-  const justInside = wallAt(2.45) // muka dekat 2,425 m
-  const justOutside = wallAt(2.55) // muka dekat 2,525 m
+  const veryNear = wallAt(0.3)
+  const justInside = wallAt(0.45) // muka dekat 0,425 m
+  const justOutside = wallAt(0.55) // muka dekat 0,525 m
+  const oneMeter = wallAt(1.0)
+  const oldThreshold = wallAt(2.5)
   const mid = wallAt(5.0)
   const nearTarget = wallAt(9.5)
   const atTarget = wallAt(10.0)
-  const offRay = wallAt(1.5)
+  const offRay = wallAt(0.4)
   offRay.position.x = 3 // lebar 4 m -> rentang x [1, 5], sinar di x=0 jelas meleset
   offRay.updateMatrixWorld(true)
   const behind = wallAt(-1)
-  check('tembok 1,0 m dari kamera kena sinar', singleRayHits([near]).has(near))
-  check('tembok 2,45 m (tepat di dalam ambang) kena sinar', singleRayHits([justInside]).has(justInside))
-  check('tembok 2,55 m (tepat di luar ambang) TIDAK kena sinar', !singleRayHits([justOutside]).has(justOutside))
+  check('tembok 0,3 m dari kamera kena sinar', singleRayHits([veryNear]).has(veryNear))
+  check('tembok 0,45 m (tepat di dalam ambang) kena sinar', singleRayHits([justInside]).has(justInside))
+  check('tembok 0,55 m (tepat di luar ambang) TIDAK kena sinar', !singleRayHits([justOutside]).has(justOutside))
+  check('tembok 1,0 m memotong sinar tapi TIDAK kena (di luar 0,5 m)', !singleRayHits([oneMeter]).has(oneMeter))
+  check('tembok 2,5 m (ambang lama) TIDAK kena sinar', !singleRayHits([oldThreshold]).has(oldThreshold))
   check('tembok 5,0 m memotong sinar tapi TIDAK kena (jauh dari kamera)', !singleRayHits([mid]).has(mid))
   check('tembok 9,5 m (di dekat target) TIDAK kena sinar', !singleRayHits([nearTarget]).has(nearTarget))
   check('mesh di titik target sendiri TIDAK kena sinar', !singleRayHits([atTarget]).has(atTarget))
@@ -116,13 +121,16 @@ console.log('§2 Multi-ray: ambang dekat berlaku per sinar')
   const camera = makeCamera(CAMERA_POS, TARGET)
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
-  // Tembok kecil tepat di jalur sinar offset +X / +Y, 1,5 m dari kamera.
-  const placeOnRay = (offset: THREE.Vector3): THREE.Mesh => {
+  // Tembok kecil tepat di jalur sinar offset +X / +Y, 0,4 m dari kamera.
+  // Ukuran 0,4 m: pada jarak sedekat ini kelima sinar baru menyebar
+  // ~2,4 cm, jadi kotak 0,4 m menutupi sinar tetangga. Tembok diagonal
+  // (yang harus jatuh DI ANTARA sinar) dibuat 0,1 m.
+  const placeOnRay = (offset: THREE.Vector3, size = 0.4): THREE.Mesh => {
     const point = TARGET.clone().add(offset)
     const dir = point.clone().sub(CAMERA_POS).normalize()
-    const pos = CAMERA_POS.clone().addScaledVector(dir, 1.5)
+    const pos = CAMERA_POS.clone().addScaledVector(dir, 0.4)
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.4, 0.4, 0.05),
+      new THREE.BoxGeometry(size, size, 0.05),
       new THREE.MeshStandardMaterial({ color: 0xffffff }),
     )
     mesh.position.copy(pos)
@@ -131,8 +139,8 @@ console.log('§2 Multi-ray: ambang dekat berlaku per sinar')
   }
   const onRightRay = placeOnRay(right.clone().multiplyScalar(0.6))
   const onUpRay = placeOnRay(up.clone().multiplyScalar(0.6))
-  // Tembok kecil di jalur diagonal (bukan satu dari 5 sinar), 1,5 m.
-  const onDiagonal = placeOnRay(right.clone().multiplyScalar(1.5).addScaledVector(up, 1.5))
+  // Tembok kecil di jalur diagonal (bukan satu dari 5 sinar), 0,4 m.
+  const onDiagonal = placeOnRay(right.clone().multiplyScalar(1.5).addScaledVector(up, 1.5), 0.1)
   const farCenter = wallAt(5.0)
   check('tembok dekat hanya di sinar offset +X kena via spread', spreadHits(camera, [onRightRay]).has(onRightRay))
   check('tembok dekat hanya di sinar offset +Y kena via spread', spreadHits(camera, [onUpRay]).has(onUpRay))
@@ -142,10 +150,10 @@ console.log('§2 Multi-ray: ambang dekat berlaku per sinar')
 
 console.log('§3 Stabilitas di batas ambang: hold 0,6 dtk mencegah flicker')
 {
-  // Tembok tetap di z = 7,5; kamera berayun sepanjang sumbu sinar sehingga
-  // jarak tembok berosilasi 2,2 <-> 2,8 m (periode 0,5 dtk, lebih cepat
-  // dari hold) — lalu kamera dijauhkan sampai jarak 6 m.
-  const wall = wallAt(2.5, 4, 3, 0.05)
+  // Tembok tetap di z = 9,5; kamera berayun sepanjang sumbu sinar sehingga
+  // jarak tembok berosilasi 0,2 <-> 0,8 m (periode 0,5 dtk, lebih cepat
+  // dari hold) — lalu kamera dijauhkan sampai jarak 4 m.
+  const wall = wallAt(0.5, 4, 3, 0.05)
   const entries = new Map<THREE.Mesh, OccluderEntry>([[wall, entryFor(wall)]])
   const blocking = new Set<THREE.Mesh>()
   const camera = makeCamera(CAMERA_POS, TARGET)
@@ -179,7 +187,7 @@ console.log('§3 Stabilitas di batas ambang: hold 0,6 dtk mencegah flicker')
   check('osilasi masuk-keluar ambang: blocking tidak berbolak-balik', flips === 1, `flips=${flips}`)
   check('osilasi masuk-keluar ambang: opacity tidak berbalik arah', reversals === 0, `reversals=${reversals}`)
   check('opacity menetap di 0,18 (tidak pernah 0)', Math.abs(settled - OCCLUSION_FADED_OPACITY) < 0.005, `opacity=${settled.toFixed(3)}`)
-  // Kamera dijauhkan: jarak tembok 6 m — setelah hold habis, restore penuh.
+  // Kamera dijauhkan: jarak tembok 4 m — setelah hold habis, restore penuh.
   for (let t = 4.12; t <= 6.0001; t += 0.12) {
     camera.position.set(0, 1.5, 13.5)
     camera.lookAt(TARGET)
@@ -207,7 +215,7 @@ console.log('§4 Jarak demo terdekat (kamera-target 3,86 m)')
     new THREE.BoxGeometry(4, 3, 0.05),
     new THREE.MeshStandardMaterial({ color: 0xffffff }),
   )
-  nearWall.position.set(0, 1.5, 3.86 - 2.4)
+  nearWall.position.set(0, 1.5, 3.86 - 0.4)
   nearWall.updateMatrixWorld(true)
   const hits = (meshes: THREE.Mesh[]) => {
     const out = new Set<THREE.Mesh>()
@@ -215,12 +223,12 @@ console.log('§4 Jarak demo terdekat (kamera-target 3,86 m)')
     return out
   }
   check('waypoint demo: tembok 3,0 m dari kamera TIDAK kena sinar', !hits([midWall]).has(midWall))
-  check('waypoint demo: tembok 2,4 m dari kamera kena sinar', hits([nearWall]).has(nearWall))
+  check('waypoint demo: tembok 0,4 m dari kamera kena sinar', hits([nearWall]).has(nearWall))
 }
 
 console.log('§5 applyFade: yang menghalangi memudar, yang jauh tetap solid')
 {
-  const nearWall = wallAt(1.0)
+  const nearWall = wallAt(0.4)
   const farWall = wallAt(5.0)
   const entries = new Map<THREE.Mesh, OccluderEntry>([
     [nearWall, entryFor(nearWall)],
