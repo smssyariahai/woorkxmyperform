@@ -50,7 +50,18 @@ export const customerSchema = z.object({
   interest: z.string().max(200).optional().nullable(),
   budget: z.string().max(200).optional().nullable(),
   ownerId: z.string().optional().nullable(),
-  tags: z.array(z.string()).optional(),
+  // Nama label pelanggan (Fase 1 Inbox+CRM): POST memasang, PUT menerapkan
+  // set persis (tambah+lepas); tidak dikirim = label tidak diubah.
+  tags: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
+  // Fase 3 CRM: tautan Company (companyId) atau buat-dari-nama
+  // (companyName); companyId null eksplisit = lepas tautan.
+  companyId: z.string().max(64).optional().nullable(),
+  companyName: z.string().max(150).optional().nullable(),
+  // Nilai field custom {key: nilai} — divalidasi bertipe di server
+  // (lib/crm/custom-fields.ts), bukan di skema generik ini.
+  customValues: z.record(z.unknown()).optional(),
+  // Fase 4: opt-out pesan promosi/survei WhatsApp.
+  waOptOut: z.boolean().optional(),
 });
 
 export const messageSchema = z.object({
@@ -73,8 +84,10 @@ export const campaignSchema = z.object({
   channelType: z.enum(['WHATSAPP', 'INSTAGRAM', 'FACEBOOK']).default('WHATSAPP'),
   message: z.string().min(1, 'Pesan tidak boleh kosong').max(4000),
   scheduledAt: z.string().optional().nullable(),
-  audience: z.enum(['inbox_all', 'inbox_selected']).optional().nullable(),
+  audience: z.enum(['inbox_all', 'inbox_selected', 'segment']).optional().nullable(),
   customerIds: z.array(z.string()).max(10000).optional().nullable(),
+  // Fase 4: segmen = SavedView CRM milik pembuat campaign.
+  segmentViewId: z.string().max(100).optional().nullable(),
 });
 
 export const inviteSchema = z.object({

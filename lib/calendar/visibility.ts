@@ -132,3 +132,18 @@ export function canDeleteEvent(
 export function hasCalendarManage(perms: Set<string>): boolean {
   return perms.has('*') || perms.has('CALENDAR_MANAGE');
 }
+
+/**
+ * Gerbang sumber CRM (Fase 2 CRM): event crm_followup memuat
+ * identitas pelanggan, jadi hanya pemegang CRM_VIEW (termasuk
+ * gating modul paket "chat" via hasPermission di route) yang boleh
+ * melihatnya — CALENDAR_VIEW saja tidak cukup. Sumber lain tidak
+ * terpengaruh.
+ */
+export function canSeeSourceModule(
+  sourceModule: string | null | undefined,
+  hasCrmView: boolean,
+): boolean {
+  if (sourceModule === 'crm_followup') return hasCrmView;
+  return true;
+}

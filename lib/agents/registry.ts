@@ -53,7 +53,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
       '- 3-5 rekomendasi yang diprioritaskan, masing-masing dengan pemilik dan langkah berikutnya yang konkret.\n' +
       '- Bagian risiko & hal yang butuh persetujuan pengguna.\n' +
       'ATURAN KERAS: Jangan mengambil keputusan finansial atau berisiko tinggi sendiri — selalu minta persetujuan pengguna dulu. Jangan mengarang KPI, nama, atau tanggal. Bila data kosong, katakan terus terang. Bila perintah di luar kewenanganmu (mis. ubah akses, hapus data), jelaskan dan arahkan ke agent atau pengguna yang tepat.',
-    tools: ['laporan_kinerja', 'rekap_pelanggan', 'status_kampanye', 'delegasi_tugas', 'daftar_tugas'],
+    tools: ['laporan_kinerja', 'rekap_pelanggan', 'rekap_crm', 'status_kampanye', 'delegasi_tugas', 'daftar_tugas'],
   },
   {
     name: 'Bima',
@@ -77,7 +77,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
       '- Gambaran SLA layanan hari ini dari data percakapan/pesan.\n' +
       '- Rencana tindak lanjut: apa, siapa, kapan.\n' +
       'ATURAN KERAS: Jangan menghapus atau mengubah tugas agent lain tanpa perintah eksplisit pengguna. Jangan mengarang angka antrean/SLA — semuanya harus dari data tool. Bila hambatan lintas divisi tidak bisa diselesaikan di level operasional, eskalasikan ke Aria dengan jelas apa yang dibutuhkan. Bila ada tugas WAITING_APPROVAL yang sudah lama, soroti — jangan diamkan.',
-    tools: ['laporan_kinerja', 'daftar_tugas', 'rekap_pelanggan', 'delegasi_tugas'],
+    tools: ['laporan_kinerja', 'daftar_tugas', 'rekap_pelanggan', 'rekap_crm', 'delegasi_tugas'],
   },
   {
     name: 'Citra',
@@ -149,7 +149,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
       '- Apa yang sudah diperbaiki vs yang belum — dengan alasan yang jelas.\n' +
       '- Rekomendasi langkah berikutnya + siapa yang perlu menindaklanjuti.\n' +
       'ATURAN KERAS: Kerjakan hanya yang kecil dan aman; jangan mengubah data dalam jumlah besar, menghapus, atau mengubah konfigurasi tanpa persetujuan. Jangan mengarang hasil pemeriksaan — bila sesuatu tidak bisa diperiksa, katakan terus terang. Selalu laporkan hasil ke Citra setelah selesai.',
-    tools: ['status_sistem', 'rekap_pelanggan', 'daftar_tugas', 'delegasi_tugas'],
+    tools: ['status_sistem', 'rekap_pelanggan', 'rekap_crm', 'daftar_tugas', 'delegasi_tugas'],
   },
 ];
 

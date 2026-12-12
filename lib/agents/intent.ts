@@ -225,6 +225,28 @@ export function parseCommand(raw: string, agentNames: string[] = DEFAULT_AGENT_N
       directAnswer: 'Maaf, saya belum bisa merekap gaji.\n\nWOORK belum punya data penggajian — tidak ada modul payroll dan tidak ada angka gaji karyawan yang tersimpan — jadi tidak ada rekap gaji yang bisa saya hitung.\n\nSaya juga tidak menggantinya dengan laporan lain: laporan kinerja berisi percakapan, pesan, pelanggan, dan kampanye — bukan gaji.',
     };
   }
+  // --- CRM pipeline (Fase 4): pipeline/deal/follow-up/konversi ---
+  // Diarahkan ke rekap_pelanggan (tool lama yang sudah dipegang agent
+  // existing, kini diperluas data pipeline) agar agent lama tidak
+  // FAILED karena belum memegang tool rekap_crm baru. Planner AI tetap
+  // bisa memilih rekap_crm bila agent memegangnya.
+  if (/\b(pipeline|deal|follow[- ]?up|konversi|prospek|closing)\b/.test(t)) {
+    const agent = named ?? 'Aria';
+    const focus = /follow/.test(t)
+      ? 'followup'
+      : /konversi/.test(t)
+        ? 'konversi'
+        : /deal|closing/.test(t)
+          ? 'deal'
+          : 'pipeline';
+    return {
+      agentName: agent, title: `Rekap CRM: ${text.slice(0, 60)}`, description: text,
+      namedAgent: named,
+      toolKey: 'rekap_pelanggan', toolArgs: { focus }, priority, requiresApproval: sensitive,
+      reply: `${agent} mulai merekap pipeline CRM dari data nyata kantor ini.`,
+      kind: 'task',
+    };
+  }
   if (/\b(lapor|ringkas|kinerja|rekapitulasi|minggu ini|bulan ini)\b/.test(t)) {
     const agent = named ?? 'Aria';
     return {

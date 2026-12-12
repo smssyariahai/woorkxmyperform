@@ -10,6 +10,14 @@ export interface RealtimeMessage {
   sender: { name: string } | null;
   body: string;
   createdAt: string;
+  // Fase 2 Inbox: lampiran + status kirim ikut disiarkan agar thread
+  // yang sedang terbuka langsung menampilkan media/status jujur.
+  messageType?: string;
+  metadata?: string;
+  attachmentName?: string | null;
+  attachmentMime?: string | null;
+  attachmentSize?: number | null;
+  attachmentUrl?: string | null;
 }
 
 type Subscriber = {

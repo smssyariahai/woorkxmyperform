@@ -85,7 +85,45 @@ export default async function DashboardPage() {
           <FavoritesSection key="favorites" favorites={favoriteMenus} all={allMenus} />
         ) : null;
       case 'stats':
-        return <StatsSection key="stats" cards={cards} />;
+        return (
+          <div key="stats" className="space-y-4">
+            <StatsSection cards={cards} />
+            {stats?.crmWidget ? (
+              <Card className="!p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-[15px] font-semibold text-ink">Pipeline CRM</h2>
+                  <Link href="/crm/laporan" className="text-[12.5px] font-medium text-brand hover:underline">
+                    Laporan CRM
+                  </Link>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-4 xl:grid-cols-4">
+                  <div>
+                    <p className="text-[20px] font-bold text-ink">
+                      Rp {stats.crmWidget.pipelineValue.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[12.5px] text-muted">Nilai pipeline ({stats.crmWidget.openDeals} deal berjalan)</p>
+                  </div>
+                  <div>
+                    <p className="text-[20px] font-bold text-ink">{stats.crmWidget.totalLeads}</p>
+                    <p className="text-[12.5px] text-muted">Total lead</p>
+                  </div>
+                  <div>
+                    <p className="text-[20px] font-bold text-ink">
+                      {stats.crmWidget.wonInRange} / {stats.crmWidget.lostInRange}
+                    </p>
+                    <p className="text-[12.5px] text-muted">Menang / kalah (30 hari)</p>
+                  </div>
+                  <div>
+                    <p className="text-[20px] font-bold text-ink">{stats.crmWidget.followUpOverdue}</p>
+                    <p className="text-[12.5px] text-muted">
+                      Follow-up terlambat ({stats.crmWidget.followUpDue7Days} jatuh tempo 7 hari)
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            ) : null}
+          </div>
+        );
       case 'charts':
         return (
           <ChartsSection

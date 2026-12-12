@@ -5,6 +5,9 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { campaignSchema } from '@/lib/validation';
 import { processDueCampaigns } from '@/lib/campaigns/sender';
+import { hasPermission } from '@/lib/auth-helpers';
+import { getTenantClientForCode } from '@/lib/tenant/resolver';
+import { filterEligibleRecipients, previewSegment } from '@/lib/crm/segments';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,29 +57,64 @@ export async function POST(req: Request) {
     if (!parsed.success) return apiErr('Data tidak valid.', 422, parsed.error.flatten().fieldErrors);
     const d = parsed.data;
 
-    // bangun audience dari kontak inbox:
+    // bangun audience:
     // - inbox_all: semua kontak yang pernah chat (punya percakapan) + bernomor HP
     // - inbox_selected: kontak yang dipilih manual
+    // - segment (Fase 4): SavedView CRM milik pembuat, dievaluasi dinamis
+    //   SAAT campaign dibuat; penerima dibekukan di CampaignRecipient.
+    // Semua audience disaring kelayakan WA: nomor valid, tidak opt-out,
+    // dedup per nomor (lib/crm/segments.ts).
     const audience = d.audience ?? 'inbox_all';
     let customers: { id: string; phone: string | null }[];
-    if (audience === 'inbox_selected') {
+    let segmentMeta: Record<string, unknown> | null = null;
+    if (audience === 'segment') {
+      if (!ctx.tenantCode) return apiErr('Segmen hanya tersedia untuk kantor tenant.', 400);
+      if (!(await hasPermission(ctx, 'CRM_VIEW'))) {
+        return apiErr('Segmen broadcast membutuhkan izin CRM.', 403);
+      }
+      if (!d.segmentViewId) return apiErr('Pilih segmen terlebih dahulu.', 422);
+      const client: any = await getTenantClientForCode(ctx.tenantCode);
+      const preview = await previewSegment(client, {
+        organizationId: ctx.organizationId,
+        ownerId: ctx.userId,
+        viewId: d.segmentViewId,
+      });
+      if (!preview) return apiErr('Segmen tidak ditemukan.', 404);
+      customers = preview.recipients;
+      segmentMeta = {
+        segmentViewId: preview.viewId,
+        segmentName: preview.viewName,
+        totalMatched: preview.totalMatched,
+        excludedInvalidPhone: preview.excludedInvalidPhone,
+        excludedOptOut: preview.excludedOptOut,
+        excludedDuplicate: preview.excludedDuplicate,
+      };
+      if (customers.length === 0) {
+        return apiErr('Segmen tidak punya penerima WhatsApp yang layak (nomor valid, tidak opt-out).', 422);
+      }
+    } else if (audience === 'inbox_selected') {
       const ids = [...new Set((d.customerIds ?? []) as string[])];
       if (ids.length === 0) return apiErr('Pilih minimal 1 kontak.', 422);
-      customers = await prisma.customer.findMany({
+      const rows: any[] = await prisma.customer.findMany({
         where: { id: { in: ids }, organizationId: ctx.organizationId, phone: { not: null } },
-        select: { id: true, phone: true },
+        select: { id: true, name: true, phone: true, ...(ctx.tenantCode ? { waOptOut: true } : {}) } as any,
         take: 10000,
       });
+      customers = filterEligibleRecipients(rows).eligible;
+      if (customers.length === 0) {
+        return apiErr('Kontak terpilih tidak punya nomor WhatsApp yang layak (valid, tidak opt-out).', 422);
+      }
     } else {
-      customers = await prisma.customer.findMany({
+      const rows: any[] = await prisma.customer.findMany({
         where: {
           organizationId: ctx.organizationId,
           phone: { not: null },
           conversations: { some: {} },
         },
-        select: { id: true, phone: true },
+        select: { id: true, name: true, phone: true, ...(ctx.tenantCode ? { waOptOut: true } : {}) } as any,
         take: 10000,
       });
+      customers = filterEligibleRecipients(rows).eligible;
     }
 
     // Batasan trial: maks 20 penerima & 1 pengiriman per hari
@@ -98,7 +136,7 @@ export async function POST(req: Request) {
         channelType: d.channelType,
         message: d.message.trim(),
         status: d.scheduledAt ? 'SCHEDULED' : 'DRAFT',
-        audienceFilter: JSON.stringify({ audience, count: customers.length }),
+        audienceFilter: JSON.stringify({ audience, count: customers.length, ...(segmentMeta ?? {}) }),
         scheduledAt: d.scheduledAt ? new Date(d.scheduledAt) : null,
         createdById: ctx.userId,
         recipients: {

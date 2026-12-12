@@ -4,6 +4,7 @@ import { verifyWebhook } from '@/lib/meta';
 import { publishMessage, publishConversation } from '@/lib/realtime';
 import { masterPrisma } from '@/lib/tenant/master';
 import { getTenantClientForCode, runWithTenant } from '@/lib/tenant/resolver';
+import { findCustomerByChannelIdentity } from '@/lib/crm/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,20 +44,23 @@ async function ingest(m: IncomingMsg) {
     return;
   }
 
-  // cari / buat pelanggan (identitas = senderId Meta)
-  let customer = await prisma.customer.findFirst({
-    where: { organizationId: orgId, phone: `meta:${senderId}` },
-    select: { id: true },
-  });
+  // Cari / buat pelanggan: identitas Meta di channelIdentity
+  // (Fase 3 CRM), BUKAN di phone. phone tetap NULL (jujur).
+  // Fallback baris lama phone='meta:<id>' di helper.
+  let customer = await findCustomerByChannelIdentity(
+    prisma as any, orgId, channelType, senderId,
+  );
   if (!customer) {
     customer = await prisma.customer.create({
       data: {
         organizationId: orgId,
         name: senderName || `Pengguna ${channelType === 'INSTAGRAM' ? 'IG' : 'FB'}`,
-        phone: `meta:${senderId}`,
+        phone: null,
+        channelIdentity: senderId,
+        channelIdentityType: channelType,
         source: channelType,
         stage: 'Baru',
-      },
+      } as any,
       select: { id: true },
     });
   }
@@ -70,10 +74,14 @@ async function ingest(m: IncomingMsg) {
     return;
   }
 
+  // Status kanonis Fase 1 Inbox (NEW/IN_PROGRESS/RESOLVED): percakapan
+  // baru masuk = NEW; pesan baru membuka kembali yang RESOLVED menjadi
+  // NEW (pola WA di lib/wa/manager.ts); yang sedang Proses tetap Proses.
   let conv = await prisma.conversation.findFirst({
-    where: { organizationId: orgId, customerId: customer.id, channelId: channel.id, status: { not: 'CLOSED' } },
-    select: { id: true },
-  });
+    where: { organizationId: orgId, customerId: customer.id, channelId: channel.id },
+    orderBy: { lastMessageAt: 'desc' },
+    select: { id: true, status: true, channelAccountId: true } as any,
+  }) as { id: string; status: string; channelAccountId?: string | null } | null;
   if (!conv) {
     conv = await prisma.conversation.create({
       data: {
@@ -81,11 +89,14 @@ async function ingest(m: IncomingMsg) {
         customerId: customer.id,
         channelId: channel.id,
         channelType,
-        status: 'OPEN',
+        // Fase 2 Inbox: akun asal (Halaman/IG ini) — balasan keluar
+        // memakai token Page yang sama (PSID terikat per Halaman).
+        channelAccountId: account.id,
+        status: 'NEW',
         assignedTo: 'WOO',
         lastMessageAt: new Date(),
-      },
-      select: { id: true },
+      } as any,
+      select: { id: true, status: true },
     });
     publishConversation(orgId, conv.id);
   }
@@ -94,7 +105,15 @@ async function ingest(m: IncomingMsg) {
     data: { conversationId: conv.id, senderType: 'CUSTOMER', body: text.trim().slice(0, 4000) },
   });
   const now = new Date();
-  await prisma.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: now, status: 'OPEN' } });
+  await prisma.conversation.update({
+    where: { id: conv.id },
+    data: {
+      lastMessageAt: now,
+      ...(conv.status === 'RESOLVED' ? { status: 'NEW' } : {}),
+      // Lengkapi akun asal percakapan lama (sebelum Fase 2).
+      ...(!conv.channelAccountId ? { channelAccountId: account.id } : {}),
+    } as any,
+  });
   await prisma.customer.update({
     where: { id: customer.id },
     data: { lastMessageAt: now, unreadCount: { increment: 1 } },
@@ -107,6 +126,26 @@ async function ingest(m: IncomingMsg) {
     body: created.body,
     createdAt: now.toISOString(),
   });
+
+  // Orkestrasi Fase 3 Inbox: automation -> AI Woo FB/IG (opt-in per
+  // kanal) -> auto-responder jam kerja -> auto-assign round-robin.
+  // Gagal tidak menggagalkan webhook.
+  try {
+    const { processIncomingMessage } = await import('@/lib/inbox/incoming');
+    const customerMessageCount = await prisma.conversationMessage.count({
+      where: { conversationId: conv.id, senderType: 'CUSTOMER' },
+    });
+    await processIncomingMessage(prisma as any, {
+      organizationId: orgId,
+      conversationId: conv.id,
+      channelType,
+      text,
+      messageId: created.id,
+      customerMessageCount,
+    });
+  } catch (e) {
+    console.error('[meta] orkestrasi inbox gagal:', (e as Error).message);
+  }
 }
 
 interface PageOwner {

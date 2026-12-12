@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import type { Prisma } from '@prisma/client';
-import { requirePermission, getUserPermissions } from '@/lib/auth-helpers';
+import { requirePermission, getUserPermissions, hasPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import {
@@ -16,6 +16,7 @@ import {
 } from '@/lib/calendar/constants';
 import {
   canSeeEvent,
+  canSeeSourceModule,
   getViewerDepartmentId,
   getCreatorDepartmentIds,
   hasCalendarManage,
@@ -115,7 +116,12 @@ export async function GET(req: Request) {
       ctx.organizationId,
       events.map((e) => e.createdById)
     );
+    // Fase 2 CRM: event follow-up hanya untuk pemegang CRM_VIEW.
+    const hasCrmView = events.some((e) => e.sourceModule === 'crm_followup')
+      ? await hasPermission(ctx, 'CRM_VIEW')
+      : false;
     const visible = events.filter((e) =>
+      canSeeSourceModule(e.sourceModule, hasCrmView) &&
       canSeeEvent(
         { id: ctx.userId, departmentId: viewerDepartmentId },
         {

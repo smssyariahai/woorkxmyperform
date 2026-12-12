@@ -9,15 +9,18 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   try {
     const ctx = await requirePermission('CRM_EXPORT', req);
-    const customers = await prisma.customer.findMany({
+    const customers: any[] = await prisma.customer.findMany({
       where: { organizationId: ctx.organizationId },
-      select: { name: true, phone: true, email: true, company: true, stage: true, createdAt: true },
+      select: {
+        name: true, phone: true, email: true, company: true, stage: true, createdAt: true,
+        ...(ctx.tenantCode ? { companyRel: { select: { name: true } } } : {}),
+      } as any,
       orderBy: { createdAt: 'desc' },
     });
     const csv = toCsv([
       ['Nama', 'Telepon', 'Email', 'Perusahaan', 'Tahap', 'Dibuat'],
       ...customers.map((c) => [
-        c.name, c.phone, c.email, c.company, c.stage, c.createdAt.toISOString(),
+        c.name, c.phone && /^meta:/i.test(c.phone) ? null : c.phone, c.email, c.companyRel?.name ?? c.company, c.stage, c.createdAt.toISOString(),
       ]),
     ]);
     return csvResponse(csv, 'pelanggan.csv');

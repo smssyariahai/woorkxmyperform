@@ -10,6 +10,11 @@ import { Skeleton, ErrorState } from '@/components/ui/states';
 import { Modal } from '@/components/ui/modal';
 import { MessageCircle, Instagram, Facebook, Globe, Plug, Copy, Check, QrCode, Unplug, RefreshCw } from 'lucide-react';
 import { MetaConnectModal } from './MetaConnectModal';
+import { BusinessHoursCard } from './BusinessHoursCard';
+import { AssignmentCard } from './AssignmentCard';
+import { AutomationRulesCard } from './AutomationRulesCard';
+import { CsatCard } from './CsatCard';
+import { WebsiteWidgetCard } from './WebsiteWidgetCard';
 import { MetaPagePicker } from './MetaPagePicker';
 
 interface ChannelInfo {
@@ -295,6 +300,12 @@ export function ChannelsClient() {
           })}
         </div>
       )}
+
+      <BusinessHoursCard />
+      <CsatCard />
+      <AssignmentCard />
+      <AutomationRulesCard />
+      <WebsiteWidgetCard />
 
       <Modal open={!!connecting} onClose={() => setConnecting(null)} title={`Hubungkan ${connecting?.name}`}>
         <div className="space-y-4">

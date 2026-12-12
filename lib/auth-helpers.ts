@@ -493,6 +493,39 @@ export async function requirePermission(
 }
 
 /**
+ * Versi non-throwing dari assertPermission untuk permukaan yang
+ * MENYARING hasil per izin, bukan menolak seluruh permintaan (mis.
+ * /api/search: hasil pelanggan hanya untuk CRM_VIEW, percakapan hanya
+ * INBOX_VIEW — Fase 1 CRM milestone C). Aturan sama: permission role +
+ * gerbang modul paket (chat) + level akses pengguna; TANPA audit
+ * ACCESS_DENIED (penyaringan adalah perilaku normal, bukan penolakan)
+ * dan tanpa cek status langganan (hanya relevan untuk izin tulis;
+ * helper ini untuk izin baca). Super admin = true.
+ */
+export async function hasPermission(
+  ctx: AuthContext,
+  permission: PermissionKey,
+): Promise<boolean> {
+  const check = async (): Promise<boolean> => {
+    if (ctx.isSuperAdmin) return true;
+    const keys = await getUserPermissions(ctx);
+    if (!keys.has(permission)) return false;
+    const permModule = PERMISSION_MODULE_LEVEL.get(permission);
+    if (permModule) {
+      const sub = await getSubscription(ctx.organizationId);
+      if (!isModuleSubscribed(sub, permModule.module)) return false;
+      const levels = await getUserModuleLevels(ctx.userId, ctx.organizationId);
+      const level = effectiveModuleLevel(levels, permModule.module, legacyKeyOfPermission(permission));
+      if (LEVEL_RANK[level] < LEVEL_RANK[permModule.level]) return false;
+    }
+    return true;
+  };
+  // Sama seperti requirePermission: cek harus berjalan di tenant context.
+  if (ctx.tenantCode) return runWithTenant(ctx.tenantCode, check);
+  return check();
+}
+
+/**
  * Otorisasi TANPA sesi login (dipakai bot WhatsApp E-Sign).
  * Memverifikasi hal yang sama seperti requireAuth + requirePermission,
  * tapi identitas user berasal dari nomor WhatsApp yang sudah dicocokkan

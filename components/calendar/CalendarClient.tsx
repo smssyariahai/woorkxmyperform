@@ -403,6 +403,7 @@ export function CalendarClient({ canCreate, canManage }: CalendarClientProps) {
         { value: 'invoice', label: 'Tagihan' },
         { value: 'announcement', label: 'Pengumuman' },
         { value: 'holiday', label: 'TAL — Hari Libur' },
+        { value: 'crm_followup', label: 'CRM — Follow Up' },
         { value: 'manual', label: 'Event manual' },
       ],
     },

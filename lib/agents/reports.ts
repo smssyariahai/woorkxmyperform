@@ -56,6 +56,7 @@ export const KANTOR_REPORT_DIR = join(process.cwd(), 'uploads', 'kantor', 'lapor
 const REPORTABLE_TOOLS = new Set([
   'laporan_kinerja',
   'rekap_pelanggan',
+  'rekap_crm',
   'status_kampanye',
   'status_sistem',
   'daftar_tugas',
@@ -64,6 +65,7 @@ const REPORTABLE_TOOLS = new Set([
 const TOOL_TITLES: Record<string, string> = {
   laporan_kinerja: 'Laporan Kinerja',
   rekap_pelanggan: 'Rekap Pelanggan',
+  rekap_crm: 'Rekap Pipeline CRM',
   status_kampanye: 'Status Kampanye',
   status_sistem: 'Status Sistem',
   daftar_tugas: 'Daftar Tugas Agent',

@@ -3,6 +3,9 @@ import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { followUpSchema } from '@/lib/validation';
+import { isAssignableMember } from '@/lib/crm/assignment';
+import { refreshCustomerNextFollowUp, type FollowUpClient } from '@/lib/crm/followups';
+import { syncSourceEvent } from '@/lib/calendar/sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +59,12 @@ export async function POST(req: Request) {
       where: { id: parsed.data.customerId, organizationId: ctx.organizationId },
     });
     if (!customer) return apiErr('Pelanggan tidak ditemukan.', 404);
+    if (
+      parsed.data.assignedToId &&
+      !(await isAssignableMember(prisma, ctx.organizationId, parsed.data.assignedToId))
+    ) {
+      return apiErr('Penanggung jawab follow up harus anggota aktif kantor ini.', 422);
+    }
 
     const fu = await prisma.followUp.create({
       data: {
@@ -75,10 +84,12 @@ export async function POST(req: Request) {
       ? await prisma.user.findUnique({ where: { id: fu.assignedToId }, select: { id: true, name: true } })
       : null;
 
-    await prisma.customer.update({
-      where: { id: customer.id },
-      data: { nextFollowUp: fu.scheduledAt },
-    });
+    // nextFollowUp = PENDING terdekat (bukan sekadar yang baru dibuat).
+    await refreshCustomerNextFollowUp(prisma as unknown as FollowUpClient, customer.id);
+    // Fase 2 CRM: follow-up tampil di Work Calendar (sync sumber
+    // crm_followup; kegagalan sync tidak menggagalkan follow-up —
+    // cron calendar-sync menyusul).
+    await syncSourceEvent(ctx.organizationId, 'crm_followup', fu.id).catch(() => {});
     await prisma.notification.create({
       data: {
         organizationId: ctx.organizationId,

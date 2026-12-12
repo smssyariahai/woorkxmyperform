@@ -27,6 +27,14 @@ export async function register() {
           startQueueDrainInterval(drainAllStuckQueuedTasks);
         })
         .catch((e) => console.error('[agents] orphan sweep gagal:', e));
+      // CRM Fase 5: retry webhook keluar yang jatuh tempo (backoff di
+      // lib/crm/webhooks.ts). Interval 60 dtk, anti-tumpang-tindih,
+      // sekuensial per tenant + terbatas agar pool koneksi aman.
+      import('@/lib/crm/webhooks')
+        .then(({ drainDueWebhookDeliveries }) => {
+          startWebhookDrainInterval(drainDueWebhookDeliveries);
+        })
+        .catch((e) => console.error('[crm-webhook] drain gagal start:', e));
     }
   }
 }
@@ -52,4 +60,27 @@ function startQueueDrainInterval(
     })();
   }, 60_000);
   queueDrainTimer.unref?.();
+}
+
+let webhookDrainTimer: ReturnType<typeof setInterval> | null = null;
+let webhookDrainRunning = false;
+
+function startWebhookDrainInterval(
+  drainDueWebhookDeliveries: () => Promise<{ tenants: number; attempted: number }>,
+) {
+  if (webhookDrainTimer) return;
+  webhookDrainTimer = setInterval(() => {
+    if (webhookDrainRunning) return;
+    webhookDrainRunning = true;
+    void (async () => {
+      try {
+        await drainDueWebhookDeliveries();
+      } catch (e) {
+        console.error('[crm-webhook] drain gagal:', (e as Error).message);
+      } finally {
+        webhookDrainRunning = false;
+      }
+    })();
+  }, 60_000);
+  webhookDrainTimer.unref?.();
 }

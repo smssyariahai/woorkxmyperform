@@ -109,6 +109,71 @@ export async function getUserPages(userToken: string): Promise<MetaPage[]> {
   }));
 }
 
+export interface FbSendResult {
+  ok: boolean;
+  messageId?: string;
+  error?: string;
+  /** Kode error Graph (mis. 10 = izin/App Review, 190 = token mati). */
+  errorCode?: number;
+  errorSubcode?: number;
+}
+
+/**
+ * Kirim pesan Messenger ke pelanggan Halaman Facebook (Fase 2 Inbox).
+ * recipientId = PSID pengirim dari webhook (terikat per Halaman —
+ * token Page yang dipakai WAJIB Halaman yang sama, lihat
+ * Conversation.channelAccountId). messaging_type RESPONSE = balasan
+ * dalam jendela 24 jam sejak pesan terakhir pelanggan; di luar itu
+ * Meta menolak dan error-nya diteruskan jujur ke UI.
+ *
+ * Token dikirim via header Authorization (bukan query string) dan
+ * TIDAK PERNAH ikut ke pesan error/metadata. fetchImpl dapat disuntik
+ * untuk verifikasi headless (mock Graph API tanpa token asli).
+ *
+ * CATATAN App Review: selama app Meta masih dev mode, pesan hanya
+ * terkirim ke akun berperan di app (admin/developer/tester); pelanggan
+ * asli butuh pages_messaging lolos App Review.
+ */
+export async function sendFbMessage(
+  pageAccessToken: string,
+  recipientId: string,
+  text: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<FbSendResult> {
+  if (!pageAccessToken) return { ok: false, error: 'Token Halaman Facebook tidak ditemukan.' };
+  if (!recipientId) return { ok: false, error: 'Penerima Messenger tidak diketahui.' };
+  try {
+    const r = await fetchImpl(`${GRAPH}/me/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${pageAccessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        recipient: { id: recipientId },
+        message: { text },
+        messaging_type: 'RESPONSE',
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) {
+      const code = typeof j.error?.code === 'number' ? j.error.code : undefined;
+      const subcode = typeof j.error?.error_subcode === 'number' ? j.error.error_subcode : undefined;
+      const detail = j.error?.message || `Facebook Graph menolak pesan (${r.status}).`;
+      return {
+        ok: false,
+        error: code ? `${detail} (kode ${code}${subcode ? `/${subcode}` : ''})` : detail,
+        errorCode: code,
+        errorSubcode: subcode,
+      };
+    }
+    return { ok: true, messageId: j.message_id ? String(j.message_id) : undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'Gagal menghubungi Facebook Graph.' };
+  }
+}
+
 /** Verifikasi webhook Meta (GET). */
 export function verifyWebhook(mode: string | null, token: string | null, challenge: string | null): string | null {
   const verifyToken = process.env.META_VERIFY_TOKEN || 'woork-meta-webhook';

@@ -939,6 +939,10 @@ model FollowUp {
   scheduledAt    DateTime
   status         String       @default("PENDING")
   notes          String?
+  // Fase 1 CRM milestone C (2026-12-11): sama dengan skema tenant —
+  // remindedAt klaim pengingat jatuh tempo, completedAt waktu selesai.
+  remindedAt     DateTime?
+  completedAt    DateTime?
   createdAt      DateTime     @default(now())
   assignedTo     User?        @relation("FollowUpAssignee", fields: [assignedToId], references: [id])
   customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -947,6 +951,7 @@ model FollowUp {
   @@index([organizationId])
   @@index([scheduledAt])
   @@index([status])
+  @@index([status, scheduledAt])
 }
 
 model Campaign {

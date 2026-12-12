@@ -78,10 +78,13 @@ export async function runBotFlows(orgId: string, msg: IncomingCtx): Promise<bool
     for (const action of actions) {
       const cfg = parseConfig(action);
       if (cfg.fallback) {
-        // Eskalasi ke tim manusia
+        // Eskalasi ke tim manusia. Status kanonis Fase 1 Inbox: NEW —
+        // belum ada agen tertentu yang menangani (assigneeId tidak
+        // diisi di sini); IN_PROGRESS baru saat agen mengambil alih /
+        // di-assign (app/api/conversations/[id]/assign).
         await prisma.conversation.update({
           where: { id: msg.conversationId },
-          data: { assignedTo: 'TEAM', status: 'OPEN' },
+          data: { assignedTo: 'TEAM', status: 'NEW' },
         });
         await prisma.conversationMessage.create({
           data: {

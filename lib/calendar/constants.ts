@@ -59,6 +59,10 @@ export const SOURCE_MODULES = [
   'announcement',
   'holiday',
   'attendance',
+  // Fase 2 CRM: follow-up pelanggan. Event-nya HANYA boleh terlihat
+  // pemegang CRM_VIEW (gerbang di route kalender) karena memuat
+  // identitas pelanggan.
+  'crm_followup',
 ] as const;
 export type SourceModule = (typeof SOURCE_MODULES)[number];
 
@@ -70,6 +74,7 @@ export const SOURCE_MODULE_LABELS: Record<SourceModule, string> = {
   announcement: 'Pengumuman',
   holiday: 'TAL — Hari Libur',
   attendance: 'Attendance — Lembur',
+  crm_followup: 'CRM — Follow Up',
 };
 
 export function isValidSourceModule(v: unknown): v is SourceModule {
@@ -77,7 +82,11 @@ export function isValidSourceModule(v: unknown): v is SourceModule {
 }
 
 /** URL halaman modul sumber untuk tombol "Buka di modul sumber". null = tidak ada halaman detail. */
-export function sourceUrl(sourceModule: string | null, sourceRecordId: string | null): string | null {
+export function sourceUrl(
+  sourceModule: string | null,
+  sourceRecordId: string | null,
+  metadata?: Record<string, unknown> | null,
+): string | null {
   if (!sourceModule || !sourceRecordId) return null;
   switch (sourceModule) {
     case 'meeting':
@@ -92,6 +101,13 @@ export function sourceUrl(sourceModule: string | null, sourceRecordId: string | 
       return '/tal/kalender-kerja';
     case 'attendance':
       return '/absensi';
+    case 'crm_followup': {
+      // sourceRecordId = id follow-up; pelanggan dari metadata sync.
+      const customerId = metadata?.customerId;
+      return typeof customerId === 'string' && customerId
+        ? `/crm/customers/${customerId}`
+        : '/crm';
+    }
     case 'invoice':
       // Tidak ada halaman detail invoice untuk anggota kantor (hanya
       // /admin/invoices untuk Administrator Pusat).

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { cn, timeAgo } from '@/lib/utils';
 import { channelMeta } from './channel-meta';
 import { Avatar, Badge } from '@/components/ui/primitives';
@@ -9,16 +10,22 @@ import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/compone
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { ChatThread } from './ChatThread';
 import { CustomerPanel } from './CustomerPanel';
-import { MessageSquare, Trash2, CheckSquare, X, RefreshCw } from 'lucide-react';
+import { MessageSquare, Trash2, CheckSquare, X, RefreshCw, Volume2, VolumeX, Bookmark, Pencil } from 'lucide-react';
+import { isSnoozed, PRIORITY_LABEL } from '@/lib/inbox/conversation-meta';
 import { toast } from 'sonner';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Modal } from '@/components/ui/modal';
 
 export interface ConversationItem {
   id: string;
   channelType: string;
   status: string;
+  priority: string;
+  snoozedUntil: string | null;
   assignedTo: string;
+  tags: { id: string; name: string; color: string }[];
   assignee: { id: string; name: string } | null;
+  assignedTeam?: { id: string; name: string } | null;
   lastMessageAt: string | null;
   customer: {
     id: string;
@@ -33,7 +40,27 @@ export interface ConversationItem {
     score: string | null;
     nextFollowUp: string | null;
   };
-  lastMessage: { body: string; senderType: string; createdAt: string } | null;
+  lastMessage: {
+    body: string;
+    senderType: string;
+    createdAt: string;
+    messageType?: string | null;
+    attachmentName?: string | null;
+  } | null;
+}
+
+interface SavedViewItem {
+  id: string;
+  name: string;
+  definition: {
+    filter?: string;
+    status?: string;
+    channel?: string;
+    priority?: string;
+    tagId?: string;
+    assignee?: string;
+    q?: string;
+  };
 }
 
 const FILTERS = [
@@ -42,12 +69,20 @@ const FILTERS = [
   { key: 'new', label: 'Baru' },
   { key: 'in_progress', label: 'Proses' },
   { key: 'resolved', label: 'Selesai' },
+  { key: 'snoozed', label: 'Ditunda' },
 ];
 
 const STATUS_BADGE: Record<string, { label: string; tone: 'blue' | 'amber' | 'green' | 'gray' }> = {
   NEW: { label: 'Baru', tone: 'blue' },
   IN_PROGRESS: { label: 'Proses', tone: 'amber' },
   RESOLVED: { label: 'Selesai', tone: 'green' },
+};
+
+// Prioritas Normal (default) tidak dibadge agar daftar tetap rapi.
+const PRIORITY_BADGE: Record<string, { tone: 'amber' | 'red' | 'gray' }> = {
+  LOW: { tone: 'gray' },
+  HIGH: { tone: 'amber' },
+  URGENT: { tone: 'red' },
 };
 
 export function InboxClient() {
@@ -57,6 +92,24 @@ export function InboxClient() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
+  const [priority, setPriority] = useState('');
+  const [tagId, setTagId] = useState('');
+  // Filter Fase 2: kanal + agen; SavedView pribadi; pagination cursor.
+  const [channel, setChannel] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
+  const [views, setViews] = useState<SavedViewItem[]>([]);
+  const [activeViewId, setActiveViewId] = useState('');
+  const [viewModal, setViewModal] = useState<{ mode: 'save' | 'rename'; name: string } | null>(null);
+  const [viewBusy, setViewBusy] = useState(false);
+  const [nextCursor, setNextCursor] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [tagCatalog, setTagCatalog] = useState<{ id: string; name: string }[]>([]);
+  const [muted, setMuted] = useState(false);
+  const [totalUnread, setTotalUnread] = useState(0);
+  const mutedRef = useRef(false);
+  const selectedIdRef = useRef<string | null>(searchParams.get('c'));
+  const audioRef = useRef<AudioContext | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('c'));
   const [mobileView, setMobileView] = useState<'list' | 'thread'>(searchParams.get('c') ? 'thread' : 'list');
   const [rtEvent, setRtEvent] = useState<{ type: string; conversationId: string; message?: any } | null>(null);
@@ -66,27 +119,225 @@ export function InboxClient() {
   const [refreshingPhotos, setRefreshingPhotos] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const listParams = useCallback(() => {
+    const params = new URLSearchParams();
+    if (filter !== 'all') params.set('filter', filter);
+    if (q.trim()) params.set('q', q.trim());
+    if (priority) params.set('priority', priority);
+    if (tagId) params.set('tag', tagId);
+    if (channel) params.set('channel', channel);
+    if (assignee) params.set('assignee', assignee);
+    return params;
+  }, [filter, q, priority, tagId, channel, assignee]);
+
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (filter !== 'all') params.set('filter', filter);
-      if (q.trim()) params.set('q', q.trim());
-      const r = await fetch(`/api/conversations?${params}`);
+      const r = await fetch(`/api/conversations?${listParams()}`);
       const j = await r.json();
       if (!j.success) throw new Error(j.message);
-      setItems(j.data);
+      if (silent) {
+        // Polling/realtime: segarkan halaman pertama tanpa membuang
+        // halaman lama yang sudah dimuat via "Muat lebih banyak".
+        setItems((prev) => {
+          const firstIds = new Set((j.data as ConversationItem[]).map((c) => c.id));
+          const older = prev.filter((c) => !firstIds.has(c.id));
+          return [...j.data, ...older];
+        });
+      } else {
+        setItems(j.data);
+        setNextCursor(r.headers.get('X-Next-Cursor') || '');
+      }
+      const headerUnread = Number(r.headers.get('X-Total-Unread'));
+      if (Number.isFinite(headerUnread)) setTotalUnread(headerUnread);
     } catch (e: any) {
       if (!silent) setError(e.message || 'Gagal memuat percakapan.');
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [filter, q]);
+  }, [listParams]);
+
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const params = listParams();
+      params.set('cursor', nextCursor);
+      const r = await fetch(`/api/conversations?${params}`);
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setItems((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...(j.data as ConversationItem[]).filter((c) => !seen.has(c.id))];
+      });
+      setNextCursor(r.headers.get('X-Next-Cursor') || '');
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal memuat percakapan berikutnya.');
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
+
+  // Mute notifikasi bunyi tersimpan di browser ini.
+  useEffect(() => {
+    try {
+      const m = localStorage.getItem('woork-inbox-muted') === '1';
+      setMuted(m);
+      mutedRef.current = m;
+    } catch {}
+  }, []);
+
+  function toggleMute() {
+    setMuted((prev) => {
+      const next = !prev;
+      mutedRef.current = next;
+      try {
+        localStorage.setItem('woork-inbox-muted', next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  }
+
+  // Katalog label untuk filter label percakapan.
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/tags?for=inbox')
+      .then((r) => r.json())
+      .then((j) => {
+        if (alive && j.success) setTagCatalog(j.data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Daftar agen (filter agen) + tampilan tersimpan pribadi (Fase 2).
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/assignable-members?for=inbox')
+      .then((r) => r.json())
+      .then((j) => {
+        if (alive && j.success) setMembers(j.data);
+      })
+      .catch(() => {});
+    fetch('/api/saved-views?module=INBOX')
+      .then((r) => r.json())
+      .then((j) => {
+        if (alive && j.success) setViews(j.data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function currentDefinition(): SavedViewItem['definition'] {
+    return {
+      ...(filter !== 'all' ? { filter } : {}),
+      ...(channel ? { channel } : {}),
+      ...(priority ? { priority } : {}),
+      ...(tagId ? { tagId } : {}),
+      ...(assignee ? { assignee } : {}),
+      ...(q.trim() ? { q: q.trim() } : {}),
+    };
+  }
+
+  function applyView(view: SavedViewItem) {
+    const d = view.definition ?? {};
+    setFilter(d.filter || 'all');
+    setChannel(d.channel || '');
+    setPriority(d.priority || '');
+    setTagId(d.tagId || '');
+    setAssignee(d.assignee || '');
+    setQ(d.q || '');
+    setActiveViewId(view.id);
+  }
+
+  async function submitViewModal() {
+    if (!viewModal || viewBusy) return;
+    const name = viewModal.name.trim();
+    if (!name) return;
+    setViewBusy(true);
+    try {
+      const isRename = viewModal.mode === 'rename';
+      const r = await fetch(isRename ? `/api/saved-views/${activeViewId}` : '/api/saved-views', {
+        method: isRename ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          isRename ? { name } : { module: 'INBOX', name, definition: currentDefinition() },
+        ),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      if (isRename) {
+        setViews((prev) => prev.map((v) => (v.id === j.data.id ? j.data : v)));
+        toast.success('Nama tampilan diubah.');
+      } else {
+        setViews((prev) => [...prev, j.data].sort((a, b) => a.name.localeCompare(b.name, 'id')));
+        setActiveViewId(j.data.id);
+        toast.success('Tampilan tersimpan.');
+      }
+      setViewModal(null);
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal menyimpan tampilan.');
+    } finally {
+      setViewBusy(false);
+    }
+  }
+
+  async function deleteActiveView() {
+    const view = views.find((v) => v.id === activeViewId);
+    if (!view || viewBusy) return;
+    if (!confirm(`Hapus tampilan "${view.name}"?`)) return;
+    setViewBusy(true);
+    try {
+      const r = await fetch(`/api/saved-views/${view.id}`, { method: 'DELETE' });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setViews((prev) => prev.filter((v) => v.id !== view.id));
+      setActiveViewId('');
+      toast.success('Tampilan dihapus.');
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal menghapus tampilan.');
+    } finally {
+      setViewBusy(false);
+    }
+  }
+
+  // Bunyi notifikasi singkat via Web Audio (tanpa file eksternal).
+  const playDing = useCallback(() => {
+    if (mutedRef.current) return;
+    try {
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioRef.current) audioRef.current = new Ctx();
+      const ctx = audioRef.current;
+      if (ctx.state === 'suspended') void ctx.resume();
+      const t0 = ctx.currentTime;
+      [880, 1318.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t0 + i * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.12, t0 + i * 0.12 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.12 + 0.22);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0 + i * 0.12);
+        osc.stop(t0 + i * 0.12 + 0.25);
+      });
+    } catch {}
+  }, []);
 
   // Tarik foto profil WA pelanggan yang belum ada / sudah lewat 7 hari.
   const refreshPhotos = useCallback(async () => {
@@ -123,6 +374,12 @@ export function InboxClient() {
       try {
         const d = JSON.parse(e.data);
         setRtEvent({ type: 'message:new', conversationId: d.conversationId, message: d.message });
+        // Bunyi hanya untuk pesan PELANGGAN di percakapan yang tidak
+        // sedang dibuka — bukan pesan sendiri/tim/Woo/sistem, dan
+        // catatan internal tidak pernah jadi message:new.
+        if (d.message?.senderType === 'CUSTOMER' && d.conversationId !== selectedIdRef.current) {
+          playDing();
+        }
         load(true); // segarkan daftar (urutan + unread)
       } catch {}
     };
@@ -131,11 +388,21 @@ export function InboxClient() {
     es.addEventListener('conversation:update', onConv);
     // EventSource otomatis reconnect bila koneksi putus
     return () => es.close();
-  }, [load]);
+  }, [load, playDing]);
 
   function select(id: string) {
     setSelectedId(id);
     setMobileView('thread');
+    // Detail thread menandai dibaca di server; badge daftar langsung akurat.
+    const opened = items.find((i) => i.id === id);
+    if (opened?.customer.unreadCount) {
+      setTotalUnread((prev) => Math.max(0, prev - opened.customer.unreadCount));
+    }
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === id ? { ...i, customer: { ...i.customer, unreadCount: 0 } } : i,
+      ),
+    );
   }
 
   function toggleCheck(id: string) {
@@ -216,22 +483,80 @@ export function InboxClient() {
       options: FILTERS.map((f) => ({ value: f.key === 'all' ? '' : f.key, label: f.label })),
     },
     { key: 'q', label: 'Pencarian', type: 'search', value: q, placeholder: 'Cari nama atau pesan' },
+    {
+      key: 'priority',
+      label: 'Prioritas',
+      type: 'select',
+      value: priority,
+      options: [
+        { value: 'URGENT', label: 'Mendesak' },
+        { value: 'HIGH', label: 'Tinggi' },
+        { value: 'NORMAL', label: 'Normal' },
+        { value: 'LOW', label: 'Rendah' },
+      ],
+    },
+    {
+      key: 'tag',
+      label: 'Label',
+      type: 'select',
+      value: tagId,
+      options: tagCatalog.map((t) => ({ value: t.id, label: t.name })),
+    },
+    {
+      key: 'channel',
+      label: 'Kanal',
+      type: 'select',
+      value: channel,
+      options: [
+        { value: 'WHATSAPP', label: 'WhatsApp' },
+        { value: 'FACEBOOK', label: 'Facebook' },
+        { value: 'INSTAGRAM', label: 'Instagram' },
+        { value: 'WEBSITE', label: 'Website' },
+      ],
+    },
+    {
+      key: 'assignee',
+      label: 'Agen',
+      type: 'select',
+      value: assignee,
+      options: [
+        { value: 'woo', label: 'Woo AI-Agent' },
+        { value: 'team', label: 'Tim' },
+        ...members.map((m) => ({ value: m.id, label: m.name })),
+      ],
+    },
   ];
 
   function applyFilter(key: string, value: ListFilterValue) {
+    setActiveViewId('');
     if (key === 'filter') setFilter(typeof value === 'string' && value ? value : 'all');
     if (key === 'q') setQ(typeof value === 'string' ? value : '');
+    if (key === 'priority') setPriority(typeof value === 'string' ? value : '');
+    if (key === 'tag') setTagId(typeof value === 'string' ? value : '');
+    if (key === 'channel') setChannel(typeof value === 'string' ? value : '');
+    if (key === 'assignee') setAssignee(typeof value === 'string' ? value : '');
   }
 
   function removeFilter(key: string) {
+    setActiveViewId('');
     if (key === 'filter') setFilter('all');
     if (key === 'q') setQ('');
+    if (key === 'priority') setPriority('');
+    if (key === 'tag') setTagId('');
+    if (key === 'channel') setChannel('');
+    if (key === 'assignee') setAssignee('');
   }
 
   function resetFilters() {
+    setActiveViewId('');
     setFilter('all');
     setQ('');
+    setPriority('');
+    setTagId('');
+    setChannel('');
+    setAssignee('');
   }
+
 
   return (
     <div className="flex h-[calc(100vh-4rem)]">
@@ -243,8 +568,23 @@ export function InboxClient() {
         )}
       >
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <span className="text-[15px] font-bold text-ink">Inbox</span>
+          <span className="inline-flex items-center gap-2 text-[15px] font-bold text-ink">
+            Inbox
+            {totalUnread > 0 && (
+              <span className="badge-red !px-1.5" title="Pesan belum dibaca">
+                {totalUnread > 99 ? '99+' : totalUnread}
+              </span>
+            )}
+          </span>
           <span className="flex items-center gap-2">
+            <button
+              onClick={toggleMute}
+              className="inline-flex items-center rounded-full p-1.5 text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              title={muted ? 'Nyalakan bunyi notifikasi pesan baru' : 'Bisukan bunyi notifikasi pesan baru'}
+              aria-label={muted ? 'Nyalakan bunyi notifikasi' : 'Bisukan bunyi notifikasi'}
+            >
+              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
             <button
               onClick={refreshPhotos}
               disabled={refreshingPhotos}
@@ -269,6 +609,12 @@ export function InboxClient() {
                 <X className="h-4 w-4" /> Batal
               </button>
             )}
+            <Link
+              href="/inbox/laporan"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Laporan
+            </Link>
             <span title="Woo AI-Agent adalah asisten AI WOORK untuk percakapan pelanggan.">
               <Badge tone="green">Woo AI-Agent</Badge>
             </span>
@@ -298,6 +644,59 @@ export function InboxClient() {
         )}
         <div className="px-4 pb-3">
           <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
+        </div>
+        {/* Tampilan tersimpan pribadi (Fase 2): terapkan, simpan filter
+            saat ini, ubah nama/hapus via menu ⋮. */}
+        <div className="flex items-center gap-2 px-4 pb-3">
+          <Bookmark className="h-4 w-4 shrink-0 text-muted" />
+          <select
+            value={activeViewId}
+            onChange={(e) => {
+              const view = views.find((v) => v.id === e.target.value);
+              if (view) applyView(view);
+              else setActiveViewId('');
+            }}
+            className="input min-w-0 flex-1 !py-1.5 text-[13px] font-medium"
+            aria-label="Tampilan tersimpan"
+          >
+            <option value="">Tampilan tersimpan…</option>
+            {views.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={() => setViewModal({ mode: 'save', name: '' })}
+            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-[12.5px] font-medium text-muted hover:text-brand hover:border-brand/40 transition-colors"
+            title="Simpan filter saat ini sebagai tampilan"
+          >
+            Simpan
+          </button>
+          {activeViewId && (
+            <ActionMenu
+              label="Menu tampilan tersimpan"
+              items={[
+                {
+                  label: 'Ubah nama',
+                  icon: Pencil,
+                  disabled: viewBusy,
+                  onClick: () =>
+                    setViewModal({
+                      mode: 'rename',
+                      name: views.find((v) => v.id === activeViewId)?.name ?? '',
+                    }),
+                },
+                {
+                  label: 'Hapus tampilan',
+                  icon: Trash2,
+                  danger: true,
+                  disabled: viewBusy,
+                  onClick: deleteActiveView,
+                },
+              ]}
+            />
+          )}
         </div>
         <div className="flex-1 overflow-y-auto px-2 pb-4">
           {loading && (
@@ -371,14 +770,42 @@ export function InboxClient() {
                           c.customer.unreadCount > 0 ? 'font-semibold text-ink' : 'text-muted'
                         )}
                       >
-                        {c.lastMessage?.body ?? 'Belum ada pesan'}
+                        {c.lastMessage?.body ||
+                          (c.lastMessage?.messageType === 'IMAGE'
+                            ? 'Foto'
+                            : c.lastMessage?.messageType === 'DOCUMENT'
+                              ? c.lastMessage.attachmentName || 'Dokumen'
+                              : c.lastMessage
+                                ? 'Pesan'
+                                : 'Belum ada pesan')}
                       </span>
-                      <span className="mt-1.5 flex items-center gap-1.5">
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <Badge tone={STATUS_BADGE[c.status]?.tone ?? 'gray'}>
                           {STATUS_BADGE[c.status]?.label ?? c.status}
                         </Badge>
+                        {PRIORITY_BADGE[c.priority] && (
+                          <Badge tone={PRIORITY_BADGE[c.priority].tone}>
+                            {PRIORITY_LABEL[c.priority] ?? c.priority}
+                          </Badge>
+                        )}
+                        {isSnoozed(c.snoozedUntil) && <Badge tone="amber">Ditunda</Badge>}
+                        {(c.tags ?? []).slice(0, 2).map((t) => (
+                          <span
+                            key={t.id}
+                            className="inline-flex items-center gap-1 rounded-full bg-brand-50 dark:bg-brand-900/25 px-2 py-0.5 text-[11px] font-semibold text-brand"
+                          >
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ background: t.color }}
+                            />
+                            {t.name}
+                          </span>
+                        ))}
+                        {(c.tags ?? []).length > 2 && (
+                          <span className="text-[11px] text-muted">+{c.tags.length - 2}</span>
+                        )}
                         <span className="text-[11px] text-muted">
-                          {isWoo ? '· Woo AI-Agent' : c.assignee ? `· ${c.assignee.name}` : '· Tim'}
+                          {isWoo ? '· Woo AI-Agent' : c.assignee ? `· ${c.assignee.name}${c.assignedTeam ? ` (${c.assignedTeam.name})` : ''}` : c.assignedTeam ? `· Antrean tim ${c.assignedTeam.name}` : '· Tim (belum ada agen)'}
                         </span>
                         {c.customer.unreadCount > 0 && (
                           <span className="badge-red !px-1.5">{c.customer.unreadCount}</span>
@@ -402,8 +829,54 @@ export function InboxClient() {
                 </div>
               );
             })}
+          {!loading && !error && nextCursor && (
+            <button
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="mt-2 w-full rounded-xl border border-line px-3 py-2.5 text-[13px] font-semibold text-muted hover:text-brand hover:border-brand/40 transition-colors disabled:opacity-50"
+            >
+              {loadingMore ? 'Memuat…' : 'Muat lebih banyak'}
+            </button>
+          )}
         </div>
       </div>
+
+      <Modal
+        open={!!viewModal}
+        onClose={() => setViewModal(null)}
+        title={viewModal?.mode === 'rename' ? 'Ubah nama tampilan' : 'Simpan tampilan'}
+      >
+        <div className="space-y-4">
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-semibold text-ink">Nama tampilan</span>
+            <input
+              value={viewModal?.name ?? ''}
+              onChange={(e) =>
+                setViewModal((prev) => (prev ? { ...prev, name: e.target.value } : prev))
+              }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') submitViewModal();
+              }}
+              className="input w-full"
+              placeholder="Contoh: WA Mendesak"
+              maxLength={60}
+              autoFocus
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button className="btn-secondary" onClick={() => setViewModal(null)} disabled={viewBusy}>
+              Batal
+            </button>
+            <button
+              className="btn-primary"
+              onClick={submitViewModal}
+              disabled={viewBusy || !viewModal?.name.trim()}
+            >
+              {viewBusy ? 'Menyimpan…' : 'Simpan'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Kolom chat */}
       <div

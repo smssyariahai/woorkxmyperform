@@ -124,6 +124,18 @@ async function writeSyncLog(
   }
 }
 
+/** JSON kanonis: kunci objek terurut rekursif (JSONB mengurut ulang). */
+function canonicalJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const entries = Object.entries(v as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, val]) => `${JSON.stringify(k)}:${canonicalJson(val)}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+
 function eventFieldsChanged(
   existing: {
     title: string;
@@ -137,6 +149,8 @@ function eventFieldsChanged(
     meetingLink: string | null;
     visibility: string;
     status: string;
+    createdById?: string;
+    metadata?: unknown;
   },
   next: EventData
 ): boolean {
@@ -151,7 +165,12 @@ function eventFieldsChanged(
     (existing.location ?? null) !== (next.location ?? null) ||
     (existing.meetingLink ?? null) !== (next.meetingLink ?? null) ||
     existing.visibility !== next.visibility ||
-    existing.status !== next.status
+    existing.status !== next.status ||
+    (existing.createdById !== undefined && existing.createdById !== next.createdById) ||
+    // Metadata ikut dibandingkan (Fase 2 CRM: owner/status follow-up
+    // di metadata tidak boleh basi bila field lain tidak berubah).
+    // Kanonis (kunci terurut) karena JSONB Postgres mengurut ulang.
+    canonicalJson(existing.metadata ?? {}) !== canonicalJson(next.metadata ?? {})
   );
 }
 
@@ -470,6 +489,69 @@ function mapOvertime(o: {
   };
 }
 
+/**
+ * Follow-up CRM -> event kalender (Fase 2 CRM). Judul memuat nama
+ * pelanggan + metadata customerId/status/owner; deskripsi = catatan
+ * follow-up. Karena memuat identitas pelanggan, event sumber ini
+ * HANYA disajikan ke pemegang CRM_VIEW (gerbang route kalender:
+ * events/upcoming/search/detail) — visibility COMPANY saja tidak
+ * cukup. Status: PENDING->SCHEDULED, DONE->COMPLETED,
+ * CANCELLED->CANCELLED (tetap tampil, terfilter status kalender).
+ * Durasi 30 menit dari scheduledAt.
+ */
+async function mapFollowUp(
+  organizationId: string,
+  f: {
+    id: string;
+    customerId: string;
+    assignedToId: string | null;
+    scheduledAt: Date;
+    status: string;
+    notes: string | null;
+  }
+): Promise<EventData | null> {
+  const customer = await prisma.customer.findFirst({
+    where: { id: f.customerId, organizationId },
+    select: { id: true, name: true, ownerId: true },
+  });
+  if (!customer) return null;
+  const ownerId = f.assignedToId ?? customer.ownerId;
+  const createdById = ownerId ?? (await getOrgOwnerUserId(organizationId));
+  if (!createdById) return null;
+  const owner = ownerId
+    ? await prisma.user.findUnique({ where: { id: ownerId }, select: { name: true } })
+    : null;
+  const status =
+    f.status === 'DONE' ? 'COMPLETED' : f.status === 'CANCELLED' ? 'CANCELLED' : 'SCHEDULED';
+  const statusLabel =
+    f.status === 'DONE' ? 'Selesai' : f.status === 'CANCELLED' ? 'Batal' : 'Menunggu';
+  return {
+    title: `Follow up — ${customer.name}`,
+    description: f.notes,
+    category: 'reminder',
+    startAt: f.scheduledAt,
+    endAt: new Date(f.scheduledAt.getTime() + 30 * 60 * 1000),
+    timezone: 'Asia/Jakarta',
+    isAllDay: false,
+    location: null,
+    meetingLink: null,
+    visibility: 'COMPANY',
+    status,
+    createdById,
+    metadata: {
+      customerId: customer.id,
+      customerName: customer.name,
+      followUpId: f.id,
+      followUpStatus: f.status,
+      followUpStatusLabel: statusLabel,
+      ownerId: ownerId ?? null,
+      ownerName: owner?.name ?? null,
+    },
+    attendeeUserIds: ownerId ? [ownerId] : [],
+    attendeeStatus: ownerId ? { [ownerId]: 'ACCEPTED' } : undefined,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Inti engine
 // ---------------------------------------------------------------------------
@@ -496,6 +578,8 @@ async function fetchSourceRecord(
     case 'attendance':
       // OvertimeRequest yang disetujui -> event lembur di kalender.
       return prisma.overtimeRequest.findFirst({ where: { id: sourceRecordId, organizationId } });
+    case 'crm_followup':
+      return prisma.followUp.findFirst({ where: { id: sourceRecordId, organizationId } });
     default:
       return null;
   }
@@ -522,6 +606,8 @@ async function mapRecord(
       return mapHoliday(organizationId, record);
     case 'attendance':
       return mapOvertime(record);
+    case 'crm_followup':
+      return mapFollowUp(organizationId, record);
     default:
       return null;
   }
@@ -636,7 +722,7 @@ function tally(summary: SyncSummary, r: SyncResult): void {
 /** Sinkronkan SEMUA sumber di satu organisasi + sapu event yatim (orphan sweep). */
 export async function syncAllSources(organizationId: string): Promise<SyncSummary> {
   const summary = emptySummary();
-  const [meetings, tasks, cutis, invoices, announcements, holidays, overtimes] = await Promise.all([
+  const [meetings, tasks, cutis, invoices, announcements, holidays, overtimes, followUps] = await Promise.all([
     prisma.meeting.findMany({ where: { organizationId }, select: { id: true } }),
     prisma.talTask.findMany({
       where: { organizationId, taskDate: { not: null } },
@@ -647,6 +733,7 @@ export async function syncAllSources(organizationId: string): Promise<SyncSummar
     prisma.announcement.findMany({ where: { organizationId }, select: { id: true } }),
     prisma.talHoliday.findMany({ where: { organizationId }, select: { id: true } }),
     prisma.overtimeRequest.findMany({ where: { organizationId }, select: { id: true } }),
+    prisma.followUp.findMany({ where: { organizationId }, select: { id: true } }),
   ]);
   const jobs: Array<[SourceModule, string]> = [
     ...meetings.map((m): [SourceModule, string] => ['meeting', m.id]),
@@ -656,6 +743,7 @@ export async function syncAllSources(organizationId: string): Promise<SyncSummar
     ...announcements.map((a): [SourceModule, string] => ['announcement', a.id]),
     ...holidays.map((h): [SourceModule, string] => ['holiday', h.id]),
     ...overtimes.map((o): [SourceModule, string] => ['attendance', o.id]),
+    ...followUps.map((f): [SourceModule, string] => ['crm_followup', f.id]),
   ];
   const liveIds = new Set(jobs.map(([m, id]) => `${m}:${id}`));
   for (const [mod, id] of jobs) {

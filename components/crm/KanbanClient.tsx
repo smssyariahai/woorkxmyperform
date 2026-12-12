@@ -6,7 +6,14 @@ import { toast } from 'sonner';
 import { Avatar, Badge, CardTitle } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { cn } from '@/lib/utils';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, Plus, Pencil, Trash2, Handshake } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ConfirmDialog } from '@/components/ui/modal';
+import { Button } from '@/components/ui/button';
+import { formatDateTime } from '@/lib/utils';
+import { DEAL_STATUS_LABELS } from '@/lib/crm/pipeline';
+import { LeadModal } from './LeadModal';
+import { DealModal, type DealFormValue } from './DealModal';
 
 interface Lead {
   id: string;
@@ -24,6 +31,20 @@ interface Stage {
   leads: Lead[];
 }
 
+interface Deal {
+  id: string;
+  title: string;
+  value: number | null;
+  status: string;
+  stageId: string;
+  ownerId: string | null;
+  customerId: string;
+  expectedCloseAt: string | null;
+  stage: { id: string; name: string };
+  customer: { id: string; name: string; company: string | null };
+  owner: { id: string; name: string } | null;
+}
+
 function money(v: number | null) {
   if (!v) return null;
   return 'Rp ' + v.toLocaleString('id-ID');
@@ -34,6 +55,12 @@ export function KanbanClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [dragId, setDragId] = useState<string | null>(null);
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [leadOpen, setLeadOpen] = useState(false);
+  const [dealOpen, setDealOpen] = useState(false);
+  const [editingDeal, setEditingDeal] = useState<DealFormValue | null>(null);
+  const [deletingDeal, setDeletingDeal] = useState<Deal | null>(null);
+  const [dealBusy, setDealBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,6 +80,37 @@ export function KanbanClient() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const loadDeals = useCallback(async () => {
+    try {
+      const r = await fetch('/api/deals');
+      const j = await r.json();
+      if (j.success) setDeals(j.data.deals);
+    } catch {
+      // Daftar deal gagal dimuat tidak menghalangi kanban lead.
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDeals();
+  }, [loadDeals]);
+
+  async function doDeleteDeal() {
+    if (!deletingDeal) return;
+    setDealBusy(true);
+    try {
+      const r = await fetch(`/api/deals/${deletingDeal.id}`, { method: 'DELETE' });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      toast.success('Deal dihapus.');
+      setDeletingDeal(null);
+      loadDeals();
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal menghapus deal.');
+    } finally {
+      setDealBusy(false);
+    }
+  }
 
   async function moveLead(leadId: string, stageId: string) {
     // optimistic update
@@ -90,6 +148,14 @@ export function KanbanClient() {
             <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke CRM
           </Link>
           <h1 className="text-[22px] font-bold text-ink">Kanban Lead</h1>
+        </div>
+        <div className="flex gap-2">
+          <button className="btn-secondary" onClick={() => { setEditingDeal(null); setDealOpen(true); }}>
+            <Handshake className="h-4 w-4" /> Buat Deal
+          </button>
+          <Button onClick={() => setLeadOpen(true)}>
+            <Plus className="h-4 w-4" /> Buat Lead
+          </Button>
         </div>
       </div>
 
@@ -165,15 +231,120 @@ export function KanbanClient() {
         </div>
       )}
 
+      {!loading && !error && (
+        <div className="mt-6">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h2 className="text-[16px] font-bold text-ink">Deal</h2>
+            <button className="btn-secondary" onClick={() => { setEditingDeal(null); setDealOpen(true); }}>
+              <Plus className="h-4 w-4" /> Buat Deal
+            </button>
+          </div>
+          {deals.length === 0 ? (
+            <div className="card">
+              <EmptyState
+                title="Belum ada deal"
+                description="Deal adalah peluang bernilai untuk pelanggan. Buat deal pertama dari tombol Buat Deal."
+              />
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="w-11 !px-3 !text-center !normal-case">No</th>
+                    <th>Deal</th>
+                    <th>Pelanggan</th>
+                    <th>Nilai</th>
+                    <th>Tahap</th>
+                    <th>Status</th>
+                    <th>Closing</th>
+                    <th>Pemilik</th>
+                    <th className="!text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deals.map((d, idx) => (
+                    <tr key={d.id}>
+                      <td className="!px-3 text-center text-muted">{idx + 1}</td>
+                      <td className="font-semibold text-ink">{d.title}</td>
+                      <td>
+                        <Link href={`/crm/customers/${d.customer.id}`} className="text-brand hover:underline">
+                          {d.customer.name}
+                        </Link>
+                      </td>
+                      <td className="text-[13px] text-muted">{money(d.value) ?? '-'}</td>
+                      <td><Badge tone="blue">{d.stage.name}</Badge></td>
+                      <td>
+                        <Badge tone={d.status === 'WON' ? 'green' : d.status === 'LOST' ? 'gray' : 'amber'}>
+                          {DEAL_STATUS_LABELS[d.status] ?? d.status}
+                        </Badge>
+                      </td>
+                      <td className="text-[13px] text-muted">
+                        {d.expectedCloseAt ? formatDateTime(d.expectedCloseAt) : '-'}
+                      </td>
+                      <td className="text-[13px] text-muted">{d.owner?.name ?? '-'}</td>
+                      <td>
+                        <div className="flex justify-end">
+                          <ActionMenu
+                            items={[
+                              {
+                                label: 'Ubah',
+                                icon: Pencil,
+                                onClick: () => {
+                                  setEditingDeal({
+                                    id: d.id,
+                                    title: d.title,
+                                    value: d.value,
+                                    stageId: d.stageId,
+                                    status: d.status,
+                                    expectedCloseAt: d.expectedCloseAt,
+                                    ownerId: d.ownerId,
+                                    customerId: d.customerId,
+                                  });
+                                  setDealOpen(true);
+                                },
+                              },
+                              { divider: true },
+                              { label: 'Hapus', icon: Trash2, danger: true, onClick: () => setDeletingDeal(d) },
+                            ]}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      <LeadModal open={leadOpen} onClose={() => setLeadOpen(false)} onSaved={load} />
+      <DealModal
+        open={dealOpen}
+        onClose={() => setDealOpen(false)}
+        onSaved={loadDeals}
+        editing={editingDeal}
+      />
+      <ConfirmDialog
+        open={!!deletingDeal}
+        onClose={() => setDeletingDeal(null)}
+        onConfirm={doDeleteDeal}
+        loading={dealBusy}
+        title="Hapus deal"
+        message={`Yakin ingin menghapus deal ${deletingDeal?.title}?`}
+        confirmLabel="Ya, hapus"
+      />
+
       {!loading && !error && stages.every((s) => s.leads.length === 0) && (
         <div className="card mt-2">
           <EmptyState
             title="Belum ada lead"
-            description="Buat lead dari halaman pelanggan untuk mulai mengisi pipeline."
+            description="Pipeline masih kosong. Buat lead dari pelanggan yang sudah ada, atau ubah tahap pelanggan di CRM — lead dibuat otomatis mengikuti tahapnya."
             action={
-              <Link href="/crm" className="btn-primary inline-flex">
-                <Plus className="h-4 w-4" /> Ke Daftar Pelanggan
-              </Link>
+              <Button onClick={() => setLeadOpen(true)}>
+                <Plus className="h-4 w-4" /> Buat Lead
+              </Button>
             }
           />
         </div>

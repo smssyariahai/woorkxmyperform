@@ -183,6 +183,13 @@ export function EventDetailModal({ open, event, onClose, onEdit, onDeleted, onDu
             <Users className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
             <span>Dibuat oleh <strong>{event.createdByName ?? event.createdByEmail ?? '—'}</strong> · Visibilitas: {event.visibility} · Status: {event.status}</span>
           </p>
+          {event.sourceModule === 'crm_followup' && (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-btn border border-line bg-canvas px-3 py-2 dark:bg-slate-800/50">
+              <span className="text-muted">Pelanggan: <strong className="text-ink">{String(event.metadata?.customerName ?? '—')}</strong></span>
+              <span className="text-muted">Status follow up: <strong className="text-ink">{String(event.metadata?.followUpStatusLabel ?? event.status)}</strong></span>
+              <span className="text-muted">Penanggung jawab: <strong className="text-ink">{String(event.metadata?.ownerName ?? event.createdByName ?? '—')}</strong></span>
+            </p>
+          )}
           {event.sourceModule && (
             <p className="flex items-center gap-2 rounded-btn border border-line bg-canvas px-3 py-2 dark:bg-slate-800/50">
               <span className="text-muted">Sumber: <strong className="text-ink">{event.sourceModuleLabel ?? event.sourceModule}</strong></span>

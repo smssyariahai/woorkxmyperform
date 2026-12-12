@@ -6,12 +6,13 @@
 // (403 + pesan jelas) — ubah lewat modul sumbernya.
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { requirePermission, getUserPermissions } from '@/lib/auth-helpers';
+import { requirePermission, getUserPermissions, hasPermission, type AuthContext } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { EVENT_CATEGORY_KEYS, EVENT_VISIBILITIES } from '@/lib/calendar/constants';
 import {
   canSeeEvent,
+  canSeeSourceModule,
   canEditEvent,
   canDeleteEvent,
   getViewerDepartmentId,
@@ -55,12 +56,16 @@ function findOccurrence(
   return hit ? { startAt: hit.startAt, endAt: hit.endAt } : null;
 }
 
-async function loadVisibleEvent(
-  id: string,
-  ctx: { userId: string; organizationId: string }
-) {
+async function loadVisibleEvent(id: string, ctx: AuthContext) {
   const event = await loadEventForResponse(id, ctx.organizationId, true);
   if (!event) return null;
+  // Fase 2 CRM: event follow-up hanya untuk pemegang CRM_VIEW.
+  if (
+    event.sourceModule === 'crm_followup' &&
+    !canSeeSourceModule(event.sourceModule, await hasPermission(ctx, 'CRM_VIEW'))
+  ) {
+    return null;
+  }
   const viewerDepartmentId = await getViewerDepartmentId(ctx.userId, ctx.organizationId);
   const creatorDept = await getCreatorDepartmentIds(ctx.organizationId, [event.createdById]);
   const visible = canSeeEvent(

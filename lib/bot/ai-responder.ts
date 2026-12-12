@@ -285,3 +285,79 @@ export async function maybeAiReply(
 
   return { handled: true, reply: ai.text };
 }
+
+// ---------- Fase 3 Inbox: AI Woo untuk kanal Meta (FB/IG) ----------
+// Inti generasi yang sama dengan jalur WA (gerbang global 9Router, Bot
+// owner ON, saldo/reservasi atomik, refund bila gagal) TANPA cabang
+// E-Sign WA (tanda tangan/PIN/Q&A dokumen hanya untuk WhatsApp).
+// Pengiriman + penyimpanan pesan di lib/inbox/ai-channel.ts lewat
+// outbound Fase 2. deps hanya untuk uji headless (mock AI/kredit);
+// pemanggil produksi tidak mengisinya.
+export interface ChannelAiDeps {
+  getConfig?: typeof getNineRouterConfig;
+  chat?: typeof chatCompletion;
+  reserve?: typeof reserveCredit;
+  finalize?: typeof finalizeCharge;
+  refund?: typeof refundCredit;
+}
+
+export type ChannelAiGeneration =
+  | { ok: true; reply: string; usageId: string; model: string }
+  | { ok: false; reason: string };
+
+export async function generateChannelAiReply(
+  orgId: string,
+  msg: { conversationId: string; text: string; idempotencyKey: string },
+  deps: ChannelAiDeps = {},
+): Promise<ChannelAiGeneration> {
+  const text = msg.text.trim();
+  if (!text) return { ok: false, reason: 'empty' };
+  if (!msg.idempotencyKey) return { ok: false, reason: 'no-id' };
+  const cfg = await (deps.getConfig ?? getNineRouterConfig)();
+  if (!cfg.enabled) return { ok: false, reason: 'global-off' };
+  const botCfg = await getOrCreateBotConfig(orgId);
+  if (!botCfg.isEnabled) return { ok: false, reason: 'owner-off' };
+  if (!cfg.baseUrl) return { ok: false, reason: 'no-config' };
+
+  let usageId: string;
+  try {
+    const r = await (deps.reserve ?? reserveCredit)({
+      organizationId: orgId,
+      messageId: msg.idempotencyKey,
+      conversationId: msg.conversationId,
+      amount: cfg.pricePerReply,
+      model: cfg.model,
+    });
+    usageId = r.usageId;
+  } catch (e: any) {
+    if (e.message === 'DUPLICATE_MESSAGE') return { ok: false, reason: 'duplicate' };
+    if (e.message === 'INSUFFICIENT_BALANCE') return { ok: false, reason: 'insufficient' };
+    if (e.message === 'INSUFFICIENT_MASTER_BALANCE' || e.message === 'MASTER_MIN_BALANCE_BLOCKED') {
+      return { ok: false, reason: 'insufficient-master' };
+    }
+    return { ok: false, reason: 'reserve-error' };
+  }
+
+  const systemPrompt = botCfg.systemPrompt || cfg.systemPrompt;
+  const ai = await (deps.chat ?? chatCompletion)(cfg, [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: text },
+  ]);
+  if (!ai.ok || !ai.text) {
+    await (deps.refund ?? refundCredit)(usageId, ai.error ?? 'AI gagal').catch(() => {});
+    return { ok: false, reason: 'ai-failed' };
+  }
+  return { ok: true, reply: ai.text, usageId, model: cfg.model };
+}
+
+export async function finalizeChannelAiCharge(usageId: string, deps: ChannelAiDeps = {}): Promise<void> {
+  await (deps.finalize ?? finalizeCharge)(usageId).catch(() => {});
+}
+
+export async function refundChannelAiCharge(
+  usageId: string,
+  reason: string,
+  deps: ChannelAiDeps = {},
+): Promise<void> {
+  await (deps.refund ?? refundCredit)(usageId, reason).catch(() => {});
+}

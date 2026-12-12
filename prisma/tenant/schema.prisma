@@ -524,6 +524,10 @@ model Department {
   // Id saja, tanpa FK — hindari siklus Department↔Agent (Agent sudah
   // ber-FK ke Department); validasi keberadaan agent di lapisan aplikasi.
   headAgentId    String?
+  // Fase 3 Inbox: departemen yang ditandai sebagai tim inbox (tujuan
+  // assignment/eskalasi + pool round-robin dari Membership.departmentId).
+  // Department tetap dipakai modul lain seperti biasa.
+  isInboxTeam    Boolean             @default(false)
   isActive       Boolean             @default(true)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
@@ -571,13 +575,126 @@ model ChannelAccount {
   @@index([organizationId])
 }
 
+// Perusahaan pelanggan CRM (Fase 3 CRM ala Twenty, 2026-12-11).
+// normalizedName = trim + rapatkan spasi + lowercase (HANYA itu —
+// nama mirip ambigu seperti "PT Sari" vs "Sari" TIDAK digabung).
+// Unik per kantor atas normalizedName agar "Toko  Sari" dan
+// "toko sari" satu perusahaan.
+model Company {
+  id             String     @id @default(cuid())
+  organizationId String
+  name           String
+  normalizedName String
+  industry       String?
+  website        String?
+  phone          String?
+  email          String?
+  address        String?
+  notes          String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  customers      Customer[]
+
+  @@unique([organizationId, normalizedName])
+  @@index([organizationId])
+}
+
+// Definisi field custom pelanggan per kantor (Fase 3 CRM) — pola
+// UserCustomFieldDef. key unik per kantor (slug), type terbatas
+// TEXT|NUMBER|DATE|SELECT|BOOLEAN. Nonaktif (isActive=false) =
+// definisi disembunyikan dari form tetapi nilai lama TIDAK dihapus.
+model CustomerCustomFieldDef {
+  id             String                @id @default(cuid())
+  organizationId String
+  key            String
+  label          String
+  type           String
+  options        Json?
+  required       Boolean               @default(false)
+  isActive       Boolean               @default(true)
+  sortOrder      Int                   @default(0)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  values         CustomerCustomValue[]
+
+  @@unique([organizationId, key])
+  @@index([organizationId, isActive, sortOrder])
+}
+
+// Nilai field custom pelanggan, JSON bertipe tervalidasi server
+// (lib/crm/custom-fields.ts). organizationId denormalisasi untuk
+// isolasi tenant di setiap query.
+model CustomerCustomValue {
+  id             String                 @id @default(cuid())
+  organizationId String
+  customerId     String
+  fieldDefId     String
+  value          Json?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  customer       Customer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  fieldDef       CustomerCustomFieldDef @relation(fields: [fieldDefId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, fieldDefId])
+  @@index([organizationId, customerId])
+  @@index([fieldDefId])
+}
+
+// Batch impor CSV pelanggan (Fase 3 CRM): idempotencyKey unik per
+// kantor — retry commit dengan kunci sama mengembalikan hasil
+// tersimpan, tidak menggandakan pelanggan.
+model CustomerImportBatch {
+  id             String   @id @default(cuid())
+  organizationId String
+  idempotencyKey String
+  mode           String
+  createdById    String
+  result         Json
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, createdAt])
+}
+
+// Audit gabung duplikat pelanggan (Fase 3 CRM). mergedCustomerId
+// String polos (baris pelanggan duplikat sudah dihapus); detail =
+// ringkasan relasi yang dipindahkan + pilihan konflik.
+model CustomerMergeLog {
+  id               String   @id @default(cuid())
+  organizationId   String
+  survivorId       String
+  mergedCustomerId String
+  mergedName       String
+  actorId          String
+  detail           Json
+  createdAt        DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([survivorId])
+}
+
 model Customer {
   id             String              @id @default(cuid())
   organizationId String
   name           String
   phone          String?
   email          String?
+  // Teks perusahaan asal (audit/kompatibilitas). Sumber kebenaran
+  // relasi = companyId; teks disinkronkan dari nama Company saat
+  // ditautkan lewat API CRM Fase 3.
   company        String?
+  companyId      String?
+  companyRel     Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  // Identitas kanal Meta (Fase 3 CRM): PSID/IGSID dipindah keluar
+  // dari phone (dulu phone='meta:<id>'). channelIdentityType:
+  // FACEBOOK | INSTAGRAM. phone pelanggan Meta = NULL (jujur).
+  channelIdentity     String?
+  channelIdentityType String?
+  // Bentuk ternormalisasi untuk lookup terindeks + indeks unik
+  // parsial (dipasang apply script hanya bila data bersih).
+  phoneNormalized String?
+  emailNormalized String?
+  customValues   CustomerCustomValue[]
   industry       String?
   source         String?
   business       String?
@@ -598,6 +715,9 @@ model Customer {
   photoUrl       String?
   // Terakhir kali foto profil WA dicek (berhasil maupun gagal) — dipakai untuk jeda refresh 7 hari.
   photoCheckedAt DateTime?
+  // Fase 4: pelanggan menolak pesan promosi/survei WA (opt-out).
+  // Broadcast segmen/manual + CSAT WAJIB melewati pelanggan ini.
+  waOptOut       Boolean               @default(false)
   activities     Activity[]
   recipients     CampaignRecipient[]
   conversations  Conversation[]
@@ -606,6 +726,7 @@ model Customer {
   followUps      FollowUp[]
   lead           Lead?
   notes          Note[]
+  attachments    CustomerAttachment[]
 
   @@index([organizationId])
   @@index([organizationId, stage])
@@ -613,6 +734,11 @@ model Customer {
   @@index([email])
   @@index([ownerId])
   @@index([updatedAt])
+  @@index([companyId])
+  @@index([organizationId, phoneNormalized])
+  @@index([organizationId, emailNormalized])
+  @@index([organizationId, channelIdentityType, channelIdentity])
+  @@index([organizationId, waLid])
 }
 
 model Tag {
@@ -622,6 +748,9 @@ model Tag {
   color          String        @default("#087BFF")
   createdAt      DateTime      @default(now())
   customers      CustomerTag[]
+  // Label percakapan (Fase 1 Inbox, 2026-12-11): katalog Tag yang sama
+  // dipakai label pelanggan + label percakapan.
+  conversations  ConversationTag[]
 
   @@unique([organizationId, name])
 }
@@ -635,27 +764,84 @@ model CustomerTag {
   @@id([customerId, tagId])
 }
 
+// Label percakapan (Fase 1 Inbox, 2026-12-11) — join Conversation <-> Tag
+// yang sama dengan label pelanggan. Hapus percakapan/tag melepas join-nya.
+model ConversationTag {
+  conversationId String
+  tagId          String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  tag            Tag          @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, tagId])
+  @@index([tagId])
+}
+
 model Conversation {
   id             String                @id @default(cuid())
   organizationId String
   customerId     String
   channelId      String?
   channelType    String                @default("WHATSAPP")
+  // Status kanonis Fase 1 Inbox: NEW | IN_PROGRESS | RESOLVED saja.
+  // (OPEN/WAITING/CLOSED lama di-backfill migrasi 20261211144500.)
   status         String                @default("NEW")
+  // Prioritas Fase 1 Inbox: LOW | NORMAL | HIGH | URGENT.
+  priority       String                @default("NORMAL")
+  // Snooze/pending sederhana: selama snoozedUntil > now percakapan
+  // tersembunyi dari daftar aktif; lewat waktunya tampil lagi otomatis
+  // (query-based, tanpa cron). NULL = tidak ditunda.
+  snoozedUntil   DateTime?
   assignedTo     String                @default("WOO")
   assigneeId     String?
+  // Fase 3 Inbox: tim (Department.isInboxTeam) tujuan assignment;
+  // assigneeId kosong + assignedTeamId terisi = antrean tim (belum ada
+  // agen tersedia). assignmentSource: AUTO (round-robin) | MANUAL |
+  // TEAM (antrean tim) | AUTOMATION — AUTO tidak memblokir bot/AI/
+  // auto-responder, MANUAL/AUTOMATION = handover manusia.
+  assignedTeamId   String?
+  assignmentSource String?
+  // Fase 2 Inbox (2026-12-11): akun channel asal percakapan (mis. Halaman
+  // Facebook tertentu) — PSID pelanggan terikat per Halaman, jadi balasan
+  // keluar WAJIB memakai token Page yang sama. NULL = data lama / WA;
+  // outbound jatuh ke akun CONNECTED terakhir tipe channel itu.
+  // String polos tanpa relasi (pola Lapisan F, seperti assigneeId).
+  channelAccountId String?
+  // Fase 2 Inbox: anti-spam auto-responder (sambutan/di luar jam) —
+  // waktu + jenis balasan otomatis terakhir di percakapan ini, dipakai
+  // aturan cooldown lib/inbox/business-hours.ts. Persisten agar tahan
+  // restart server (bukan Map in-memory).
+  lastAutoReplyAt   DateTime?
+  lastAutoReplyKind String?
   lastMessageAt  DateTime?
+  // Fase 4 laporan: firstResponseAt = balasan AGENT/WOO pertama setelah
+  // pesan pelanggan pertama (backfill dari pesan; SYSTEM/CSAT dikecualikan).
+  // resolvedAt = transisi terakhir ke RESOLVED yang tercatat event;
+  // data lama tanpa bukti dibiarkan NULL (tidak tersedia, tidak dikarang).
+  firstResponseAt DateTime?
+  resolvedAt      DateTime?
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
   botEnabled     Boolean               @default(true)
   channel        Channel?              @relation(fields: [channelId], references: [id])
   customer       Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
   messages       ConversationMessage[]
+  // Catatan internal thread (Fase 1 Inbox+CRM, 2026-12-11): Note yang
+  // ditempel ke percakapan ini. BUKAN ConversationMessage — tidak pernah
+  // terkirim ke pelanggan / tidak ikut broadcast & dedup pesan.
+  notes          Note[]
+  tags           ConversationTag[]
+  statusEvents   ConversationStatusEvent[]
+  csatSurveys    CsatSurvey[]
 
   @@index([organizationId])
   @@index([customerId])
   @@index([organizationId, status])
+  @@index([organizationId, priority])
+  @@index([organizationId, snoozedUntil])
+  @@index([organizationId, lastMessageAt])
   @@index([lastMessageAt])
+  @@index([organizationId, assignedTeamId])
+  @@index([organizationId, assigneeId, status])
 }
 
 model ConversationMessage {
@@ -664,25 +850,282 @@ model ConversationMessage {
   senderType     String
   senderId       String?
   body           String
+  // TEXT | IMAGE | DOCUMENT (Fase 2 Inbox: lampiran WA dua arah).
+  // body = caption (boleh kosong untuk media tanpa caption).
   messageType    String       @default("TEXT")
   metadata       String       @default("{}")
+  // Lampiran Fase 2 Inbox: file di uploads/inbox/<organizationId>/,
+  // attachmentPath = path relatif dari uploads/inbox (nama file dibuat
+  // server, bukan dari klien). Disajikan HANYA lewat route terotorisasi
+  // /api/conversations/:id/messages/:messageId/attachment.
+  // CATATAN backup: file uploads TIDAK ikut dump SQL — lihat laporan
+  // Fase 2 (tar uploads-latest heal.sh hanya memulihkan bila kosong).
+  attachmentName String?
+  attachmentMime String?
+  attachmentSize Int?
+  attachmentPath String?
   createdAt      DateTime     @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId])
   @@index([createdAt])
+  // Pesan terakhir per percakapan + urutan thread (pencarian isi pesan
+  // tetap contains-insensitive; pg_trgm tidak terpasang di tenant dan
+  // tidak dipasang baru di fase ini).
+  @@index([conversationId, createdAt])
 }
 
+// Satu model catatan untuk CRM + Inbox (Fase 1, 2026-12-11):
+// - conversationId NULL  = catatan pelanggan (CRM, perilaku lama utuh).
+// - conversationId terisi = catatan internal di thread percakapan itu
+//   (customerId tetap diisi dari percakapan, jadi catatan juga tampil di
+//   detail pelanggan). Hapus percakapan => conversationId jadi NULL,
+//   catatan tetap hidup sebagai catatan pelanggan.
+// Sengaja BUKAN ConversationMessage messageType=NOTE: jalur kirim
+// WA/Meta/broadcast/dedup hanya menyentuh ConversationMessage, jadi
+// catatan internal tidak mungkin bocor ke pelanggan.
 model Note {
+  id             String        @id @default(cuid())
+  organizationId String
+  customerId     String
+  conversationId String?
+  authorId       String
+  body           String
+  createdAt      DateTime      @default(now())
+  customer       Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([conversationId])
+  @@index([organizationId, customerId])
+}
+
+// Tampilan tersimpan (custom view) Fase 2 Inbox (2026-12-11) — SATU
+// tabel bersama untuk Inbox sekarang dan CRM Fase 2 nanti:
+// - module: 'INBOX' | 'CRM' (CRM belum diaktifkan di API fase ini).
+// - ownerId: id user mirror (String polos, pola Lapisan F) — view
+//   bersifat PRIBADI per user; semua query wajib organizationId+ownerId.
+// - definition: JSON definisi filter, divalidasi server per module
+//   (lib/inbox/saved-views.ts) — bukan JSON bebas dari klien.
+model SavedView {
+  id             String   @id @default(cuid())
+  organizationId String
+  ownerId        String
+  module         String
+  name           String
+  definition     Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organizationId, ownerId, module, name])
+  @@index([organizationId, ownerId, module])
+}
+
+// Jam kerja + auto-responder Inbox per kantor (Fase 2 Inbox,
+// 2026-12-11). Satu baris per organizationId; baris belum ada = fitur
+// MATI (default aman, perilaku lama utuh). schedule = JSON per hari
+// { mon: {enabled,start,end}, ... } jam "HH:MM" di timezone kantor
+// (Asia/Jakarta|Asia/Makassar|Asia/Jayapura). Logika + aturan
+// anti-spam: lib/inbox/business-hours.ts.
+model InboxSettings {
+  id              String   @id @default(cuid())
+  organizationId  String   @unique
+  enabled         Boolean  @default(false)
+  timezone        String   @default("Asia/Jakarta")
+  schedule        Json
+  welcomeEnabled  Boolean  @default(true)
+  welcomeMessage  String?
+  awayEnabled     Boolean  @default(true)
+  awayMessage     String?
+  cooldownMinutes Int      @default(720)
+  // Fase 3 Inbox: auto-assignment round-robin + AI per kanal Meta.
+  // Semua default MATI (tenant lama tidak berubah perilaku).
+  // autoAssignPoolUserIds: JSON array userId pool eksplisit; kosong +
+  // autoAssignTeamId terisi = pool anggota tim itu; keduanya kosong =
+  // semua agen eligible. autoAssignFallback: WOO | TEAM (bila tidak
+  // ada agen tersedia). autoAssignCursor: kursor round-robin persisten
+  // (increment atomik). aiFacebook/InstagramEnabled: opt-in eksplisit.
+  autoAssignEnabled     Boolean @default(false)
+  autoAssignTeamId      String?
+  autoAssignPoolUserIds Json?
+  autoAssignFallback    String  @default("WOO")
+  autoAssignCursor      Int     @default(0)
+  aiFacebookEnabled     Boolean @default(false)
+  aiInstagramEnabled    Boolean @default(false)
+  // Fase 4 CSAT WA: opt-in eksplisit per kantor, default MATI.
+  csatEnabled           Boolean @default(false)
+  csatQuestion          String?
+  csatCooldownDays      Int     @default(7)
+  csatWindowHours       Int     @default(72)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Ketersediaan agen inbox (Fase 3): tidak ada presence online andal di
+// WOORK (User tanpa lastSeen), jadi ketersediaan eksplisit: toggle
+// menerima assignment + kapasitas maksimum percakapan aktif opsional
+// (NULL = tanpa batas). Tanpa baris = menerima, tanpa batas.
+model InboxAgentAvailability {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  accepting      Boolean  @default(true)
+  maxActive      Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+}
+
+// Aturan otomasi inbox (Fase 3, memperluas BotFlow kata kunci WA):
+// trigger KEYWORD (pesan masuk) | TAG_ADDED | STATUS_CHANGED, kondisi
+// kanal/status/label opsional, actions JSON tervalidasi server
+// (assign_agent|assign_team|add_tag|set_status|reply). priority kecil
+// jalan dulu. cooldownMinutes per aturan+percakapan (anti-loop/spam).
+model InboxAutomationRule {
+  id              String   @id @default(cuid())
+  organizationId  String
+  name            String
+  isActive        Boolean  @default(true)
+  priority        Int      @default(0)
+  triggerType     String
+  triggerValue    String
+  conditionChannel String?
+  conditionStatus  String?
+  conditionTagName String?
+  actions         Json
+  cooldownMinutes Int      @default(60)
+  createdById     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([organizationId, isActive, priority])
+}
+
+// Log eksekusi aturan otomasi (audit/debug): EXECUTED|SKIPPED|FAILED
+// + detail ringkas tanpa token. eventKey = idempotensi per kejadian
+// (mis. id pesan masuk) agar webhook dobel tidak mengeksekusi ulang.
+model InboxAutomationLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  ruleId         String?
+  conversationId String
+  triggerType    String
+  status         String
+  detail         String?
+  eventKey       String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([ruleId, eventKey])
+}
+
+
+// Riwayat transisi status percakapan (Fase 4 laporan). Hanya transisi
+// yang benar-benar terjadi lewat jalur aplikasi yang dicatat; data lama
+// tidak di-backfill (tidak ada bukti waktu transisi).
+model ConversationStatusEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  conversationId String
+  fromStatus     String?
+  toStatus       String
+  actorId        String?
+  source         String       @default("MANUAL")
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([organizationId, toStatus, createdAt])
+}
+
+// Survei CSAT WhatsApp setelah percakapan RESOLVED (Fase 4).
+// Status: SENT (menunggu rating) | ANSWERED | EXPIRED | FAILED | SKIPPED.
+// Satu baris per upaya kirim; cooldown per pelanggan dicek dari sentAt.
+model CsatSurvey {
+  id             String       @id @default(cuid())
+  organizationId String
+  conversationId String
+  customerId     String
+  agentId        String?
+  channelType    String       @default("WHATSAPP")
+  status         String       @default("SENT")
+  score          Int?
+  comment        String?
+  error          String?
+  sentAt         DateTime?
+  expiresAt      DateTime?
+  answeredAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, customerId, sentAt])
+  @@index([conversationId, status])
+  @@index([organizationId, status, expiresAt])
+}
+
+// Riwayat perubahan stage CRM (Fase 4): entityType LEAD|CUSTOMER|DEAL,
+// fromStage/toStage nama stage (DEAL juga status WON/LOST sebagai
+// toStage "status:WON"). Backfill hanya dari Activity LEAD_STAGE_CHANGED
+// yang deskripsinya terbukti "Nama: A -> B".
+model CrmStageEvent {
   id             String   @id @default(cuid())
   organizationId String
   customerId     String
-  authorId       String
-  body           String
+  entityType     String
+  entityId       String?
+  fromStage      String?
+  toStage        String
+  actorId        String?
+  source         String   @default("MANUAL")
   createdAt      DateTime @default(now())
-  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
-  @@index([customerId])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, entityType, toStage, createdAt])
+  @@index([customerId, createdAt])
+}
+
+// Aturan otomasi CRM (Fase 4): trigger LEAD_CREATED_WA | STAGE_CHANGED |
+// FOLLOWUP_DUE; conditions/actions JSON tervalidasi server
+// (lib/crm/automation-meta.ts). cooldownMinutes per aturan+pelanggan.
+model CrmAutomationRule {
+  id              String   @id @default(cuid())
+  organizationId  String
+  name            String
+  isActive        Boolean  @default(true)
+  priority        Int      @default(0)
+  triggerType     String
+  conditions      Json     @default("{}")
+  actions         Json
+  cooldownMinutes Int      @default(1440)
+  createdById     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([organizationId, isActive, priority])
+}
+
+// Log eksekusi otomasi CRM: EXECUTED|SKIPPED|FAILED + alasan.
+// eventKey unik per aturan+kejadian = idempoten (webhook/cron dobel aman).
+model CrmAutomationLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  ruleId         String?
+  customerId     String?
+  triggerType    String
+  status         String
+  detail         String?
+  eventKey       String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([ruleId, eventKey])
+  @@index([organizationId, customerId, createdAt])
 }
 
 model Activity {
@@ -768,12 +1211,56 @@ model FollowUp {
   scheduledAt    DateTime
   status         String   @default("PENDING")
   notes          String?
+  // Fase 1 CRM milestone C (2026-12-11): remindedAt = pengingat jatuh
+  // tempo sudah diklaim/dikirim (klaim atomik, anti-dobel); completedAt
+  // = kapan ditandai selesai. Keduanya nullable/aditif.
+  remindedAt     DateTime?
+  completedAt    DateTime?
   createdAt      DateTime @default(now())
   customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@index([scheduledAt])
   @@index([status])
+  @@index([status, scheduledAt])
+}
+
+// Lampiran file per pelanggan (Fase 2 CRM, 2026-12-11). File di
+// uploads/crm/<organizationId>/<uuid>.<ext> (nama dibuat server);
+// storagePath = path relatif dari uploads/crm dan TIDAK PERNAH
+// dikirim ke klien — unduh hanya lewat route terotorisasi
+// /api/customers/:id/attachments/:attachmentId/download.
+// CATATAN backup: uploads/ tidak ikut dump SQL (utang tercatat).
+model CustomerAttachment {
+  id             String   @id @default(cuid())
+  organizationId String
+  customerId     String
+  fileName       String
+  mime           String
+  size           Int
+  storagePath    String
+  uploadedById   String
+  createdAt      DateTime @default(now())
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, customerId])
+  @@index([customerId, createdAt])
+}
+
+// Favorit record pribadi per user (Fase 2 CRM, 2026-12-11). Desain
+// generik recordType+recordId, tetapi fase ini HANYA 'CUSTOMER' yang
+// diaktifkan di lib/API. userId = id user mirror (String polos, pola
+// Lapisan F). Semua query wajib organizationId + userId.
+model RecordFavorite {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  recordType     String
+  recordId       String
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, userId, recordType, recordId])
+  @@index([organizationId, userId, recordType])
 }
 
 model Campaign {
@@ -3037,4 +3524,196 @@ model CompanyDocumentReview {
   @@index([organizationId])
   @@index([documentId])
   @@index([organizationId, createdAt])
+}
+
+// ── INBOX FASE 5: live chat widget website + pre-chat form (2026-12-11) ──
+// Permukaan publik baru — keamanan & isolasi tenant di atas kosmetik.
+// Identitas publik tenant = slug situs (<slug>.woork.id, memang publik),
+// BUKAN rahasia; gerbangnya allowlist Origin (domain situs tenant +
+// customDomain WebsiteSite + origin tambahan admin). Token sesi
+// pengunjung acak 256-bit, server hanya menyimpan SHA-256-nya, terikat
+// organizationId+conversationId+customerId, kedaluwarsa 30 hari,
+// bisa diakhiri pengunjung. Menonaktifkan widget menghentikan endpoint
+// publik tanpa menghapus riwayat Inbox.
+model WebsiteWidgetSettings {
+  id               String   @id @default(cuid())
+  organizationId   String   @unique
+  // Default MATI: tenant lama tidak berubah perilaku.
+  enabled          Boolean  @default(false)
+  title            String   @default("Chat dengan kami")
+  greeting         String   @default("Halo! Ada yang bisa kami bantu?")
+  color            String   @default("#0F2A4A")
+  // right | left
+  position         String   @default("right")
+  // Pre-chat form per field: REQUIRED | OPTIONAL | OFF.
+  nameMode         String   @default("REQUIRED")
+  phoneMode        String   @default("OPTIONAL")
+  emailMode        String   @default("OPTIONAL")
+  privacyText      String?
+  offlineMessage   String?
+  // Origin tambahan yang diatur admin (JSON array string origin
+  // ternormalisasi, mis. "https://www.contoh.com"). Domain situs
+  // tenant sendiri selalu diizinkan tanpa didaftarkan di sini.
+  allowedOrigins   Json     @default("[]")
+  // Tampilkan otomatis di situs terbit Website Builder tenant
+  // (/o/<slug>) tanpa edit kode; snippet manual tetap tersedia.
+  showOnWebsiteSite Boolean @default(true)
+  // AI Woo untuk kanal WEBSITE (opt-in eksplisit, default mati —
+  // pola aiFacebookEnabled/aiInstagramEnabled Fase 3).
+  aiEnabled        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+// Sesi pengunjung widget. Satu sesi = satu percakapan WEBSITE.
+// tokenHash unik (SHA-256 hex token mentah; token mentah tidak pernah
+// disimpan/di-log). visitorId = identitas kanal pelanggan
+// (Customer.channelIdentityType='WEBSITE'), acak per sesi sehingga
+// pengunjung berbeda tidak pernah tergabung hanya karena nama sama.
+model WebsiteVisitorSession {
+  id             String    @id @default(cuid())
+  organizationId String
+  conversationId String
+  customerId     String
+  visitorId      String
+  tokenHash      String    @unique
+  origin         String?
+  // Hash IP (SHA-256) untuk anti-abuse tanpa menyimpan IP mentah.
+  ipHash         String?
+  expiresAt      DateTime
+  lastSeenAt     DateTime  @default(now())
+  endedAt        DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([conversationId])
+  @@index([organizationId, ipHash, createdAt])
+  @@index([expiresAt])
+}
+
+// Log abuse endpoint publik widget: origin ditolak, rate limit,
+// honeypot, payload invalid. Tanpa token mentah / isi pesan /
+// data pre-chat; ipHash saja.
+model WebsiteWidgetAbuseLog {
+  id             String   @id @default(cuid())
+  organizationId String?
+  kind           String
+  ipHash         String?
+  detail         String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// CRM Fase 5 (2026-12-11): API publik + webhook keluar.
+// Default MATI: tanpa baris CrmApiKey tidak ada akses API; tanpa
+// CrmWebhookSubscription tidak ada webhook keluar. Plaintext key/secret
+// TIDAK PERNAH disimpan: key = SHA-256 (entropi 256-bit), secret webhook
+// = AES-256-GCM (lib/tenant/crypto.ts, MASTER_ENCRYPTION_KEY).
+// ---------------------------------------------------------------------------
+
+// API key per kantor. keyPrefix unik terindeks = "wk1.<tenantCode>.<keyId>"
+// (bagian publik key; tenantCode di key TIDAK dipercaya sampai hash cocok
+// di DB tenant itu). scopes JSON array: customers:read|write,
+// leads:read|write, deals:read|write.
+model CrmApiKey {
+  id             String    @id @default(cuid())
+  organizationId String
+  name           String
+  keyPrefix      String    @unique
+  keyHash        String
+  scopes         Json      @default("[]")
+  createdById    String
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  lastUsedAt     DateTime?
+  lastUsedIpHash String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([organizationId, createdAt])
+}
+
+// Log akses API publik: pemakaian + penolakan (scope kurang, rate limit,
+// modul mati). Tanpa key mentah; IP hanya hash. Key salah total tidak
+// dicatat di sini (tenant belum terverifikasi) — hanya rate-limit per IP.
+model CrmApiAccessLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  apiKeyId       String?
+  ipHash         String?
+  method         String
+  path           String
+  status         Int
+  scope          String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([apiKeyId, createdAt])
+}
+
+// Idempotency POST API publik: Idempotency-Key unik per API key; retry
+// dengan body sama mengembalikan respons tersimpan, body beda = 409.
+model CrmApiIdempotency {
+  id             String   @id @default(cuid())
+  organizationId String
+  apiKeyId       String
+  idempotencyKey String
+  requestHash    String
+  responseStatus Int
+  responseBody   Json
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([apiKeyId, idempotencyKey])
+  @@index([organizationId, createdAt])
+  @@index([expiresAt])
+}
+
+// Langganan webhook keluar per kantor. url hanya HTTPS publik (anti-SSRF
+// lib/crm/webhooks.ts). secretEncrypted = AES-256-GCM; plaintext tampil
+// sekali saat dibuat/rotasi. failureCount = kegagalan beruntun (delivery
+// DEAD); mencapai batas -> isActive=false otomatis.
+model CrmWebhookSubscription {
+  id              String    @id @default(cuid())
+  organizationId  String
+  name            String
+  url             String
+  events          Json      @default("[]")
+  secretEncrypted String
+  secretPrefix    String
+  isActive        Boolean   @default(true)
+  failureCount    Int       @default(0)
+  disabledAt      DateTime?
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([organizationId, isActive])
+}
+
+// Pengiriman webhook: satu baris per subscription+event (unik = anti
+// dobel). status PENDING|SUCCESS|FAILED|DEAD; retry backoff terbatas
+// lewat nextAttemptAt + drain interval server.
+model CrmWebhookDelivery {
+  id             String    @id @default(cuid())
+  organizationId String
+  subscriptionId String
+  eventId        String
+  eventType      String
+  payload        Json
+  status         String    @default("PENDING")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime?
+  lastStatusCode Int?
+  lastError      String?
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([subscriptionId, eventId])
+  @@index([organizationId, createdAt])
+  @@index([status, nextAttemptAt])
 }

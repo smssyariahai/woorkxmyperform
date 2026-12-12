@@ -2,6 +2,8 @@ import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
+import { isAssignableMember } from '@/lib/crm/assignment';
+import { syncCustomerStageFromLead, type PipelineClient } from '@/lib/crm/pipeline';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,7 +50,7 @@ export async function POST(req: Request) {
   try {
     const ctx = await requirePermission('CRM_EDIT');
     const body = await req.json();
-    const { customerId, stageId, value, ownerId } = body;
+    const { customerId, stageId, value, ownerId, notes, score } = body;
     if (!customerId) return apiErr('customerId wajib diisi.', 422);
 
     const customer = await prisma.customer.findFirst({
@@ -58,6 +60,10 @@ export async function POST(req: Request) {
 
     const existing = await prisma.lead.findUnique({ where: { customerId } });
     if (existing) return apiErr('Pelanggan sudah menjadi lead.', 409);
+    // Pemilik lead pilihan harus anggota aktif kantor (pola assignment).
+    if (ownerId && !(await isAssignableMember(prisma, ctx.organizationId, ownerId))) {
+      return apiErr('Pemilik lead harus anggota aktif kantor ini.', 422);
+    }
 
     const stage =
       (stageId &&
@@ -75,12 +81,29 @@ export async function POST(req: Request) {
         organizationId: ctx.organizationId,
         customerId,
         stageId: stage.id,
-        ownerId: ownerId || ctx.userId,
+        ownerId: ownerId || customer.ownerId || ctx.userId,
         value: value ? Number(value) : null,
+        notes: notes?.trim() || null,
+        score: score || null,
       },
       include: { stage: true, customer: true },
     });
 
+    // Satu pipeline: Customer.stage dicerminkan dari lead baru.
+    await syncCustomerStageFromLead(prisma as unknown as PipelineClient, customerId, stage.name);
+    if (ctx.tenantCode) {
+      const { recordStageEvent } = await import('@/lib/crm/stage-events');
+      await recordStageEvent(prisma as any, {
+        organizationId: ctx.organizationId,
+        customerId,
+        entityType: 'LEAD',
+        entityId: lead.id,
+        fromStage: null,
+        toStage: stage.name,
+        actorId: ctx.userId,
+        source: 'LEAD_CREATED',
+      });
+    }
     await prisma.activity.create({
       data: {
         organizationId: ctx.organizationId,
@@ -99,6 +122,13 @@ export async function POST(req: Request) {
       description: `Membuat lead ${customer.name} (tahap ${stage.name})`,
       ipAddress: getClientIp(req),
     });
+    if (ctx.tenantCode) {
+      const { emitCrmWebhookForTenant } = await import('@/lib/crm/webhooks');
+      const { shapeLead } = await import('@/lib/crm/public-crm');
+      await emitCrmWebhookForTenant(ctx.tenantCode, ctx.organizationId, 'lead.created', {
+        lead: shapeLead(lead),
+      });
+    }
     return apiOk(lead, 201);
   } catch (e: any) {
     if (e instanceof Response) return e;

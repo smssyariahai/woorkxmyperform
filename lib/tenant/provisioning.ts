@@ -100,7 +100,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 const TRIAL_DAYS = 14;
 // 121 tenant models + the Prisma migrations table.
-export const EXPECTED_TABLE_COUNT = 142; // Fase 5a: 122 + 6 model Residence; Website Builder 2.0 Fase 1: + 8 model Website; Fase 1 rutinitas harian: + 1 model AgentWorkstationAssignment; Fase 2 rutinitas harian: + 3 model (AgentWorkSchedule, AgentActivityState, AgentActivityLog); Fase 4 Company Management 2.1: + 1 model DocumentProcessingJob; Fase 5 Company Management 2.1: + 1 model CompanyDocumentReview
+export const EXPECTED_TABLE_COUNT = 168; // Fase 5a: 122 + 6 model Residence; Website Builder 2.0 Fase 1: + 8 model Website; Fase 1 rutinitas harian: + 1 model AgentWorkstationAssignment; Fase 2 rutinitas harian: + 3 model (AgentWorkSchedule, AgentActivityState, AgentActivityLog); Fase 4 Company Management 2.1: + 1 model DocumentProcessingJob; Fase 5 Company Management 2.1: + 1 model CompanyDocumentReview; Fase 1 Inbox milestone B: + 1 model ConversationTag; Fase 2 Inbox: + 2 model (SavedView, InboxSettings); Fase 2 CRM: + 2 model (CustomerAttachment, RecordFavorite); Fase 3 CRM: + 5 model (Company, CustomerCustomFieldDef, CustomerCustomValue, CustomerImportBatch, CustomerMergeLog); Fase 4 gabungan: + 5 model (ConversationStatusEvent, CsatSurvey, CrmStageEvent, CrmAutomationRule, CrmAutomationLog); Inbox Fase 5 widget website: + 3 model (WebsiteWidgetSettings, WebsiteVisitorSession, WebsiteWidgetAbuseLog); CRM Fase 5 API+webhook: + 5 model (CrmApiKey, CrmApiAccessLog, CrmApiIdempotency, CrmWebhookSubscription, CrmWebhookDelivery)
 const REQUIRED_TABLES = ['Role', 'Membership', 'Permission', 'Channel', 'LeadStage', 'DealStage', 'Subscription', 'Organization', 'User'];
 
 function log(code: string, message: string): void {
@@ -417,6 +417,11 @@ export async function runProvisioningSteps(
     await runPsql(tenantUrl, `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO "${backupReader}"`);
     await runPsql(tenantUrl, `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO "${backupReader}"`);
     log(code, 'MIGRATING: hak baca backup untuk woo diberikan');
+    // Fase 3 CRM: indeks unik parsial telepon/email ternormalisasi.
+    // Tenant baru kosong -> selalu bersih; tenant lama lewat apply
+    // script bersyarat (scripts/apply-crm-fase3-migration.ts).
+    await runPsql(tenantUrl, `CREATE UNIQUE INDEX IF NOT EXISTS "Customer_org_phoneNormalized_unique" ON "Customer"("organizationId","phoneNormalized") WHERE "phoneNormalized" IS NOT NULL`);
+    await runPsql(tenantUrl, `CREATE UNIQUE INDEX IF NOT EXISTS "Customer_org_emailNormalized_unique" ON "Customer"("organizationId","emailNormalized") WHERE "emailNormalized" IS NOT NULL`);
 
     // --- Step SEEDING -----------------------------------------------------
     await setJobStep(job.id, 'SEEDING');

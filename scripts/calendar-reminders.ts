@@ -1,5 +1,7 @@
 /**
- * Cron: kirim pengingat event kalender (CalendarReminder).
+ * Cron: kirim pengingat event kalender (CalendarReminder) + pengingat
+ * follow-up CRM jatuh tempo (Fase 1 CRM milestone C — menumpang cron
+ * yang sama, klaim atomik remindedAt di lib/crm/followups.ts).
  *
  * Jalankan:  npx tsx scripts/calendar-reminders.ts
  *
@@ -16,6 +18,9 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { prisma } from '../lib/db';
 import { listActiveTenants, listMigratedLegacyOrgIds, withTenant } from './tenant-cron';
+import { processDueFollowUpReminders, type FollowUpClient } from '../lib/crm/followups';
+import { processDueCrmAutomation } from '../lib/crm/automation';
+import { expireDueCsatSurveys } from '../lib/inbox/csat';
 
 function loadEnv(): void {
   if (process.env.DATABASE_URL) return;
@@ -120,6 +125,17 @@ async function main(): Promise<void> {
   // saat rollback reminder itu sudah SENT sehingga tidak pernah terkirim.
   const migrated = await listMigratedLegacyOrgIds();
   let total = await processReminders(now, stats, migrated);
+  // Pengingat follow-up pass legacy (org bermigrasi dilewati — pass
+  // tenant yang memproses salinannya). Gagal di legacy (mis. kolom
+  // remindedAt belum ada di DB legacy PC) tidak menghentikan tenant.
+  try {
+    const fu = await processDueFollowUpReminders(prisma as unknown as FollowUpClient, now, {
+      excludeOrgIds: migrated,
+    });
+    if (fu.due > 0) console.log(`[calendar-reminders] follow-up legacy: ${fu.sent} pengingat terkirim dari ${fu.due} jatuh tempo`);
+  } catch (e) {
+    console.error('[calendar-reminders] follow-up legacy gagal:', (e as Error).message);
+  }
 
   // Pass tenant (P1-4 Phase 4): query berjalan DALAM runWithTenant
   // sehingga membaca pengingat DB tenant saja, bukan legacy.
@@ -129,7 +145,25 @@ async function main(): Promise<void> {
   });
   for (const tenant of tenants) {
     try {
-      const n = await withTenant(tenant, () => processReminders(now, stats));
+      const n = await withTenant(tenant, async () => {
+        const c = await processReminders(now, stats);
+        const fu = await processDueFollowUpReminders(prisma as unknown as FollowUpClient, now);
+        if (fu.due > 0) {
+          console.log(`[calendar-reminders] tenant ${tenant.tenantCode}: follow-up ${fu.sent} pengingat terkirim dari ${fu.due} jatuh tempo`);
+        }
+        // Fase 4: trigger otomasi CRM FOLLOWUP_DUE menumpang cron ini
+        // (idempoten per follow-up) + kedaluwarsa survei CSAT.
+        try {
+          const auto = await processDueCrmAutomation(prisma as any, now);
+          if (auto.due > 0 && auto.executed > 0) {
+            console.log(`[calendar-reminders] tenant ${tenant.tenantCode}: otomasi CRM ${auto.executed} aturan berjalan dari ${auto.due} follow-up jatuh tempo`);
+          }
+        } catch (e) {
+          console.error(`[calendar-reminders] tenant ${tenant.tenantCode}: otomasi CRM gagal — ${(e as Error).message}`);
+        }
+        await expireDueCsatSurveys(prisma as any, now).catch(() => 0);
+        return c;
+      });
       total += n;
       if (n > 0) {
         console.log(`[calendar-reminders] tenant ${tenant.tenantCode}: ${n} jatuh tempo diproses`);

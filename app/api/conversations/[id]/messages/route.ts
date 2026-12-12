@@ -4,10 +4,20 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { messageSchema } from '@/lib/validation';
 import { aiService } from '@/lib/ai';
+import { mergeMessageMetadata } from '@/lib/inbox/attachment';
+import { sendConversationText } from '@/lib/inbox/outbound';
 
 export const dynamic = 'force-dynamic';
 
-/** POST /api/conversations/:id/messages — kirim pesan (agent / Woo) */
+/**
+ * POST /api/conversations/:id/messages — kirim pesan (agent / Woo).
+ * Fase 2 Inbox: pengiriman keluar semua kanal lewat dispatch bersama
+ * lib/inbox/outbound.ts — WhatsApp, Facebook Messenger (baru: sebelum
+ * ini balasan FACEBOOK hanya tersimpan lokal), dan Instagram. Hasil
+ * jujur per kanal di respons (waSent/fbSent/igSent + error) dan di
+ * metadata pesan (sentVia whatsapp|facebook|instagram[_failed]).
+ * Catatan internal TIDAK lewat route ini (model Note terpisah).
+ */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
     const ctx = await requirePermission('INBOX_REPLY');
@@ -15,6 +25,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const parsed = messageSchema.safeParse(body);
     if (!parsed.success) return apiErr('Pesan tidak valid.', 422);
     const asWoo = body.asWoo === true;
+    const text = parsed.data.body.trim();
 
     const conv = await prisma.conversation.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
@@ -27,7 +38,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         conversationId: conv.id,
         senderType: asWoo ? 'WOO' : 'AGENT',
         senderId: asWoo ? null : ctx.userId,
-        body: parsed.data.body.trim(),
+        body: text,
       },
     });
     // ConversationMessage TIDAK punya relasi `sender` di tenant client
@@ -37,14 +48,31 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     // Balasan (agen/Woo) berarti percakapan sedang ditangani → Proses.
     // Bila sebelumnya Selesai lalu dibalas manual, ikut terbuka kembali sebagai Proses.
     // Balasan manual agen manusia = ambil alih → bot AI nonaktif di percakapan ini.
-    await prisma.conversation.update({
-      where: { id: conv.id },
-      data: {
-        lastMessageAt: new Date(),
-        ...(conv.status !== 'IN_PROGRESS' ? { status: 'IN_PROGRESS' } : {}),
-        ...(!asWoo ? { botEnabled: false } : {}),
-      },
-    });
+    if (ctx.tenantCode) {
+      // Fase 4: catat transisi + firstResponseAt untuk laporan.
+      const { recordConversationStatus, recordFirstResponse } = await import('@/lib/inbox/status');
+      await recordConversationStatus(prisma as any, {
+        organizationId: ctx.organizationId,
+        conversationId: conv.id,
+        toStatus: 'IN_PROGRESS',
+        actorId: asWoo ? null : ctx.userId,
+        source: asWoo ? 'WOO_REPLY' : 'AGENT_REPLY',
+        extraData: {
+          lastMessageAt: new Date(),
+          ...(!asWoo ? { botEnabled: false } : {}),
+        },
+      }).catch(() => null);
+      await recordFirstResponse(prisma as any, conv.id, message.createdAt ?? new Date());
+    } else {
+      await prisma.conversation.update({
+        where: { id: conv.id },
+        data: {
+          lastMessageAt: new Date(),
+          ...(conv.status !== 'IN_PROGRESS' ? { status: 'IN_PROGRESS' } : {}),
+          ...(!asWoo ? { botEnabled: false } : {}),
+        },
+      });
+    }
     await prisma.customer.update({
       where: { id: conv.customerId },
       data: { lastMessageAt: new Date() },
@@ -70,88 +98,36 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       });
     }
 
-    // Kirim via WhatsApp asli — hasil jujur: UI harus tahu bila gagal.
-    let waSent = false;
-    let waError: string | null = null;
-    if (conv.channelType === 'WHATSAPP') {
-      try {
-        const { sendText } = await import('@/lib/wa/manager');
-        const res = await sendText(
-          ctx.organizationId,
-          { phone: conv.customer.phone, waLid: (conv.customer as any).waLid ?? null },
-          parsed.data.body.trim()
-        );
-        waSent = res.ok;
-        waError = res.ok ? null : (res.error ?? 'Gagal mengirim via WhatsApp');
-        await prisma.conversationMessage.update({
-          where: { id: message.id },
-          data: {
-            metadata: JSON.stringify(
-              res.ok ? { sentVia: 'whatsapp' } : { sentVia: 'whatsapp_failed', error: waError }
-            ),
-          },
-        });
-      } catch (e) {
-        waError = 'Gagal mengirim via WhatsApp: ' + (e as Error).message;
-        console.error('[wa] kirim keluar gagal:', waError);
-        await prisma.conversationMessage.update({
-          where: { id: message.id },
-          data: { metadata: JSON.stringify({ sentVia: 'whatsapp_failed', error: waError }) },
-        }).catch(() => {});
+    // Kirim ke kanal asli — hasil jujur: UI harus tahu bila gagal.
+    const sent = await sendConversationText(prisma as any, ctx.organizationId, {
+      channelType: conv.channelType,
+      channelAccountId: (conv as any).channelAccountId ?? null,
+      customer: {
+        phone: conv.customer.phone,
+        waLid: (conv.customer as any).waLid ?? null,
+      },
+    }, text);
+    let metadata = message.metadata;
+    if (sent.sentVia) {
+      metadata = mergeMessageMetadata(message.metadata, {
+        sentVia: sent.sentVia,
+        ...(sent.ok ? {} : { error: sent.error }),
+        ...(sent.externalMessageId ? { externalMessageId: sent.externalMessageId } : {}),
+      });
+      await prisma.conversationMessage.update({
+        where: { id: message.id },
+        data: { metadata },
+      }).catch((e) => console.error('[inbox] simpan status kirim gagal:', (e as Error).message));
+      if (!sent.ok) {
+        console.error(`[inbox] kirim keluar ${sent.channel} gagal:`, sent.error);
       }
     }
-
-    // Kirim DM Instagram asli — jalur direct (token IG) maupun jalur lama
-    // via Halaman Facebook (pageAccessToken). Hasil jujur, best-effort.
-    let igSent = false;
-    let igError: string | null = null;
-    if (conv.channelType === 'INSTAGRAM') {
-      try {
-        const igChannel = await prisma.channel.findFirst({
-          where: { organizationId: ctx.organizationId, type: 'INSTAGRAM' },
-          select: { id: true },
-        });
-        const account = igChannel
-          ? await prisma.channelAccount.findFirst({
-              where: { organizationId: ctx.organizationId, channelId: igChannel.id, status: 'CONNECTED' },
-              orderBy: { connectedAt: 'desc' },
-              select: { credentials: true },
-            })
-          : null;
-        const creds = account ? JSON.parse(account.credentials || '{}') : {};
-        // penerima = IGSID (phone pelanggan Meta disimpan sebagai 'meta:<id>')
-        const recipientId = String(conv.customer.phone || '').replace(/^meta:/, '');
-        if (!recipientId) {
-          igError = 'Penerima DM tidak diketahui.';
-        } else if (!account) {
-          igError = 'Akun Instagram belum terhubung.';
-        } else {
-          const { sendIgDm, sendIgDmViaPage } = await import('@/lib/meta-instagram');
-          const res = creds.igUserToken
-            ? await sendIgDm(creds.igUserToken, recipientId, parsed.data.body.trim())
-            : creds.pageAccessToken
-              ? await sendIgDmViaPage(creds.pageAccessToken, recipientId, parsed.data.body.trim())
-              : { ok: false, error: 'Kredensial Instagram tidak ditemukan.' };
-          igSent = res.ok;
-          igError = res.ok ? null : (res.error ?? 'Gagal mengirim DM Instagram');
-        }
-        await prisma.conversationMessage.update({
-          where: { id: message.id },
-          data: {
-            metadata: JSON.stringify(
-              igSent ? { sentVia: 'instagram' } : { sentVia: 'instagram_failed', error: igError }
-            ),
-          },
-        });
-      } catch (e) {
-        igError = 'Gagal mengirim DM Instagram: ' + (e as Error).message;
-        console.error('[ig] kirim keluar gagal:', igError);
-        await prisma.conversationMessage.update({
-          where: { id: message.id },
-          data: { metadata: JSON.stringify({ sentVia: 'instagram_failed', error: igError }) },
-        }).catch(() => {});
-      }
-    }
+    const waSent = sent.channel === 'WHATSAPP' ? sent.ok : false;
+    const waError = sent.channel === 'WHATSAPP' ? sent.error : null;
+    const fbSent = sent.channel === 'FACEBOOK' ? sent.ok : false;
+    const fbError = sent.channel === 'FACEBOOK' ? sent.error : null;
+    const igSent = sent.channel === 'INSTAGRAM' ? sent.ok : false;
+    const igError = sent.channel === 'INSTAGRAM' ? sent.error : null;
 
     await audit({
       organizationId: ctx.organizationId,
@@ -172,10 +148,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         sender: sender ? { name: sender.name } : null,
         body: message.body,
         createdAt: message.createdAt instanceof Date ? message.createdAt.toISOString() : String(message.createdAt),
+        messageType: message.messageType,
+        metadata,
       });
     } catch {}
 
-    return apiOk({ ...message, sender, waSent, waError, igSent, igError }, 201);
+    return apiOk(
+      { ...message, metadata, sender, waSent, waError, fbSent, fbError, igSent, igError },
+      201,
+    );
   } catch (e: any) {
     if (e instanceof Response) return e;
     return apiErr('Gagal mengirim pesan.', 500);

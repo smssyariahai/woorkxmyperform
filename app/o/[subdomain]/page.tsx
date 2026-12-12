@@ -8,6 +8,7 @@ import type { Metadata } from 'next';
 import { officeBase, officeHome } from '@/lib/office-site';
 import { resolveOfficeClient } from '@/lib/office-lookup';
 import { WebsiteRenderer } from '@/components/website/WebsiteRenderer';
+import { WebsiteWidgetEmbed } from '@/components/website/WebsiteWidgetEmbed';
 import { injectVacancies, refreshStatsCount } from '@/lib/website/default-site';
 import { getActivePublicationDocument } from '@/lib/website/server';
 import type { Data } from '@measured/puck';
@@ -135,7 +136,12 @@ export default async function OfficeSitePage({ params }: { params: { subdomain: 
               salaryMax: v.salaryMax,
             })),
           );
-          return <WebsiteRenderer data={injected} />;
+          return (
+            <>
+              <WebsiteRenderer data={injected} />
+              <WebsiteWidgetEmbed subdomain={params.subdomain} />
+            </>
+          );
         }
       }
     }
@@ -386,6 +392,7 @@ export default async function OfficeSitePage({ params }: { params: { subdomain: 
           </div>
         </div>
       </footer>
+      <WebsiteWidgetEmbed subdomain={params.subdomain} />
     </div>
   );
 }

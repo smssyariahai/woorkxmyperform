@@ -57,6 +57,11 @@ export function BroadcastClient() {
   const [contactsLoading, setContactsLoading] = useState(false);
   const [contactQ, setContactQ] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Fase 4 segmen: SavedView CRM milik user + pratinjau penerima.
+  const [segments, setSegments] = useState<Array<{ id: string; name: string }>>([]);
+  const [segmentViewId, setSegmentViewId] = useState('');
+  const [segmentPreview, setSegmentPreview] = useState<any | null>(null);
+  const [segmentLoading, setSegmentLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -100,6 +105,7 @@ export function BroadcastClient() {
   function validStep(): boolean {
     if (step === 0) return name.trim().length >= 3;
     if (step === 2 && audience === 'inbox_selected') return picked.size > 0;
+    if (step === 2 && audience === 'segment') return !!segmentViewId && (segmentPreview?.eligibleCount ?? 0) > 0;
     if (step === 3) return message.trim().length > 0;
     return true;
   }
@@ -115,7 +121,9 @@ export function BroadcastClient() {
           channelType,
           message: message.trim(),
           scheduledAt: scheduledAt || null,
-          audience, customerIds: audience === 'inbox_selected' ? [...picked] : undefined,
+          audience,
+          customerIds: audience === 'inbox_selected' ? [...picked] : undefined,
+          segmentViewId: audience === 'segment' ? segmentViewId : undefined,
         }),
       });
       const j = await r.json();
@@ -132,6 +140,7 @@ export function BroadcastClient() {
       setWizard(false);
       setStep(0);
       setName(''); setMessage(''); setScheduledAt(''); setAudience('inbox_all'); setPicked(new Set()); setContacts([]); setContactQ('');
+      setSegmentViewId(''); setSegmentPreview(null);
       setImageFile(null); setImagePreview(null);
       load();
     } catch (e: any) {
@@ -155,6 +164,36 @@ export function BroadcastClient() {
   function pickAudience(key: string) {
     setAudience(key);
     if (key === 'inbox_selected' && contacts.length === 0) loadContacts();
+    if (key === 'segment' && segments.length === 0) loadSegments();
+  }
+
+  async function loadSegments() {
+    setSegmentLoading(true);
+    try {
+      const r = await fetch('/api/campaigns/segments');
+      const j = await r.json();
+      if (j.success) setSegments(j.data.segments ?? []);
+      else toast.error(j.message || 'Gagal memuat segmen.');
+    } finally {
+      setSegmentLoading(false);
+    }
+  }
+
+  async function pickSegment(viewId: string) {
+    setSegmentViewId(viewId);
+    setSegmentPreview(null);
+    if (!viewId) return;
+    setSegmentLoading(true);
+    try {
+      const r = await fetch(`/api/campaigns/segments?viewId=${encodeURIComponent(viewId)}`);
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setSegmentPreview(j.data.preview);
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal memuat pratinjau segmen.');
+    } finally {
+      setSegmentLoading(false);
+    }
   }
 
   /** Variabel {{...}} yang tidak dikenali (selain {{nama}}) */
@@ -352,6 +391,7 @@ export function BroadcastClient() {
               {[
                 { key: 'inbox_all', label: 'Semua Kontak Inbox', desc: 'Seluruh kontak yang ada di inbox' },
                 { key: 'inbox_selected', label: 'Pilih Beberapa Kontak', desc: 'Pilih manual dari inbox' },
+                { key: 'segment', label: 'Segmen CRM Tersimpan', desc: 'Tampilan tersimpan CRM Anda, dievaluasi saat campaign dibuat' },
               ].map((a) => (
                 <button
                   key={a.key}
@@ -415,8 +455,51 @@ export function BroadcastClient() {
                 )}
               </div>
             )}
+            {audience === 'segment' && (
+              <div className="rounded-card border border-line p-3 space-y-3">
+                <select
+                  className="input !py-2 text-[13px]"
+                  value={segmentViewId}
+                  onChange={(e) => pickSegment(e.target.value)}
+                  aria-label="Pilih segmen CRM"
+                >
+                  <option value="">Pilih segmen (tampilan tersimpan CRM)</option>
+                  {segments.map((seg) => (
+                    <option key={seg.id} value={seg.id}>{seg.name}</option>
+                  ))}
+                </select>
+                {segmentLoading && <p className="text-[12.5px] text-muted">Memuat segmen…</p>}
+                {!segmentLoading && segments.length === 0 && (
+                  <p className="text-[12.5px] text-muted">
+                    Belum ada tampilan tersimpan CRM. Buat dulu di menu CRM lewat “Simpan tampilan”.
+                  </p>
+                )}
+                {segmentPreview && (
+                  <div className="space-y-2 text-[12.5px] text-muted">
+                    <p>
+                      <b className="text-ink">{segmentPreview.eligibleCount} penerima layak</b> dari{' '}
+                      {segmentPreview.totalMatched} pelanggan cocok
+                      {segmentPreview.excludedOptOut > 0 ? `, ${segmentPreview.excludedOptOut} opt-out dilewati` : ''}
+                      {segmentPreview.excludedInvalidPhone > 0 ? `, ${segmentPreview.excludedInvalidPhone} nomor tidak valid` : ''}
+                      {segmentPreview.excludedDuplicate > 0 ? `, ${segmentPreview.excludedDuplicate} duplikat nomor` : ''}.
+                    </p>
+                    {segmentPreview.sample?.length > 0 && (
+                      <ul className="divide-y divide-line/60">
+                        {segmentPreview.sample.map((c: any) => (
+                          <li key={c.id} className="flex justify-between py-1.5">
+                            <span className="font-medium text-ink">{c.name}</span>
+                            <span>{c.phone}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p>Definisi segmen dievaluasi ulang saat campaign dibuat; daftar penerima kemudian dibekukan.</p>
+                  </div>
+                )}
+              </div>
+            )}
             <p className="text-[12.5px] text-muted">
-              Hanya kontak yang memiliki nomor telepon yang akan dimasukkan sebagai penerima.
+              Hanya kontak bernomor WhatsApp valid dan tidak opt-out yang dimasukkan sebagai penerima.
             </p>
           </div>
         )}
@@ -490,7 +573,7 @@ export function BroadcastClient() {
           <div className="rounded-card border border-line bg-canvas p-5 space-y-2.5 text-[13.5px]">
             <div className="flex justify-between"><span className="text-muted">Nama</span><b className="text-ink">{name}</b></div>
             <div className="flex justify-between"><span className="text-muted">Channel</span><b className="text-ink">{channelType}</b></div>
-            <div className="flex justify-between"><span className="text-muted">Audience</span><b className="text-ink">{audience === 'inbox_selected' ? `Pilih manual (${picked.size} kontak)` : 'Semua kontak inbox'}</b></div>
+            <div className="flex justify-between"><span className="text-muted">Audience</span><b className="text-ink">{audience === 'inbox_selected' ? `Pilih manual (${picked.size} kontak)` : audience === 'segment' ? `Segmen ${segmentPreview?.viewName ?? ''} (${segmentPreview?.eligibleCount ?? 0} penerima)` : 'Semua kontak inbox'}</b></div>
             <div className="flex justify-between"><span className="text-muted">Jadwal</span><b className="text-ink">{scheduledAt ? formatDateTime(scheduledAt) : 'Draft (kirim manual)'}</b></div>
             <div className="border-t border-line pt-2.5">
               <span className="text-muted">Pesan:</span>

@@ -149,34 +149,71 @@ export const TOOLS: Record<string, ToolDef> = {
 
   rekap_pelanggan: {
     key: 'rekap_pelanggan',
-    name: 'Rekap pelanggan',
-    description: 'Ambil komposisi pelanggan per tahap dan skor dari CRM.',
+    name: 'Rekap pelanggan & CRM',
+    description:
+      'Rekap CRM nyata kantor ini: komposisi pelanggan per tahap/skor PLUS pipeline, deal berjalan + nilainya, ' +
+      'follow-up terlambat/jatuh tempo, konversi antar-stage, dan nilai per owner/stage (Fase 4). ' +
+      'Bila data kosong, jawab jujur data belum tersedia — jangan mengarang angka/nama.',
     simulated: false,
     needsApproval: false,
-    run: async (ctx) => {
+    run: async (ctx, args) => {
       const org = ctx.organizationId;
-      const byStage = await prisma.customer.groupBy({
-        by: ['stage'],
-        where: { organizationId: org },
-        _count: { id: true },
-      });
-      const byScore = await prisma.customer.groupBy({
-        by: ['score'],
-        where: { organizationId: org },
-        _count: { id: true },
-      });
-      const top = await prisma.customer.findMany({
-        where: { organizationId: org },
-        select: { name: true, stage: true, score: true, lastMessageAt: true },
-        orderBy: { lastMessageAt: 'desc' },
-        take: 5,
-      });
+      const [byStage, byScore, top] = await Promise.all([
+        prisma.customer.groupBy({
+          by: ['stage'],
+          where: { organizationId: org },
+          _count: { id: true },
+        }),
+        prisma.customer.groupBy({
+          by: ['score'],
+          where: { organizationId: org },
+          _count: { id: true },
+        }),
+        prisma.customer.findMany({
+          where: { organizationId: org },
+          select: { name: true, stage: true, score: true, lastMessageAt: true },
+          orderBy: { lastMessageAt: 'desc' },
+          take: 5,
+        }),
+      ]);
+      // Fase 4: pipeline/deal/follow-up/konversi dari fondasi laporan
+      // yang sama. Tenant-only (tabel riwayat stage); legacy menerima
+      // rekap pelanggan lama apa adanya.
+      let crm: { kosong: boolean; ringkasan: string; data: Record<string, unknown> } | null = null;
+      try {
+        const { summarizeCrmForAi } = await import('@/lib/crm/ai-summary');
+        crm = await summarizeCrmForAi(prisma as any, org, { focus: args?.focus });
+      } catch {
+        crm = null;
+      }
+      const total = byStage.reduce((a, s) => a + s._count.id, 0);
       const data = {
         per_tahap: byStage.map((s) => ({ tahap: s.stage, jumlah: s._count.id })),
         per_skor: byScore.map((s) => ({ skor: s.score ?? '-', jumlah: s._count.id })),
         terakhir_aktif: top,
+        crm: crm?.data ?? null,
       };
-      return { summary: `CRM mencatat ${byStage.reduce((a, s) => a + s._count.id, 0)} pelanggan di ${byStage.length} tahap.`, data };
+      const summary = crm
+        ? `CRM mencatat ${total} pelanggan di ${byStage.length} tahap. ${crm.ringkasan}`
+        : `CRM mencatat ${total} pelanggan di ${byStage.length} tahap.`;
+      return { summary, data };
+    },
+  },
+
+  rekap_crm: {
+    key: 'rekap_crm',
+    name: 'Rekap pipeline CRM',
+    description:
+      'Jawab pertanyaan pipeline CRM dari data nyata: nilai pipeline, deal per stage, follow-up terlambat/jatuh tempo, ' +
+      'konversi antar-stage, menang/kalah, dan nilai per owner. Bila data kosong, katakan data belum tersedia.',
+    simulated: false,
+    needsApproval: false,
+    run: async (ctx, args) => {
+      const { summarizeCrmForAi } = await import('@/lib/crm/ai-summary');
+      const crm = await summarizeCrmForAi(prisma as any, ctx.organizationId, {
+        focus: args?.focus,
+      });
+      return { summary: crm.ringkasan, data: crm.data };
     },
   },
 

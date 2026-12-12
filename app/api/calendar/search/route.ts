@@ -1,10 +1,11 @@
 // GET /api/calendar/search — cari event (judul/deskripsi) dalam 30 hari
 // ke belakang + 90 hari ke depan. Visibilitas tetap ditegakkan.
 import { prisma } from '@/lib/db';
-import { requirePermission } from '@/lib/auth-helpers';
+import { requirePermission, hasPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   canSeeEvent,
+  canSeeSourceModule,
   getViewerDepartmentId,
   getCreatorDepartmentIds,
 } from '@/lib/calendar/visibility';
@@ -49,7 +50,12 @@ export async function GET(req: Request) {
       ctx.organizationId,
       events.map((e) => e.createdById)
     );
+    // Fase 2 CRM: event follow-up hanya untuk pemegang CRM_VIEW.
+    const hasCrmView = events.some((e) => e.sourceModule === 'crm_followup')
+      ? await hasPermission(ctx, 'CRM_VIEW')
+      : false;
     const visible = events.filter((e) =>
+      canSeeSourceModule(e.sourceModule, hasCrmView) &&
       canSeeEvent(
         { id: ctx.userId, departmentId: viewerDepartmentId },
         {

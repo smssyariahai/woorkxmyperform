@@ -11,6 +11,7 @@ import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  downloadMediaMessage,
 } from '@whiskeysockets/baileys';
 import QRCode from 'qrcode';
 import { HttpsProxyAgent } from 'https-proxy-agent';
@@ -82,15 +83,20 @@ function getSession(orgId: string): Session {
  * error dilempar ke pemanggil (fail-closed) — JANGAN fallback diam-diam
  * ke legacy.
  */
-async function withOrgDb<T>(orgId: string, fn: () => Promise<T>): Promise<T> {
+async function withOrgDb<T>(
+  orgId: string,
+  // isTenant: true bila org tenant ACTIVE (skema tenant punya kolom
+  // lampiran Fase 2 + tabel InboxSettings; legacy tidak).
+  fn: (isTenant: boolean) => Promise<T>,
+): Promise<T> {
   const tenant = await masterPrisma.tenant
     .findUnique({ where: { id: orgId }, select: { tenantCode: true, tenantStatus: true } })
     .catch(() => null);
   if (tenant && tenant.tenantStatus === 'ACTIVE') {
     await getTenantClientForCode(tenant.tenantCode);
-    return runWithTenant(tenant.tenantCode, fn);
+    return runWithTenant(tenant.tenantCode, () => fn(true));
   }
-  return fn();
+  return fn(false);
 }
 
 async function markChannel(orgId: string, connected: boolean, phone: string | null) {
@@ -182,19 +188,35 @@ async function handleIncoming(orgId: string, sock: any) {
     // foto profil, BotFlow, AI, E-Sign WA) jalan dalam konteks DB org
     // (P1-5) — termasuk pemanggilan await di dalamnya (runBotFlows,
     // maybeAiReply, refreshCustomerPhoto fire-and-forget).
-    await withOrgDb(orgId, async () => {
+    await withOrgDb(orgId, async (isTenant) => {
     for (const m of messages) {
       try {
         if (!m.message || m.key.fromMe) continue;
         const jid: string = m.key.remoteJid || '';
         if (jid.endsWith('@g.us')) continue; // abaikan grup dulu
         if (jid === 'status@broadcast') continue; // abaikan story/status WA — jangan masuk inbox
+        // Fase 2 Inbox: media masuk (foto/dokumen) TIDAK dibuang walau
+        // tanpa caption — dulu pesan tanpa teks dibuang di titik ini
+        // diam-diam. Caption boleh kosong; file diunduh+disimpan di bawah.
+        const docMsg =
+          m.message.documentMessage ||
+          m.message.documentWithCaptionMessage?.message?.documentMessage ||
+          null;
+        const imageMsg = m.message.imageMessage || null;
+        const media = imageMsg
+          ? { kind: 'image' as const, mimeType: imageMsg.mimetype, fileName: null as string | null, caption: imageMsg.caption || '' }
+          : docMsg
+            ? { kind: 'document' as const, mimeType: docMsg.mimetype, fileName: docMsg.fileName || null, caption: docMsg.caption || '' }
+            : null;
+        const unsupportedMedia = !media && (m.message.videoMessage || m.message.audioMessage)
+          ? (m.message.videoMessage ? 'Video' : 'Audio')
+          : null;
         const text =
           m.message.conversation ||
           m.message.extendedTextMessage?.text ||
-          m.message.imageMessage?.caption ||
+          media?.caption ||
           '';
-        if (!text.trim()) continue;
+        if (!text.trim() && !media && !unsupportedMedia) continue;
 
         // WhatsApp kini memakai LID (@lid) untuk sebagian pengirim.
         // Kumpulkan LID & nomor asli (PN) dari remoteJid / remoteJidAlt / mapping.
@@ -214,25 +236,23 @@ async function handleIncoming(orgId: string, sock: any) {
         if (!phone) continue;
         const pushName = m.pushName || null;
 
-        // cari pelanggan berdasarkan nomor di organisasi ini
-        const customers = await prisma.customer.findMany({
-          where: { organizationId: orgId },
-          select: { id: true, name: true, phone: true, waLid: true },
-        });
-        let customer = customers.find((c) => normalizePhone(c.phone) === phone) ?? null;
-        if (!customer && lid) {
-          customer = customers.find((c) => c.waLid === lid) ?? null;
-        }
+        // Cari pelanggan WA dengan query terindeks (Fase 3 CRM):
+        // phoneNormalized lalu waLid — tidak memuat semua pelanggan
+        // org ke memori. Dedup waLid/nomor lama dipertahankan.
+        const { findCustomerByWaIdentity } = await import('@/lib/crm/identity');
+        let customer = await findCustomerByWaIdentity(prisma as any, orgId, { phone, lid });
+        const isNewWaCustomer = !customer;
         if (!customer) {
           customer = await prisma.customer.create({
             data: {
               organizationId: orgId,
               name: pushName || phone,
               phone,
+              phoneNormalized: (await import('@/lib/crm/duplicates')).normalizePhone(phone),
               waLid: lid,
               source: 'WHATSAPP',
               stage: 'Baru',
-            },
+            } as any,
             select: { id: true, name: true, phone: true, waLid: true },
           });
         } else if (lid && !customer.waLid) {
@@ -262,22 +282,122 @@ async function handleIncoming(orgId: string, sock: any) {
           });
         }
 
+        // Unduh + simpan media masuk (Fase 2). Gagal unduh/validasi
+        // TIDAK membuang pesan: baris pesan tetap dibuat dengan
+        // metadata.attachmentError jujur agar tim tahu ada media yang
+        // tidak bisa ditampilkan.
+        let attachmentData: Record<string, unknown> = {};
+        let messageType = 'TEXT';
+        let body = text.trim().slice(0, 4000);
+        if (media) {
+          messageType = media.kind === 'image' ? 'IMAGE' : 'DOCUMENT';
+          try {
+            const buffer = await downloadMediaMessage(
+              m,
+              'buffer',
+              {},
+              {
+                logger: undefined as any,
+                reuploadRequest: sock.updateMediaMessage,
+              },
+            );
+            const {
+              attachmentMetadata,
+              saveAttachmentFile,
+              validateIncomingMedia,
+            } = await import('@/lib/inbox/attachment');
+            const validated = validateIncomingMedia({
+              mimeType: media.mimeType,
+              fileName: media.fileName,
+              buffer: Buffer.from(buffer as any),
+            });
+            if (!validated.ok) {
+              attachmentData = {
+                metadata: JSON.stringify({
+                  attachmentError: validated.error,
+                  attachmentMime: media.mimeType ?? null,
+                  attachmentName: media.fileName ?? null,
+                }),
+              };
+            } else {
+              const att = validated.value;
+              const attPath = await saveAttachmentFile(orgId, att.ext, Buffer.from(buffer as any));
+              attachmentData = {
+                metadata: JSON.stringify({ attachment: attachmentMetadata(att, attPath) }),
+                // Kolom lampiran hanya ada di skema tenant; org legacy
+                // cukup metadata (file tetap tersimpan di uploads/inbox).
+                ...(isTenant
+                  ? {
+                      attachmentName: att.fileName,
+                      attachmentMime: att.mime,
+                      attachmentSize: att.size,
+                      attachmentPath: attPath,
+                    }
+                  : {}),
+              };
+            }
+          } catch (e) {
+            console.error('[wa] unduh media masuk gagal:', (e as Error).message);
+            attachmentData = {
+              metadata: JSON.stringify({
+                attachmentError: 'Media gagal diunduh dari WhatsApp.',
+                attachmentMime: media.mimeType ?? null,
+                attachmentName: media.fileName ?? null,
+              }),
+            };
+          }
+        } else if (unsupportedMedia) {
+          body = `[${unsupportedMedia} diterima — tipe media ini belum didukung di Inbox]`;
+          attachmentData = {
+            metadata: JSON.stringify({ attachmentError: `${unsupportedMedia} belum didukung.` }),
+          };
+        }
+
         const created = await prisma.conversationMessage.create({
           data: {
             conversationId: conv.id,
             senderType: 'CUSTOMER',
-            body: text.trim().slice(0, 4000),
-          },
+            body,
+            messageType,
+            ...attachmentData,
+          } as any,
         });
         const now = new Date();
-        await prisma.conversation.update({
-          where: { id: conv.id },
-          data: {
-            lastMessageAt: now,
-            // pesan baru membuka kembali percakapan yang sudah Selesai
-            ...(conv.status === 'RESOLVED' ? { status: 'NEW' } : {}),
-          },
-        });
+        // Fase 4 CSAT: balasan rating dalam jendela survei TIDAK membuka
+        // kembali percakapan Selesai (penangkapan ratingnya sendiri di
+        // processIncomingMessage, sebelum otomasi/BotFlow/AI).
+        let csatRatingReply = false;
+        if (isTenant && conv.status === 'RESOLVED' && text.trim()) {
+          try {
+            const { parseCsatRating } = await import('@/lib/inbox/csat-meta');
+            if (parseCsatRating(text)) {
+              const pending = await (prisma as any).csatSurvey?.findFirst({
+                where: { organizationId: orgId, conversationId: conv.id, status: 'SENT', expiresAt: { gt: now } },
+                select: { id: true },
+              });
+              csatRatingReply = !!pending;
+            }
+          } catch {}
+        }
+        if (isTenant && conv.status === 'RESOLVED' && !csatRatingReply) {
+          const { recordConversationStatus } = await import('@/lib/inbox/status');
+          await recordConversationStatus(prisma as any, {
+            organizationId: orgId,
+            conversationId: conv.id,
+            toStatus: 'NEW',
+            source: 'CUSTOMER_MESSAGE',
+            extraData: { lastMessageAt: now },
+          }).catch(() => null);
+        } else {
+          await prisma.conversation.update({
+            where: { id: conv.id },
+            data: {
+              lastMessageAt: now,
+              // pesan baru membuka kembali percakapan yang sudah Selesai
+              ...(conv.status === 'RESOLVED' && !csatRatingReply ? { status: 'NEW' } : {}),
+            },
+          });
+        }
         await prisma.customer.update({
           where: { id: customer.id },
           data: { lastMessageAt: now, unreadCount: { increment: 1 } },
@@ -288,6 +408,7 @@ async function handleIncoming(orgId: string, sock: any) {
         // siarkan real-time agar room chat langsung menampilkan pesan ini
         try {
           const { publishMessage, publishConversation } = await import('@/lib/realtime');
+          const { attachmentUrl } = await import('@/lib/inbox/attachment');
           publishMessage(orgId, {
             id: created.id,
             conversationId: conv.id,
@@ -295,49 +416,99 @@ async function handleIncoming(orgId: string, sock: any) {
             sender: pushName ? { name: pushName } : null,
             body: created.body,
             createdAt: now.toISOString(),
+            messageType: (created as any).messageType,
+            metadata: (created as any).metadata,
+            attachmentName: (created as any).attachmentName ?? null,
+            attachmentMime: (created as any).attachmentMime ?? null,
+            attachmentSize: (created as any).attachmentSize ?? null,
+            attachmentUrl: (created as any).attachmentPath
+              ? attachmentUrl(conv.id, created.id)
+              : null,
           });
           publishConversation(orgId, conv.id);
         } catch {}
 
-        // Jalankan automation bot (BotFlow aktif) untuk pesan masuk ini
-        try {
-          const { runBotFlows } = await import('@/lib/bot/engine');
-          const flowHandled = await runBotFlows(orgId, {
-            conversationId: conv.id,
-            customerId: customer.id,
-            customerName: (customer as any).name ?? pushName,
-            phone: customer.phone,
-            waLid: customer.waLid,
-            text,
-          });
-          // Bila tidak ada flow yang menangani, coba Bot AI (berbayar, gated)
-          if (!flowHandled) {
-            const { maybeAiReply } = await import('@/lib/bot/ai-responder');
-            const aiRes = await maybeAiReply(orgId, {
+        // Orkestrasi pesan masuk Fase 3 Inbox (tenant): automation ->
+        // BotFlow -> AI Woo -> auto-responder jam kerja -> auto-assign
+        // round-robin (lib/inbox/incoming.ts). Org legacy (tanpa tabel
+        // Fase 3) memakai jalur lama BotFlow -> AI persis seperti dulu.
+        const runWaBots = async (): Promise<boolean> => {
+          let handledByBot = false;
+          try {
+            const { runBotFlows } = await import('@/lib/bot/engine');
+            const flowHandled = await runBotFlows(orgId, {
               conversationId: conv.id,
+              customerId: customer.id,
               customerName: (customer as any).name ?? pushName,
               phone: customer.phone,
               waLid: customer.waLid,
               text,
-              waMessageId: String(m.key.id || ''),
-              // Id baris pesan masuk — dipakai cabang tanda tangan E-Sign
-              // untuk meredaksi PIN dari riwayat chat setelah diproses.
-              messageId: created.id,
             });
-            if (aiRes.handled) {
-              const { publishMessage } = await import('@/lib/realtime');
-              publishMessage(orgId, {
-                id: `ai-${Date.now()}`,
+            handledByBot = flowHandled;
+            if (!flowHandled) {
+              const { maybeAiReply } = await import('@/lib/bot/ai-responder');
+              const aiRes = await maybeAiReply(orgId, {
                 conversationId: conv.id,
-                senderType: 'WOO',
-                sender: { name: 'Bot AI' },
-                body: aiRes.reply,
-                createdAt: new Date().toISOString(),
+                customerName: (customer as any).name ?? pushName,
+                phone: customer.phone,
+                waLid: customer.waLid,
+                text,
+                waMessageId: String(m.key.id || ''),
+                messageId: created.id,
               });
+              if (aiRes.handled) {
+                handledByBot = true;
+                const { publishMessage } = await import('@/lib/realtime');
+                publishMessage(orgId, {
+                  id: `ai-${Date.now()}`,
+                  conversationId: conv.id,
+                  senderType: 'WOO',
+                  sender: { name: 'Bot AI' },
+                  body: aiRes.reply,
+                  createdAt: new Date().toISOString(),
+                });
+              }
             }
+          } catch (e) {
+            console.error('[bot] eksekusi flow gagal:', (e as Error).message);
           }
-        } catch (e) {
-          console.error('[bot] eksekusi flow gagal:', (e as Error).message);
+          return handledByBot;
+        };
+        // Fase 4 otomasi CRM: lead/pelanggan baru dari WhatsApp.
+        // Kegagalan otomasi tidak menggagalkan ingest pesan.
+        if (isTenant && isNewWaCustomer) {
+          try {
+            const { runCrmAutomationRules } = await import('@/lib/crm/automation');
+            await runCrmAutomationRules(prisma as any, {
+              organizationId: orgId,
+              triggerType: 'LEAD_CREATED_WA',
+              customerId: customer.id,
+              eventKey: `lead-wa:${customer.id}`,
+            });
+          } catch (e) {
+            console.error('[crm-automation] lead WA gagal:', (e as Error).message);
+          }
+        }
+        if (isTenant) {
+          try {
+            const { processIncomingMessage } = await import('@/lib/inbox/incoming');
+            const customerMessageCount = await prisma.conversationMessage.count({
+              where: { conversationId: conv.id, senderType: 'CUSTOMER' },
+            });
+            await processIncomingMessage(prisma as any, {
+              organizationId: orgId,
+              conversationId: conv.id,
+              channelType: 'WHATSAPP',
+              text,
+              messageId: created.id,
+              customerMessageCount,
+              runWaBots,
+            });
+          } catch (e) {
+            console.error('[inbox] orkestrasi WA gagal:', (e as Error).message);
+          }
+        } else {
+          await runWaBots();
         }
       } catch (e) {
         console.error('[wa] incoming gagal:', (e as Error).message);
@@ -592,29 +763,38 @@ export async function sendImage(
   return { ok: false, error: `Gagal mengirim gambar via WhatsApp: ${lastErr}` };
 }
 
-/** Kirim dokumen (mis. PDF) via sesi aktif. */
+/**
+ * Kirim dokumen (mis. PDF) via sesi aktif.
+ * Fase 2 Inbox: tujuan boleh { phone, waLid } (prioritas JID @lid,
+ * pola sendText/sendImage) dan mimetype eksplisit (default PDF —
+ * pemanggil lama E-Sign/HR tidak berubah perilaku).
+ */
 export async function sendDocument(
   orgId: string,
-  to: string,
+  to: string | { phone?: string | null; waLid?: string | null },
   doc: Buffer,
   fileName: string,
-  caption?: string
-): Promise<{ ok: boolean; error?: string }> {
+  caption?: string,
+  mimetype: string = 'application/pdf'
+): Promise<WaSendResult> {
   let s = sessions.get(orgId);
   if (!s && credsExist(orgId)) {
     try { s = await startSession(orgId); } catch {}
   }
   if (!s?.sock || s.status !== 'open') return { ok: false, error: 'Sesi WhatsApp tidak aktif (status: ' + (s?.status || 'tidak ada') + ')' };
-  const jid = phoneToJid(to);
+  let jid: string | null = null;
+  if (typeof to === 'string') jid = phoneToJid(to);
+  else if (to.waLid) jid = `${to.waLid}@lid`;
+  else jid = phoneToJid(to.phone);
   if (!jid) return { ok: false, error: 'Nomor tujuan tidak valid' };
   try {
-    await s.sock.sendMessage(jid, {
+    const sent = await s.sock.sendMessage(jid, {
       document: doc,
-      mimetype: 'application/pdf',
+      mimetype,
       fileName,
       caption: caption || undefined,
     });
-    return { ok: true };
+    return { ok: true, messageId: (sent?.key as any)?.id ?? undefined };
   } catch (e) {
     const msg = (e as Error).message;
     console.error('[wa] kirim dokumen gagal:', msg);

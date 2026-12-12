@@ -127,7 +127,7 @@ export function serializeEvent(
       ? SOURCE_MODULE_LABELS[e.sourceModule as keyof typeof SOURCE_MODULE_LABELS] ?? e.sourceModule
       : null,
     sourceRecordId: e.sourceRecordId,
-    sourceUrl: sourceUrl(e.sourceModule, e.sourceRecordId),
+    sourceUrl: sourceUrl(e.sourceModule, e.sourceRecordId, (e.metadata ?? {}) as Record<string, unknown>),
     createdById: e.createdById,
     createdByName: e.createdBy?.name ?? null,
     createdByEmail: e.createdBy?.email ?? null,

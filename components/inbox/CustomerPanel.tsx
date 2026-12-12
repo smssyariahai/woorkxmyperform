@@ -6,6 +6,8 @@ import { Skeleton } from '@/components/ui/states';
 import { maskPhone, timeAgo } from '@/lib/utils';
 import { channelMeta } from './channel-meta';
 import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { TagPicker } from '@/components/crm/TagPicker';
 
 interface PanelData {
   customer: {
@@ -27,6 +29,9 @@ interface PanelData {
 
 export function CustomerPanel({ conversationId }: { conversationId: string }) {
   const [data, setData] = useState<PanelData | null>(null);
+  // Editor label pelanggan (Fase 1): null = tertutup, array = draf nama label.
+  const [labelDraft, setLabelDraft] = useState<string[] | null>(null);
+  const [labelBusy, setLabelBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -40,6 +45,27 @@ export function CustomerPanel({ conversationId }: { conversationId: string }) {
       alive = false;
     };
   }, [conversationId]);
+
+  async function saveLabels() {
+    if (!data || labelDraft === null) return;
+    setLabelBusy(true);
+    try {
+      const r = await fetch(`/api/customers/${data.customer.id}/tags?for=inbox`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tags: labelDraft }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setData({ ...data, customer: { ...data.customer, tags: j.data.tags } });
+      setLabelDraft(null);
+      toast.success('Label pelanggan diperbarui.');
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal menyimpan label.');
+    } finally {
+      setLabelBusy(false);
+    }
+  }
 
   if (!data) {
     return (
@@ -86,17 +112,44 @@ export function CustomerPanel({ conversationId }: { conversationId: string }) {
       <section>
         <div className="flex items-center justify-between mb-2.5">
           <CardTitle className="!text-[13px]">Label</CardTitle>
-          <button className="text-muted hover:text-brand" aria-label="Tambah label" title="Tambah label">
+          <button
+            className="text-muted hover:text-brand"
+            aria-label="Tambah label"
+            title="Tambah label"
+            onClick={() => setLabelDraft((c.tags ?? []).map((t) => t.name))}
+          >
             <Plus className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {(c.tags ?? []).length === 0 && <span className="text-[12px] text-muted">Belum ada label.</span>}
-          {(c.tags ?? []).map((t) => (
-            <Badge key={t.id} tone="blue">{t.name}</Badge>
-          ))}
-          {c.score && <Badge tone={c.score === 'Tinggi' ? 'green' : 'amber'}>Skor {c.score}</Badge>}
-        </div>
+        {labelDraft !== null ? (
+          <div className="space-y-2">
+            <TagPicker surface="inbox" value={labelDraft} onChange={setLabelDraft} />
+            <div className="flex justify-end gap-2">
+              <button
+                className="btn-secondary !px-3 !py-1.5 text-[12.5px]"
+                onClick={() => setLabelDraft(null)}
+                disabled={labelBusy}
+              >
+                Batal
+              </button>
+              <button
+                className="btn-primary !px-3 !py-1.5 text-[12.5px]"
+                onClick={saveLabels}
+                disabled={labelBusy}
+              >
+                {labelBusy ? 'Menyimpan…' : 'Simpan Label'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {(c.tags ?? []).length === 0 && <span className="text-[12px] text-muted">Belum ada label.</span>}
+            {(c.tags ?? []).map((t) => (
+              <Badge key={t.id} tone="blue">{t.name}</Badge>
+            ))}
+            {c.score && <Badge tone={c.score === 'Tinggi' ? 'green' : 'amber'}>Skor {c.score}</Badge>}
+          </div>
+        )}
       </section>
 
       <section>

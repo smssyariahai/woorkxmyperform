@@ -26,7 +26,7 @@ export async function GET() {
       prisma.customer.count({ where: { organizationId: orgId } }),
       prisma.lead.count({ where: { organizationId: orgId, createdAt: { gte: weekAgo } } }),
       prisma.conversation.count({
-        where: { organizationId: orgId, status: { in: ['NEW', 'OPEN', 'WAITING'] } },
+        where: { organizationId: orgId, status: { in: ['NEW', 'IN_PROGRESS'] } },
       }),
       prisma.lead.count({
         where: { organizationId: orgId, stage: { name: 'Menang' } },
@@ -120,7 +120,23 @@ export async function GET() {
       }),
     ]);
 
+    // Fase 4 widget CRM: fondasi agregat laporan yang sama
+    // (lib/reports/crm.ts, 30 hari). Tenant saja; kegagalan widget
+    // tidak menggagalkan statistik dashboard lama.
+    let crmWidget: unknown = null;
+    if (ctx.tenantCode) {
+      try {
+        const { parseReportRange } = await import('@/lib/reports/range');
+        const { getCrmWidget } = await import('@/lib/reports/crm');
+        const parsed = parseReportRange(new URLSearchParams());
+        if (parsed.ok) crmWidget = await getCrmWidget(prisma as any, orgId, parsed.range);
+      } catch {
+        crmWidget = null;
+      }
+    }
+
     return apiOk({
+      crmWidget,
       cards: {
         totalCustomers,
         newLeads,
