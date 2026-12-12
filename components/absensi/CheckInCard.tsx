@@ -222,10 +222,14 @@ export function CheckInCard({
       const form = new FormData();
       form.append('photo', compressed.file);
       form.append('kind', kind);
-      const res = await fetch('/api/absensi/photo', { method: 'POST', body: form });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.message || `Gagal mengunggah foto (${res.status}).`);
-      const photoId = (body as { photoId?: string }).photoId;
+      // apiJson meng-unwrap { success, data } — photoId ada di body.data,
+      // bukan di level atas (fetch manual lama membaca body.photoId -> selalu
+      // undefined -> "Server tidak mengembalikan photoId.").
+      const uploaded = await apiJson<{ photoId?: string }>('/api/absensi/photo', {
+        method: 'POST',
+        body: form,
+      });
+      const photoId = uploaded.photoId;
       if (!photoId) throw new Error('Server tidak mengembalikan photoId.');
       await doSubmit(kind, photoId);
     } catch (e) {
