@@ -333,6 +333,9 @@ export async function findMeetingOr404(id: string) {
     include: meetingInclude,
   });
   if (!meeting) throw apiErr('Meeting tidak ditemukan.', 404);
+  // Jadwal terlewat = selesai otomatis (status baris ikut diperbarui agar
+  // semua route melihat status yang sama).
+  meeting.status = await maybeAutoCompleteMeeting(meeting).catch(() => meeting.status);
   const [withUsers] = await attachMeetingUsers([meeting]);
   return withUsers as unknown as MeetingRow;
 }
@@ -518,6 +521,114 @@ export async function revokeAllGuestTokens(meetingId: string): Promise<void> {
     where: { meetingId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Penyelesaian otomatis meeting yang jadwalnya terlewat
+// ---------------------------------------------------------------------------
+// Meeting hanya menjadi COMPLETED bila host mengakhiri manual; peserta yang
+// menutup tab tanpa leave meninggalkan status ONGOING selamanya ("Berlangsung"
+// terus walau jadwalnya lewat berhari-hari). Aturan otomatis:
+// - SCHEDULED (belum pernah dimulai) + akhir efektif lewat -> COMPLETED.
+// - ONGOING + akhir efektif lewat + tidak ada sesi terbuka -> COMPLETED.
+// - ONGOING + akhir efektif + tenggang lewat -> COMPLETED walau sesi masih
+//   terbuka (sesi basi dari tab yang ditutup ditutup pada akhir efektif).
+// Meeting yang sedang berjalan melewati jadwal dengan orang masih di dalam
+// tidak diputus sebelum tenggang habis.
+
+/** Tenggang setelah jadwal selesai sebelum ONGOING dipaksa selesai. */
+export const MEET_AUTO_COMPLETE_GRACE_MINUTES = 60;
+
+/** Akhir efektif meeting: endsAt bila ada, else startsAt + durasi maks kantor. */
+export function meetingEffectiveEnd(
+  meeting: { startsAt: Date; endsAt: Date | null },
+  maxDurationMinutes: number
+): Date {
+  if (meeting.endsAt) return new Date(meeting.endsAt);
+  return new Date(new Date(meeting.startsAt).getTime() + maxDurationMinutes * 60000);
+}
+
+async function completeExpiredMeeting(meetingId: string, effectiveEnd: Date): Promise<void> {
+  // Tutup sesi basi pada akhir efektif agar durasi kehadiran masuk akal.
+  const open = await prisma.meetingSession.findMany({
+    where: { meetingId, leftAt: null },
+    select: { id: true, joinedAt: true },
+  });
+  for (const s of open) {
+    const leftAt = effectiveEnd > s.joinedAt ? effectiveEnd : s.joinedAt;
+    await prisma.meetingSession
+      .update({
+        where: { id: s.id },
+        data: {
+          leftAt,
+          durationSeconds: Math.max(
+            0,
+            Math.floor((leftAt.getTime() - new Date(s.joinedAt).getTime()) / 1000)
+          ),
+        },
+      })
+      .catch(() => {});
+  }
+  await prisma.meeting.update({ where: { id: meetingId }, data: { status: 'COMPLETED' } });
+  await revokeAllGuestTokens(meetingId).catch(() => {});
+}
+
+/**
+ * Selesaikan satu meeting bila jadwalnya sudah terlewat (aturan di atas).
+ * Mengembalikan status akhir meeting. Aman dipanggil berulang.
+ */
+export async function maybeAutoCompleteMeeting(meeting: {
+  id: string;
+  organizationId: string;
+  status: string;
+  startsAt: Date;
+  endsAt: Date | null;
+}): Promise<string> {
+  if (meeting.status !== 'SCHEDULED' && meeting.status !== 'ONGOING') return meeting.status;
+  const now = new Date();
+  // Cek murah tanpa query setting: endsAt ada dan belum lewat = belum selesai.
+  if (meeting.endsAt && new Date(meeting.endsAt) > now) return meeting.status;
+  const setting = await getMeetingSetting(meeting.organizationId);
+  const end = meetingEffectiveEnd(meeting, setting.maxDurationMinutes);
+  if (end > now) return meeting.status;
+  if (meeting.status === 'ONGOING') {
+    const graceEnd = new Date(end.getTime() + MEET_AUTO_COMPLETE_GRACE_MINUTES * 60000);
+    if (now < graceEnd) {
+      const open = await prisma.meetingSession.count({
+        where: { meetingId: meeting.id, leftAt: null },
+      });
+      if (open > 0) return meeting.status; // masih ada orang di dalam
+    }
+  }
+  await completeExpiredMeeting(meeting.id, end);
+  return 'COMPLETED';
+}
+
+/** Sapu meeting kantor yang jadwalnya terlewat (dipanggil daftar meeting). */
+export async function autoCompleteExpiredMeetings(organizationId: string): Promise<number> {
+  const now = new Date();
+  const setting = await getMeetingSetting(organizationId);
+  const candidates = await prisma.meeting.findMany({
+    where: {
+      organizationId,
+      status: { in: ['SCHEDULED', 'ONGOING'] },
+      OR: [
+        { endsAt: { lt: now } },
+        {
+          endsAt: null,
+          startsAt: { lt: new Date(now.getTime() - setting.maxDurationMinutes * 60000) },
+        },
+      ],
+    },
+    select: { id: true, organizationId: true, status: true, startsAt: true, endsAt: true },
+    take: 200,
+  });
+  let done = 0;
+  for (const m of candidates) {
+    const after = await maybeAutoCompleteMeeting(m).catch(() => m.status);
+    if (after === 'COMPLETED') done++;
+  }
+  return done;
 }
 
 // ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import { audit } from '@/lib/audit';
 import {
   MEETING_TYPES,
   attachMeetingUsers,
+  autoCompleteExpiredMeetings,
   createGuestToken,
   getMeetingSetting,
   hashMeetingPassword,
@@ -64,6 +65,9 @@ export async function GET(req: Request) {
   try {
     const ctx = await requirePermission('MEET_VIEW', req);
     const canManage = await userCanManageMeet(ctx);
+    // Meeting yang jadwalnya terlewat selesai otomatis sebelum daftar dibaca,
+    // agar tidak ada lagi status "Berlangsung" yang menggantung berhari-hari.
+    await autoCompleteExpiredMeetings(ctx.organizationId).catch(() => {});
     const url = new URL(req.url);
     const filter = url.searchParams.get('filter') || 'upcoming';
     const q = (url.searchParams.get('q') || '').trim();
