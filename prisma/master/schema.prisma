@@ -462,6 +462,10 @@ model BillingSettings {
   // ke client (lihat publicBillingSettings di lib/pricing-catalog.ts).
   qrisEnabled          Boolean  @default(false)
   sayaBayarApiKey      String?
+  // Template landing page woork.id (2026-12-14): key registry
+  // lib/marketing/landing-templates.ts; diubah Master lewat
+  // /admin/pengaturan. Default landing Klasik (sebelumnya).
+  landingTemplate      String   @default("klasik")
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 }

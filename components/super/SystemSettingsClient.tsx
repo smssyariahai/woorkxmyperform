@@ -2,11 +2,27 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Card, CardTitle } from '@/components/ui/primitives';
+import { Card, CardTitle, Badge } from '@/components/ui/primitives';
 import { Input, Field, PasswordInput } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { ShieldCheck, KeyRound, Save, Loader2, Timer, Mail, Send, QrCode } from 'lucide-react';
+import {
+  ShieldCheck,
+  KeyRound,
+  Save,
+  Loader2,
+  Timer,
+  Mail,
+  Send,
+  QrCode,
+  LayoutTemplate,
+  Eye,
+  Check,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  LANDING_TEMPLATES,
+  type LandingTemplateKey,
+} from '@/lib/marketing/landing-templates';
 
 const EMPTY = {
   google_client_id: '',
@@ -35,6 +51,10 @@ export function SystemSettingsClient() {
   const [sayaBayarKey, setSayaBayarKey] = useState('');
   const [sayaBayarKeyConfigured, setSayaBayarKeyConfigured] = useState(false);
   const [keySaving, setKeySaving] = useState(false);
+  const [activeLandingTemplate, setActiveLandingTemplate] =
+    useState<LandingTemplateKey | null>(null);
+  const [landingTemplateSaving, setLandingTemplateSaving] =
+    useState<LandingTemplateKey | null>(null);
 
   useEffect(() => {
     fetch('/api/super/system-settings')
@@ -55,7 +75,44 @@ export function SystemSettingsClient() {
         }
       })
       .catch(() => {});
+    fetch('/api/super/landing-template')
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && j.data?.activeTemplate) {
+          setActiveLandingTemplate(j.data.activeTemplate);
+        } else {
+          toast.error(j.message || 'Gagal memuat template landing page.');
+        }
+      })
+      .catch(() => toast.error('Gagal memuat template landing page.'));
   }, []);
+
+  async function activateLandingTemplate(template: (typeof LANDING_TEMPLATES)[number]) {
+    if (activeLandingTemplate === template.key) return;
+    if (
+      !confirm(
+        `Aktifkan template "${template.name}" sebagai landing page woork.id? Pengunjung akan langsung melihat tampilan baru ini.`
+      )
+    ) {
+      return;
+    }
+    setLandingTemplateSaving(template.key);
+    try {
+      const r = await fetch('/api/super/landing-template', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ template: template.key }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setActiveLandingTemplate(j.data?.activeTemplate ?? template.key);
+      toast.success(`Template landing page "${template.name}" diaktifkan.`);
+    } catch (e: any) {
+      toast.error(e.message || 'Gagal mengubah template landing page.');
+    } finally {
+      setLandingTemplateSaving(null);
+    }
+  }
 
   async function saveTrial(next: boolean) {
     const prev = trialEnabled;
@@ -195,6 +252,73 @@ export function SystemSettingsClient() {
           <ShieldCheck className="h-6 w-6 text-brand" /> Pengaturan Sistem
         </h1>
       </div>
+
+      <Card>
+        <CardTitle className="flex items-center gap-2">
+          <LayoutTemplate className="h-5 w-5 text-brand" /> Template Landing Page
+        </CardTitle>
+        <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+          Pilih tampilan halaman utama woork.id. Perubahan langsung berlaku untuk
+          pengunjung setelah diaktifkan. Pratinjau membuka template terpilih di tab
+          baru tanpa mengubah template aktif.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {LANDING_TEMPLATES.map((template) => {
+            const isActive = activeLandingTemplate === template.key;
+            const isSaving = landingTemplateSaving === template.key;
+            return (
+              <div
+                key={template.key}
+                className={cn(
+                  'flex flex-col rounded-card border p-4 transition-colors',
+                  isActive
+                    ? 'border-brand bg-brand-50/60 dark:bg-brand-900/10'
+                    : 'border-line bg-white dark:bg-slate-900'
+                )}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-[15px] font-bold text-ink">{template.name}</p>
+                  {isActive && <Badge tone="green">Aktif</Badge>}
+                </div>
+                <p className="mt-2 flex-1 text-[13px] leading-relaxed text-muted">
+                  {template.description}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    loading={isSaving}
+                    disabled={isActive || landingTemplateSaving !== null}
+                    onClick={() => activateLandingTemplate(template)}
+                    className="!px-4 !py-2"
+                  >
+                    {isActive ? (
+                      <>
+                        <Check className="h-4 w-4" /> Sedang Aktif
+                      </>
+                    ) : (
+                      'Aktifkan'
+                    )}
+                  </Button>
+                  <a
+                    href={`/?previewTemplate=${template.key}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary inline-flex min-h-[36px] items-center gap-1.5 px-4 py-2 text-[13px]"
+                  >
+                    <Eye className="h-4 w-4" /> Pratinjau
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {activeLandingTemplate === null && (
+          <p className="mt-3 flex items-center gap-2 text-[12.5px] text-muted">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Memuat template aktif…
+          </p>
+        )}
+      </Card>
 
       <Card>
         <CardTitle>Google OAuth Client ID (Untuk Login/Daftar via Gmail)</CardTitle>
