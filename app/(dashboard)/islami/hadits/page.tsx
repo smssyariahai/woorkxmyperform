@@ -304,7 +304,7 @@ export default function HaditsDatabasePage() {
             <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
               {/* Search Box */}
               <div className="relative w-full md:w-72">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type="text"
                   placeholder="Cari nama kitab, pengarang..."
@@ -317,7 +317,7 @@ export default function HaditsDatabasePage() {
               {/* Quick Hadith Number Input */}
               <form onSubmit={handleJumpToNumber} className="flex items-center gap-1.5 w-full md:w-auto">
                 <div className="relative flex-1 md:w-44">
-                  <Hash className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Hash className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     type="number"
                     min="1"
@@ -396,11 +396,11 @@ export default function HaditsDatabasePage() {
                         <span className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 font-bold text-xs flex items-center justify-center">
                           {idx + 1}
                         </span>
-                        <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                        <span className="text-[12px] font-semibold uppercase px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                           {kitab.grupLabel}
                         </span>
                       </div>
-                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                      <span className="text-[12px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                         {kitab.derajat || "Shahih & Hasan"}
                       </span>
                     </div>
@@ -420,7 +420,7 @@ export default function HaditsDatabasePage() {
                       <div>
                         <span className="font-medium text-slate-700 dark:text-slate-300">Pengarang:</span> {kitab.pengarang} ({kitab.wafat})
                       </div>
-                      <p className="line-clamp-2 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed mt-1">
+                      <p className="line-clamp-2 text-[12px] text-slate-600 dark:text-slate-400 leading-relaxed mt-1">
                         {kitab.deskripsi}
                       </p>
                     </div>
@@ -431,7 +431,7 @@ export default function HaditsDatabasePage() {
                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                       {kitab.totalHadits.toLocaleString("id-ID")} Hadits
                     </span>
-                    <div className="flex items-center gap-1 text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 font-medium transition-colors">
+                    <div className="flex items-center gap-1 text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 font-medium transition-colors">
                       <span>Buka Kitab</span>
                       <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                     </div>
@@ -490,7 +490,7 @@ export default function HaditsDatabasePage() {
                 {/* Jump to hadits number form */}
                 <form onSubmit={handleJumpToNumber} className="flex items-center gap-1">
                   <div className="relative">
-                    <Hash className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Hash className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input
                       type="number"
                       min="1"
@@ -513,7 +513,7 @@ export default function HaditsDatabasePage() {
               <div className="flex items-center justify-between w-full md:w-auto gap-2">
                 {/* Search in Reader */}
                 <div className="relative flex-1 md:w-60">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     type="text"
                     placeholder="Cari teks/terjemahan..."
@@ -527,7 +527,7 @@ export default function HaditsDatabasePage() {
                   {searchQuery && (
                     <button
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -543,7 +543,7 @@ export default function HaditsDatabasePage() {
                   >
                     A-
                   </button>
-                  <span className="text-[11px] font-mono px-1">{fontSize}px</span>
+                  <span className="text-[12px] font-mono px-1">{fontSize}px</span>
                   <button
                     onClick={() => handleChangeFontSize(2)}
                     className="px-2 py-1 text-xs font-bold hover:bg-white dark:hover:bg-slate-700 rounded transition-colors"
@@ -616,7 +616,7 @@ export default function HaditsDatabasePage() {
                             {itemKitabNama}
                           </span>
                           {item.derajat && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                            <span className="text-[12px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                               {item.derajat}
                             </span>
                           )}
@@ -629,7 +629,7 @@ export default function HaditsDatabasePage() {
                             className={`p-1.5 rounded-lg transition-colors ${
                               isSaved
                                 ? "bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400"
-                                : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600"
+                                : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-600"
                             }`}
                             title={isSaved ? "Hapus Tanda Baca" : "Simpan Tanda Baca"}
                           >
@@ -638,7 +638,7 @@ export default function HaditsDatabasePage() {
 
                           <button
                             onClick={() => handleCopyHadits(item)}
-                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors"
+                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-600 transition-colors"
                             title="Salin Teks Hadits"
                           >
                             {copiedId === item.id ? (
@@ -650,7 +650,7 @@ export default function HaditsDatabasePage() {
 
                           <button
                             onClick={() => handleShareHadits(item)}
-                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors"
+                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-600 transition-colors"
                             title="Bagikan Hadits"
                           >
                             <Share2 className="w-4 h-4" />
@@ -669,7 +669,7 @@ export default function HaditsDatabasePage() {
 
                       {/* Indonesian Translation */}
                       <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-lg text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed border-l-2 border-emerald-500">
-                        <div className="font-semibold text-[11px] text-emerald-700 dark:text-emerald-400 uppercase tracking-wider mb-1">
+                        <div className="font-semibold text-[12px] text-emerald-700 dark:text-emerald-400 uppercase tracking-wider mb-1">
                           Terjemahan:
                         </div>
                         <p>{itemTerjemahan}</p>
@@ -719,7 +719,7 @@ export default function HaditsDatabasePage() {
                     ? `Hadits No. ${activeNomorFilter} tidak ditemukan pada kitab ini.`
                     : "Tidak ada hadits yang ditemukan."}
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {activeNomorFilter !== null
                     ? "Pastikan nomor hadits berada dalam rentang nomor kitab yang dipilih, atau coba pilih kitab lain."
                     : "Coba ganti filter kitab atau gunakan kata kunci pencarian yang berbeda."}
@@ -810,7 +810,7 @@ export default function HaditsDatabasePage() {
                     </div>
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[12px] text-slate-500">
                         Disimpan: {new Date(b.savedAt).toLocaleDateString("id-ID")}
                       </span>
                     </div>
@@ -821,7 +821,7 @@ export default function HaditsDatabasePage() {
               <div className="bg-white dark:bg-slate-900 p-12 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-slate-500 space-y-2">
                 <Bookmark className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700" />
                 <p className="font-medium">Belum ada tanda baca tersimpan.</p>
-                <p className="text-xs text-slate-400">Klik ikon bookmark pada kartu hadits di tab Pembaca untuk menyimpan.</p>
+                <p className="text-xs text-slate-500">Klik ikon bookmark pada kartu hadits di tab Pembaca untuk menyimpan.</p>
               </div>
             )}
           </div>
@@ -850,7 +850,7 @@ export default function HaditsDatabasePage() {
                   <div className="text-xl font-bold text-slate-900 dark:text-slate-100">
                     {grup.totalHadits.toLocaleString("id-ID")} <span className="text-xs font-normal text-slate-500">Hadits</span>
                   </div>
-                  <ul className="text-[11px] text-slate-600 dark:text-slate-400 space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <ul className="text-[12px] text-slate-600 dark:text-slate-400 space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800">
                     {grup.kitabList.map((item, idx) => (
                       <li key={idx} className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3 h-3 text-emerald-500 flex-shrink-0" />
@@ -909,14 +909,14 @@ export default function HaditsDatabasePage() {
                         <td className="p-2.5 font-medium">{k.nama}</td>
                         <td className="p-2.5 text-sm" style={{ fontFamily: "'Amiri', 'Traditional Arabic', serif" }}>{k.namaArab}</td>
                         <td className="p-2.5">
-                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold uppercase">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[12px] font-semibold uppercase">
                             {k.grupLabel}
                           </span>
                         </td>
                         <td className="p-2.5 font-bold text-emerald-600 dark:text-emerald-400">
                           {k.totalHadits.toLocaleString("id-ID")}
                         </td>
-                        <td className="p-2.5 text-slate-500 text-[11px]">
+                        <td className="p-2.5 text-slate-500 text-[12px]">
                           {k.sumberData}
                         </td>
                       </tr>

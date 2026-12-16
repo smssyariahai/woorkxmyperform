@@ -1139,7 +1139,7 @@ export default function TabelHargaEmasPage() {
             }`}
           >
             <span>{alertMsg.text}</span>
-            <button onClick={() => setAlertMsg(null)} className="text-slate-400 hover:text-slate-600 font-bold ml-4">
+            <button onClick={() => setAlertMsg(null)} className="text-slate-500 hover:text-slate-600 font-bold ml-4">
               ×
             </button>
           </motion.div>
@@ -1164,9 +1164,9 @@ export default function TabelHargaEmasPage() {
 
                   <form onSubmit={handleUpdateTaksir24K} className="p-4 sm:p-5 space-y-3.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1 uppercase">Tanggal Update</label>
+                      <label className="block text-[12px] font-bold text-slate-700 mb-1 uppercase">Tanggal Update</label>
                       <div className="relative">
-                        <Calendar size={15} className="absolute left-3 top-2.5 text-slate-400" />
+                        <Calendar size={15} className="absolute left-3 top-2.5 text-slate-500" />
                         <input
                           type="date"
                           value={editTaksirDate}
@@ -1187,9 +1187,9 @@ export default function TabelHargaEmasPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1 uppercase">Harga Taksir 24K (per gram)</label>
+                      <label className="block text-[12px] font-bold text-slate-700 mb-1 uppercase">Harga Taksir 24K (per gram)</label>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-2.5 text-slate-400 font-bold text-sm">Rp</span>
+                        <span className="absolute left-3.5 top-2.5 text-slate-500 font-bold text-sm">Rp</span>
                         <input
                           type="text"
                           value={editTaksirValue}
@@ -1240,7 +1240,7 @@ export default function TabelHargaEmasPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="bg-slate-50 border-b border-slate-100 text-slate-500 font-semibold text-[11px] uppercase">
+                        <tr className="bg-slate-50 border-b border-slate-100 text-slate-500 font-semibold text-[12px] uppercase">
                           <th className="py-2.5 sm:py-3 px-3.5 sm:px-5">Karatase</th>
                           <th className="hidden sm:table-cell py-2.5 sm:py-3 px-3.5 sm:px-5">Kadar (%)</th>
                           <th className="hidden sm:table-cell py-2.5 sm:py-3 px-3.5 sm:px-5">Rumus Persentase</th>
@@ -1258,7 +1258,7 @@ export default function TabelHargaEmasPage() {
                                   <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
                                   <span className="font-extrabold text-slate-800">{k.karat} Karat</span>
                                   {k.code !== '-' && (
-                                    <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 text-[10px] rounded font-mono">
+                                    <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 text-[12px] rounded font-mono">
                                       {k.code}
                                     </span>
                                   )}
@@ -1353,7 +1353,7 @@ export default function TabelHargaEmasPage() {
                               <button
                                 type="button"
                                 onClick={() => setShowDateFilterModal(false)}
-                                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition"
+                                className="text-slate-500 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition"
                               >
                                 <X size={16} />
                               </button>
@@ -1361,7 +1361,7 @@ export default function TabelHargaEmasPage() {
 
                             {/* Quick Presets */}
                             <div className="space-y-1 mb-3">
-                              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Preset Cepat</label>
+                              <label className="text-[12px] font-bold text-slate-500 uppercase tracking-wider block">Preset Cepat</label>
                               <div className="grid grid-cols-3 gap-1.5">
                                 <button
                                   type="button"
@@ -1428,7 +1428,7 @@ export default function TabelHargaEmasPage() {
                             {/* Date Inputs */}
                             <div className="grid grid-cols-2 gap-2 mb-3">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-700 block mb-0.5">Tanggal Mulai</label>
+                                <label className="text-[12px] font-bold text-slate-700 block mb-0.5">Tanggal Mulai</label>
                                 <input
                                   type="date"
                                   value={tempStartDate}
@@ -1437,7 +1437,7 @@ export default function TabelHargaEmasPage() {
                                 />
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-700 block mb-0.5">Tanggal Selesai</label>
+                                <label className="text-[12px] font-bold text-slate-700 block mb-0.5">Tanggal Selesai</label>
                                 <input
                                   type="date"
                                   value={tempEndDate}
@@ -1567,7 +1567,7 @@ export default function TabelHargaEmasPage() {
                                 <Columns size={15} className="text-amber-500" />
                                 <span className="font-semibold text-slate-800">Filter Kolom</span>
                               </div>
-                              <span className="bg-slate-100 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold border border-slate-200">
+                              <span className="bg-slate-100 text-slate-600 text-[12px] px-1.5 py-0.5 rounded font-mono font-bold border border-slate-200">
                                 {visibleActiveGoldTypes.length}/{activeGoldTypes.length}
                               </span>
                             </button>
@@ -1586,7 +1586,7 @@ export default function TabelHargaEmasPage() {
                                 <Globe size={15} className="text-emerald-500" />
                                 <span className="font-semibold text-slate-800">Live Pasar Emas API</span>
                               </div>
-                              <span className="bg-emerald-500/10 text-emerald-600 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
+                              <span className="bg-emerald-500/10 text-emerald-600 text-[12px] font-mono font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
                                 18 API
                               </span>
                             </button>
@@ -1604,7 +1604,7 @@ export default function TabelHargaEmasPage() {
                                 <Zap size={15} className="text-emerald-500" />
                                 <span className="font-semibold text-slate-800">Sync Harga Live</span>
                               </div>
-                              <span className="bg-emerald-500/10 text-emerald-600 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
+                              <span className="bg-emerald-500/10 text-emerald-600 text-[12px] font-mono font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
                                 MANUAL
                               </span>
                             </button>
@@ -1668,7 +1668,7 @@ export default function TabelHargaEmasPage() {
                         <button
                           type="button"
                           onClick={toggleAllDates}
-                          className="hover:text-amber-900 text-[11px] sm:text-xs font-bold text-slate-700 bg-white hover:bg-amber-50 px-2.5 py-1 rounded-lg border border-slate-200 transition shadow-2xs flex items-center gap-1.5 cursor-pointer select-none"
+                          className="hover:text-amber-900 text-[12px] sm:text-xs font-bold text-slate-700 bg-white hover:bg-amber-50 px-2.5 py-1 rounded-lg border border-slate-200 transition shadow-2xs flex items-center gap-1.5 cursor-pointer select-none"
                         >
                           {isAllCollapsed ? (
                             <>
@@ -1686,7 +1686,7 @@ export default function TabelHargaEmasPage() {
                     )}
 
                     {filteredHistory.length === 0 ? (
-                      <div className="py-12 text-center text-slate-400 font-medium bg-white rounded-2xl border border-slate-100 p-6">
+                      <div className="py-12 text-center text-slate-500 font-medium bg-white rounded-2xl border border-slate-100 p-6">
                         {history.length === 0
                           ? "Belum ada riwayat harga harian yang dimasukkan."
                           : "Tidak ada riwayat harga emas yang cocok dengan filter tanggal."}
@@ -1728,12 +1728,12 @@ export default function TabelHargaEmasPage() {
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span className={`font-extrabold text-sm ${isToday ? 'text-sky-950' : 'text-slate-900'}`}>{formattedDate}</span>
                                       {isToday && (
-                                        <span className="text-[9px] font-extrabold bg-sky-500 text-white px-1.5 py-0.2 rounded-full shadow-2xs">
+                                        <span className="text-[12px] font-extrabold bg-sky-500 text-white px-1.5 py-0.2 rounded-full shadow-2xs">
                                           HARI INI
                                         </span>
                                       )}
                                     </div>
-                                    <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                    <div className="text-[12px] text-slate-500 flex items-center gap-1 mt-0.5">
                                       <span>Taksir 24K:</span>
                                       <span className="font-mono font-extrabold text-slate-900">
                                         Rp {formatRibuan(entry.hargaTaksir24K)}
@@ -1807,7 +1807,7 @@ export default function TabelHargaEmasPage() {
 
                                   {/* Accordion Chevron Indicator */}
                                   <div
-                                    className={`p-1 rounded-lg text-slate-400 hover:text-slate-700 transition-transform duration-200 ${
+                                    className={`p-1 rounded-lg text-slate-500 hover:text-slate-700 transition-transform duration-200 ${
                                       !isCollapsed ? 'rotate-180 text-slate-700' : ''
                                     }`}
                                   >
@@ -1835,7 +1835,7 @@ export default function TabelHargaEmasPage() {
 
                                           // Calculate % change compared to previous date
                                           let diffPercentStr = '+0%';
-                                          let diffColorClass = 'text-slate-400';
+                                          let diffColorClass = 'text-slate-500';
 
                                           if (sellVal && prevSellVal && prevSellVal > 0) {
                                             const diffPct = ((sellVal - prevSellVal) / prevSellVal) * 100;
@@ -1847,7 +1847,7 @@ export default function TabelHargaEmasPage() {
                                               diffColorClass = 'text-rose-600 font-bold';
                                             } else {
                                               diffPercentStr = '+0%';
-                                              diffColorClass = 'text-slate-400';
+                                              diffColorClass = 'text-slate-500';
                                             }
                                           }
 
@@ -1858,7 +1858,7 @@ export default function TabelHargaEmasPage() {
                                             >
                                               {/* Row 1: Title */}
                                               <div className="flex items-center justify-between gap-1 min-w-0">
-                                                <span className="font-bold text-[11px] sm:text-xs md:text-sm text-slate-800 truncate" title={type}>
+                                                <span className="font-bold text-[12px] sm:text-xs md:text-sm text-slate-800 truncate" title={type}>
                                                   {type}
                                                 </span>
                                               </div>
@@ -1868,15 +1868,15 @@ export default function TabelHargaEmasPage() {
                                                 <span className="font-extrabold text-xs sm:text-sm md:text-base text-slate-900 font-mono tracking-tight truncate">
                                                   {sellVal ? `Rp ${formatRibuan(sellVal)}` : '-'}
                                                 </span>
-                                                <span className={`text-[9px] sm:text-[10px] md:text-[11px] font-mono shrink-0 ${diffColorClass}`}>
+                                                <span className={`text-[12px] sm:text-[12px] md:text-[12px] font-mono shrink-0 ${diffColorClass}`}>
                                                   {diffPercentStr}
                                                 </span>
                                               </div>
 
                                               {/* Row 3: Buyback */}
-                                              <div className="flex items-center justify-between gap-1 text-[10px] sm:text-xs pt-1 border-t border-slate-100">
-                                                <span className="text-slate-400 font-medium shrink-0">Buyback:</span>
-                                                <span className="font-semibold text-slate-700 font-mono text-[10px] sm:text-xs truncate">
+                                              <div className="flex items-center justify-between gap-1 text-[12px] sm:text-xs pt-1 border-t border-slate-100">
+                                                <span className="text-slate-500 font-medium shrink-0">Buyback:</span>
+                                                <span className="font-semibold text-slate-700 font-mono text-[12px] sm:text-xs truncate">
                                                   {buybackVal ? `Rp ${formatRibuan(buybackVal)}` : '-'}
                                                 </span>
                                               </div>
@@ -1910,18 +1910,18 @@ export default function TabelHargaEmasPage() {
                             <th key={type} className="py-3.5 px-6 min-w-[150px]">
                               <div>{type}</div>
                               {goldTypeSources[type] && (
-                                <div className="text-[10px] text-amber-600 font-semibold normal-case truncate max-w-[140px] font-sans">
+                                <div className="text-[12px] text-amber-600 font-semibold normal-case truncate max-w-[140px] font-sans">
                                   Sumber: {goldTypeSources[type]}
                                 </div>
                               )}
                               {goldTypeCategories[type] && (
-                                <div className="text-[10px] text-blue-600 font-semibold normal-case truncate max-w-[140px] font-sans">
+                                <div className="text-[12px] text-blue-600 font-semibold normal-case truncate max-w-[140px] font-sans">
                                   Kat: {goldTypeCategories[type]}
                                 </div>
                               )}
                               {goldTypeDescriptions[type] && (
                                 <div
-                                  className="text-[10px] text-slate-400 font-normal normal-case truncate max-w-[140px] font-sans"
+                                  className="text-[12px] text-slate-500 font-normal normal-case truncate max-w-[140px] font-sans"
                                   title={goldTypeDescriptions[type]}
                                 >
                                   {goldTypeDescriptions[type]}
@@ -1937,7 +1937,7 @@ export default function TabelHargaEmasPage() {
                           <tr>
                             <td
                               colSpan={2 + visibleActiveGoldTypes.length + (hasWriteAccess ? 1 : 0)}
-                              className="py-12 text-center text-slate-400 font-medium"
+                              className="py-12 text-center text-slate-500 font-medium"
                             >
                               {history.length === 0
                                 ? "Belum ada riwayat harga harian yang dimasukkan."
@@ -1983,16 +1983,16 @@ export default function TabelHargaEmasPage() {
                                       {sellVal || buybackVal ? (
                                         <div className="flex flex-col gap-1 min-w-[130px]">
                                           <div className="flex items-center justify-between gap-1.5 bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Beli</span>
+                                            <span className="text-[12px] font-bold text-slate-500 uppercase tracking-tight">Beli</span>
                                             <span className="font-extrabold text-slate-800">{sellVal ? `Rp ${formatRibuan(sellVal)}` : '-'}</span>
                                           </div>
                                           <div className="flex items-center justify-between gap-1.5 bg-emerald-50/70 px-2 py-0.5 rounded border border-emerald-100/80">
-                                            <span className="text-[10px] font-extrabold text-emerald-600 uppercase tracking-tight">Buyback</span>
+                                            <span className="text-[12px] font-extrabold text-emerald-600 uppercase tracking-tight">Buyback</span>
                                             <span className="font-bold text-emerald-700">{buybackVal ? `Rp ${formatRibuan(buybackVal)}` : '-'}</span>
                                           </div>
                                         </div>
                                       ) : (
-                                        <span className="text-slate-400 text-center block">-</span>
+                                        <span className="text-slate-500 text-center block">-</span>
                                       )}
                                     </td>
                                   );
@@ -2125,7 +2125,7 @@ export default function TabelHargaEmasPage() {
                             }, [])
                             .map((item, idx) => {
                               if (item === '...') {
-                                return <span key={`ellipsis-${idx}`} className="px-1.5 text-slate-400 text-xs font-bold">...</span>;
+                                return <span key={`ellipsis-${idx}`} className="px-1.5 text-slate-500 text-xs font-bold">...</span>;
                               }
                               const pageNum = item as number;
                               return (
@@ -2239,7 +2239,7 @@ export default function TabelHargaEmasPage() {
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1 uppercase">Harga Taksir 24K (per gram)</label>
                     <div className="relative">
-                      <span className="absolute left-3 top-2 text-slate-400 font-bold text-xs">Rp</span>
+                      <span className="absolute left-3 top-2 text-slate-500 font-bold text-xs">Rp</span>
                       <input
                         type="text"
                         required
@@ -2268,9 +2268,9 @@ export default function TabelHargaEmasPage() {
                           <label className="block text-xs font-extrabold text-slate-800 mb-1.5 truncate">{type}</label>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
-                              <span className="block text-[10px] font-bold text-slate-500 mb-0.5">Harga Beli</span>
+                              <span className="block text-[12px] font-bold text-slate-500 mb-0.5">Harga Beli</span>
                               <div className="relative">
-                                <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
+                                <span className="absolute left-2.5 top-1.5 text-slate-500 font-bold text-xs">Rp</span>
                                 <input
                                   type="text"
                                   value={modalPrices[type] || '0'}
@@ -2286,9 +2286,9 @@ export default function TabelHargaEmasPage() {
                               </div>
                             </div>
                             <div>
-                              <span className="block text-[10px] font-bold text-emerald-600 mb-0.5">Buyback</span>
+                              <span className="block text-[12px] font-bold text-emerald-600 mb-0.5">Buyback</span>
                               <div className="relative">
-                                <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
+                                <span className="absolute left-2.5 top-1.5 text-slate-500 font-bold text-xs">Rp</span>
                                 <input
                                   type="text"
                                   value={modalBuybackPrices[type] || '0'}
@@ -2404,7 +2404,7 @@ export default function TabelHargaEmasPage() {
                 </div>
                 <button
                   onClick={() => setShowImportModal(false)}
-                  className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition"
+                  className="text-slate-500 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition"
                 >
                   <X size={20} />
                 </button>
@@ -2412,15 +2412,15 @@ export default function TabelHargaEmasPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Total Tanggal Terbaca</span>
+                  <span className="text-[12px] text-slate-500 font-bold uppercase block">Total Tanggal Terbaca</span>
                   <span className="font-mono font-extrabold text-amber-600 text-base">{Object.keys(importDataMap).length} Tanggal</span>
                 </div>
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Jenis Emas Baru</span>
+                  <span className="text-[12px] text-slate-500 font-bold uppercase block">Jenis Emas Baru</span>
                   <span className="font-mono font-extrabold text-emerald-600 text-base">{importNewGoldTypes.length} Jenis</span>
                 </div>
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 col-span-2 sm:col-span-1">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Status Format</span>
+                  <span className="text-[12px] text-slate-500 font-bold uppercase block">Status Format</span>
                   <span className="font-mono font-bold text-slate-700 text-xs flex items-center gap-1 mt-1">
                     <CheckCircle2 size={14} className="text-emerald-500" /> Siap di-import
                   </span>
@@ -2433,7 +2433,7 @@ export default function TabelHargaEmasPage() {
                   <div>
                     <strong className="font-bold block">Jenis Emas Baru Ditemukan:</strong>
                     <p className="text-slate-700 mt-0.5">{importNewGoldTypes.join(', ')}</p>
-                    <p className="text-[11px] text-amber-600 mt-1">Jenis emas di atas akan otomatis ditambahkan ke daftar kolom aktif saat di-import.</p>
+                    <p className="text-[12px] text-amber-600 mt-1">Jenis emas di atas akan otomatis ditambahkan ke daftar kolom aktif saat di-import.</p>
                   </div>
                 </div>
               )}
@@ -2443,9 +2443,9 @@ export default function TabelHargaEmasPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
                   <div>
                     <h4 className="font-extrabold text-xs text-slate-800">Pilih Kolom Emas untuk Di-import</h4>
-                    <p className="text-[11px] text-slate-500">Pilih jenis emas yang ingin disimpan ke database (minimal 1)</p>
+                    <p className="text-[12px] text-slate-500">Pilih jenis emas yang ingin disimpan ke database (minimal 1)</p>
                   </div>
-                  <div className="flex gap-2 text-[10px]">
+                  <div className="flex gap-2 text-[12px]">
                     <button
                       onClick={() => {
                         setSelectedImportGoldTypes(importedGoldTypes);
@@ -2536,13 +2536,13 @@ export default function TabelHargaEmasPage() {
                         const isSelected = selectedImportGoldTypes.includes(typeName);
                         if (!isSelected) return null;
                         return (
-                          <th key={typeName} className="p-2 text-center border-r border-slate-200 text-[11px] text-slate-800" colSpan={2}>
+                          <th key={typeName} className="p-2 text-center border-r border-slate-200 text-[12px] text-slate-800" colSpan={2}>
                             {typeName}
                           </th>
                         );
                       })}
                     </tr>
-                    <tr className="bg-slate-100/80 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                    <tr className="bg-slate-100/80 border-b border-slate-200 text-[12px] uppercase tracking-wider text-slate-500">
                       {importedGoldTypes.map((typeName) => {
                         const isSelected = selectedImportGoldTypes.includes(typeName);
                         if (!isSelected) return null;
@@ -2593,7 +2593,7 @@ export default function TabelHargaEmasPage() {
               </div>
 
               {Object.keys(importDataMap).length > 15 && (
-                <p className="text-[11px] text-slate-500 text-center italic">
+                <p className="text-[12px] text-slate-500 text-center italic">
                   Menampilkan 15 tanggal pertama dari total {Object.keys(importDataMap).length} tanggal.
                 </p>
               )}
@@ -2641,7 +2641,7 @@ export default function TabelHargaEmasPage() {
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-bold text-base text-slate-900">Live Pasar Emas</h3>
-                    <span className="bg-emerald-100 text-emerald-800 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border border-emerald-200">
+                    <span className="bg-emerald-100 text-emerald-800 text-[12px] font-mono font-bold px-2 py-0.5 rounded-full border border-emerald-200">
                       18 ENDPOINTS LIVE
                     </span>
                   </div>
@@ -2669,7 +2669,7 @@ export default function TabelHargaEmasPage() {
                   </button>
                   <button
                     onClick={() => setShowLiveMarket(false)}
-                    className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition border border-slate-200"
+                    className="text-slate-500 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition border border-slate-200"
                   >
                     <X size={16} />
                   </button>
@@ -2691,29 +2691,29 @@ export default function TabelHargaEmasPage() {
                         <div className="flex justify-between items-start gap-1">
                           <div className="min-w-0">
                             <h4 className="text-xs font-bold text-slate-900 truncate" title={sourceInfo.name}>{sourceInfo.name}</h4>
-                            <span className="text-[10px] text-slate-500 block font-medium truncate">{sourceInfo.sourceName}</span>
+                            <span className="text-[12px] text-slate-500 block font-medium truncate">{sourceInfo.sourceName}</span>
                           </div>
-                          <span className="text-[9px] bg-slate-200 text-slate-700 font-mono px-1.5 py-0.5 rounded shrink-0">
+                          <span className="text-[12px] bg-slate-200 text-slate-700 font-mono px-1.5 py-0.5 rounded shrink-0">
                             {items.length > 0 ? `${items.length} item` : '0 item'}
                           </span>
                         </div>
 
                         <div className="space-y-1 bg-white p-2 rounded-lg border border-slate-200/80 shadow-2xs">
                           <div className="flex justify-between items-baseline">
-                            <span className="text-[10px] text-slate-500 font-semibold uppercase">Harga Jual:</span>
+                            <span className="text-[12px] text-slate-500 font-semibold uppercase">Harga Jual:</span>
                             <span className="text-xs font-extrabold font-mono text-emerald-700">
                               {parsed.sellPrice ? `Rp ${formatRibuan(parsed.sellPrice)}` : '-'}
                             </span>
                           </div>
                           <div className="flex justify-between items-baseline">
-                            <span className="text-[10px] text-slate-500 font-semibold uppercase">Buyback:</span>
+                            <span className="text-[12px] text-slate-500 font-semibold uppercase">Buyback:</span>
                             <span className="text-xs font-bold font-mono text-amber-700">
                               {parsed.buybackPrice ? `Rp ${formatRibuan(parsed.buybackPrice)}` : '-'}
                             </span>
                           </div>
                         </div>
 
-                        <p className="text-[10px] text-slate-500 truncate leading-snug" title={parsed.materialType || sourceInfo.defaultDesc}>
+                        <p className="text-[12px] text-slate-500 truncate leading-snug" title={parsed.materialType || sourceInfo.defaultDesc}>
                           ℹ️ {parsed.materialType ? parsed.materialType : sourceInfo.defaultDesc}
                         </p>
                       </div>
@@ -2726,7 +2726,7 @@ export default function TabelHargaEmasPage() {
                             openHistoryModal(null);
                             handleAutoFillFromApi();
                           }}
-                          className="w-full text-[10px] bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-950 border border-slate-200 font-bold py-1.5 px-2 rounded-lg transition flex items-center justify-center gap-1 mt-1 shadow-2xs"
+                          className="w-full text-[12px] bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-950 border border-slate-200 font-bold py-1.5 px-2 rounded-lg transition flex items-center justify-center gap-1 mt-1 shadow-2xs"
                         >
                           + Gunakan di Form Input
                         </button>
@@ -2736,7 +2736,7 @@ export default function TabelHargaEmasPage() {
                 })}
               </div>
 
-              <div className="pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+              <div className="pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-slate-500">
                 <span>Sumber Data: <strong className="text-slate-700">18 Endpoints Logam Mulia API (iamutaki/workers)</strong></span>
                 <div className="flex items-center gap-2">
                   {hasWriteAccess && (
@@ -2783,7 +2783,7 @@ export default function TabelHargaEmasPage() {
 
                 <button
                   onClick={() => setShowTypeSettings(false)}
-                  className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition border border-slate-200"
+                  className="text-slate-500 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition border border-slate-200"
                 >
                   <X size={16} />
                 </button>
@@ -2815,12 +2815,12 @@ export default function TabelHargaEmasPage() {
                             <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                               <span className="font-bold text-slate-900 text-xs">{type}</span>
                               {source && !isEditing && (
-                                <span className="bg-amber-100 text-amber-900 text-[10px] font-semibold px-2 py-0.5 rounded border border-amber-200">
+                                <span className="bg-amber-100 text-amber-900 text-[12px] font-semibold px-2 py-0.5 rounded border border-amber-200">
                                   {source}
                                 </span>
                               )}
                               {category && !isEditing && (
-                                <span className="bg-blue-100 text-blue-900 text-[10px] font-semibold px-2 py-0.5 rounded border border-blue-200">
+                                <span className="bg-blue-100 text-blue-900 text-[12px] font-semibold px-2 py-0.5 rounded border border-blue-200">
                                   {category}
                                 </span>
                               )}
@@ -2855,7 +2855,7 @@ export default function TabelHargaEmasPage() {
                           {isEditing ? (
                             <div className="space-y-2 pt-2 border-t border-slate-200 bg-white p-2.5 rounded-lg border border-slate-200 shadow-2xs">
                               <div>
-                                <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Deskripsi</label>
+                                <label className="block text-[12px] font-semibold text-slate-600 mb-0.5">Deskripsi</label>
                                 <input
                                   type="text"
                                   value={editingTypeDescValue}
@@ -2866,7 +2866,7 @@ export default function TabelHargaEmasPage() {
                               </div>
                               <div className="grid grid-cols-2 gap-2">
                                 <div>
-                                  <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Sumber Data</label>
+                                  <label className="block text-[12px] font-semibold text-slate-600 mb-0.5">Sumber Data</label>
                                   <input
                                     type="text"
                                     value={editingTypeSourceValue}
@@ -2876,7 +2876,7 @@ export default function TabelHargaEmasPage() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Kategori</label>
+                                  <label className="block text-[12px] font-semibold text-slate-600 mb-0.5">Kategori</label>
                                   <input
                                     type="text"
                                     value={editingTypeCategoryValue}
@@ -2904,8 +2904,8 @@ export default function TabelHargaEmasPage() {
                               </div>
                             </div>
                           ) : (
-                            <p className="text-[11px] text-slate-600 leading-normal">
-                              {desc ? desc : <span className="text-slate-400 italic">Tidak ada deskripsi</span>}
+                            <p className="text-[12px] text-slate-600 leading-normal">
+                              {desc ? desc : <span className="text-slate-500 italic">Tidak ada deskripsi</span>}
                             </p>
                           )}
                         </div>
@@ -2921,7 +2921,7 @@ export default function TabelHargaEmasPage() {
                   </label>
                   <div className="space-y-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
+                      <label className="block text-[12px] font-semibold text-slate-700 mb-0.5">
                         Nama Emas <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -2934,8 +2934,8 @@ export default function TabelHargaEmasPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                        Deskripsi <span className="text-slate-400">(Opsional)</span>
+                      <label className="block text-[12px] font-semibold text-slate-700 mb-0.5">
+                        Deskripsi <span className="text-slate-500">(Opsional)</span>
                       </label>
                       <textarea
                         value={newTypeDescription}
@@ -2947,8 +2947,8 @@ export default function TabelHargaEmasPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                        Sumber Data <span className="text-slate-400">(Opsional)</span>
+                      <label className="block text-[12px] font-semibold text-slate-700 mb-0.5">
+                        Sumber Data <span className="text-slate-500">(Opsional)</span>
                       </label>
                       <input
                         type="text"
@@ -2960,8 +2960,8 @@ export default function TabelHargaEmasPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                        Kategori <span className="text-slate-400">(Opsional)</span>
+                      <label className="block text-[12px] font-semibold text-slate-700 mb-0.5">
+                        Kategori <span className="text-slate-500">(Opsional)</span>
                       </label>
                       <input
                         type="text"
@@ -3037,7 +3037,7 @@ export default function TabelHargaEmasPage() {
                   <button
                     type="button"
                     onClick={() => setShowColumnFilter(false)}
-                    className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition border border-slate-200"
+                    className="text-slate-500 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition border border-slate-200"
                   >
                     <X size={16} />
                   </button>
@@ -3062,14 +3062,14 @@ export default function TabelHargaEmasPage() {
                           <span className="font-extrabold text-slate-900 text-xs truncate" title={sourceName}>
                             {sourceName}
                           </span>
-                          <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded-full font-mono">
+                          <span className="text-[12px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded-full font-mono">
                             {visibleInGroupCount}/{typesInGroup.length}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => toggleSourceGroup(sourceName, typesInGroup)}
-                          className="text-[10px] font-bold text-amber-900 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 px-2 py-0.5 rounded border border-amber-300 transition"
+                          className="text-[12px] font-bold text-amber-900 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 px-2 py-0.5 rounded border border-amber-300 transition"
                         >
                           {allInGroupVisible ? 'Sembunyikan' : 'Pilih Semua'}
                         </button>
@@ -3089,7 +3089,7 @@ export default function TabelHargaEmasPage() {
                                   : 'bg-white text-slate-600 border-slate-300 hover:border-slate-400 hover:bg-slate-100'
                               }`}
                             >
-                              {isVisible ? <Eye size={12} className="text-slate-950" /> : <EyeOff size={12} className="text-slate-400" />}
+                              {isVisible ? <Eye size={12} className="text-slate-950" /> : <EyeOff size={12} className="text-slate-500" />}
                               <span>{type}</span>
                             </button>
                           );

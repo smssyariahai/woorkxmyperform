@@ -110,7 +110,7 @@ const COMPASS_THEMES: Record<CompassThemeId, CompassThemeData> = {
     tickMinor: 'bg-slate-300',
     cardinalNorth: 'text-emerald-600',
     cardinalOther: 'text-slate-600',
-    degreeColor: 'text-slate-400',
+    degreeColor: 'text-slate-500',
     centerBg: '#f8fafc',
     centerBorder: 'border-slate-200',
     centerDegree: 'text-slate-900',
@@ -163,12 +163,12 @@ const COMPASS_THEMES: Record<CompassThemeId, CompassThemeData> = {
     tickMajor: 'bg-emerald-400',
     tickMinor: 'bg-slate-700',
     cardinalNorth: 'text-cyan-400',
-    cardinalOther: 'text-slate-400',
+    cardinalOther: 'text-slate-500',
     degreeColor: 'text-slate-500',
     centerBg: '#030712',
     centerBorder: 'border-cyan-600',
     centerDegree: 'text-cyan-300',
-    centerLabel: 'text-slate-400',
+    centerLabel: 'text-slate-500',
     centerSubtext: 'text-emerald-400',
     bezelDefault: '#38bdf8',
     bezelAligned: '#10b981',
@@ -1035,7 +1035,7 @@ export default function KompasKiblatPage() {
               </button>
             </div>
 
-            <p className="text-[11px] text-slate-400 mt-4 max-w-xs">
+            <p className="text-[12px] text-slate-500 mt-4 max-w-xs">
               💡 <span className="font-semibold text-slate-300">Tips Chrome Android:</span> Ketuk ikon gembok/setelan di sebelah kiri alamat URL Chrome &gt; Izin &gt; Izinkan Kamera &amp; Sensor.
             </p>
           </div>
@@ -1057,10 +1057,10 @@ export default function KompasKiblatPage() {
                   setActiveMode('compass');
                   setCameraError(null);
                 }}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[12px] font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   !isCameraMode
                     ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-500 hover:text-white'
                 }`}
                 title="Beralih ke Kompas Digital"
               >
@@ -1074,7 +1074,7 @@ export default function KompasKiblatPage() {
                   setCameraPermissionDenied(false);
                   setActiveMode('camera');
                 }}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[12px] font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   isCameraMode
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -1155,8 +1155,8 @@ export default function KompasKiblatPage() {
               <div className="absolute top-16 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-md z-30 py-1.5 px-3.5 rounded-full bg-emerald-50/95 backdrop-blur-md border border-emerald-300 text-emerald-900 flex items-center justify-between gap-2 text-xs shadow-lg animate-in fade-in slide-in-from-top-2 duration-200">
                 <div className="flex items-center gap-1.5 truncate">
                   <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                  <span className="text-[11px] font-bold truncate">Sensor Kompas Aktif (Real-time)</span>
-                  <span className="text-[10px] text-emerald-700 font-mono shrink-0">({Math.round(heading)}°)</span>
+                  <span className="text-[12px] font-bold truncate">Sensor Kompas Aktif (Real-time)</span>
+                  <span className="text-[12px] text-emerald-700 font-mono shrink-0">({Math.round(heading)}°)</span>
                 </div>
                 <button
                   type="button"
@@ -1177,7 +1177,7 @@ export default function KompasKiblatPage() {
                       <h3 className="font-extrabold text-amber-900 text-xs">
                         {isInIframe ? 'Sensor Kompas Dibatasi di Mode Pratinjau (Iframe)' : 'Sensor Kompas Belum Terhubung'}
                       </h3>
-                      <p className="text-[11px] text-amber-800/90 leading-snug mt-0.5">
+                      <p className="text-[12px] text-amber-800/90 leading-snug mt-0.5">
                         {isInIframe 
                           ? 'Chrome HP membatasi sensor kompas di dalam frame pratinjau. Buka di Tab Baru Chrome agar kompas langsung berputar otomatis mengikuti HP Anda.'
                           : 'Gerakkan ponsel Anda atau ketuk tombol di bawah untuk mengizinkan sensor gerak Chrome.'}
@@ -1287,10 +1287,10 @@ export default function KompasKiblatPage() {
                 <span className={`absolute left-3.5 sm:left-5 md:left-6 ${currentTheme.cardinalOther} font-bold text-xs sm:text-sm md:text-base ${currentTheme.fontFamily === 'serif' ? 'font-serif' : currentTheme.fontFamily === 'mono' ? 'font-mono' : 'font-sans'}`}>B</span>
 
                 {/* Degree Numbers */}
-                <span className={`absolute top-9 sm:top-12 md:top-14 text-[10px] sm:text-xs md:text-sm ${currentTheme.degreeColor} font-mono font-semibold`}>0°</span>
-                <span className={`absolute right-9 sm:right-12 md:right-14 text-[10px] sm:text-xs md:text-sm ${currentTheme.degreeColor} font-mono font-semibold`}>90°</span>
-                <span className={`absolute bottom-9 sm:bottom-12 md:bottom-14 text-[10px] sm:text-xs md:text-sm ${currentTheme.degreeColor} font-mono font-semibold`}>180°</span>
-                <span className={`absolute left-9 sm:left-12 md:left-14 text-[10px] sm:text-xs md:text-sm ${currentTheme.degreeColor} font-mono font-semibold`}>270°</span>
+                <span className={`absolute top-9 sm:top-12 md:top-14 text-[12px] sm:text-xs md:text-sm ${currentTheme.degreeColor} font-mono font-semibold`}>0°</span>
+                <span className={`absolute right-9 sm:right-12 md:right-14 text-[12px] sm:text-xs md:text-sm ${currentTheme.degreeColor} font-mono font-semibold`}>90°</span>
+                <span className={`absolute bottom-9 sm:bottom-12 md:bottom-14 text-[12px] sm:text-xs md:text-sm ${currentTheme.degreeColor} font-mono font-semibold`}>180°</span>
+                <span className={`absolute left-9 sm:left-12 md:left-14 text-[12px] sm:text-xs md:text-sm ${currentTheme.degreeColor} font-mono font-semibold`}>270°</span>
 
                 {/* INNER KAABA PIN (Positioned at exact Qibla Angle on Dial) */}
                 <div 
@@ -1317,7 +1317,7 @@ export default function KompasKiblatPage() {
                   <span className={`text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black font-mono leading-none my-0.5 ${currentTheme.centerDegree}`}>
                     {Math.round(effectiveHeading)}°
                   </span>
-                  <span className={`text-[10px] sm:text-xs md:text-sm font-bold ${currentTheme.centerSubtext}`}>
+                  <span className={`text-[12px] sm:text-xs md:text-sm font-bold ${currentTheme.centerSubtext}`}>
                     {getCardinalDirection(effectiveHeading)}
                   </span>
                 </div>
@@ -1329,7 +1329,7 @@ export default function KompasKiblatPage() {
             <div className="mt-2 sm:mt-3 w-full max-w-sm sm:max-w-md md:max-w-lg mx-auto flex items-center justify-around px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-slate-900 border border-slate-800 text-white shadow-md shrink-0">
               {/* Sebelah kiri Arah Kiblat: Petunjuk / Status Penyelarasan */}
               <div className="text-center flex-1 px-1">
-                <span className={`text-[10px] block font-bold ${isAligned ? 'text-emerald-400' : 'text-slate-400'}`}>
+                <span className={`text-[12px] block font-bold ${isAligned ? 'text-emerald-400' : 'text-slate-500'}`}>
                   {isAligned ? 'Status' : 'Petunjuk'}
                 </span>
                 <span className={`font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1 ${
@@ -1355,7 +1355,7 @@ export default function KompasKiblatPage() {
 
               {/* Arah Kiblat */}
               <div className="text-center flex-1 px-1">
-                <span className="text-[10px] text-slate-400 block font-bold">Arah Kiblat</span>
+                <span className="text-[12px] text-slate-500 block font-bold">Arah Kiblat</span>
                 <span className="font-extrabold text-emerald-400 font-mono text-sm sm:text-base">{qiblaAngle}°</span>
               </div>
 
@@ -1363,7 +1363,7 @@ export default function KompasKiblatPage() {
 
               {/* Jarak Ka'bah */}
               <div className="text-center flex-1 px-1">
-                <span className="text-[10px] text-slate-400 block font-bold">Jarak Ka'bah</span>
+                <span className="text-[12px] text-slate-500 block font-bold">Jarak Ka'bah</span>
                 <span className="font-extrabold text-amber-300 font-mono text-xs sm:text-sm">{distanceKm.toLocaleString('id-ID')} km</span>
               </div>
             </div>
@@ -1378,7 +1378,7 @@ export default function KompasKiblatPage() {
               <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-2 bg-emerald-600/90 text-white rounded-2xl backdrop-blur-md shadow-lg animate-pulse border border-emerald-400">
                 <ChevronLeft size={20} className="animate-bounce" />
                 <div className="text-left">
-                  <span className="text-[10px] font-bold block opacity-80">Kiblat di Kiri</span>
+                  <span className="text-[12px] font-bold block opacity-80">Kiblat di Kiri</span>
                   <span className="text-xs font-black">{Math.abs(angleDiff).toFixed(0)}°</span>
                 </div>
               </div>
@@ -1388,7 +1388,7 @@ export default function KompasKiblatPage() {
             {angleDiff > FOV_DEG / 2 && (
               <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-2 bg-emerald-600/90 text-white rounded-2xl backdrop-blur-md shadow-lg animate-pulse border border-emerald-400">
                 <div className="text-right">
-                  <span className="text-[10px] font-bold block opacity-80">Kiblat di Kanan</span>
+                  <span className="text-[12px] font-bold block opacity-80">Kiblat di Kanan</span>
                   <span className="text-xs font-black">{Math.abs(angleDiff).toFixed(0)}°</span>
                 </div>
                 <ChevronRight size={20} className="animate-bounce" />
@@ -1426,7 +1426,7 @@ export default function KompasKiblatPage() {
                 <div className="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[14px] border-t-emerald-500 -mt-1 drop-shadow-md" />
 
                 {/* Kaaba Distance Tag */}
-                <div className="mt-1 px-3 py-0.5 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-white text-[10px] sm:text-xs font-extrabold whitespace-nowrap shadow-md">
+                <div className="mt-1 px-3 py-0.5 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-white text-[12px] sm:text-xs font-extrabold whitespace-nowrap shadow-md">
                   Ka'bah • {distanceKm.toLocaleString('id-ID')} km
                 </div>
 
@@ -1469,7 +1469,7 @@ export default function KompasKiblatPage() {
                   </div>
 
                   <div className="w-full text-center py-1 bg-amber-500/10 rounded-lg border border-amber-400/30">
-                    <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">
+                    <span className="text-[12px] font-black text-amber-300 uppercase tracking-widest">
                       KIBLAT {qiblaAngle}°
                     </span>
                   </div>
@@ -1485,7 +1485,7 @@ export default function KompasKiblatPage() {
           <div className="z-10 w-full max-w-sm sm:max-w-md mx-auto flex items-center justify-around px-4 py-2 rounded-2xl border text-xs shadow-xs bg-black/60 backdrop-blur-md border-white/10 text-white shrink-0">
             {/* Sebelah kiri Arah Kiblat: Petunjuk / Status Penyelarasan */}
             <div className="text-center flex-1 px-1">
-              <span className={`text-[10px] block font-bold ${isAligned ? 'text-emerald-400' : 'text-slate-400'}`}>
+              <span className={`text-[12px] block font-bold ${isAligned ? 'text-emerald-400' : 'text-slate-500'}`}>
                 {isAligned ? 'Status' : 'Petunjuk'}
               </span>
               <span className={`font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1 ${
@@ -1511,7 +1511,7 @@ export default function KompasKiblatPage() {
 
             {/* Arah Kiblat */}
             <div className="text-center flex-1 px-1">
-              <span className="text-[10px] text-slate-400 block font-bold">Arah Kiblat</span>
+              <span className="text-[12px] text-slate-500 block font-bold">Arah Kiblat</span>
               <span className="font-extrabold text-emerald-400 font-mono text-sm">{qiblaAngle}°</span>
             </div>
 
@@ -1519,7 +1519,7 @@ export default function KompasKiblatPage() {
 
             {/* Jarak Ka'bah */}
             <div className="text-center flex-1 px-1">
-              <span className="text-[10px] text-slate-400 block font-bold">Jarak Ka'bah</span>
+              <span className="text-[12px] text-slate-500 block font-bold">Jarak Ka'bah</span>
               <span className="font-extrabold text-amber-300 font-mono text-xs">{distanceKm.toLocaleString('id-ID')} km</span>
             </div>
           </div>
@@ -1565,7 +1565,7 @@ export default function KompasKiblatPage() {
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2 text-slate-500">
                     <MapPin size={15} className="text-blue-600" />
-                    <span className="text-[11px] uppercase font-extrabold tracking-wider text-slate-500">
+                    <span className="text-[12px] uppercase font-extrabold tracking-wider text-slate-500">
                       Lokasi Pengguna
                     </span>
                   </div>
@@ -1585,7 +1585,7 @@ export default function KompasKiblatPage() {
                         setIsMenuOpen(false);
                         setIsCityModalOpen(true);
                       }}
-                      className="px-2 py-0.5 rounded-md bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-[10px] transition cursor-pointer"
+                      className="px-2 py-0.5 rounded-md bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-[12px] transition cursor-pointer"
                     >
                       Ubah Kota
                     </button>
@@ -1612,12 +1612,12 @@ export default function KompasKiblatPage() {
                 </p>
 
                 {/* Titik Koordinat GPS */}
-                <p className="text-[10px] text-slate-400 font-mono mt-1">
+                <p className="text-[12px] text-slate-500 font-mono mt-1">
                   Lat: {coords.lat.toFixed(4)}°, Lng: {coords.lng.toFixed(4)}°
                 </p>
 
                 {locationError && (
-                  <p className="text-[10px] text-rose-500 font-medium mt-1">
+                  <p className="text-[12px] text-rose-500 font-medium mt-1">
                     {locationError}
                   </p>
                 )}
@@ -1626,17 +1626,17 @@ export default function KompasKiblatPage() {
               {/* 2. Arah Derajat Kiblat & Jarak */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="p-3 bg-emerald-50/60 rounded-2xl border border-emerald-100">
-                  <span className="text-[10px] uppercase font-bold text-emerald-800/70 block">
+                  <span className="text-[12px] uppercase font-bold text-emerald-800/70 block">
                     Derajat Kiblat
                   </span>
                   <div className="flex items-baseline gap-1 mt-0.5">
                     <span className="text-base font-black text-emerald-900">{qiblaAngle}°</span>
-                    <span className="text-[10px] font-bold text-emerald-700">{getCardinalDirection(qiblaAngle)}</span>
+                    <span className="text-[12px] font-bold text-emerald-700">{getCardinalDirection(qiblaAngle)}</span>
                   </div>
                 </div>
 
                 <div className="p-3 bg-amber-50/60 rounded-2xl border border-amber-100">
-                  <span className="text-[10px] uppercase font-bold text-amber-800/70 block">
+                  <span className="text-[12px] uppercase font-bold text-amber-800/70 block">
                     Jarak ke Ka'bah
                   </span>
                   <div className="text-base font-black text-amber-900 mt-0.5">
@@ -1662,11 +1662,11 @@ export default function KompasKiblatPage() {
                         <span className="text-xs font-bold text-slate-800">
                           Tema Kompas
                         </span>
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900 truncate">
+                        <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900 truncate">
                           {currentTheme.name}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-500 mt-0.5">
+                      <p className="text-[12px] text-slate-500 mt-0.5">
                         {isThemeAccordionOpen ? 'Pilih gaya tampilan dial kompas' : 'Ketuk untuk mengganti tema kompas (5 pilihan)'}
                       </p>
                     </div>
@@ -1687,7 +1687,7 @@ export default function KompasKiblatPage() {
                         style={{ backgroundColor: currentTheme.previewAccent }}
                       />
                     </div>
-                    <div className="text-slate-400 p-0.5">
+                    <div className="text-slate-500 p-0.5">
                       {isThemeAccordionOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                     </div>
                   </div>
@@ -1734,13 +1734,13 @@ export default function KompasKiblatPage() {
                                 <span className={`text-xs font-bold truncate ${isSelected ? 'text-emerald-950' : 'text-slate-800'}`}>
                                   {theme.name}
                                 </span>
-                                <span className={`text-[9px] font-extrabold px-1.5 py-0.2 rounded-full shrink-0 ${
+                                <span className={`text-[12px] font-extrabold px-1.5 py-0.2 rounded-full shrink-0 ${
                                   isSelected ? 'bg-emerald-200 text-emerald-900' : 'bg-slate-100 text-slate-500'
                                 }`}>
                                   {theme.badge}
                                 </span>
                               </div>
-                              <p className="text-[10px] text-slate-500 truncate mt-0.5">
+                              <p className="text-[12px] text-slate-500 truncate mt-0.5">
                                 {theme.tagline}
                               </p>
                             </div>
@@ -1776,7 +1776,7 @@ export default function KompasKiblatPage() {
                     {soundEnabled ? <Volume2 size={16} className="text-emerald-600" /> : <VolumeX size={16} />}
                     <span className="text-xs font-bold">Suara Nada</span>
                   </div>
-                  <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                  <span className={`text-[12px] font-extrabold px-1.5 py-0.5 rounded-full ${
                     soundEnabled ? 'bg-emerald-200 text-emerald-800' : 'bg-slate-200 text-slate-600'
                   }`}>
                     {soundEnabled ? 'ON' : 'OFF'}
@@ -1793,10 +1793,10 @@ export default function KompasKiblatPage() {
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Zap size={16} className={hapticEnabled ? 'text-blue-600' : 'text-slate-400'} />
+                    <Zap size={16} className={hapticEnabled ? 'text-blue-600' : 'text-slate-500'} />
                     <span className="text-xs font-bold">Getar Haptic</span>
                   </div>
-                  <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                  <span className={`text-[12px] font-extrabold px-1.5 py-0.5 rounded-full ${
                     hapticEnabled ? 'bg-blue-200 text-blue-800' : 'bg-slate-200 text-slate-600'
                   }`}>
                     {hapticEnabled ? 'ON' : 'OFF'}
@@ -1806,7 +1806,7 @@ export default function KompasKiblatPage() {
 
               {/* 4. Manual Mode Switch (Auto Tilt vs Paksa Kamera vs Paksa Kompas) */}
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
-                <span className="text-[11px] uppercase font-extrabold tracking-wider text-slate-500 block">
+                <span className="text-[12px] uppercase font-extrabold tracking-wider text-slate-500 block">
                   Pilihan Tampilan Layar
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -1846,12 +1846,12 @@ export default function KompasKiblatPage() {
                 <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-700 block">Auto Mode Kompas / AR</span>
-                    <span className="text-[10px] text-slate-500">Tegak: Kamera AR &bull; Tiduran: Kompas</span>
+                    <span className="text-[12px] text-slate-500">Tegak: Kamera AR &bull; Tiduran: Kompas</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setAutoSwitchOnTilt(!autoSwitchOnTilt)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-full text-[12px] font-bold transition cursor-pointer ${
                       autoSwitchOnTilt ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-slate-200 text-slate-600'
                     }`}
                   >
@@ -1863,17 +1863,17 @@ export default function KompasKiblatPage() {
               {/* 5. Sensor Android & iOS Permissions Card */}
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-extrabold tracking-wider text-slate-500 block">
+                  <span className="text-[12px] uppercase font-extrabold tracking-wider text-slate-500 block">
                     Status Sensor Kompas
                   </span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  <span className={`text-[12px] font-bold px-2 py-0.5 rounded-full ${
                     sensorDataLive ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
                   }`}>
                     {sensorDataLive ? '🟢 Sensor Aktif' : '🟡 Menunggu Data'}
                   </span>
                 </div>
 
-                <div className="text-[11px] text-slate-600 bg-white p-2 rounded-xl border border-slate-200/60 font-mono space-y-0.5">
+                <div className="text-[12px] text-slate-600 bg-white p-2 rounded-xl border border-slate-200/60 font-mono space-y-0.5">
                   <div className="flex justify-between">
                     <span className="text-slate-500">Tipe Sensor:</span>
                     <span className="font-bold text-slate-700">{sensorEventType || 'Menunggu Sinyal'}</span>
@@ -1993,7 +1993,7 @@ export default function KompasKiblatPage() {
                   <Smartphone size={14} className="text-emerald-700" />
                   <span>Beralih Otomatis (Kompas & Kamera AR)</span>
                 </h4>
-                <p className="text-[11px] text-emerald-800/90">
+                <p className="text-[12px] text-emerald-800/90">
                   • <strong>Pegang Datar / Sejajar Lantai</strong>: Menampilkan dial kompas digital.<br />
                   • <strong>Angkat Berdiri Tegak (Vertikal)</strong>: Secara otomatis mengaktifkan kamera AR dengan pin Ka'bah dan sajadah digital.
                 </p>
@@ -2012,7 +2012,7 @@ export default function KompasKiblatPage() {
                           setIsInfoModalOpen(false);
                           setIsCalibrationModalOpen(true);
                         }}
-                        className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-100/70 hover:bg-emerald-200/70 border border-emerald-300/80 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
+                        className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-100/70 hover:bg-emerald-200/70 border border-emerald-300/80 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
                       >
                         <RefreshCw size={11} className="text-emerald-600" />
                         <span>Buka Animasi Gerakan Kalibrasi</span>
@@ -2075,7 +2075,7 @@ export default function KompasKiblatPage() {
             {/* Search Box */}
             <div className="p-3 border-b border-slate-100">
               <div className="relative">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type="text"
                   placeholder="Cari nama kota atau provinsi..."
@@ -2099,11 +2099,11 @@ export default function KompasKiblatPage() {
                     <span className="text-xs font-bold text-slate-800 block group-hover:text-emerald-700">
                       {city.name}
                     </span>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[12px] text-slate-500">
                       {city.province} • {city.country}
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono font-bold text-slate-400 group-hover:text-emerald-600">
+                  <span className="text-[12px] font-mono font-bold text-slate-500 group-hover:text-emerald-600">
                     {calculateQiblaBearing(city.lat, city.lng)}°
                   </span>
                 </button>

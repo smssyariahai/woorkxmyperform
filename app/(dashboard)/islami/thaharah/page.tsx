@@ -147,7 +147,7 @@ function ThaharahContent() {
                 <ArrowLeft size={18} />
               </button>
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block truncate">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-700 block truncate">
                   {getTabTitle(currentItem.tab)}
                 </span>
                 <h1 className="text-base sm:text-lg font-bold text-slate-900 truncate">
@@ -271,7 +271,7 @@ function ThaharahContent() {
 
                       {/* Latin */}
                       <div className="p-3.5 sm:p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100/80 space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-800 block">
                           Transliterasi Latin:
                         </span>
                         <p className="text-xs sm:text-sm font-mono text-emerald-900 font-medium leading-relaxed select-text">
@@ -281,7 +281,7 @@ function ThaharahContent() {
 
                       {/* Translation */}
                       <div className="p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block">
                           Artinya (Terjemahan):
                         </span>
                         <p className="text-xs sm:text-sm text-slate-800 leading-relaxed italic border-l-2 border-emerald-500 pl-3 select-text">
@@ -353,7 +353,7 @@ function ThaharahContent() {
                       </div>
 
                       <div className="p-3.5 sm:p-4 bg-teal-50/50 rounded-2xl border border-teal-100/80 space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-teal-800 block">
                           Transliterasi Latin:
                         </span>
                         <p className="text-xs sm:text-sm font-mono text-teal-900 font-medium leading-relaxed select-text">
@@ -362,7 +362,7 @@ function ThaharahContent() {
                       </div>
 
                       <div className="p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block">
                           Artinya (Terjemahan):
                         </span>
                         <p className="text-xs sm:text-sm text-slate-800 leading-relaxed italic border-l-2 border-teal-500 pl-3 select-text">
@@ -393,7 +393,7 @@ function ThaharahContent() {
               <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
                 {currentItem.detailExplanation.map((point, pIdx) => (
                   <li key={pIdx} className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                       {pIdx + 1}
                     </span>
                     <span className="flex-1">{point}</span>
@@ -423,7 +423,7 @@ function ThaharahContent() {
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                         <div className="flex items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                          <span className={`px-2 py-0.5 rounded-md text-[12px] font-bold uppercase ${
                             dalil.type === 'quran' 
                               ? 'bg-emerald-100 text-emerald-800' 
                               : dalil.type === 'hadith' 
@@ -439,7 +439,7 @@ function ThaharahContent() {
                         <button
                           type="button"
                           onClick={() => handleCopySnippet(dalil.source, dalil.arabic, dalil.latin, dalil.translation, `dalil-${dIdx}`)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer p-1 rounded hover:bg-slate-50 transition"
+                          className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer p-1 rounded hover:bg-slate-50 transition"
                         >
                           {isCopied ? (
                             <>
@@ -465,7 +465,7 @@ function ThaharahContent() {
 
                       {/* Latin */}
                       <div className="p-3 sm:p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-0.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-800 block">
                           Transliterasi Latin:
                         </span>
                         <p className="text-xs sm:text-sm font-mono text-emerald-900 font-medium leading-relaxed select-text">
@@ -475,7 +475,7 @@ function ThaharahContent() {
 
                       {/* Translation */}
                       <div className="p-3 sm:p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-0.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block">
                           Artinya (Terjemahan):
                         </span>
                         <p className="text-xs sm:text-sm text-slate-800 leading-relaxed italic border-l-2 border-emerald-500 pl-3 select-text">
@@ -522,9 +522,9 @@ function ThaharahContent() {
                 onClick={() => router.push(`/islami/thaharah?item=${prevItem.id}&tab=${currentItem.tab}`)}
                 className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl text-left transition cursor-pointer shadow-sm group flex items-center gap-2"
               >
-                <ChevronLeft size={18} className="text-slate-400 group-hover:text-emerald-600 transition shrink-0" />
+                <ChevronLeft size={18} className="text-slate-500 group-hover:text-emerald-600 transition shrink-0" />
                 <div className="min-w-0">
-                  <span className="text-[10px] text-slate-400 block font-medium">Sebelumnya</span>
+                  <span className="text-[12px] text-slate-500 block font-medium">Sebelumnya</span>
                   <span className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 truncate block">
                     {prevItem.title}
                   </span>
@@ -538,12 +538,12 @@ function ThaharahContent() {
                 className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl text-right transition cursor-pointer shadow-sm group flex items-center justify-end gap-2"
               >
                 <div className="min-w-0">
-                  <span className="text-[10px] text-slate-400 block font-medium">Berikutnya</span>
+                  <span className="text-[12px] text-slate-500 block font-medium">Berikutnya</span>
                   <span className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 truncate block">
                     {nextItem.title}
                   </span>
                 </div>
-                <ChevronRight size={18} className="text-slate-400 group-hover:text-emerald-600 transition shrink-0" />
+                <ChevronRight size={18} className="text-slate-500 group-hover:text-emerald-600 transition shrink-0" />
               </button>
             ) : <div />}
           </div>
@@ -615,7 +615,7 @@ function ThaharahContent() {
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
                   }`}
                 >
-                  <Icon size={14} className={isActive ? 'text-emerald-600' : 'text-slate-400'} />
+                  <Icon size={14} className={isActive ? 'text-emerald-600' : 'text-slate-500'} />
                   <span className="truncate">{tab.label}</span>
                 </button>
               );
@@ -624,7 +624,7 @@ function ThaharahContent() {
 
           {/* Search Bar */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={15} />
             <input
               type="text"
               value={search}
@@ -636,7 +636,7 @@ function ThaharahContent() {
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                 title="Hapus pencarian"
               >
                 <X size={14} />
@@ -652,7 +652,7 @@ function ThaharahContent() {
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Daftar {tabs.find((t) => t.id === activeTab)?.label} ({filteredItems.length} Materi):
           </span>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[12px] text-slate-500">
             Klik untuk melihat materi & dalil lengkap
           </span>
         </div>
@@ -661,7 +661,7 @@ function ThaharahContent() {
           <div className="py-16 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
             <BookOpen size={32} className="mx-auto text-slate-300 mb-2" />
             <p className="font-medium text-slate-700">Tidak ada materi yang cocok</p>
-            <p className="text-xs text-slate-400 mt-1">Coba gunakan kata kunci pencarian lain</p>
+            <p className="text-xs text-slate-500 mt-1">Coba gunakan kata kunci pencarian lain</p>
           </div>
         ) : (
           <div className="flex flex-col gap-2.5">
@@ -681,7 +681,7 @@ function ThaharahContent() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="px-2 py-0.5 sm:py-1 bg-emerald-700/80 text-emerald-100 rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  <span className="px-2 py-0.5 sm:py-1 bg-emerald-700/80 text-emerald-100 rounded-md text-[12px] font-semibold whitespace-nowrap">
                     {item.badge}
                   </span>
                   <ArrowRight size={16} className="text-emerald-200 group-hover:text-white group-hover:translate-x-0.5 transition" />
@@ -698,7 +698,7 @@ function ThaharahContent() {
 
 export default function ThaharahPage() {
   return (
-    <Suspense fallback={<div className="py-20 text-center text-slate-400 text-sm">Memuat...</div>}>
+    <Suspense fallback={<div className="py-20 text-center text-slate-500 text-sm">Memuat...</div>}>
       <ThaharahContent />
     </Suspense>
   );

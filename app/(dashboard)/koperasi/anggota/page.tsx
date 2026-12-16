@@ -75,9 +75,9 @@ const PAGE_SIZE = 20;
 
 const badge = (ada: boolean) =>
   ada ? (
-    <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-medium">Ada</span>
+    <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[12px] font-medium">Ada</span>
   ) : (
-    <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium">Belum ada</span>
+    <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[12px] font-medium">Belum ada</span>
   );
 
 function initials(nama: string) {
@@ -99,7 +99,7 @@ const FotoDenganAksi = ({
   onFullscreen: () => void;
 }) => (
   <div>
-    <span className="block text-[11px] font-semibold text-slate-500 mb-1">{label}</span>
+    <span className="block text-[12px] font-semibold text-slate-500 mb-1">{label}</span>
     <div className="relative">
       <img src={src} alt={label} className={`w-full max-h-44 object-contain rounded-xl border border-slate-200 ${bg}`} />
       <div className="absolute top-1.5 right-1.5 flex gap-1">
@@ -389,7 +389,7 @@ export default function KoperasiAnggotaListPage() {
             {r.fotoAnggota ? (
               <img src={r.fotoAnggota} alt={r.namaLengkap} className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0" />
             ) : (
-              <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-[12px] font-bold flex items-center justify-center shrink-0">
                 {initials(r.namaLengkap)}
               </span>
             )}
@@ -419,7 +419,7 @@ export default function KoperasiAnggotaListPage() {
 
   const kolomBody = (
     <>
-      <p className="px-2 py-1 text-[11px] font-semibold text-slate-500">Tampilkan / sembunyikan kolom</p>
+      <p className="px-2 py-1 text-[12px] font-semibold text-slate-500">Tampilkan / sembunyikan kolom</p>
       {COLUMNS.map((c) => (
         <label key={c.key} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer">
           <input
@@ -508,7 +508,7 @@ export default function KoperasiAnggotaListPage() {
 
       {view === 'table' ? (
         <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full min-w-[900px] text-xs">
+          <table className="w-full min-w-[900px] text-xs table-cards">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50">
                 <th className="w-11 px-3 py-2.5 text-center font-semibold text-slate-600 whitespace-nowrap">No</th>
@@ -586,7 +586,7 @@ export default function KoperasiAnggotaListPage() {
                   )}
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-800 truncate">{r.namaLengkap}</p>
-                    <p className="text-[11px] text-slate-500 font-mono">{r.nik}</p>
+                    <p className="text-[12px] text-slate-500 font-mono">{r.nik}</p>
                   </div>
                 </div>
                 {COLUMNS.filter((c) => visible.has(c.key) && c.key !== 'nama' && c.key !== 'nik').map((c) => (
@@ -687,7 +687,7 @@ export default function KoperasiAnggotaListPage() {
                     ] as Array<[string, string]>
                   ).map(([label, val]) => (
                     <div key={label}>
-                      <span className="block text-[11px] font-semibold text-slate-500">{label}</span>
+                      <span className="block text-[12px] font-semibold text-slate-500">{label}</span>
                       <span className="text-slate-800">{val}</span>
                     </div>
                   ))}
@@ -705,7 +705,7 @@ export default function KoperasiAnggotaListPage() {
                     ] as Array<[string, string]>
                   ).map(([label, val]) => (
                     <div key={label}>
-                      <span className="block text-[11px] font-semibold text-slate-500">{label}</span>
+                      <span className="block text-[12px] font-semibold text-slate-500">{label}</span>
                       <span className="text-slate-800">{val}</span>
                     </div>
                   ))}
@@ -756,12 +756,12 @@ export default function KoperasiAnggotaListPage() {
                     ] as Array<[string, string]>
                   ).map(([label, val]) => (
                     <div key={label}>
-                      <span className="block text-[11px] font-semibold text-slate-500">{label}</span>
+                      <span className="block text-[12px] font-semibold text-slate-500">{label}</span>
                       <span className="text-slate-800">{val}</span>
                     </div>
                   ))}
                   <div>
-                    <span className="block text-[11px] font-semibold text-slate-500">Status Produk</span>
+                    <span className="block text-[12px] font-semibold text-slate-500">Status Produk</span>
                     <span className="inline-flex items-center gap-2">
                       Simpanan {badge(detail.hasSimpanan)} Pinjaman {badge(detail.hasPinjaman)}
                     </span>

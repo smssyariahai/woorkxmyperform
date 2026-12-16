@@ -305,7 +305,7 @@ export default function AdminTiketPage() {
         </Card>
       ) : (
         <Card className="!p-0 overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left text-[13px]">
+          <table className="w-full min-w-[1100px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-b border-line text-muted">
                 <th className="w-11 px-3 py-3 text-center font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">No</th>
@@ -326,8 +326,8 @@ export default function AdminTiketPage() {
                 const isClosed = t.status === 'SELESAI' || t.status === 'DITUTUP';
                 return (
                   <tr key={t.id} className="border-b border-line last:border-0 align-top hover:bg-canvas/60">
-                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="No" className="px-3 py-3 text-center text-muted">{idx + 1}</td>
+                    <td data-label="Tiket" className="px-4 py-3">
                       <button onClick={() => openDetail(t.id)} className="block max-w-[320px] text-left" title="Lihat detail tiket">
                         <span className="block font-semibold text-ink hover:text-brand truncate">{t.title}</span>
                         {t.description && (
@@ -335,39 +335,39 @@ export default function AdminTiketPage() {
                         )}
                       </button>
                     </td>
-                    <td className="px-4 py-3 font-medium text-ink whitespace-nowrap">{t.organizationName ?? '—'}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="Kantor" className="px-4 py-3 font-medium text-ink whitespace-nowrap">{t.organizationName ?? '—'}</td>
+                    <td data-label="Pelapor" className="px-4 py-3">
                       <span className="block font-medium text-ink whitespace-nowrap">{t.createdByName}</span>
                       {t.createdByEmail && (
                         <span className="block text-[12px] text-muted break-all">{t.createdByEmail}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td data-label="Kategori" className="px-4 py-3 whitespace-nowrap">
                       <Badge tone="gray">{t.category}</Badge>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td data-label="Prioritas" className="px-4 py-3 whitespace-nowrap">
                       <Badge tone={PRIORITY_TONE[t.priority] ?? 'gray'}>
                         {TICKET_PRIORITY_LABEL[t.priority as TicketPriority] ?? t.priority}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td data-label="Status" className="px-4 py-3 whitespace-nowrap">
                       <Badge tone={STATUS_TONE[t.status] ?? 'gray'}>
                         {TICKET_STATUS_LABEL[t.status as TicketStatus] ?? t.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td data-label="Ditugaskan ke" className="px-4 py-3 whitespace-nowrap">
                       {t.assignedToName ? (
                         <span className="font-medium text-ink">{t.assignedToName}</span>
                       ) : (
                         <span className="text-muted">Belum ditugaskan</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td data-label="Balasan" className="px-4 py-3 text-center">
                       <span className="font-semibold text-ink">{t.replyCount}</span>
                       <span className="text-muted"> balasan</span>
                     </td>
-                    <td className="px-4 py-3 text-muted whitespace-nowrap">{formatTanggalJam(t.createdAt)}</td>
-                    <td className="px-4 py-3 sticky right-0 bg-white dark:bg-slate-900">
+                    <td data-label="Dibuat" className="px-4 py-3 text-muted whitespace-nowrap">{formatTanggalJam(t.createdAt)}</td>
+                    <td data-label="Aksi" className="px-4 py-3 sticky right-0 bg-white dark:bg-slate-900">
                       <div className="flex justify-end">
                         <ActionMenu
                           disabled={busyId === t.id}

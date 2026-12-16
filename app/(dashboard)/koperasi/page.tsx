@@ -106,7 +106,7 @@ export default function KoperasiHubPage() {
                   <Icon size={20} />
                 </div>
                 {c.soon && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[11px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[12px] font-semibold">
                     Soon
                   </span>
                 )}
@@ -131,7 +131,7 @@ export default function KoperasiHubPage() {
                   <Icon size={20} />
                 </div>
                 {c.soon && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[11px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[12px] font-semibold">
                     Soon
                   </span>
                 )}

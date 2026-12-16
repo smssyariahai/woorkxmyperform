@@ -14,6 +14,7 @@ import { Logo } from '@/components/ui/primitives';
 import { ArrowLeft } from 'lucide-react';
 import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 import { useAuthConfig } from '@/components/auth/useAuthConfig';
+import { safeCallbackUrl } from '@/lib/safe-redirect';
 
 const OAUTH_ERRORS: Record<string, string> = {
   OAuthSignin: 'Gagal memulai login Google. Coba lagi.',
@@ -26,12 +27,14 @@ const OAUTH_ERRORS: Record<string, string> = {
 
 export function LoginForm() {
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/dashboard';
+  // K-10: hanya path internal; URL eksternal/protocol-relative/javascript: jatuh ke /dashboard.
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'), '/dashboard');
   const oauthError = searchParams.get('error');
   const [serverError, setServerError] = useState(
     oauthError ? OAUTH_ERRORS[oauthError] ?? 'Login Google gagal. Coba lagi.' : ''
   );
   const [wrongDoor, setWrongDoor] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const authCfg = useAuthConfig();
   const googleEnabled = authCfg?.googleEnabled ?? false;
@@ -62,6 +65,7 @@ export function LoginForm() {
     const res = await signIn('credentials', {
       ...data,
       loginType: 'office',
+      rememberMe: rememberMe ? 'true' : 'false',
       turnstileToken: turnstileToken ?? '',
       redirect: false,
     });
@@ -138,10 +142,16 @@ export function LoginForm() {
         </Field>
 
         <div className="flex items-center justify-between text-[13px]">
-          <label className="flex items-center gap-2 text-muted cursor-pointer">
-            <input type="checkbox" className="h-4 w-4 rounded accent-[#087BFF]" /> Ingat saya
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-muted">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-5 w-5 rounded accent-[#0670E8]"
+            />
+            Ingat saya selama 30 hari
           </label>
-          <Link href="/forgot-password" className="font-semibold text-brand hover:underline">
+          <Link href="/forgot-password" className="inline-flex min-h-11 items-center font-semibold text-brand-700 hover:underline">
             Lupa password?
           </Link>
         </div>

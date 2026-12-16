@@ -20,11 +20,15 @@ export default function DashboardError({
         <p className="mt-2 text-sm text-muted">
           Terjadi kesalahan. Silakan coba lagi.
         </p>
-        {true && (
-          <pre className="mx-auto mt-4 max-w-full overflow-auto rounded-xl bg-slate-100 p-3 text-left text-[11px] text-danger">
+        {process.env.NODE_ENV !== 'production' && (
+          <pre className="mx-auto mt-4 max-w-full overflow-auto rounded-xl bg-slate-100 p-3 text-left text-[12px] text-danger">
             {error.message}
-            {error.digest ? `\n(digest: ${error.digest})` : ''}
           </pre>
+        )}
+        {error.digest && (
+          <p className="mt-3 text-[12px] text-muted">
+            Kode laporan untuk admin: {error.digest}
+          </p>
         )}
         <button className="btn-primary mt-6" onClick={reset}>
           Coba lagi

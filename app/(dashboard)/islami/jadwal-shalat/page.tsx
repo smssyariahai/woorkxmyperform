@@ -348,7 +348,7 @@ export default function JadwalShalatPage() {
             <div className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-white">
               {formattedDateTitle}
             </div>
-            <div className="text-[11px] text-slate-400 font-medium">
+            <div className="text-[12px] text-slate-500 font-medium">
               {schedule?.hijriDate || '12 Rabiul Akhir 1448 H'}
             </div>
           </div>
@@ -408,7 +408,7 @@ export default function JadwalShalatPage() {
                 return <BellOff size={16} className="text-slate-300 dark:text-slate-600" />;
               }
               if (currentSound === 'silent') {
-                return <VolumeX size={16} className="text-slate-400" />;
+                return <VolumeX size={16} className="text-slate-500" />;
               }
               // Active sound (Bedug, Tarhim, Adzan, Default)
               return <Volume2 size={18} className="text-teal-600 dark:text-teal-400" />;
@@ -456,7 +456,7 @@ export default function JadwalShalatPage() {
 
       {/* 4. FOOTER TASHIH & KEMENAG ENDORSEMENT */}
       <div className="pt-4 text-center px-4">
-        <p className="text-[11px] text-slate-400 dark:text-slate-500">
+        <p className="text-[12px] text-slate-500 dark:text-slate-500">
           Waktu Shalat telah ditashih oleh
         </p>
         <div className="inline-flex items-center gap-1.5 mt-0.5 text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -487,7 +487,7 @@ export default function JadwalShalatPage() {
                   <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
                     Pengaturan Suara Notifikasi
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[12px] text-slate-500">
                     Pilih jenis nada untuk setiap waktu shalat
                   </p>
                 </div>
@@ -495,7 +495,7 @@ export default function JadwalShalatPage() {
               <button
                 type="button"
                 onClick={() => setIsSettingModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                className="p-1.5 text-slate-500 hover:text-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -563,7 +563,7 @@ export default function JadwalShalatPage() {
                           <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
                             {opt.label}
                           </div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[12px] text-slate-500">
                             {opt.description}
                           </div>
                         </div>
@@ -604,7 +604,7 @@ export default function JadwalShalatPage() {
                   <div className="text-xs font-bold text-slate-800 dark:text-white">
                     Pengingat Menjelang Waktu Shalat
                   </div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                  <div className="text-[12px] text-slate-500 dark:text-slate-400">
                     Kirim notifikasi & bunyikan bedug beberapa menit sebelumnya
                   </div>
                 </div>
@@ -656,7 +656,7 @@ export default function JadwalShalatPage() {
                     <div className="text-xs font-bold text-slate-800 dark:text-white">
                       Notifikasi Browser & Android Status Bar
                     </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    <div className="text-[12px] text-slate-500 dark:text-slate-400">
                       Notifikasi otomatis masuk ke Notifikasi Global aplikasi, Browser PC, dan Notification Center HP Android.
                     </div>
                   </div>
@@ -674,12 +674,12 @@ export default function JadwalShalatPage() {
                         showToast('Izin notifikasi tidak dapat diminta di browser ini.');
                       }
                     }}
-                    className="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] rounded-xl shrink-0 cursor-pointer shadow-xs transition"
+                    className="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white font-bold text-[12px] rounded-xl shrink-0 cursor-pointer shadow-xs transition"
                   >
                     Izinkan
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full shrink-0">
+                  <span className="inline-flex items-center gap-1 text-[12px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full shrink-0">
                     <Check size={10} strokeWidth={3} /> Aktif
                   </span>
                 )}
@@ -736,7 +736,7 @@ export default function JadwalShalatPage() {
               <button
                 type="button"
                 onClick={() => setIsCityModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 text-slate-500 hover:text-slate-600 rounded-lg cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -755,7 +755,7 @@ export default function JadwalShalatPage() {
 
             {/* Search Input */}
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 type="text"
                 value={citySearchQuery}
@@ -788,7 +788,7 @@ export default function JadwalShalatPage() {
                 >
                   <div>
                     <div className="font-bold text-slate-800 dark:text-slate-100">{city.name}</div>
-                    <div className="text-[10px] text-slate-400">{city.province}</div>
+                    <div className="text-[12px] text-slate-500">{city.province}</div>
                   </div>
                   {location.cityId === city.id && (
                     <Check size={14} className="text-teal-600 font-bold" />
@@ -822,7 +822,7 @@ export default function JadwalShalatPage() {
               <button
                 type="button"
                 onClick={() => setIsInfoModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 text-slate-500 hover:text-slate-600 rounded-lg cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -832,7 +832,7 @@ export default function JadwalShalatPage() {
               <p>
                 Waktu shalat dan Imsak dihitung berdasarkan formula hisab <strong>Kementerian Agama Republik Indonesia (Kemenag RI)</strong> dan Lembaga Falakiyah.
               </p>
-              <div className="p-3 bg-slate-50 dark:bg-slate-700/50 rounded-2xl space-y-1 text-[11px]">
+              <div className="p-3 bg-slate-50 dark:bg-slate-700/50 rounded-2xl space-y-1 text-[12px]">
                 <div>• <strong>Subuh:</strong> Ketinggian matahari -20° di bawah ufuk.</div>
                 <div>• <strong>Isya:</strong> Ketinggian matahari -18° di bawah ufuk.</div>
                 <div>• <strong>Imsak:</strong> 10 menit sebelum waktu Subuh.</div>

@@ -180,7 +180,7 @@ const AdabIslami: React.FC = () => {
         {/* Search */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 pb-2.5 sm:pb-3">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
             <input
               type="text"
               value={search}
@@ -192,7 +192,7 @@ const AdabIslami: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                 title="Hapus pencarian"
               >
                 <X size={14} />
@@ -219,7 +219,7 @@ const AdabIslami: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="py-20 text-center text-slate-400">
+          <div className="py-20 text-center text-slate-500">
             <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             <p className="text-sm">Memuat panduan adab...</p>
           </div>
@@ -227,7 +227,7 @@ const AdabIslami: React.FC = () => {
           <div className="py-16 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
             <BookOpen size={32} className="mx-auto text-slate-300 mb-2" />
             <p className="font-medium text-slate-700">Tidak ada adab yang cocok</p>
-            <p className="text-xs text-slate-400 mt-1">Coba gunakan kata kunci pencarian lain</p>
+            <p className="text-xs text-slate-500 mt-1">Coba gunakan kata kunci pencarian lain</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -268,7 +268,7 @@ const AdabIslami: React.FC = () => {
                           {titleStr}
                         </h3>
                         {!isExpanded && (
-                          <p className="text-xs text-slate-400 truncate mt-0.5">
+                          <p className="text-xs text-slate-500 truncate mt-0.5">
                             {descStr}
                           </p>
                         )}
@@ -276,7 +276,7 @@ const AdabIslami: React.FC = () => {
                     </div>
 
                     <div
-                      className={`p-1.5 rounded-lg text-slate-400 transition-transform duration-200 shrink-0 ${
+                      className={`p-1.5 rounded-lg text-slate-500 transition-transform duration-200 shrink-0 ${
                         isExpanded ? 'rotate-180 text-emerald-700 bg-emerald-50' : 'hover:bg-slate-100'
                       }`}
                     >
@@ -301,7 +301,7 @@ const AdabIslami: React.FC = () => {
                               return (
                                 <span
                                   key={si}
-                                  className="bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded-md text-[11px] font-medium"
+                                  className="bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded-md text-[12px] font-medium"
                                 >
                                   {text}
                                 </span>

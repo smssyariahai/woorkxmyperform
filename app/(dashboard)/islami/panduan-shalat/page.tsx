@@ -237,7 +237,7 @@ function PanduanShalatContent() {
                 <ArrowLeft size={18} />
               </button>
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-700 block">
                   {currentNiat.category === 'fardhu' ? 'Niat Shalat Fardhu' : 'Niat Shalat Sunnah'}
                 </span>
                 <h1 className="text-base sm:text-lg font-bold text-slate-900 truncate">
@@ -418,7 +418,7 @@ function PanduanShalatContent() {
                         className={`p-1.5 rounded-xl transition ${
                           isExpanded
                             ? 'bg-emerald-100 text-emerald-800'
-                            : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
                         }`}
                       >
                         {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -441,7 +441,7 @@ function PanduanShalatContent() {
 
                       {/* Latin Transliteration */}
                       <div className="p-3.5 sm:p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100/80 space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-800 block">
                           Transliterasi Latin:
                         </span>
                         <p className="text-xs sm:text-sm font-mono text-emerald-900 font-medium leading-relaxed select-text">
@@ -451,7 +451,7 @@ function PanduanShalatContent() {
 
                       {/* Indonesian Translation */}
                       <div className="p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block">
                           Artinya (Terjemahan):
                         </span>
                         <p className="text-xs sm:text-sm text-slate-800 leading-relaxed italic border-l-2 border-emerald-500 pl-3 select-text">
@@ -480,9 +480,9 @@ function PanduanShalatContent() {
                 onClick={() => router.push(`/islami/panduan-shalat?niat=${prevNiat.id}`)}
                 className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl text-left transition cursor-pointer shadow-sm group flex items-center gap-2"
               >
-                <ChevronLeft size={18} className="text-slate-400 group-hover:text-emerald-600 transition shrink-0" />
+                <ChevronLeft size={18} className="text-slate-500 group-hover:text-emerald-600 transition shrink-0" />
                 <div className="min-w-0">
-                  <span className="text-[10px] text-slate-400 block font-medium">Sebelumnya</span>
+                  <span className="text-[12px] text-slate-500 block font-medium">Sebelumnya</span>
                   <span className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 truncate block">
                     {prevNiat.name}
                   </span>
@@ -496,12 +496,12 @@ function PanduanShalatContent() {
                 className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl text-right transition cursor-pointer shadow-sm group flex items-center justify-end gap-2"
               >
                 <div className="min-w-0">
-                  <span className="text-[10px] text-slate-400 block font-medium">Berikutnya</span>
+                  <span className="text-[12px] text-slate-500 block font-medium">Berikutnya</span>
                   <span className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 truncate block">
                     {nextNiat.name}
                   </span>
                 </div>
-                <ChevronRight size={18} className="text-slate-400 group-hover:text-emerald-600 transition shrink-0" />
+                <ChevronRight size={18} className="text-slate-500 group-hover:text-emerald-600 transition shrink-0" />
               </button>
             ) : <div />}
           </div>
@@ -602,7 +602,7 @@ function PanduanShalatContent() {
 
           {/* Compact Search Input */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={15} />
             <input
               type="text"
               value={search}
@@ -614,7 +614,7 @@ function PanduanShalatContent() {
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                 title="Hapus pencarian"
               >
                 <X size={14} />
@@ -626,7 +626,7 @@ function PanduanShalatContent() {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-5">
         {loading ? (
-          <div className="py-20 text-center text-slate-400">
+          <div className="py-20 text-center text-slate-500">
             <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             <p className="text-sm">Memuat panduan shalat...</p>
           </div>
@@ -686,7 +686,7 @@ function PanduanShalatContent() {
                             {titleStr}
                           </h3>
                           {contextStr && (
-                            <span className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-100">
+                            <span className="text-[12px] font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-100">
                               {contextStr}
                             </span>
                           )}
@@ -700,14 +700,14 @@ function PanduanShalatContent() {
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-xs text-slate-400 hidden sm:inline">
+                      <span className="text-xs text-slate-500 hidden sm:inline">
                         {isExpanded ? 'Tutup' : 'Rincian'}
                       </span>
                       <div
                         className={`p-1.5 rounded-xl transition ${
                           isExpanded
                             ? 'bg-emerald-100 text-emerald-800'
-                            : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
                         }`}
                       >
                         {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
@@ -721,7 +721,7 @@ function PanduanShalatContent() {
                       {/* Description Explanation */}
                       {descStr && (
                         <div className="pt-2">
-                          <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          <h4 className="text-[12px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                             Penjelasan & Tata Cara
                           </h4>
                           <p className="text-sm text-slate-700 leading-relaxed">
@@ -754,7 +754,7 @@ function PanduanShalatContent() {
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="px-1.5 py-0.5 bg-emerald-700 text-emerald-100 rounded-md text-[11px] font-semibold">
+                                  <span className="px-1.5 py-0.5 bg-emerald-700 text-emerald-100 rounded-md text-[12px] font-semibold">
                                     {niat.rakaat}
                                   </span>
                                   <ArrowRight size={14} className="text-emerald-200 group-hover:text-white group-hover:translate-x-0.5 transition" />
@@ -783,7 +783,7 @@ function PanduanShalatContent() {
                       {hasArabic && (
                         <div className="p-4 sm:p-5 bg-emerald-50/40 rounded-2xl border border-emerald-100/80 space-y-3">
                           <div className="flex items-center justify-between text-xs text-emerald-800">
-                            <span className="font-bold uppercase tracking-wider text-[10px] text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">
+                            <span className="font-bold uppercase tracking-wider text-[12px] text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">
                               Lafadz Doa / Bacaan
                             </span>
                             <button
@@ -814,7 +814,7 @@ function PanduanShalatContent() {
 
                           {item.content?.latin && (
                             <div className="pt-2 border-t border-emerald-100/60">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                              <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">
                                 Bacaan Latin:
                               </span>
                               <p className="text-xs sm:text-sm font-mono text-emerald-800 font-medium leading-relaxed">
@@ -825,7 +825,7 @@ function PanduanShalatContent() {
 
                           {transStr && (
                             <div className="pt-2 border-t border-emerald-100/60">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                              <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">
                                 Terjemahan:
                               </span>
                               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed italic">
@@ -839,7 +839,7 @@ function PanduanShalatContent() {
                       {/* If no arabic recitation, but has translation / note (and not intention card where links are shown) */}
                       {!hasArabic && !isIntentionCard && transStr && (
                         <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                          <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
                             Keterangan:
                           </span>
                           <p className="text-xs sm:text-sm text-slate-700 leading-relaxed italic border-l-2 border-emerald-500 pl-3">
@@ -862,7 +862,7 @@ function PanduanShalatContent() {
 
 export default function PanduanShalatPage() {
   return (
-    <Suspense fallback={<div className="py-20 text-center text-slate-400 text-sm">Memuat...</div>}>
+    <Suspense fallback={<div className="py-20 text-center text-slate-500 text-sm">Memuat...</div>}>
       <PanduanShalatContent />
     </Suspense>
   );

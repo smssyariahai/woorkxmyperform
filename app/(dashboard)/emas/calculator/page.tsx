@@ -579,7 +579,7 @@ export default function CalculatorPage() {
             {alertMsg.type === 'info' && <AlertCircle className="text-blue-600 flex-shrink-0 mt-0.5" size={18} />}
             {alertMsg.type === 'success' && <CheckSquare className="text-green-600 flex-shrink-0 mt-0.5" size={18} />}
             <div className="flex-1 text-xs font-medium leading-relaxed">{alertMsg.text}</div>
-            <button onClick={() => setAlertMsg(null)} className="text-gray-400 hover:text-gray-700">
+            <button onClick={() => setAlertMsg(null)} className="text-gray-500 hover:text-gray-700">
               <X size={15} />
             </button>
           </div>
@@ -671,11 +671,11 @@ export default function CalculatorPage() {
                 <div className="flex gap-2 w-full">
                   <div className="relative flex-1">
                     <input type="number" placeholder="RAM" className="w-full p-2 border border-gray-300 rounded-md pr-8 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent" value={item.ram} onChange={(e) => setItem({ ...item, ram: e.target.value })} />
-                    <span className="absolute right-2 top-2.5 text-xs text-gray-400 font-bold">GB</span>
+                    <span className="absolute right-2 top-2.5 text-xs text-gray-500 font-bold">GB</span>
                   </div>
                   <div className="relative flex-1">
                     <input type="number" placeholder="ROM" className="w-full p-2 border border-gray-300 rounded-md pr-8 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent" value={item.rom} onChange={(e) => setItem({ ...item, rom: e.target.value })} />
-                    <span className="absolute right-2 top-2.5 text-xs text-gray-400 font-bold">GB</span>
+                    <span className="absolute right-2 top-2.5 text-xs text-gray-500 font-bold">GB</span>
                   </div>
                 </div>
               </div>
@@ -845,7 +845,7 @@ export default function CalculatorPage() {
                   <ScoreSelector label="Charger Original" stateKey="charger" />
                   <ScoreSelector label="Nota Pembelian" stateKey="nota" />
                 </div>
-                <h3 className={`flex items-center gap-2 font-bold mb-2 ${isIphone ? 'text-gray-700' : 'text-gray-400'}`}>
+                <h3 className={`flex items-center gap-2 font-bold mb-2 ${isIphone ? 'text-gray-700' : 'text-gray-500'}`}>
                   <AlertCircle size={14} /> F. Khusus iPhone
                 </h3>
                 <div className="space-y-0.5">
@@ -950,7 +950,7 @@ export default function CalculatorPage() {
         </div>
 
         {/* FOOTER */}
-        <div className="text-center text-gray-400 text-xs py-4 mt-4 font-medium">
+        <div className="text-center text-gray-500 text-xs py-4 mt-4 font-medium">
           Kalkulator Simulasi Gadai Elektronik v.1.4.100 (15/04/2026)
         </div>
 
@@ -1044,10 +1044,10 @@ export default function CalculatorPage() {
             <h3 className="text-center font-bold mb-1 text-[#589636]">Foto Barang Jaminan</h3>
             <div className="border border-[#589636] rounded-[10px] overflow-hidden flex-1 flex divide-x divide-[#589636] h-[160px] bg-[#f4f9f1]">
               <div className="w-1/2 p-2 flex items-center justify-center h-full">
-                 {photos[0] ? <img src={photos[0]} alt="Foto 1" className="w-full h-full object-contain" /> : <span className="text-gray-400">Foto 1</span>}
+                 {photos[0] ? <img src={photos[0]} alt="Foto 1" className="w-full h-full object-contain" /> : <span className="text-gray-500">Foto 1</span>}
               </div>
               <div className="w-1/2 p-2 flex items-center justify-center h-full">
-                 {photos[1] ? <img src={photos[1]} alt="Foto 2" className="w-full h-full object-contain" /> : <span className="text-gray-400">Foto 2</span>}
+                 {photos[1] ? <img src={photos[1]} alt="Foto 2" className="w-full h-full object-contain" /> : <span className="text-gray-500">Foto 2</span>}
               </div>
             </div>
           </div>
@@ -1064,29 +1064,29 @@ export default function CalculatorPage() {
                 </div>
                 <div className="text-right">
                   <div className="mb-1 text-xs text-gray-600">LTV <span className="font-bold text-gray-900">{ltv}%</span></div>
-                  <div className="text-[10px] text-gray-600">Plafond Maks.</div>
+                  <div className="text-[12px] text-gray-600">Plafond Maks.</div>
                   <div className="text-sm font-bold text-gray-900">{formatRp(calculations.plafond)}</div>
                 </div>
               </div>
 
               <div className="bg-[#fff8ec] border border-[#f59522] rounded-[8px] p-2 flex justify-between items-center shadow-sm text-gray-900 mx-1 mb-1">
-                <span className="font-medium text-[#589636] text-[11px]">Pinjaman Yang Diambil</span>
+                <span className="font-medium text-[#589636] text-[12px]">Pinjaman Yang Diambil</span>
                 <span className="text-lg font-bold text-[#f59522]">{formatRp(pinjamanDiambil)}</span>
               </div>
 
               <div className="flex gap-1 mt-1 mx-1">
                 <div className="flex-1 bg-white border border-[#589636] rounded-[8px] p-1.5 flex justify-between items-center shadow-sm">
-                  <span className="text-[9px] font-medium text-gray-600">Biaya Admin</span>
-                  <span className="text-[10px] font-bold text-gray-900">{formatRp(calculations.adminFee)}</span>
+                  <span className="text-[12px] font-medium text-gray-600">Biaya Admin</span>
+                  <span className="text-[12px] font-bold text-gray-900">{formatRp(calculations.adminFee)}</span>
                 </div>
                 <div className="flex-1 bg-white border border-[#589636] rounded-[8px] p-1.5 flex justify-between items-center shadow-sm">
-                  <span className="text-[9px] font-medium text-gray-600">Jasa</span>
-                  <span className="text-[10px] font-bold text-gray-900">{formatRp(calculations.totalJasa)}</span>
+                  <span className="text-[12px] font-medium text-gray-600">Jasa</span>
+                  <span className="text-[12px] font-bold text-gray-900">{formatRp(calculations.totalJasa)}</span>
                 </div>
               </div>
 
               <div className="bg-[#589636] rounded-[8px] p-2 flex justify-between items-center shadow-sm text-white mt-1.5 mx-1">
-                <span className="font-bold text-[11px]">Uang Yang Diterima</span>
+                <span className="font-bold text-[12px]">Uang Yang Diterima</span>
                 <span className="text-lg font-bold text-white">{formatRp(calculations.uangDiterima)}</span>
               </div>
             </div>
@@ -1095,14 +1095,14 @@ export default function CalculatorPage() {
               {/* Baris 1 */}
               <div className="flex gap-2 w-full">
                 <div className="flex-1">
-                  <div className="text-[9px] mb-0.5 font-medium text-green-100">Jasa per 15 Hari</div>
+                  <div className="text-[12px] mb-0.5 font-medium text-green-100">Jasa per 15 Hari</div>
                   <div className="bg-white px-2 py-1 border border-[#589636] rounded-[8px] flex items-center justify-between shadow-sm">
                     <span className="font-bold text-gray-900 text-xs">{jasa}</span>
-                    <span className="text-gray-400 text-[9px]">%</span>
+                    <span className="text-gray-500 text-[12px]">%</span>
                   </div>
                 </div>
                 <div className="flex-1">
-                  <div className="text-[9px] mb-0.5 font-medium text-green-100">Jangka Waktu</div>
+                  <div className="text-[12px] mb-0.5 font-medium text-green-100">Jangka Waktu</div>
                   <div className="bg-white px-2 py-1 border border-[#589636] rounded-[8px] font-bold text-gray-900 shadow-sm text-center text-xs">
                     {jkw} Hari
                   </div>
@@ -1110,7 +1110,7 @@ export default function CalculatorPage() {
               </div>
               {/* Baris 2 */}
               <div className="w-full">
-                <div className="text-[10px] mb-0.5 font-medium text-green-100">Total Kewajiban</div>
+                <div className="text-[12px] mb-0.5 font-medium text-green-100">Total Kewajiban</div>
                 <div className="bg-white px-2 py-1.5 border border-[#f59522] rounded-[8px] text-lg font-bold text-center shadow-sm text-[#f59522]">
                   {formatRp(calculations.kewajiban)}
                 </div>

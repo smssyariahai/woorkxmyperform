@@ -276,13 +276,13 @@ function CategoryRow({
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-4">
       <div>
         <span className="flex items-center gap-2">
-          <FolderOpen size={16} className="text-slate-400" />
+          <FolderOpen size={16} className="text-slate-500" />
           <span className="text-sm font-semibold text-slate-800">{c.name}</span>
           <Badge tone="gray">{c.documentCount} dokumen</Badge>
           {c.childCount > 0 && <Badge tone="blue">{c.childCount} subkategori</Badge>}
         </span>
         {c.description && <span className="mt-1 block text-xs text-slate-500">{c.description}</span>}
-        {c.createdByName && <span className="mt-0.5 block text-xs text-slate-400">Dibuat oleh {c.createdByName}</span>}
+        {c.createdByName && <span className="mt-0.5 block text-xs text-slate-500">Dibuat oleh {c.createdByName}</span>}
       </div>
       {canManage && (
         <ActionMenu

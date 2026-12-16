@@ -111,7 +111,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     })(),
     // Hak akses modul per pengguna (Sistem Modular): kunci modul baru + kunci lama.
     getUserModuleLevels(ctx.userId, ctx.organizationId),
-    getSubscription(ctx.organizationId),
+    getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode }),
     // Foto profil pengguna (untuk menu akun di sidebar).
     prisma.user.findUnique({ where: { id: ctx.userId }, select: { avatar: true } }),
   ]);

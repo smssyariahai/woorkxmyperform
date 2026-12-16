@@ -102,7 +102,7 @@ export default function SimulasiEmasPage() {
                       <Icon size={20} />
                     </div>
                     <h3 className="mt-2 sm:mt-3 text-xs sm:text-sm font-bold text-ink leading-tight">{c.label}</h3>
-                    <p className="mt-0.5 text-[11px] sm:text-xs text-muted leading-tight">{c.description}</p>
+                    <p className="mt-0.5 text-[12px] sm:text-xs text-muted leading-tight">{c.description}</p>
                   </Link>
                 );
               })}

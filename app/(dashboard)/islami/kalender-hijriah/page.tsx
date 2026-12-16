@@ -119,7 +119,7 @@ const KalenderHijriah: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="py-20 text-center text-slate-400">
+          <div className="py-20 text-center text-slate-500">
             <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             <p className="text-sm">Memuat data kalender Hijriah...</p>
           </div>
@@ -146,7 +146,7 @@ const KalenderHijriah: React.FC = () => {
                           {getText(m.name)}
                         </h3>
                         {isHaram && (
-                          <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">
+                          <span className="text-[12px] font-bold text-amber-700 uppercase tracking-wider">
                             Bulan Haram (Suci)
                           </span>
                         )}

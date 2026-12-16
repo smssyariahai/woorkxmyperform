@@ -57,7 +57,7 @@ function ResetPasswordPageInner() {
         <Logo />
       </div>
       <h1 className="text-[24px] font-bold text-ink">Buat password baru</h1>
-      <p className="mt-1 text-sm text-muted">Password minimal 8 karakter.</p>
+      <p className="mt-1 text-sm text-muted">Password minimal 10 karakter.</p>
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-4" noValidate>
         {serverError && (

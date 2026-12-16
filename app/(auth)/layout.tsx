@@ -27,7 +27,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <div className="flex gap-3">
               <div className="w-24 space-y-2">
                 {['Inbox', 'CRM', 'Bot', 'Broadcast'].map((m) => (
-                  <div key={m} className="rounded-md bg-white/10 px-2.5 py-1.5 text-[11px] text-white/80">
+                  <div key={m} className="rounded-md bg-white/10 px-2.5 py-1.5 text-[12px] text-white/80">
                     {m}
                   </div>
                 ))}
@@ -45,7 +45,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                         <span className="h-2 w-2 rounded-full bg-wa" />
                       ) : null}
                     </div>
-                    <p className="truncate text-[11px] text-muted">{p}</p>
+                    <p className="truncate text-[12px] text-muted">{p}</p>
                   </div>
                 ))}
               </div>

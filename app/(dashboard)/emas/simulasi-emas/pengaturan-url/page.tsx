@@ -169,8 +169,8 @@ export default function SimulasiPengaturanUrlPage() {
                     <div className="flex items-start gap-2">
                       <div className="flex-1 min-w-0">
                         <p className="text-xs sm:text-sm font-semibold text-ink">{u.judul}</p>
-                        <p className="text-[11px] text-muted break-all">{u.url}</p>
-                        {u.deskripsi && <p className="text-[11px] text-muted">{u.deskripsi}</p>}
+                        <p className="text-[12px] text-muted break-all">{u.url}</p>
+                        {u.deskripsi && <p className="text-[12px] text-muted">{u.deskripsi}</p>}
                       </div>
                       {canManage && (
                         <ActionMenu
@@ -248,7 +248,7 @@ export default function SimulasiPengaturanUrlPage() {
             <p className="text-xs text-slate-600">
               URL ini akan hilang dari pilihan kirim Gadai Emas &amp; PKE. Bila ada pengguna yang menjadikannya default, default mereka akan kembali ke pilihan pertama.
             </p>
-            <p className="text-[11px] text-muted break-all">{deleting.url}</p>
+            <p className="text-[12px] text-muted break-all">{deleting.url}</p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"

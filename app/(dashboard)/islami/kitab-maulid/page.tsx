@@ -263,19 +263,19 @@ export default function KitabMaulidPage() {
 
           {/* Search Box */}
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari kitab (cth: Simtudduror, Barzanji, Diba'i), pengarang, atau bait..."
-              className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200/90 rounded-2xl text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 outline-none shadow-2xs transition"
+              className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200/90 rounded-2xl text-sm text-slate-800 placeholder:text-slate-500 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 outline-none shadow-2xs transition"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-slate-600 p-1 cursor-pointer"
               >
                 Reset
               </button>
@@ -394,7 +394,7 @@ export default function KitabMaulidPage() {
                           <span className="font-bold text-sm text-slate-900">
                             {bm.kitabNama} • {bm.fashlJudul}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 text-[12px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                             Bait #{bm.baitNomor}
                           </span>
                         </div>
@@ -442,7 +442,7 @@ export default function KitabMaulidPage() {
                         <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 text-xs text-emerald-950 flex items-start gap-2">
                           <Sparkles size={14} className="text-emerald-700 shrink-0 mt-0.5" />
                           <div>
-                            <span className="font-bold block text-[11px] text-emerald-800">Catatan Refleksi:</span>
+                            <span className="font-bold block text-[12px] text-emerald-800">Catatan Refleksi:</span>
                             <p className="whitespace-pre-wrap">{bm.catatan}</p>
                           </div>
                         </div>
@@ -672,7 +672,7 @@ export default function KitabMaulidPage() {
                       <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-xs flex items-center justify-center font-mono">
                         {bait.nomorBait}
                       </div>
-                      <span className="text-[11px] text-slate-400 font-medium">
+                      <span className="text-[12px] text-slate-500 font-medium">
                         {selectedKitab.nama} • Fashal {activeFashl.nomor}
                       </span>
                     </div>
@@ -682,7 +682,7 @@ export default function KitabMaulidPage() {
                       <button
                         type="button"
                         onClick={() => handleCopyBait(bait, selectedKitab.nama, activeFashl.judul)}
-                        className="p-2 text-slate-400 hover:text-emerald-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                        className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
                         title="Salin Bait"
                       >
                         <Copy size={16} />
@@ -692,7 +692,7 @@ export default function KitabMaulidPage() {
                       <button
                         type="button"
                         onClick={() => handleShareBait(bait, selectedKitab.nama)}
-                        className="p-2 text-slate-400 hover:text-emerald-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                        className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
                         title="Bagikan Bait"
                       >
                         <Share2 size={16} />
@@ -705,7 +705,7 @@ export default function KitabMaulidPage() {
                         className={`p-2 rounded-xl transition cursor-pointer ${
                           isBookmarked 
                             ? 'text-amber-500 hover:text-amber-600 bg-amber-50' 
-                            : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                            : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
                         }`}
                         title={isBookmarked ? 'Bait telah disimpan (Klik untuk ubah)' : 'Simpan Tanda Baca'}
                       >

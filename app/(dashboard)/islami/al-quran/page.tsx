@@ -305,7 +305,7 @@ export default function AlQuranPage() {
   const getLatinFontSizeClass = () => {
     switch (settings.latinFontSize) {
       case 'small':
-        return 'text-[11px] sm:text-xs leading-relaxed';
+        return 'text-[12px] sm:text-xs leading-relaxed';
       case 'large':
         return 'text-sm sm:text-base leading-relaxed';
       case 'xlarge':
@@ -320,7 +320,7 @@ export default function AlQuranPage() {
   const getTranslationFontSizeClass = () => {
     switch (settings.translationFontSize) {
       case 'small':
-        return 'text-[11px] sm:text-xs leading-relaxed';
+        return 'text-[12px] sm:text-xs leading-relaxed';
       case 'large':
         return 'text-sm sm:text-base leading-relaxed';
       case 'xlarge':
@@ -449,19 +449,19 @@ export default function AlQuranPage() {
 
           {/* Search Box */}
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama surah (cth: Al-Kahf, Yasin), terjemahan, atau nomor surah..."
-              className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200/90 rounded-2xl text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 outline-none shadow-2xs transition"
+              className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200/90 rounded-2xl text-sm text-slate-800 placeholder:text-slate-500 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 outline-none shadow-2xs transition"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-slate-600 p-1 cursor-pointer"
               >
                 Reset
               </button>
@@ -558,7 +558,7 @@ export default function AlQuranPage() {
                           <p className="text-xs text-slate-500 truncate">
                             {surah.translation}
                           </p>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                          <div className="flex items-center gap-1.5 text-[12px] text-slate-500 mt-0.5">
                             <span className="capitalize">{surah.location}</span>
                             <span>•</span>
                             <span>{surah.num_ayah} Ayat</span>
@@ -571,7 +571,7 @@ export default function AlQuranPage() {
                         <span className="font-serif text-xl font-bold text-emerald-800 group-hover:text-emerald-700 block">
                           {surah.arabic}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[12px] text-slate-500">
                           Juz {surah.juz_start}
                         </span>
                       </div>
@@ -605,7 +605,7 @@ export default function AlQuranPage() {
                       <div className="font-bold text-slate-900 group-hover:text-emerald-900 text-xs sm:text-sm truncate">
                         Mulai: {juz.startSurahName} : {juz.startAyah}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">
+                      <div className="text-[12px] text-slate-500 truncate">
                         Hingga: {juz.endSurahName} : {juz.endAyah}
                       </div>
                     </div>
@@ -646,11 +646,11 @@ export default function AlQuranPage() {
                             QS. {bm.surahName} : {bm.ayahNumber}
                           </span>
                           {bm.isPublic ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 text-[12px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                               <Globe size={11} /> Publik
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                            <span className="inline-flex items-center gap-1 text-[12px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
                               Pribadi
                             </span>
                           )}
@@ -681,7 +681,7 @@ export default function AlQuranPage() {
                         <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 text-xs text-emerald-950 flex items-start gap-2">
                           <Sparkles size={14} className="text-emerald-700 shrink-0 mt-0.5" />
                           <div>
-                            <span className="font-bold block text-[11px] text-emerald-800">Catatan Refleksi:</span>
+                            <span className="font-bold block text-[12px] text-emerald-800">Catatan Refleksi:</span>
                             <p className="whitespace-pre-wrap">{bm.note}</p>
                           </div>
                         </div>
@@ -727,7 +727,7 @@ export default function AlQuranPage() {
                             <span className="text-xs font-bold text-slate-800 block">
                               {note.userName}
                             </span>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-[12px] text-slate-500">
                               QS. {note.surahName} : {note.ayahNumber}
                             </span>
                           </div>
@@ -750,7 +750,7 @@ export default function AlQuranPage() {
                         <p className="text-right text-base font-serif text-slate-800 leading-relaxed" dir="rtl">
                           {note.ayahArabic}
                         </p>
-                        <p className="text-[11px] text-slate-500 italic line-clamp-2">
+                        <p className="text-[12px] text-slate-500 italic line-clamp-2">
                           "{note.ayahTranslation}"
                         </p>
                       </div>
@@ -901,7 +901,7 @@ export default function AlQuranPage() {
                         <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-xs flex items-center justify-center">
                           {ayah.ayah}
                         </div>
-                        <span className="text-[11px] text-slate-400 font-medium">
+                        <span className="text-[12px] text-slate-500 font-medium">
                           QS. {selectedSurah.id}:{ayah.ayah}
                         </span>
                       </div>

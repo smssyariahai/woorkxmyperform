@@ -245,7 +245,7 @@ const KalkulatorZakat: React.FC = () => {
                     <span>Standar Nisab Emas: 85 Gram</span>
                     <span className="text-emerald-700 font-extrabold">&bull; Estimasi Acuan: {formatRupiah(goldPricePerGram)}/gr</span>
                   </div>
-                  <p className="text-[11px] text-emerald-800 font-medium">
+                  <p className="text-[12px] text-emerald-800 font-medium">
                     Tabel Harga Emas: <strong>Antam (Logam Mulia)</strong> &bull; Sumber: <span className="font-semibold">logam-mulia-api</span> &bull; Kat: <span className="font-semibold">Logam Mulia</span> ({goldLastUpdated})
                   </p>
                 </div>
@@ -265,7 +265,7 @@ const KalkulatorZakat: React.FC = () => {
                     placeholder="0"
                     className="flex-1 w-full md:w-28 bg-transparent font-bold text-slate-900 text-right focus:outline-none text-sm md:text-xs"
                   />
-                  <span className="text-xs md:text-[11px] text-slate-500 font-medium shrink-0">/gr</span>
+                  <span className="text-xs md:text-[12px] text-slate-500 font-medium shrink-0">/gr</span>
                 </div>
 
                 <button
@@ -310,7 +310,7 @@ const KalkulatorZakat: React.FC = () => {
                       Gaji / Penghasilan Pokok (per Bulan)
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">Rp</span>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -330,7 +330,7 @@ const KalkulatorZakat: React.FC = () => {
                       Penghasilan Tambahan / Bonus
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">Rp</span>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -350,7 +350,7 @@ const KalkulatorZakat: React.FC = () => {
                       Kebutuhan Pokok / Hutang Jatuh Tempo Bulanan
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">Rp</span>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -415,7 +415,7 @@ const KalkulatorZakat: React.FC = () => {
                       Saldo Tabungan / Deposito / Giro (Rp)
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">Rp</span>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -444,7 +444,7 @@ const KalkulatorZakat: React.FC = () => {
                         placeholder="0"
                         className="w-full pl-3.5 pr-14 py-2.5 bg-slate-50 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:border-emerald-500 focus:bg-white transition"
                       />
-                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Gram</span>
+                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">Gram</span>
                     </div>
                   </div>
 
@@ -453,7 +453,7 @@ const KalkulatorZakat: React.FC = () => {
                       Hutang Jatuh Tempo yang Mengurangi Harta (Rp)
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">Rp</span>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -526,7 +526,7 @@ const KalkulatorZakat: React.FC = () => {
                         placeholder="1"
                         className="w-full pl-3.5 pr-14 py-2.5 bg-slate-50 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:border-emerald-500 focus:bg-white transition"
                       />
-                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Jiwa</span>
+                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">Jiwa</span>
                     </div>
                   </div>
 
@@ -535,7 +535,7 @@ const KalkulatorZakat: React.FC = () => {
                       Nominal Uang per Jiwa (Standar BAZNAS / Setempat)
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">Rp</span>
                       <input
                         type="text"
                         inputMode="numeric"

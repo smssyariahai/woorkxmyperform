@@ -13,13 +13,16 @@ import { Button } from '@/components/ui/button';
 import { Input, Field, PasswordInput } from '@/components/ui/input';
 import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 import { useAuthConfig } from '@/components/auth/useAuthConfig';
+import { safeCallbackUrl } from '@/lib/safe-redirect';
 
 export function AdminLoginForm() {
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/admin/dashboard';
+  // K-10: hanya path internal; URL eksternal/protocol-relative/javascript: jatuh ke /admin/dashboard.
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'), '/admin/dashboard');
   const notice = searchParams.get('notice');
   const [serverError, setServerError] = useState('');
   const [wrongDoor, setWrongDoor] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const authCfg = useAuthConfig();
   const turnstileSiteKey = authCfg?.turnstileSiteKey ?? null;
@@ -39,6 +42,7 @@ export function AdminLoginForm() {
     const res = await signIn('credentials', {
       ...data,
       loginType: 'admin',
+      rememberMe: rememberMe ? 'true' : 'false',
       turnstileToken: turnstileToken ?? '',
       redirect: false,
     });
@@ -63,7 +67,7 @@ export function AdminLoginForm() {
   return (
     <div>
       <div className="mb-6 flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-800">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[12px] font-bold uppercase tracking-wide text-amber-800">
           <ShieldCheck className="h-3.5 w-3.5" /> Khusus Admin
         </span>
       </div>
@@ -95,8 +99,17 @@ export function AdminLoginForm() {
           <PasswordInput placeholder="••••••••" autoComplete="current-password" {...register('password')} />
         </Field>
 
-        <div className="flex items-center justify-end text-[13px]">
-          <Link href="/forgot-password" className="font-semibold text-brand hover:underline">
+        <div className="flex items-center justify-between text-[13px]">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-muted">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-5 w-5 rounded accent-[#0670E8]"
+            />
+            Ingat saya selama 30 hari
+          </label>
+          <Link href="/forgot-password" className="inline-flex min-h-11 items-center font-semibold text-brand-700 hover:underline">
             Lupa password?
           </Link>
         </div>

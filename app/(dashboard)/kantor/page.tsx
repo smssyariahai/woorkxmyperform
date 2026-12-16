@@ -14,7 +14,7 @@ export default async function KantorPage() {
   const ctx = await getAuthContext();
   if (!ctx) redirect('/login');
   if (!ctx.isSuperAdmin) {
-    const sub = await getSubscription(ctx.organizationId);
+    const sub = await getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode });
     if (!isModuleSubscribed(sub, 'kantor')) redirect('/dashboard');
   }
   const canManage = ctx.isSuperAdmin || ctx.role === 'OWNER' || ctx.role === 'ADMIN';

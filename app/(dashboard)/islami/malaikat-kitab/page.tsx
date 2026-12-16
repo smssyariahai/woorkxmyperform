@@ -361,7 +361,7 @@ function MalaikatKitabContent() {
                     className="p-4 sm:p-5 bg-gradient-to-br from-emerald-50/60 to-slate-50 rounded-2xl border border-emerald-100/90 space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2 border-b border-emerald-100 pb-2">
-                      <span className="px-2.5 py-0.5 bg-emerald-700 text-white rounded-md text-[11px] font-bold">
+                      <span className="px-2.5 py-0.5 bg-emerald-700 text-white rounded-md text-[12px] font-bold">
                         QS. {verse.surah} : {verse.ayah}
                       </span>
                     </div>
@@ -378,7 +378,7 @@ function MalaikatKitabContent() {
 
                     {/* Translation */}
                     <div className="p-3 bg-white/80 rounded-xl border border-slate-200/70 space-y-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                      <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block">
                         Artinya (Terjemahan):
                       </span>
                       <p className="text-xs sm:text-sm text-slate-800 leading-relaxed italic border-l-2 border-emerald-500 pl-3 select-text">
@@ -409,7 +409,7 @@ function MalaikatKitabContent() {
                       <span className="text-xs font-bold text-emerald-800">
                         {hadith.narrator}
                       </span>
-                      <span className="text-[11px] px-2 py-0.5 bg-white rounded-md text-slate-500 border border-slate-200 font-medium">
+                      <span className="text-[12px] px-2 py-0.5 bg-white rounded-md text-slate-500 border border-slate-200 font-medium">
                         {hadith.reference}
                       </span>
                     </div>
@@ -435,7 +435,7 @@ function MalaikatKitabContent() {
                     key={wIdx}
                     className="flex items-start gap-3 p-3 bg-indigo-50/50 rounded-xl sm:rounded-2xl border border-indigo-100"
                   >
-                    <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                       ✓
                     </span>
                     <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
@@ -474,9 +474,9 @@ function MalaikatKitabContent() {
                 onClick={() => router.push(`/islami/malaikat-kitab?item=${prevItem.id}`)}
                 className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl text-left transition cursor-pointer shadow-sm group flex items-center gap-2"
               >
-                <ChevronLeft size={18} className="text-slate-400 group-hover:text-emerald-600 transition shrink-0" />
+                <ChevronLeft size={18} className="text-slate-500 group-hover:text-emerald-600 transition shrink-0" />
                 <div className="min-w-0">
-                  <span className="text-[10px] text-slate-400 block font-medium">Sebelumnya</span>
+                  <span className="text-[12px] text-slate-500 block font-medium">Sebelumnya</span>
                   <span className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 truncate block">
                     {prevItem.name}
                   </span>
@@ -490,12 +490,12 @@ function MalaikatKitabContent() {
                 className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl text-right transition cursor-pointer shadow-sm group flex items-center justify-end gap-2"
               >
                 <div className="min-w-0">
-                  <span className="text-[10px] text-slate-400 block font-medium">Berikutnya</span>
+                  <span className="text-[12px] text-slate-500 block font-medium">Berikutnya</span>
                   <span className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 truncate block">
                     {nextItem.name}
                   </span>
                 </div>
-                <ChevronRight size={18} className="text-slate-400 group-hover:text-emerald-600 transition shrink-0" />
+                <ChevronRight size={18} className="text-slate-500 group-hover:text-emerald-600 transition shrink-0" />
               </button>
             ) : <div />}
           </div>
@@ -578,7 +578,7 @@ function MalaikatKitabContent() {
 
           {/* Search Input */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={15} />
             <input
               type="text"
               value={search}
@@ -596,7 +596,7 @@ function MalaikatKitabContent() {
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                 title="Hapus pencarian"
               >
                 <X size={14} />
@@ -616,7 +616,7 @@ function MalaikatKitabContent() {
               ? `Daftar 4 Kitab Suci Samawi (${filteredItems.length} Kitab)`
               : `Daftar Suhuf Para Nabi (${filteredItems.length} Suhuf)`}
           </span>
-          <span className="text-[11px] text-slate-400 hidden sm:inline">
+          <span className="text-[12px] text-slate-500 hidden sm:inline">
             Klik tombol untuk melihat uraian lengkap & dalil
           </span>
         </div>
@@ -625,7 +625,7 @@ function MalaikatKitabContent() {
           <div className="py-16 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
             <BookOpen size={32} className="mx-auto text-slate-300 mb-2" />
             <p className="font-medium text-slate-700">Tidak ada data yang cocok</p>
-            <p className="text-xs text-slate-400 mt-1">Coba gunakan kata kunci pencarian lain</p>
+            <p className="text-xs text-slate-500 mt-1">Coba gunakan kata kunci pencarian lain</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
@@ -661,7 +661,7 @@ function MalaikatKitabContent() {
 
 export default function MalaikatKitabPage() {
   return (
-    <Suspense fallback={<div className="py-20 text-center text-slate-400"><p className="text-sm">Memuat...</p></div>}>
+    <Suspense fallback={<div className="py-20 text-center text-slate-500"><p className="text-sm">Memuat...</p></div>}>
       <MalaikatKitabContent />
     </Suspense>
   );

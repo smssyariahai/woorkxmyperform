@@ -396,7 +396,7 @@ export default function EarsipPage() {
             {activities.map((a) => (
               <li key={a.id} className="text-xs text-slate-600">
                 <span className="font-medium text-slate-800">{a.user?.name ?? 'Pengguna'}</span> — {a.description ?? a.action}
-                <span className="text-slate-400"> • {formatTanggalJam(a.createdAt)}</span>
+                <span className="text-slate-500"> • {formatTanggalJam(a.createdAt)}</span>
               </li>
             ))}
           </ul>
@@ -434,7 +434,7 @@ export default function EarsipPage() {
           <>
             <p className="mt-4 text-xs text-slate-500">{total} dokumen</p>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm table-cards">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs text-slate-500">
                     <th className="w-11 py-2 pr-2 text-center font-medium">No</th>
@@ -451,10 +451,10 @@ export default function EarsipPage() {
                 <tbody>
                   {items.map((d, idx) => (
                     <tr key={d.id} className="border-b border-slate-100 align-top">
-                      <td className="py-3 pr-2 text-center text-xs text-slate-500">{rowStart + idx + 1}</td>
-                      <td className="py-3 pr-2">
+                      <td data-label="No" className="py-3 pr-2 text-center text-xs text-slate-500">{rowStart + idx + 1}</td>
+                      <td data-label="Dokumen" className="py-3 pr-2">
                         <span className="flex items-start gap-2">
-                          <FileText size={16} className="mt-0.5 shrink-0 text-slate-400" />
+                          <FileText size={16} className="mt-0.5 shrink-0 text-slate-500" />
                           <span>
                             <span className="block font-semibold text-slate-800">{d.title}</span>
                             <span className="block text-xs text-slate-500">
@@ -463,21 +463,21 @@ export default function EarsipPage() {
                           </span>
                         </span>
                       </td>
-                      <td className="py-3 pr-2 text-xs text-slate-600">{d.categoryName}</td>
-                      <td className="py-3 pr-2 text-xs text-slate-600">{d.uploaderName}</td>
-                      <td className="py-3 pr-2 text-xs text-slate-600">{formatTanggal(d.documentDate ?? d.uploadedAt)}</td>
-                      <td className="py-3 pr-2 text-xs text-slate-600">{formatFileSize(d.fileSize)}</td>
-                      <td className="py-3 pr-2">
+                      <td data-label="Kategori" className="py-3 pr-2 text-xs text-slate-600">{d.categoryName}</td>
+                      <td data-label="Pengunggah" className="py-3 pr-2 text-xs text-slate-600">{d.uploaderName}</td>
+                      <td data-label="Tanggal Dokumen" className="py-3 pr-2 text-xs text-slate-600">{formatTanggal(d.documentDate ?? d.uploadedAt)}</td>
+                      <td data-label="Ukuran" className="py-3 pr-2 text-xs text-slate-600">{formatFileSize(d.fileSize)}</td>
+                      <td data-label="Akses" className="py-3 pr-2">
                         <Badge tone={CONF_TONE[d.confidentiality] ?? 'gray'}>
                           {EARSIP_CONFIDENTIALITY_LABEL[d.confidentiality as EarsipConfidentiality] ?? d.confidentiality}
                         </Badge>
                       </td>
-                      <td className="py-3 pr-2">
+                      <td data-label="Status" className="py-3 pr-2">
                         <Badge tone={STATUS_TONE[d.status] ?? 'gray'}>
                           {EARSIP_STATUS_LABEL[d.status as EarsipStatus] ?? d.status}
                         </Badge>
                       </td>
-                      <td className="py-3">
+                      <td data-label="Aksi" className="py-3">
                         <ActionMenu
                           label="Menu aksi dokumen"
                           items={[

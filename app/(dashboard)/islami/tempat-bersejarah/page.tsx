@@ -150,7 +150,7 @@ const TempatBersejarah: React.FC = () => {
             {/* Search */}
             <div className="max-w-4xl mx-auto px-4 sm:px-6 pb-2.5 sm:pb-3">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
                 <input
                   type="text"
                   value={search}
@@ -162,7 +162,7 @@ const TempatBersejarah: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                     title="Hapus pencarian"
                   >
                     <X size={14} />
@@ -189,7 +189,7 @@ const TempatBersejarah: React.FC = () => {
             </div>
 
             {loading ? (
-              <div className="py-20 text-center text-slate-400">
+              <div className="py-20 text-center text-slate-500">
                 <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
                 <p className="text-sm">Memuat tempat bersejarah...</p>
               </div>
@@ -197,7 +197,7 @@ const TempatBersejarah: React.FC = () => {
               <div className="py-16 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
                 <BookOpen size={32} className="mx-auto text-slate-300 mb-2" />
                 <p className="font-medium text-slate-700">Tempat tidak ditemukan</p>
-                <p className="text-xs text-slate-400 mt-1">Coba gunakan kata kunci pencarian lain</p>
+                <p className="text-xs text-slate-500 mt-1">Coba gunakan kata kunci pencarian lain</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">

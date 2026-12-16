@@ -18,19 +18,26 @@ import { ActivitySection } from '@/components/dashboard/sections/ActivitySection
 import { TeamSection } from '@/components/dashboard/sections/TeamSection';
 import { WooSection } from '@/components/dashboard/sections/WooSection';
 import { Card } from '@/components/ui/primitives';
+import { normalizeDashboardStats } from '@/lib/dashboard-stats';
 import { SubscriptionBanner } from '@/components/dashboard/SubscriptionBanner';
 import {
   Users, UserPlus, MessagesSquare, TrendingUp, CalendarClock,
 } from 'lucide-react';
 
 async function getStats(baseUrl: string, cookie: string) {
-  const res = await fetch(`${baseUrl}/api/dashboard/stats`, {
-    headers: { cookie },
-    cache: 'no-store',
-  });
-  if (!res.ok) return null;
-  const j = await res.json();
-  return j.success ? j.data : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/dashboard/stats`, {
+      headers: { cookie },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const j = await res.json().catch(() => null);
+    // Bentuk respons dinormalisasi: field yang hilang jadi 0/[] dan
+    // respons bukan objek jadi null (error state), bukan crash halaman.
+    return j?.success ? normalizeDashboardStats(j.data) : null;
+  } catch {
+    return null;
+  }
 }
 
 export default async function DashboardPage() {
@@ -68,9 +75,9 @@ export default async function DashboardPage() {
   const cards = stats
     ? [
         { label: 'Total Pelanggan', value: stats.cards.totalCustomers.toLocaleString('id-ID'), icon: Users, tone: 'bg-brand-50 text-brand dark:bg-brand-900/30' },
-        { label: 'Lead Baru (7 hari)', value: stats.cards.newLeads.toLocaleString('id-ID'), icon: UserPlus, tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30' },
+        { label: 'Calon Pelanggan Baru (7 hari)', value: stats.cards.newLeads.toLocaleString('id-ID'), icon: UserPlus, tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30' },
         { label: 'Percakapan Aktif', value: stats.cards.openConversations.toLocaleString('id-ID'), icon: MessagesSquare, tone: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30' },
-        { label: 'Conversion Rate', value: `${stats.cards.conversionRate}%`, icon: TrendingUp, tone: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30' },
+        { label: 'Tingkat Keberhasilan', value: `${stats.cards.conversionRate}%`, icon: TrendingUp, tone: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30' },
       ]
     : [];
 
@@ -91,7 +98,7 @@ export default async function DashboardPage() {
             {stats?.crmWidget ? (
               <Card className="!p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-[15px] font-semibold text-ink">Pipeline CRM</h2>
+                  <h2 className="text-[15px] font-semibold text-ink">Peluang Penjualan</h2>
                   <Link href="/crm/laporan" className="text-[12.5px] font-medium text-brand hover:underline">
                     Laporan CRM
                   </Link>
@@ -101,11 +108,11 @@ export default async function DashboardPage() {
                     <p className="text-[20px] font-bold text-ink">
                       Rp {stats.crmWidget.pipelineValue.toLocaleString('id-ID')}
                     </p>
-                    <p className="text-[12.5px] text-muted">Nilai pipeline ({stats.crmWidget.openDeals} deal berjalan)</p>
+                    <p className="text-[12.5px] text-muted">Nilai peluang ({stats.crmWidget.openDeals} peluang berjalan)</p>
                   </div>
                   <div>
                     <p className="text-[20px] font-bold text-ink">{stats.crmWidget.totalLeads}</p>
-                    <p className="text-[12.5px] text-muted">Total lead</p>
+                    <p className="text-[12.5px] text-muted">Total calon pelanggan</p>
                   </div>
                   <div>
                     <p className="text-[20px] font-bold text-ink">
@@ -116,7 +123,7 @@ export default async function DashboardPage() {
                   <div>
                     <p className="text-[20px] font-bold text-ink">{stats.crmWidget.followUpOverdue}</p>
                     <p className="text-[12.5px] text-muted">
-                      Follow-up terlambat ({stats.crmWidget.followUpDue7Days} jatuh tempo 7 hari)
+                      Tindak lanjut terlambat ({stats.crmWidget.followUpDue7Days} jatuh tempo 7 hari)
                     </p>
                   </div>
                 </div>
@@ -125,17 +132,19 @@ export default async function DashboardPage() {
           </div>
         );
       case 'charts':
-        return (
+        return stats ? (
           <ChartsSection
             key="charts"
             conversationsByDay={stats.conversationsByDay}
             leadsByStage={stats.leadsByStage}
           />
-        );
+        ) : null;
       case 'activity':
-        return <ActivitySection key="activity" activities={stats.recentActivities} />;
+        return stats ? (
+          <ActivitySection key="activity" activities={stats.recentActivities} />
+        ) : null;
       case 'team':
-        return <TeamSection key="team" agents={stats.topAgents} />;
+        return stats ? <TeamSection key="team" agents={stats.topAgents} /> : null;
       case 'woo':
         return <WooSection key="woo" />;
       default:
@@ -166,7 +175,7 @@ export default async function DashboardPage() {
           {stats && stats.cards.pendingFollowUps > 0 && (
             <Link href="/crm?tab=followups" className="badge-amber !py-1.5 !px-3.5 hover:brightness-95">
               <CalendarClock className="h-3.5 w-3.5" />
-              {stats.cards.pendingFollowUps} follow up jatuh tempo
+              {stats.cards.pendingFollowUps} tindak lanjut jatuh tempo
             </Link>
           )}
           <DashboardCustomizeButton />
@@ -179,7 +188,20 @@ export default async function DashboardPage() {
         <>
           {visible.includes('favorites') && renderSection('favorites')}
           <Card>
-            <p className="text-sm text-muted">Gagal memuat statistik. Silakan muat ulang halaman.</p>
+            <div className="flex flex-col items-start gap-3 py-2" role="alert">
+              <div>
+                <h2 className="text-[15px] font-semibold text-ink">
+                  Statistik belum bisa dimuat
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Data ringkasan kantor sedang tidak tersedia. Menu lain tetap bisa dipakai —
+                  coba muat ulang halaman ini sebentar lagi.
+                </p>
+              </div>
+              <Link href="/dashboard" className="btn-secondary">
+                Coba lagi
+              </Link>
+            </div>
           </Card>
         </>
       ) : (

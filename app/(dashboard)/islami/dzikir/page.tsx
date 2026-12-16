@@ -318,7 +318,7 @@ export default function DzikirPage() {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-5">
         {loading ? (
-          <div className="py-20 text-center text-slate-400">
+          <div className="py-20 text-center text-slate-500">
             <div className="w-8 h-8 border-[3px] border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             <p className="text-sm">Memuat bacaan dzikir...</p>
           </div>
@@ -334,7 +334,7 @@ export default function DzikirPage() {
                 <span className="text-xs font-semibold text-slate-600">
                   Progres: {completedCount} dari {items.length} selesai
                 </span>
-                <span className="text-xs text-slate-400">•</span>
+                <span className="text-xs text-slate-500">•</span>
                 <span className="text-xs text-emerald-600 font-medium">
                   {items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0}%
                 </span>
@@ -414,7 +414,7 @@ export default function DzikirPage() {
                             {itemTitle}
                           </h3>
                           {itemContext && (
-                            <span className="inline-block text-[11px] font-semibold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">
+                            <span className="inline-block text-[12px] font-semibold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">
                               {itemContext}
                             </span>
                           )}
@@ -435,7 +435,7 @@ export default function DzikirPage() {
                       </span>
 
                       {/* Accordion Chevron */}
-                      <div className="p-1 text-slate-400 hover:text-slate-600 transition">
+                      <div className="p-1 text-slate-500 hover:text-slate-600 transition">
                         {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                       </div>
                     </div>
@@ -498,7 +498,7 @@ export default function DzikirPage() {
                           <button
                             type="button"
                             onClick={() => handleCopy(item)}
-                            className="p-2.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                            className="p-2.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
                             title="Salin Dzikir"
                           >
                             {copiedId === `${item.id}` ? (
@@ -513,7 +513,7 @@ export default function DzikirPage() {
                             <button
                               type="button"
                               onClick={() => handleResetItem(itemKey)}
-                              className="p-2.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                              className="p-2.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
                               title="Ulangi hitungan doa ini"
                             >
                               <RotateCcw size={16} />
@@ -557,7 +557,7 @@ export default function DzikirPage() {
                 <RotateCcw size={16} />
                 <span>Reset Semua Hitungan Dzikir</span>
               </button>
-              <p className="text-xs text-slate-400 text-center max-w-md px-4">
+              <p className="text-xs text-slate-500 text-center max-w-md px-4">
                 Hitungan dzikir tersimpan di perangkat dan akan di-reset otomatis ke 0 setiap pergantian hari (pukul 00:00).
               </p>
             </div>
@@ -581,7 +581,7 @@ export default function DzikirPage() {
                   <h3 className="font-bold text-slate-900 text-base">
                     Pengaturan Tampilan Dzikir
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Sesuaikan transliterasi, terjemahan & ukuran teks
                   </p>
                 </div>
@@ -589,7 +589,7 @@ export default function DzikirPage() {
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                className="p-2 text-slate-500 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
               >
                 <X size={20} />
               </button>
@@ -599,7 +599,7 @@ export default function DzikirPage() {
             <div className="p-6 space-y-6 overflow-y-auto">
               {/* Toggle Switches */}
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Visibilitas Teks
                 </h4>
 
@@ -609,7 +609,7 @@ export default function DzikirPage() {
                     {settings.showLatin ? (
                       <Eye size={18} className="text-emerald-600" />
                     ) : (
-                      <EyeOff size={18} className="text-slate-400" />
+                      <EyeOff size={18} className="text-slate-500" />
                     )}
                     <div>
                       <p className="text-sm font-semibold text-slate-800">
@@ -643,7 +643,7 @@ export default function DzikirPage() {
                     {settings.showTranslation ? (
                       <Eye size={18} className="text-emerald-600" />
                     ) : (
-                      <EyeOff size={18} className="text-slate-400" />
+                      <EyeOff size={18} className="text-slate-500" />
                     )}
                     <div>
                       <p className="text-sm font-semibold text-slate-800">
@@ -677,7 +677,7 @@ export default function DzikirPage() {
 
               {/* Ukuran Teks */}
               <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Ukuran Teks
                 </h4>
 
@@ -705,7 +705,7 @@ export default function DzikirPage() {
                     }
                     className="w-full accent-emerald-600 cursor-pointer"
                   />
-                  <div className="flex justify-between text-[10px] text-slate-400">
+                  <div className="flex justify-between text-[12px] text-slate-500">
                     <span>Kecil (22px)</span>
                     <span>Normal (28px)</span>
                     <span>Besar (42px)</span>
@@ -737,7 +737,7 @@ export default function DzikirPage() {
                     }
                     className="w-full accent-emerald-600 cursor-pointer disabled:opacity-40"
                   />
-                  <div className="flex justify-between text-[10px] text-slate-400">
+                  <div className="flex justify-between text-[12px] text-slate-500">
                     <span>Kecil (12px)</span>
                     <span>Normal (14px)</span>
                     <span>Besar (20px)</span>
@@ -769,7 +769,7 @@ export default function DzikirPage() {
                     }
                     className="w-full accent-emerald-600 cursor-pointer disabled:opacity-40"
                   />
-                  <div className="flex justify-between text-[10px] text-slate-400">
+                  <div className="flex justify-between text-[12px] text-slate-500">
                     <span>Kecil (12px)</span>
                     <span>Normal (14px)</span>
                     <span>Besar (20px)</span>
@@ -779,7 +779,7 @@ export default function DzikirPage() {
 
               {/* Preview Box */}
               <div className="p-4 bg-emerald-50/40 rounded-2xl border border-emerald-100 space-y-2">
-                <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
+                <span className="text-[12px] font-bold text-emerald-700 uppercase tracking-wider block">
                   Pratinjau Tampilan
                 </span>
                 <p

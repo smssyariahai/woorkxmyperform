@@ -95,7 +95,7 @@ export default function AsmaulHusnaPage() {
           <div className="flex items-center gap-2 sm:gap-3 justify-end flex-1 max-w-xl">
             {/* Search Input for Tablet & Desktop (samping kiri tombol favorit) */}
             <div className="relative hidden sm:block w-full max-w-xs md:max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
               <input
                 type="text"
                 value={search}
@@ -107,7 +107,7 @@ export default function AsmaulHusnaPage() {
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                   title="Hapus pencarian"
                 >
                   <X size={14} />
@@ -133,7 +133,7 @@ export default function AsmaulHusnaPage() {
         {/* Search Bar Khusus Tampilan Ponsel (tetap seperti semula) */}
         <div className="sm:hidden max-w-6xl mx-auto px-4 pb-3.5">
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
             <input
               type="text"
               value={search}
@@ -145,7 +145,7 @@ export default function AsmaulHusnaPage() {
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-1 rounded cursor-pointer"
                 title="Hapus pencarian"
               >
                 <X size={16} />
@@ -160,13 +160,13 @@ export default function AsmaulHusnaPage() {
         {/* Banner Card */}
         <div className="bg-gradient-to-r from-emerald-800 via-teal-900 to-emerald-950 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-xl relative overflow-hidden mb-5 sm:mb-8 border border-emerald-700/40">
           <div className="relative z-10 max-w-2xl space-y-1.5 sm:space-y-2">
-            <span className="text-[10px] sm:text-xs uppercase font-bold tracking-widest text-emerald-300">
+            <span className="text-[12px] sm:text-xs uppercase font-bold tracking-widest text-emerald-300">
               Keutamaan Mempelajari
             </span>
             <h2 className="text-base sm:text-2xl font-black leading-snug">
               "Sesungguhnya Allah memiliki 99 nama, seratus kurang satu. Barangsiapa yang menghafalnya, ia akan masuk surga."
             </h2>
-            <p className="text-[11px] sm:text-sm text-emerald-200/90 italic">
+            <p className="text-[12px] sm:text-sm text-emerald-200/90 italic">
               (HR. Bukhari no. 2736 & Muslim no. 2677)
             </p>
           </div>
@@ -176,7 +176,7 @@ export default function AsmaulHusnaPage() {
         </div>
 
         {loading ? (
-          <div className="py-20 text-center text-slate-400">
+          <div className="py-20 text-center text-slate-500">
             <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             <p className="text-sm">Memuat data 99 Asmaul Husna...</p>
           </div>
@@ -184,7 +184,7 @@ export default function AsmaulHusnaPage() {
           <div className="py-16 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
             <Sparkles size={32} className="mx-auto text-slate-300 mb-2" />
             <p className="font-medium text-slate-700">Nama tidak ditemukan</p>
-            <p className="text-xs text-slate-400 mt-1">Coba kata kunci lain atau nonaktifkan filter favorit</p>
+            <p className="text-xs text-slate-500 mt-1">Coba kata kunci lain atau nonaktifkan filter favorit</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
@@ -197,7 +197,7 @@ export default function AsmaulHusnaPage() {
                   className="bg-white rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-slate-200/80 hover:border-emerald-400/80 shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between gap-2.5 sm:gap-4"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-700 text-[10px] sm:text-xs font-bold flex items-center justify-center border border-emerald-100 group-hover:bg-emerald-600 group-hover:text-white transition shrink-0">
+                    <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-700 text-[12px] sm:text-xs font-bold flex items-center justify-center border border-emerald-100 group-hover:bg-emerald-600 group-hover:text-white transition shrink-0">
                       {item.id}
                     </div>
                     <div className="flex items-center gap-0.5 sm:gap-1">
@@ -212,7 +212,7 @@ export default function AsmaulHusnaPage() {
                       </button>
                       <button
                         onClick={(e) => handleCopy(item, e)}
-                        className="p-1 sm:p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
+                        className="p-1 sm:p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
                         title="Salin"
                       >
                         {copiedId === item.id ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
@@ -230,7 +230,7 @@ export default function AsmaulHusnaPage() {
                     <h3 className="font-bold text-slate-800 text-xs sm:text-base group-hover:text-emerald-700 transition truncate">
                       {item.latin}
                     </h3>
-                    <p className="text-[10px] sm:text-xs text-slate-500 mt-0.5 line-clamp-2 leading-snug sm:leading-normal">
+                    <p className="text-[12px] sm:text-xs text-slate-500 mt-0.5 line-clamp-2 leading-snug sm:leading-normal">
                       {item.indo}
                     </p>
                   </div>

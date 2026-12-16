@@ -672,7 +672,7 @@ export default function KalkulatorGadaiEmasPage() {
             <div>
               <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">Harga Taksir 24K (per gram)</label>
               <div className="relative flex items-center">
-                <span className="absolute left-3 sm:left-4 text-xs sm:text-sm text-slate-400 font-semibold pointer-events-none">Rp</span>
+                <span className="absolute left-3 sm:left-4 text-xs sm:text-sm text-slate-500 font-semibold pointer-events-none">Rp</span>
                 <input
                   type="text"
                   value={hargaTaksir24K}
@@ -686,14 +686,14 @@ export default function KalkulatorGadaiEmasPage() {
                   type="button"
                   onClick={handleRefreshHargaTaksir}
                   disabled={isRefreshing}
-                  className="absolute right-2 sm:right-3 p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition disabled:opacity-50"
+                  className="absolute right-2 sm:right-3 p-1 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition disabled:opacity-50"
                   title="Ambil harga taksir terbaru"
                 >
                   <RefreshCw size={16} className={isRefreshing ? "animate-spin text-amber-600" : ""} />
                 </button>
               </div>
               {lastUpdated && (
-                <p className="text-[10px] sm:text-[11px] text-slate-400 font-semibold mt-1 ml-1">
+                <p className="text-[12px] sm:text-[12px] text-slate-500 font-semibold mt-1 ml-1">
                   Pembaruan: {formatFriendlyDate(lastUpdated)}
                 </p>
               )}
@@ -718,7 +718,7 @@ export default function KalkulatorGadaiEmasPage() {
               <span className="flex items-center gap-2">
                 <span>💎 {isEditingMode ? 'Edit Barang Jaminan' : 'Tambah Barang Jaminan'}</span>
                 {isEditingMode && (
-                  <span className="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse">
+                  <span className="bg-amber-100 text-amber-800 border border-amber-300 text-[12px] font-bold px-2 py-0.5 rounded-full animate-pulse">
                     Sedang Mengedit
                   </span>
                 )}
@@ -928,11 +928,11 @@ export default function KalkulatorGadaiEmasPage() {
 
                     <div className="space-y-1">
                       <h4 className="font-extrabold text-slate-900 text-sm sm:text-base pr-14">{item.nama}</h4>
-                      <p className="text-[11px] sm:text-xs text-slate-600 font-medium">Jenis: <span className="text-slate-900 font-semibold">{item.jenis} ({item.karatase}K)</span></p>
-                      <p className="text-[11px] sm:text-xs text-slate-600 font-medium">Berat: <span className="text-slate-900 font-semibold">{item.qty} Pcs x {item.gram} gr</span></p>
-                      <p className="text-[11px] sm:text-xs text-slate-600 font-medium">Harga Taksir: <span className="text-slate-900 font-semibold">Rp {formatRibuan(item.harga)}/gr</span></p>
-                      <p className="text-[11px] sm:text-xs text-slate-600 font-medium">Total Taksiran: <span className="text-slate-900 font-semibold">Rp {formatRibuan(item.totalTaksiran)}</span></p>
-                      <p className="text-[11px] sm:text-xs text-slate-600 font-medium">LTV: <span className="text-slate-900 font-semibold">{item.ltv}%</span></p>
+                      <p className="text-[12px] sm:text-xs text-slate-600 font-medium">Jenis: <span className="text-slate-900 font-semibold">{item.jenis} ({item.karatase}K)</span></p>
+                      <p className="text-[12px] sm:text-xs text-slate-600 font-medium">Berat: <span className="text-slate-900 font-semibold">{item.qty} Pcs x {item.gram} gr</span></p>
+                      <p className="text-[12px] sm:text-xs text-slate-600 font-medium">Harga Taksir: <span className="text-slate-900 font-semibold">Rp {formatRibuan(item.harga)}/gr</span></p>
+                      <p className="text-[12px] sm:text-xs text-slate-600 font-medium">Total Taksiran: <span className="text-slate-900 font-semibold">Rp {formatRibuan(item.totalTaksiran)}</span></p>
+                      <p className="text-[12px] sm:text-xs text-slate-600 font-medium">LTV: <span className="text-slate-900 font-semibold">{item.ltv}%</span></p>
                     </div>
 
                     <div className="mt-3 pt-2.5 border-t-2 border-amber-200">
@@ -970,7 +970,7 @@ export default function KalkulatorGadaiEmasPage() {
                 <div>
                   <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">Pembiayaan yang Diambil</label>
                   <div className="relative">
-                    <span className="absolute left-3 sm:left-4 top-2.5 sm:top-3 text-xs sm:text-sm text-slate-400 font-semibold">Rp</span>
+                    <span className="absolute left-3 sm:left-4 top-2.5 sm:top-3 text-xs sm:text-sm text-slate-500 font-semibold">Rp</span>
                     <input
                       type="text"
                       value={pembiayaanDiambil}
@@ -989,7 +989,7 @@ export default function KalkulatorGadaiEmasPage() {
                       onChange={(e) => setPembiayaanPercentage(parseInt(e.target.value))}
                       className="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500 border border-slate-300"
                     />
-                    <div className="flex justify-between text-[10px] sm:text-xs font-semibold text-slate-500 mt-1.5">
+                    <div className="flex justify-between text-[12px] sm:text-xs font-semibold text-slate-500 mt-1.5">
                       <span>50%</span>
                       <span className="text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-md font-bold">{pembiayaanPercentage}% dari Plafond</span>
                       <span>100%</span>
@@ -1048,7 +1048,7 @@ export default function KalkulatorGadaiEmasPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <div className="bg-amber-100/70 p-3.5 sm:p-4 rounded-xl border-2 border-amber-300 shadow-sm">
-                    <span className="block text-[10px] sm:text-xs font-bold text-amber-900 mb-0.5 uppercase tracking-wider">
+                    <span className="block text-[12px] sm:text-xs font-bold text-amber-900 mb-0.5 uppercase tracking-wider">
                       {jenisGadai === 'Regular' ? 'Saat Jatuh Tempo' : 'Angsuran Bulanan'}
                     </span>
                     <span className="text-base sm:text-xl font-black text-amber-800">
@@ -1057,7 +1057,7 @@ export default function KalkulatorGadaiEmasPage() {
                   </div>
 
                   <div className="bg-emerald-100/60 p-3.5 sm:p-4 rounded-xl border-2 border-emerald-300 shadow-sm">
-                    <span className="block text-[10px] sm:text-xs font-bold text-emerald-900 mb-0.5 uppercase tracking-wider">
+                    <span className="block text-[12px] sm:text-xs font-bold text-emerald-900 mb-0.5 uppercase tracking-wider">
                       Uang Diterima Anggota
                     </span>
                     <span className="text-base sm:text-xl font-black text-emerald-800">
@@ -1185,7 +1185,7 @@ export default function KalkulatorGadaiEmasPage() {
                 <button
                   type="button"
                   onClick={() => setIsLoadModalOpen(false)}
-                  className="text-gray-400 hover:text-gray-700 hover:bg-slate-100 p-1.5 rounded-lg transition"
+                  className="text-gray-500 hover:text-gray-700 hover:bg-slate-100 p-1.5 rounded-lg transition"
                   title="Tutup (Esc)"
                 >
                   <X size={20} />
@@ -1212,7 +1212,7 @@ export default function KalkulatorGadaiEmasPage() {
                           <h4 className="font-bold text-slate-800 text-sm leading-snug line-clamp-2">
                             {sim.name}
                           </h4>
-                          <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap shrink-0 mt-0.5">
+                          <span className="text-[12px] text-slate-500 font-medium whitespace-nowrap shrink-0 mt-0.5">
                             {formatSimDate(sim.createdAt)}
                           </span>
                         </div>

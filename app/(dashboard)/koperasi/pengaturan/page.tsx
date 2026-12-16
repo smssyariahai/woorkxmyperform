@@ -259,7 +259,7 @@ export default function KoperasiPengaturanPage() {
 
       <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 space-y-4 max-w-2xl">
         <h2 className="text-sm font-bold text-slate-800">Daftar Cabang</h2>
-        <p className="text-[11px] text-slate-500 -mt-2">
+        <p className="text-[12px] text-slate-500 -mt-2">
           Daftar ini dipakai dropdown cabang di form pendaftaran anggota. Mengubah nama cabang ikut mengubah data anggota yang memakai cabang itu.
         </p>
         {loadingCabang ? (
@@ -298,7 +298,7 @@ export default function KoperasiPengaturanPage() {
                 ) : (
                   <>
                     <span className="flex-1 min-w-0 text-xs sm:text-sm font-medium text-slate-800 truncate">{c.nama}</span>
-                    <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                    <span className="text-[12px] text-slate-500 whitespace-nowrap">
                       {c.jumlah} anggota
                     </span>
                     {canWrite && (
@@ -368,7 +368,7 @@ export default function KoperasiPengaturanPage() {
 
       <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 space-y-4 max-w-2xl">
         <h2 className="text-sm font-bold text-slate-800">Daftar URL Server Tujuan Kirim JSON</h2>
-        <p className="text-[11px] text-slate-500 -mt-2">
+        <p className="text-[12px] text-slate-500 -mt-2">
           Saat kirim JSON, pengguna memilih salah satu URL di sini. URL default berlaku untuk seluruh kantor dan bisa diubah
           dari daftar ini atau dari jendela Kirim JSON. Pengiriman dilakukan lewat server WOORK, jadi tidak terkendala CORS. Foto dikirim sebagai base64.
         </p>
@@ -428,11 +428,11 @@ export default function KoperasiPengaturanPage() {
                         <p className="text-xs sm:text-sm font-semibold text-slate-800">
                           {u.judul}{' '}
                           {defaultUrlId === u.id && (
-                            <span className="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Default</span>
+                            <span className="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[12px] font-bold">Default</span>
                           )}
                         </p>
-                        <p className="text-[11px] text-slate-500 break-all">{u.url}</p>
-                        {u.deskripsi && <p className="text-[11px] text-slate-500">{u.deskripsi}</p>}
+                        <p className="text-[12px] text-slate-500 break-all">{u.url}</p>
+                        {u.deskripsi && <p className="text-[12px] text-slate-500">{u.deskripsi}</p>}
                       </div>
                       {(canWrite || defaultUrlId !== u.id) && (
                         <ActionMenu
@@ -600,7 +600,7 @@ export default function KoperasiPengaturanPage() {
             <p className="text-xs text-slate-600">
               URL ini akan hilang dari pilihan kirim. Bila ada pengguna yang menjadikannya default, default mereka akan kembali ke pilihan pertama.
             </p>
-            <p className="text-[11px] text-slate-500 break-all">{deletingUrl.url}</p>
+            <p className="text-[12px] text-slate-500 break-all">{deletingUrl.url}</p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"

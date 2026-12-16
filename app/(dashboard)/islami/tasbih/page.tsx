@@ -409,7 +409,7 @@ export default function TasbihPage() {
               </div>
 
               {/* Progress Percentage Subtle Indicator */}
-              <span className="text-[11px] sm:text-xs font-semibold text-slate-400 mt-1">
+              <span className="text-[12px] sm:text-xs font-semibold text-slate-500 mt-1">
                 {Math.round(progressPercent)}%
               </span>
             </div>
@@ -427,13 +427,13 @@ export default function TasbihPage() {
             className={`w-[3.25rem] h-[3.25rem] sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center transition-all cursor-pointer ${
               isAudioEnabled 
                 ? 'text-[#00897b] bg-teal-50 hover:bg-teal-100 ring-2 ring-[#00897b]/30' 
-                : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
+                : 'text-slate-500 hover:text-slate-600 hover:bg-slate-100'
             }`}
             title={`Suara: ${isAudioEnabled ? 'Aktif' : 'Nonaktif'} (Pintasan Keyboard: A)`}
             aria-label="Toggle Audio"
           >
             {isAudioEnabled ? <Volume2 size={24} /> : <VolumeX size={24} />}
-            <span className="text-[9px] font-bold mt-0.5 tracking-tight">
+            <span className="text-[12px] font-bold mt-0.5 tracking-tight">
               {isAudioEnabled ? 'Suara (A)' : 'Mute (A)'}
             </span>
           </button>
@@ -451,13 +451,13 @@ export default function TasbihPage() {
             className={`w-[3.25rem] h-[3.25rem] sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center transition-all cursor-pointer ${
               isVibrateEnabled 
                 ? 'text-[#00897b] bg-teal-50 hover:bg-teal-100 ring-2 ring-[#00897b]/30' 
-                : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
+                : 'text-slate-500 hover:text-slate-600 hover:bg-slate-100'
             }`}
             title={`Getar: ${isVibrateEnabled ? 'Aktif' : 'Nonaktif'} (Pintasan Keyboard: V)`}
             aria-label="Toggle Getar"
           >
             <Vibrate size={24} />
-            <span className="text-[9px] font-bold mt-0.5 tracking-tight">
+            <span className="text-[12px] font-bold mt-0.5 tracking-tight">
               {isVibrateEnabled ? 'Getar (V)' : 'Off (V)'}
             </span>
           </button>
@@ -476,7 +476,7 @@ export default function TasbihPage() {
             aria-label="Kurangi Hitungan"
           >
             <Minus size={24} />
-            <span className="text-[9px] font-bold mt-0.5 tracking-tight">Minus (-)</span>
+            <span className="text-[12px] font-bold mt-0.5 tracking-tight">Minus (-)</span>
           </button>
 
           {/* 4. Tombol Reset (Pintasan: R) */}
@@ -488,7 +488,7 @@ export default function TasbihPage() {
             aria-label="Reset Hitungan"
           >
             <RotateCcw size={24} />
-            <span className="text-[9px] font-bold mt-0.5 tracking-tight">Reset (R)</span>
+            <span className="text-[12px] font-bold mt-0.5 tracking-tight">Reset (R)</span>
           </button>
         </div>
       </footer>
@@ -530,11 +530,11 @@ export default function TasbihPage() {
                     placeholder="Contoh: 33, 99, 142..."
                     className="w-full text-2xl font-black text-slate-900 border-2 border-slate-200 focus:border-[#00897b] rounded-2xl p-3 pl-4 focus:outline-none transition"
                   />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">
                     kali
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1.5">
+                <p className="text-[12px] text-slate-500 mt-1.5">
                   Saat hitungan mencapai target, tasbih akan kembali ke nol dan mencatat 1 putaran.
                 </p>
               </div>
@@ -557,7 +557,7 @@ export default function TasbihPage() {
                       }`}
                     >
                       <div>{preset.label}</div>
-                      <div className="text-[9px] font-normal opacity-80 truncate">{preset.desc}</div>
+                      <div className="text-[12px] font-normal opacity-80 truncate">{preset.desc}</div>
                     </button>
                   ))}
                 </div>

@@ -146,7 +146,7 @@ export default function DoaHarianPage() {
               <div className="flex items-center gap-2 sm:gap-3 justify-end flex-1 max-w-lg">
                 {/* Search Input for Tablet & Desktop (di samping kiri tombol favorit) */}
                 <div className="relative hidden sm:block w-full max-w-xs md:max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
                   <input
                     type="text"
                     value={search}
@@ -158,7 +158,7 @@ export default function DoaHarianPage() {
                     <button
                       type="button"
                       onClick={() => setSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                       title="Hapus pencarian"
                     >
                       <X size={14} />
@@ -184,7 +184,7 @@ export default function DoaHarianPage() {
             {/* Search Bar Khusus Tampilan Ponsel (tetap seperti semula) */}
             <div className="sm:hidden max-w-4xl mx-auto px-4 pb-3.5">
               <div className="relative">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
                 <input
                   type="text"
                   value={search}
@@ -196,7 +196,7 @@ export default function DoaHarianPage() {
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-1 rounded cursor-pointer"
                     title="Hapus pencarian"
                   >
                     <X size={16} />
@@ -210,7 +210,7 @@ export default function DoaHarianPage() {
             {/* Banner Adab Doa */}
             <div className="bg-gradient-to-r from-teal-800 via-emerald-900 to-teal-950 text-white rounded-3xl p-5 sm:p-6 shadow-md relative overflow-hidden mb-6 border border-teal-700/40">
               <div className="relative z-10 max-w-2xl space-y-1">
-                <span className="text-[11px] uppercase font-bold tracking-wider text-teal-300">
+                <span className="text-[12px] uppercase font-bold tracking-wider text-teal-300">
                   Adab Berdoa
                 </span>
                 <h2 className="text-base sm:text-lg font-bold">
@@ -236,7 +236,7 @@ export default function DoaHarianPage() {
             </div>
 
             {loading ? (
-              <div className="py-20 text-center text-slate-400">
+              <div className="py-20 text-center text-slate-500">
                 <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
                 <p className="text-sm">Memuat daftar doa harian...</p>
               </div>
@@ -244,7 +244,7 @@ export default function DoaHarianPage() {
               <div className="py-16 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
                 <BookOpen size={32} className="mx-auto text-slate-300 mb-2" />
                 <p className="font-medium text-slate-700">Doa tidak ditemukan</p>
-                <p className="text-xs text-slate-400 mt-1">Gunakan kata kunci pencarian yang lain</p>
+                <p className="text-xs text-slate-500 mt-1">Gunakan kata kunci pencarian yang lain</p>
               </div>
             ) : (
               /* List of Prayer Titles */
@@ -278,7 +278,7 @@ export default function DoaHarianPage() {
                             {dua.translation}
                           </p>
                           {dua.source && (
-                            <span className="inline-block mt-1 text-[10px] font-medium text-slate-400">
+                            <span className="inline-block mt-1 text-[12px] font-medium text-slate-500">
                               {dua.source}
                             </span>
                           )}
@@ -297,7 +297,7 @@ export default function DoaHarianPage() {
                           <Heart size={18} className={isFav ? 'fill-current' : ''} />
                         </button>
 
-                        <div className="p-2 text-slate-400 group-hover:text-emerald-700 group-hover:translate-x-0.5 transition-all">
+                        <div className="p-2 text-slate-500 group-hover:text-emerald-700 group-hover:translate-x-0.5 transition-all">
                           <ChevronRight size={20} />
                         </div>
                       </div>
@@ -335,7 +335,7 @@ export default function DoaHarianPage() {
                   className={`p-2 rounded-xl transition cursor-pointer ${
                     favorites.includes(selectedDua.title)
                       ? 'text-amber-500 bg-amber-50 border border-amber-200'
-                      : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 border border-slate-200'
+                      : 'text-slate-500 hover:text-amber-500 hover:bg-slate-100 border border-slate-200'
                   }`}
                   title={favorites.includes(selectedDua.title) ? 'Hapus favorit' : 'Simpan favorit'}
                 >
@@ -397,7 +397,7 @@ export default function DoaHarianPage() {
               {/* Latin Transliteration */}
               {selectedDua.latin && (
                 <div className="p-4 sm:p-5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block">
                     Bacaan Latin
                   </span>
                   <p className="text-sm sm:text-base font-mono text-emerald-900 font-medium leading-relaxed">
@@ -408,7 +408,7 @@ export default function DoaHarianPage() {
 
               {/* Translation / Arti */}
               <div className="p-4 sm:p-5 bg-emerald-50/50 rounded-2xl border-l-4 border-emerald-600 space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-800 block">
                   Artinya
                 </span>
                 <p className="text-sm sm:text-base text-slate-800 leading-relaxed italic">
@@ -449,7 +449,7 @@ export default function DoaHarianPage() {
                 className={`flex-1 py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition border ${
                   selectedIndex > 0
                     ? 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 cursor-pointer shadow-sm'
-                    : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-50'
+                    : 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed opacity-50'
                 }`}
               >
                 <ChevronLeft size={18} />
@@ -471,7 +471,7 @@ export default function DoaHarianPage() {
                 className={`flex-1 py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition border ${
                   selectedIndex >= 0 && selectedIndex < filtered.length - 1
                     ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 cursor-pointer shadow-md shadow-emerald-600/20'
-                    : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-50'
+                    : 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed opacity-50'
                 }`}
               >
                 <span>Doa Selanjutnya</span>

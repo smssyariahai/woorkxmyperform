@@ -127,7 +127,7 @@ export default function KalkulatorPelunasanEmasPage() {
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Coins size={16} className={activeTab === 'gadai' ? 'text-emerald-600' : 'text-slate-400'} />
+            <Coins size={16} className={activeTab === 'gadai' ? 'text-emerald-600' : 'text-slate-500'} />
             Pelunasan Gadai Emas
           </button>
           <button
@@ -139,7 +139,7 @@ export default function KalkulatorPelunasanEmasPage() {
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Sparkles size={16} className={activeTab === 'cicil' ? 'text-amber-500' : 'text-slate-400'} />
+            <Sparkles size={16} className={activeTab === 'cicil' ? 'text-amber-500' : 'text-slate-500'} />
             Pelunasan Cicil Emas
           </button>
         </div>
@@ -245,10 +245,10 @@ export default function KalkulatorPelunasanEmasPage() {
             {!calculationResult?.isError && calculationResult && calculated && (
               <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-3 font-medium text-xs sm:text-sm text-slate-700 max-w-sm mx-auto shadow-sm">
                 <div className="text-center pb-2 border-b border-dashed border-slate-300">
-                  <h4 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] sm:text-xs">
+                  <h4 className="font-bold text-slate-800 uppercase tracking-wider text-[12px] sm:text-xs">
                     Rincian Pelunasan Gadai
                   </h4>
-                  <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                  <p className="text-[12px] text-slate-500 font-mono mt-0.5">
                     No: REG-{Math.floor(100000 + Math.random() * 900000)}
                   </p>
                 </div>
@@ -282,7 +282,7 @@ export default function KalkulatorPelunasanEmasPage() {
 
                 <div className="border-t border-dashed border-slate-300 pt-3">
                   <div className="flex justify-between items-center">
-                    <span className="font-bold text-slate-800 uppercase text-[11px] sm:text-xs">Total Pelunasan:</span>
+                    <span className="font-bold text-slate-800 uppercase text-[12px] sm:text-xs">Total Pelunasan:</span>
                     <span className="text-base sm:text-lg font-black text-emerald-600">
                       Rp {formatRibuan(calculationResult.totalPelunasan ?? 0)}
                     </span>
