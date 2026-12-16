@@ -61,7 +61,7 @@ export default async function JobsPage() {
                 <div className="flex items-start justify-between gap-2">
                   <span className="badge-blue">{EMP_LABEL[v.employmentType] || v.employmentType}</span>
                   {v.publishedAt && (
-                    <span className="flex items-center gap-1 text-[11.5px] text-muted shrink-0">
+                    <span className="flex items-center gap-1 text-[12.5px] text-muted shrink-0">
                       <Clock className="h-3.5 w-3.5" />
                       {new Date(v.publishedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </span>

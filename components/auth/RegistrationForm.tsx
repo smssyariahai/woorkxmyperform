@@ -102,7 +102,9 @@ export interface RegistrationInitialData {
 
 export interface RegistrationFormSuccess {
   registrationId: string;
-  statusToken: string;
+  // K-13: null bila submit ini dedup pendaftaran yang sudah ada —
+  // token status tidak dikembalikan lagi; pendaftar login melihat status.
+  statusToken: string | null;
   status: string;
 }
 
@@ -158,7 +160,7 @@ export { HEARD_FROM_OPTIONS };
 /* Layar Review dihapus 2026-12-03: stepper kini 4 langkah dan pengguna
    langsung submit dari langkah 4. Sistem review tetap ada — onSubmit
    memeriksa ulang seluruh isian (validateStep1–4) sebelum mengirim. */
-const STEPS = ['Info Akun Master', 'Info Perusahaan', 'Dokumen Perusahaan', 'Pilihan Paket'];
+const STEPS = ['Akun Pemilik', 'Info Perusahaan', 'Dokumen Perusahaan', 'Pilihan Paket'];
 
 export function RegistrationForm({ mode, initialData, registrationId, statusToken, onSuccess }: RegistrationFormProps) {
   const authCfg = useAuthConfig();
@@ -186,7 +188,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
 
   const sa = initialData?.selfAssessment;
 
-  /* ---- Langkah 1: Info Akun Master ---- */
+  /* ---- Langkah 1: Akun Pemilik ---- */
   const [adminName, setAdminName] = useState(sa?.adminName ?? '');
   const [adminEmail, setAdminEmail] = useState(sa?.adminEmail ?? '');
   const [adminPhone, setAdminPhone] = useState(sa?.adminPhone ?? '');
@@ -203,7 +205,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
   // Fase 6 (Q9): kata sandi Akun Master — WAJIB di pendaftaran baru
   // (dipakai untuk masuk setelah disetujui). Di mode kirim ulang,
   // kosong berarti "pakai kata sandi lama" — bila diisi, wajib cocok
-  // dan minimal 8 karakter.
+  // dan minimal 10 karakter.
   const [adminPassword, setAdminPassword] = useState('');
   const [adminPasswordConfirm, setAdminPasswordConfirm] = useState('');
 
@@ -360,14 +362,14 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       }
     }
     if (!adminPhone.trim()) e.adminPhone = 'Telepon calon Administrator wajib diisi.';
-    // Kata sandi wajib diisi (minimal 8 karakter) saat pendaftaran baru;
+    // Kata sandi wajib diisi (minimal 10 karakter) saat pendaftaran baru;
     // di mode kirim ulang, kosong berarti "pakai kata sandi lama" — bila
-    // salah satu diisi, keduanya wajib cocok dan minimal 8 karakter.
+    // salah satu diisi, keduanya wajib cocok dan minimal 10 karakter.
     if (mode === 'create') {
-      if (adminPassword.length < 8) e.adminPassword = 'Kata sandi wajib diisi (minimal 8 karakter).';
+      if (adminPassword.length < 10) e.adminPassword = 'Kata sandi wajib diisi (minimal 10 karakter).';
       else if (adminPassword !== adminPasswordConfirm) e.adminPasswordConfirm = 'Konfirmasi kata sandi tidak cocok.';
     } else if (adminPassword || adminPasswordConfirm) {
-      if (adminPassword.length < 8) e.adminPassword = 'Kata sandi minimal 8 karakter.';
+      if (adminPassword.length < 10) e.adminPassword = 'Kata sandi minimal 10 karakter.';
       else if (adminPassword !== adminPasswordConfirm) e.adminPasswordConfirm = 'Konfirmasi kata sandi tidak cocok.';
     }
     setFieldErrors(e);
@@ -515,7 +517,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
         // Fase 7: kunci idempotency (hanya create — resubmit memakai
         // pendaftaran yang sudah ada, bukan membuat yang baru).
         fd.append('idempotencyKey', idempotencyKeyRef.current);
-        const data = await apiJson<{ registrationId: string; statusToken: string; status: string }>(
+        const data = await apiJson<{ registrationId: string; statusToken: string | null; status: string }>(
           '/api/public/registrations',
           { method: 'POST', body: fd },
         );
@@ -569,7 +571,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
       {/* ======================= LANGKAH 1 ======================= */}
       {step === 1 && (
         <div className="mt-6 space-y-3">
-          <h2 className="text-[16px] font-bold text-ink">Info Akun Master</h2>
+          <h2 className="text-[16px] font-bold text-ink">Akun Pemilik</h2>
           <p className="text-[13px] text-muted">
             {mode === 'create'
               ? 'Orang ini menjadi Administrator pertama bila pendaftaran disetujui. Kata sandi di bawah wajib diisi — dipakai untuk masuk setelah pendaftaran disetujui.'
@@ -759,7 +761,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
                 onChange={(e) => { setUserTierId(e.target.value); setStorageTierId(''); }}
                 disabled={!catalog}
               >
-                <option value="">{catalog ? '— Pilih tier pengguna —' : 'Memuat katalog…'}</option>
+                <option value="">{catalog ? '— Pilih batas jumlah pengguna —' : 'Memuat katalog…'}</option>
                 {catalog?.userTiers.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}{t.monthlyPrice !== null ? ` — ${formatIDR(t.monthlyPrice)}/bln` : ' — Harga khusus'}
@@ -767,19 +769,19 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
                 ))}
               </select>
             </Field>
-            <Field label="Batas storage" error={fieldErrors.storageTierId}>
+            <Field label="Batas penyimpanan" error={fieldErrors.storageTierId}>
               <select className="input" value={storageTierId} onChange={(e) => setStorageTierId(e.target.value)} disabled={!catalog || !userTierId}>
-                <option value="">{!userTierId ? 'Pilih tier pengguna dulu' : '— Pilih tier storage —'}</option>
+                <option value="">{!userTierId ? 'Pilih batas jumlah pengguna dulu' : '— Pilih batas penyimpanan —'}</option>
                 {storageOptions.map(({ tier, disabled }) => (
                   <option key={tier.id} value={tier.id} disabled={disabled}>
                     {tier.name}{tier.monthlyPrice !== null ? ` — ${formatIDR(tier.monthlyPrice)}/bln` : ' — Harga khusus'}
-                    {disabled ? ' (di bawah minimum tier pengguna)' : ''}
+                    {disabled ? ' (di bawah minimum paket pengguna)' : ''}
                   </option>
                 ))}
               </select>
               {selectedUserTier && (
                 <p className="mt-1 text-[12px] text-muted">
-                  Storage minimum untuk tier {selectedUserTier.name} adalah {selectedUserTier.minStorageGb} GB.
+                  Penyimpanan minimum untuk paket {selectedUserTier.name} adalah {selectedUserTier.minStorageGb} GB.
                 </p>
               )}
             </Field>
@@ -789,7 +791,7 @@ export function RegistrationForm({ mode, initialData, registrationId, statusToke
                   <label key={m.moduleKey} className="flex items-start gap-2.5 text-[13px] text-ink cursor-pointer">
                     <input
                       type="checkbox"
-                      className="mt-0.5 h-4 w-4 rounded accent-[#087BFF]"
+                      className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#087BFF]"
                       checked={moduleKeys.includes(m.moduleKey)}
                       onChange={() => toggle(moduleKeys, m.moduleKey, setModuleKeys)}
                     />

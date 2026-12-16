@@ -34,7 +34,7 @@ const STATUS_LABELS: Record<string, string> = {
   PRESENT: 'Hadir',
   LATE: 'Terlambat',
   EARLY_LEAVE: 'Pulang Awal',
-  INCOMPLETE: 'Belum Check Out',
+  INCOMPLETE: 'Belum absen pulang',
 };
 
 export function CorrectionsSection({ canManage }: { canManage: boolean }) {
@@ -341,7 +341,7 @@ export function CorrectionsSection({ canManage }: { canManage: boolean }) {
                     </p>
                   )}
                 </div>
-                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', REVIEW_STATUS_BADGE[c.status] ?? '')}>
+                <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', REVIEW_STATUS_BADGE[c.status] ?? '')}>
                   {REVIEW_STATUS_LABELS[c.status] ?? c.status}
                 </span>
               </div>

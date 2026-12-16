@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -73,6 +74,7 @@ async function downloadExport() {
 }
 
 export function CrmClient() {
+  const router = useRouter();
   const [items, setItems] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -524,23 +526,45 @@ export function CrmClient() {
           <h1 className="text-[22px] font-bold text-ink">CRM</h1>
           <p className="text-sm text-muted">{total} pelanggan terdaftar</p>
         </div>
-        <div className="flex gap-2">
-          <Link href="/crm/leads" className="btn-secondary">
-            <KanbanSquare className="h-4 w-4" /> Kanban Lead
-          </Link>
-          <Link href="/crm/laporan" className="btn-secondary">Laporan</Link>
-          <Link href="/crm/otomasi" className="btn-secondary">Otomasi</Link>
-          <Link href="/crm/api" className="btn-secondary">API &amp; Webhook</Link>
-          <button onClick={() => setPanel('companies')} className="btn-secondary">Perusahaan</button>
-          <button onClick={() => setPanel('import')} className="btn-secondary">Impor CSV</button>
-          <button onClick={() => setPanel('merge')} className="btn-secondary">Gabung Duplikat</button>
-          <button onClick={() => setPanel('fields')} className="btn-secondary">Field Custom</button>
-          <button onClick={downloadExport} className="btn-secondary">
-            <FileDown className="h-4 w-4" /> Ekspor CSV
-          </button>
+        {/* Fase 5 UI/UX: 10 tombol header tidak muat di HP (overflow
+            horizontal). Di HP aksi sekunder masuk menu ⋮, tombol utama
+            tetap terlihat; di desktop semua tombol tampil membungkus. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap gap-2 lg:flex">
+            <Link href="/crm/leads" className="btn-secondary">
+              <KanbanSquare className="h-4 w-4" /> Papan Calon Pelanggan
+            </Link>
+            <Link href="/crm/laporan" className="btn-secondary">Laporan</Link>
+            <Link href="/crm/otomasi" className="btn-secondary">Otomasi</Link>
+            <Link href="/crm/api" className="btn-secondary">API &amp; Webhook</Link>
+            <button onClick={() => setPanel('companies')} className="btn-secondary">Perusahaan</button>
+            <button onClick={() => setPanel('import')} className="btn-secondary">Impor CSV</button>
+            <button onClick={() => setPanel('merge')} className="btn-secondary">Gabung Duplikat</button>
+            <button onClick={() => setPanel('fields')} className="btn-secondary">Kolom Tambahan</button>
+            <button onClick={downloadExport} className="btn-secondary">
+              <FileDown className="h-4 w-4" /> Ekspor CSV
+            </button>
+          </div>
           <Button onClick={openCreate}>
             <Plus className="h-4 w-4" /> Tambah Pelanggan
           </Button>
+          <span className="lg:hidden">
+            <ActionMenu
+              label="Menu CRM lainnya"
+              items={[
+                { label: 'Papan Calon Pelanggan', icon: KanbanSquare, onClick: () => router.push('/crm/leads') },
+                { label: 'Laporan', onClick: () => router.push('/crm/laporan') },
+                { label: 'Otomasi', onClick: () => router.push('/crm/otomasi') },
+                { label: 'API & Webhook', onClick: () => router.push('/crm/api') },
+                { divider: true },
+                { label: 'Perusahaan', onClick: () => setPanel('companies') },
+                { label: 'Impor CSV', onClick: () => setPanel('import') },
+                { label: 'Gabung Duplikat', onClick: () => setPanel('merge') },
+                { label: 'Kolom Tambahan', onClick: () => setPanel('fields') },
+                { label: 'Ekspor CSV', icon: FileDown, onClick: downloadExport },
+              ]}
+            />
+          </span>
         </div>
       </div>
 
@@ -564,7 +588,7 @@ export function CrmClient() {
           </select>
           <button
             type="button"
-            className="btn-secondary !py-1.5 !text-[12.5px]"
+            className="btn-secondary !text-[12.5px]"
             onClick={() => setViewModal({ mode: 'create', name: '' })}
           >
             Simpan tampilan
@@ -590,7 +614,7 @@ export function CrmClient() {
           <button
             type="button"
             onClick={() => { setFavoriteOnly((v) => !v); setActiveViewId(''); setPage(1); }}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-medium ${
+            className={`inline-flex items-center gap-1.5 inline-flex min-h-11 items-center rounded-lg border px-3 py-2 text-[12.5px] font-medium ${
               favoriteOnly ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-line text-muted hover:text-ink'
             }`}
             aria-pressed={favoriteOnly}
@@ -620,7 +644,7 @@ export function CrmClient() {
           </select>
           <button
             type="button"
-            className="btn-secondary !py-1.5 !text-[12.5px]"
+            className="btn-secondary !text-[12.5px]"
             onClick={() => { setDir((d) => (d === 'asc' ? 'desc' : 'asc')); setPage(1); }}
             aria-label="Balik arah urutan"
           >
@@ -675,7 +699,7 @@ export function CrmClient() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table table-cards">
             <thead>
               <tr>
                 <th className="w-11 !px-3 !text-center !normal-case">No</th>
@@ -723,8 +747,8 @@ export function CrmClient() {
                         </tr>
                       )}
                       <tr key={c.id}>
-                        <td className="!px-3 text-center text-muted">{rowStart + idx + 1}</td>
-                        <td>
+                        <td data-label="No" className="!px-3 text-center text-muted">{rowStart + idx + 1}</td>
+                        <td data-label="Nama">
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
@@ -753,11 +777,11 @@ export function CrmClient() {
                             </Link>
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Kontak">
                           <span className="block text-[13px] text-ink">{maskPhone(c.phone)}</span>
                           {c.email && <span className="block text-[12px] text-muted">{c.email}</span>}
                         </td>
-                        <td>
+                        <td data-label="Tahap">
                           <Badge tone="blue">{c.stage}</Badge>
                           {c.score && (
                             <Badge tone={c.score === 'Tinggi' ? 'green' : 'amber'} className="ml-1.5">
@@ -765,9 +789,9 @@ export function CrmClient() {
                             </Badge>
                           )}
                         </td>
-                        <td className="text-[13px] text-muted">{c.owner?.name ?? '-'}</td>
-                        <td className="text-[13px] text-muted">{timeAgo(c.updatedAt)}</td>
-                        <td>
+                        <td data-label="Pemilik" className="text-[13px] text-muted">{c.owner?.name ?? '-'}</td>
+                        <td data-label="Aktivitas Terakhir" className="text-[13px] text-muted">{timeAgo(c.updatedAt)}</td>
+                        <td data-label="Aksi">
                           <div className="flex justify-end">
                             <ActionMenu
                               items={[

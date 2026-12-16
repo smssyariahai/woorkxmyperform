@@ -559,7 +559,7 @@ export function InboxClient() {
 
 
   return (
-    <div className="flex h-[calc(100vh-4rem)]">
+    <div className="flex h-[calc(100dvh-4rem)]">
       {/* Kolom daftar percakapan */}
       <div
         className={cn(
@@ -567,7 +567,7 @@ export function InboxClient() {
           mobileView === 'list' ? 'flex' : 'hidden sm:flex'
         )}
       >
-        <div className="flex items-center justify-between px-4 pt-4 pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 pt-3 pb-2">
           <span className="inline-flex items-center gap-2 text-[15px] font-bold text-ink">
             Inbox
             {totalUnread > 0 && (
@@ -576,10 +576,10 @@ export function InboxClient() {
               </span>
             )}
           </span>
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-1">
             <button
               onClick={toggleMute}
-              className="inline-flex items-center rounded-full p-1.5 text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title={muted ? 'Nyalakan bunyi notifikasi pesan baru' : 'Bisukan bunyi notifikasi pesan baru'}
               aria-label={muted ? 'Nyalakan bunyi notifikasi' : 'Bisukan bunyi notifikasi'}
             >
@@ -588,7 +588,7 @@ export function InboxClient() {
             <button
               onClick={refreshPhotos}
               disabled={refreshingPhotos}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
               title="Perbarui foto profil WA pelanggan yang belum ada"
             >
               <RefreshCw className={cn('h-4 w-4', refreshingPhotos && 'animate-spin')} /> Foto
@@ -596,7 +596,7 @@ export function InboxClient() {
             {!selectMode ? (
               <button
                 onClick={() => setSelectMode(true)}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Pilih percakapan"
               >
                 <CheckSquare className="h-4 w-4" /> Pilih
@@ -604,18 +604,18 @@ export function InboxClient() {
             ) : (
               <button
                 onClick={exitSelectMode}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="h-4 w-4" /> Batal
               </button>
             )}
             <Link
               href="/inbox/laporan"
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-medium text-muted hover:text-ink hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Laporan
             </Link>
-            <span title="Woo AI-Agent adalah asisten AI WOORK untuk percakapan pelanggan.">
+            <span className="hidden min-[420px]:inline-flex" title="Woo AI-Agent adalah asisten AI WOORK untuk percakapan pelanggan.">
               <Badge tone="green">Woo AI-Agent</Badge>
             </span>
           </span>
@@ -656,7 +656,7 @@ export function InboxClient() {
               if (view) applyView(view);
               else setActiveViewId('');
             }}
-            className="input min-w-0 flex-1 !py-1.5 text-[13px] font-medium"
+            className="input min-w-0 flex-1 font-medium"
             aria-label="Tampilan tersimpan"
           >
             <option value="">Tampilan tersimpan…</option>
@@ -752,7 +752,7 @@ export function InboxClient() {
                     <span className="relative shrink-0">
                       <Avatar name={c.customer.name} size={42} src={c.customer.photoUrl} />
                       <span
-                        className="absolute -bottom-0.5 -right-0.5 flex h-4.5 min-w-[18px] items-center justify-center rounded px-0.5 text-[8.5px] font-bold text-white"
+                        className="absolute -bottom-0.5 -right-0.5 flex h-4.5 min-w-[18px] items-center justify-center rounded px-0.5 text-[12px] font-bold text-white"
                         style={{ background: meta.color, height: 18 }}
                         title={meta.label}
                       >
@@ -762,7 +762,7 @@ export function InboxClient() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-[13.5px] font-semibold text-ink">{c.customer.name}</span>
-                        <span className="shrink-0 text-[11px] text-muted">{timeAgo(c.lastMessageAt)}</span>
+                        <span className="shrink-0 text-[12px] text-muted">{timeAgo(c.lastMessageAt)}</span>
                       </span>
                       <span
                         className={cn(
@@ -792,7 +792,7 @@ export function InboxClient() {
                         {(c.tags ?? []).slice(0, 2).map((t) => (
                           <span
                             key={t.id}
-                            className="inline-flex items-center gap-1 rounded-full bg-brand-50 dark:bg-brand-900/25 px-2 py-0.5 text-[11px] font-semibold text-brand"
+                            className="inline-flex items-center gap-1 rounded-full bg-brand-50 dark:bg-brand-900/25 px-2 py-0.5 text-[12px] font-semibold text-brand"
                           >
                             <span
                               className="h-1.5 w-1.5 rounded-full"
@@ -802,9 +802,9 @@ export function InboxClient() {
                           </span>
                         ))}
                         {(c.tags ?? []).length > 2 && (
-                          <span className="text-[11px] text-muted">+{c.tags.length - 2}</span>
+                          <span className="text-[12px] text-muted">+{c.tags.length - 2}</span>
                         )}
-                        <span className="text-[11px] text-muted">
+                        <span className="text-[12px] text-muted">
                           {isWoo ? '· Woo AI-Agent' : c.assignee ? `· ${c.assignee.name}${c.assignedTeam ? ` (${c.assignedTeam.name})` : ''}` : c.assignedTeam ? `· Antrean tim ${c.assignedTeam.name}` : '· Tim (belum ada agen)'}
                         </span>
                         {c.customer.unreadCount > 0 && (

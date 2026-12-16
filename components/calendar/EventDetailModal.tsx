@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { X, MapPin, Link2, Copy, Check, ExternalLink, Users, Bell, CalendarDays, Clock, Trash2, Pencil, CopyPlus, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { safeHref } from '@/lib/safe-href'; // K-23
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
   apiJson,
@@ -171,7 +172,7 @@ export function EventDetailModal({ open, event, onClose, onEdit, onDeleted, onDu
           {event.meetingLink && (
             <p className="flex items-center gap-2">
               <Link2 className="h-4 w-4 shrink-0 text-muted" />
-              <a href={event.meetingLink} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-brand-600 hover:underline dark:text-brand-400">
+              <a href={safeHref(event.meetingLink)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-brand-600 hover:underline dark:text-brand-400">
                 {event.meetingLink}
               </a>
               <button type="button" onClick={copyLink} aria-label="Salin link meeting" className="shrink-0 rounded-btn p-1 text-muted hover:bg-slate-100 hover:text-ink dark:hover:bg-slate-800">

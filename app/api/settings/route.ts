@@ -1,9 +1,11 @@
+import { passwordPolicyError } from '@/lib/password-policy'; // K-33
 import { prisma, legacyPrisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
 import { requirePermission, requireAuth } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { hashPassword, verifyPassword } from '@/lib/password';
+import { revokeAllSessions } from '@/lib/session-revocation';
 
 export const dynamic = 'force-dynamic';
 
@@ -106,9 +108,8 @@ export async function PUT(req: Request) {
       if (!(await verifyPassword(body.currentPassword ?? '', currentHash))) {
         return apiErr('Password saat ini salah.', 422);
       }
-      if (!body.newPassword || body.newPassword.length < 8) {
-        return apiErr('Password baru minimal 8 karakter.', 422);
-      }
+      const pwErr = passwordPolicyError(String(body.newPassword || ''));
+      if (pwErr) return apiErr(pwErr, 422);
       const hashed = await hashPassword(body.newPassword);
       if (platformUser) {
         await masterPrisma.platformUser.update({ where: { id: platformUser.id }, data: { passwordHash: hashed } });
@@ -116,12 +117,15 @@ export async function PUT(req: Request) {
       if (legacyUser) {
         await legacyPrisma.user.update({ where: { id: legacyUser.id }, data: { password: hashed } });
       }
+      // K-4: ganti password mencabut semua sesi lama (termasuk sesi
+      // ini) — pengguna masuk lagi dengan password baru.
+      await revokeAllSessions({ userId: ctx.userId, email: ctx.email });
       await audit({
         organizationId: ctx.organizationId, userId: ctx.userId,
         action: 'CHANGE_PASSWORD', module: 'SECURITY',
         description: `${ctx.name} mengubah password`, ipAddress: getClientIp(req),
       });
-      return apiOk({ ok: true });
+      return apiOk({ ok: true, reloginRequired: true });
     }
 
     return apiErr('Scope tidak valid.', 422);

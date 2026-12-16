@@ -129,7 +129,7 @@ export function AssignmentCard() {
         </Button>
       </div>
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-[13px]">
+        <table className="w-full text-[13px] table-cards">
           <thead><tr className="border-b border-line text-left text-muted">
             <th className="py-2 pr-2 w-10">No</th><th className="py-2 pr-2">Tim</th><th className="py-2 pr-2">Anggota</th><th className="py-2 w-10" />
           </tr></thead>
@@ -137,10 +137,10 @@ export function AssignmentCard() {
             {teams.length === 0 && <tr><td colSpan={4} className="py-3 text-muted">Belum ada tim inbox.</td></tr>}
             {teams.map((t, i) => (
               <tr key={t.id} className="border-b border-line/60">
-                <td className="py-2 pr-2 text-muted">{i + 1}</td>
-                <td className="py-2 pr-2 font-semibold text-ink">{t.name}</td>
-                <td className="py-2 pr-2 text-muted">{t.members.map((m) => m.name).join(', ') || '—'}</td>
-                <td className="py-2">
+                <td data-label="No" className="py-2 pr-2 text-muted">{i + 1}</td>
+                <td data-label="Tim" className="py-2 pr-2 font-semibold text-ink">{t.name}</td>
+                <td data-label="Anggota" className="py-2 pr-2 text-muted">{t.members.map((m) => m.name).join(', ') || '—'}</td>
+                <td data-label="Aksi" className="py-2">
                   <ActionMenu label={`Menu tim ${t.name}`} items={[
                     { label: 'Ubah', icon: Pencil, onClick: () => setTeamModal({ id: t.id, name: t.name, memberUserIds: t.members.map((m) => m.userId) }) },
                     { label: 'Hapus tim inbox', icon: Trash2, danger: true, onClick: () => setDeleteTeam(t) },
@@ -154,7 +154,7 @@ export function AssignmentCard() {
 
       <h3 className="mt-6 text-[14px] font-bold text-ink">Ketersediaan Agen</h3>
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-[13px]">
+        <table className="w-full text-[13px] table-cards">
           <thead><tr className="border-b border-line text-left text-muted">
             <th className="py-2 pr-2 w-10">No</th><th className="py-2 pr-2">Agen</th>
             <th className="py-2 pr-2">Menerima assignment</th><th className="py-2">Kapasitas maks. aktif</th>
@@ -162,13 +162,13 @@ export function AssignmentCard() {
           <tbody>
             {agents.map((a, i) => (
               <tr key={a.id} className="border-b border-line/60">
-                <td className="py-2 pr-2 text-muted">{i + 1}</td>
-                <td className="py-2 pr-2 font-semibold text-ink">{a.name}{a.role ? <span className="font-normal text-muted"> ({a.role})</span> : null}</td>
-                <td className="py-2 pr-2">
+                <td data-label="No" className="py-2 pr-2 text-muted">{i + 1}</td>
+                <td data-label="Agen" className="py-2 pr-2 font-semibold text-ink">{a.name}{a.role ? <span className="font-normal text-muted"> ({a.role})</span> : null}</td>
+                <td data-label="Menerima assignment" className="py-2 pr-2">
                   <input type="checkbox" className="h-4 w-4 rounded accent-brand" checked={a.accepting}
                     onChange={(e) => setAgents(agents.map((x) => x.id === a.id ? { ...x, accepting: e.target.checked } : x))} />
                 </td>
-                <td className="py-2">
+                <td data-label="Kapasitas maks. aktif" className="py-2">
                   <input type="number" min={1} max={500} placeholder="Tanpa batas" className="input !w-32 !py-1.5"
                     value={a.maxActive ?? ''}
                     onChange={(e) => setAgents(agents.map((x) => x.id === a.id ? { ...x, maxActive: e.target.value ? Number(e.target.value) : null } : x))} />

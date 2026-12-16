@@ -667,12 +667,12 @@ export function ChatThread({
             return (
               <div key={`note-${n.id}`} className="flex justify-center">
                 <div className="w-full max-w-[85%] rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-700/60 dark:bg-amber-900/20 px-4 py-2.5 shadow-sm">
-                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                  <p className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
                     <StickyNote className="h-3.5 w-3.5" />
                     Catatan internal — hanya tim
                   </p>
                   <p className="mt-1 text-[13.5px] text-ink whitespace-pre-wrap break-words">{n.body}</p>
-                  <p className="mt-1 text-[10.5px] text-muted text-right">
+                  <p className="mt-1 text-[12px] text-muted text-right">
                     {n.author?.name ?? 'Tim'},{' '}
                     {new Date(n.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}
                   </p>
@@ -728,7 +728,7 @@ export function ChatThread({
                           <span className="block truncate text-[13px] font-semibold text-ink">
                             {m.attachmentName || 'Dokumen'}
                           </span>
-                          <span className="block text-[11px] text-muted">
+                          <span className="block text-[12px] text-muted">
                             {formatSize(m.attachmentSize)}
                           </span>
                         </span>
@@ -761,20 +761,20 @@ export function ChatThread({
                   return null;
                 })()}
                 {parseMeta(m)?.autoReply && (
-                  <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted">
+                  <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-muted">
                     Balasan otomatis {parseMeta(m).autoReply === 'welcome' ? 'sambutan' : 'di luar jam kerja'}
                   </p>
                 )}
                 {m.body ? (
                   <p className="text-[13.5px] text-ink whitespace-pre-wrap break-words">{m.body}</p>
                 ) : null}
-                <p className="mt-1 text-[10.5px] text-muted text-right">
+                <p className="mt-1 text-[12px] text-muted text-right">
                   {mine ? ((m.senderType === 'WOO' ? 'Woo AI-Agent' : m.sender?.name) ?? 'Tim') + ', ' : ''}
                   {new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}
                 </p>
                 {mine && failedLabel(m, detail.channelType) && (
                   <div className="mt-1.5 flex items-center justify-end gap-2">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-danger">
+                    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-danger">
                       <AlertTriangle className="h-3 w-3" /> {failedLabel(m, detail.channelType)}
                     </span>
                     <ActionMenu
@@ -800,7 +800,7 @@ export function ChatThread({
       {/* Composer: mode Balas / Catatan internal */}
       <div
         className={cn(
-          'border-t border-line px-4 py-3 shrink-0',
+          'border-t border-line px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 sm:px-4',
           mode === 'note' ? 'bg-amber-50 dark:bg-amber-900/15' : 'bg-white dark:bg-slate-900',
         )}
       >
@@ -811,7 +811,7 @@ export function ChatThread({
               aria-selected={mode === 'reply'}
               onClick={() => setMode('reply')}
               className={cn(
-                'rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors',
+                'min-h-11 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors',
                 mode === 'reply' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
               )}
             >
@@ -822,7 +822,7 @@ export function ChatThread({
               aria-selected={mode === 'note'}
               onClick={() => { setMode('note'); setAttachFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors',
+                'inline-flex items-center gap-1.5 min-h-11 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors',
                 mode === 'note'
                   ? 'bg-amber-400 text-amber-950'
                   : 'text-muted hover:text-ink',
@@ -868,7 +868,7 @@ export function ChatThread({
             <FileText className="h-5 w-5 shrink-0 text-brand" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-semibold text-ink">{attachFile.name}</span>
-              <span className="block text-[11px] text-muted">{formatSize(attachFile.size)} · caption dari teks di bawah</span>
+              <span className="block text-[12px] text-muted">{formatSize(attachFile.size)} · caption dari teks di bawah</span>
             </span>
             <button
               onClick={() => {
@@ -924,10 +924,10 @@ export function ChatThread({
             }}
             placeholder={
               mode === 'note'
-                ? 'Tulis catatan internal untuk tim… (Shift+Enter baris baru)'
+                ? 'Tulis catatan internal untuk tim…'
                 : isWoo
                   ? 'Woo yang membalas. Pilih "Ambil alih" untuk membalas sendiri.'
-                  : 'Tulis pesan… (Shift+Enter baris baru)'
+                  : 'Tulis pesan…'
             }
             className={cn(
               'input flex-1 resize-none',

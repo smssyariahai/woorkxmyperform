@@ -638,7 +638,7 @@ export function EventFormModal({ open, onClose, onSaved, initial, event, existin
                 <ul className="mt-2 space-y-1">
                   {conflicts.map((c) => (
                     <li key={c.eventId} className="text-[12px] text-ink/80">
-                      <span className={cn('mr-1.5 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold', c.severity === 'hard' ? 'bg-danger/15 text-danger' : 'bg-warn/15 text-warn')}>
+                      <span className={cn('mr-1.5 inline-block rounded-full px-1.5 py-0.5 text-[11px] font-bold', c.severity === 'hard' ? 'bg-danger/15 text-danger' : 'bg-warn/15 text-warn')}>
                         {c.severity === 'hard' ? 'Bentrok' : 'Info'}
                       </span>
                       {c.title} — {formatDateShortId(c.startAt)} {formatTimeId(c.startAt)}–{formatTimeId(c.endAt)}

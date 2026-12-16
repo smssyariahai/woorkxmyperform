@@ -119,7 +119,7 @@ export function EsignSettings() {
             <PenLine className="h-5 w-5 text-brand-700" /> Pengaturan E-Sign
           </h1>
           <p className="mt-1 text-[13px] text-muted">
-            Tanda tangan elektronik internal — bukan tersertifikasi PSrE.
+            Tanda tangan elektronik internal — bukan tanda tangan tersertifikasi (PSrE).
           </p>
         </div>
         <Link href="/esign" className="btn-secondary">
@@ -147,7 +147,7 @@ export function EsignSettings() {
               />
             </div>
             {profile.signatureHash && (
-              <p className="mt-1 font-mono text-[11px] text-muted">
+              <p className="mt-1 font-mono text-[12px] text-muted">
                 SHA-256: {profile.signatureHash.slice(0, 20)}…
               </p>
             )}

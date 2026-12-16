@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { verifyWebhook } from '@/lib/meta';
+import { verifyWebhook, verifyMetaWebhookSignature } from '@/lib/meta';
 import { publishMessage, publishConversation } from '@/lib/realtime';
 import { masterPrisma } from '@/lib/tenant/master';
 import { getTenantClientForCode, runWithTenant } from '@/lib/tenant/resolver';
 import { findCustomerByChannelIdentity } from '@/lib/crm/identity';
+import { getClientIpFromRequest } from '@/lib/client-ip';
+import { hitRateLimit } from '@/lib/auth-rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,11 +29,27 @@ interface IncomingMsg {
   senderName: string | null;
   text: string;
   accountId: string;
+  /** B-7: message.mid dari Meta — kunci dedupe retry webhook. */
+  externalMessageId: string | null;
 }
 
 async function ingest(m: IncomingMsg) {
-  const { orgId, channelType, senderId, senderName, text, accountId } = m;
+  const { orgId, channelType, senderId, senderName, text, accountId, externalMessageId } = m;
   if (!text.trim()) return;
+
+  // B-7: retry webhook Meta mengirim event yang sama — pesan dengan
+  // mid yang sudah tercatat dibuang SEBELUM efek samping apa pun
+  // (unread, automation, AI, kredit).
+  if (externalMessageId) {
+    const dup = await (prisma as any).conversationMessage.findFirst({
+      where: {
+        externalMessageId,
+        conversation: { organizationId: orgId },
+      },
+      select: { id: true },
+    });
+    if (dup) return;
+  }
 
   // cocokkan akun channel (berdasarkan externalId Halaman/IG).
   // BERJALAN DALAM KONTEKS TENANT pemilik Page (lihat POST) — proxy
@@ -101,9 +119,22 @@ async function ingest(m: IncomingMsg) {
     publishConversation(orgId, conv.id);
   }
 
-  const created = await prisma.conversationMessage.create({
-    data: { conversationId: conv.id, senderType: 'CUSTOMER', body: text.trim().slice(0, 4000) },
-  });
+  let created;
+  try {
+    created = await prisma.conversationMessage.create({
+      data: {
+        conversationId: conv.id,
+        senderType: 'CUSTOMER',
+        body: text.trim().slice(0, 4000),
+        ...(externalMessageId ? { externalMessageId } : {}),
+      } as any,
+    });
+  } catch (e) {
+    // B-7: balapan retry bersamaan — unique (conversationId,
+    // externalMessageId) yang menang; yang kalah berhenti diam.
+    if ((e as { code?: string })?.code === 'P2002') return;
+    throw e;
+  }
   const now = new Date();
   await prisma.conversation.update({
     where: { id: conv.id },
@@ -218,8 +249,33 @@ async function resolvePageOwner(pageId: string): Promise<PageOwner | null> {
  * Perlu didaftarkan di dashboard Meta App (produk Webhooks).
  */
 export async function POST(req: Request) {
+  // K-1: verifikasi X-Hub-Signature-256 atas RAW body sebelum parse —
+  // tanpa ini siapa pun yang tahu Page ID (publik) bisa memalsukan
+  // pesan pelanggan. Fail-closed: secret kosong pun ditolak (log
+  // keras), bukan diterima diam-diam. Pastikan META_APP_SECRET terisi
+  // di .env server sebelum deploy.
+  const rawBody = await req.text();
+  // Rem banjir per IP (signature di bawah tetap gerbang utama).
+  const rl = await hitRateLimit('webhook-meta-ip', getClientIpFromRequest(req));
+  if (!rl.allowed) {
+    return NextResponse.json({ ok: false }, { status: 429 });
+  }
+  const sig = verifyMetaWebhookSignature(
+    rawBody,
+    req.headers.get('x-hub-signature-256'),
+  );
+  if (sig === 'unconfigured') {
+    console.error(
+      '[meta] webhook DITOLAK: META_APP_SECRET kosong — signature tidak bisa diverifikasi. Isi META_APP_SECRET di .env server lalu restart.',
+    );
+    return NextResponse.json({ ok: false }, { status: 401 });
+  }
+  if (sig !== 'ok') {
+    console.warn('[meta] webhook DITOLAK: signature X-Hub-Signature-256 tidak valid/hilang.');
+    return NextResponse.json({ ok: false }, { status: 401 });
+  }
   try {
-    const body = await req.json();
+    const body = JSON.parse(rawBody);
     if (body.object !== 'page' && body.object !== 'instagram') {
       return NextResponse.json({ ok: true });
     }
@@ -263,13 +319,19 @@ export async function POST(req: Request) {
             senderName: null,
             text,
             accountId: pageId,
+            externalMessageId:
+              typeof messaging.message?.mid === 'string' && messaging.message.mid
+                ? messaging.message.mid
+                : null,
           })
         );
       }
     }
     return NextResponse.json({ ok: true });
   } catch (e) {
+    // B-7: JANGAN telan error sebagai {ok:true} — Meta harus retry.
+    // Retry aman karena dedupe mid di ingest.
     console.error('[meta] webhook gagal:', (e as Error).message);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
 }

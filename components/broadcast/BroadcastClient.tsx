@@ -286,7 +286,7 @@ export function BroadcastClient() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table table-cards">
             <thead>
               <tr>
                 <th className="w-11 !text-center">No</th>
@@ -302,28 +302,28 @@ export function BroadcastClient() {
             <tbody>
               {items.map((c, idx) => (
                 <tr key={c.id}>
-                  <td className="text-center text-muted">{(page - 1) * PAGE_SIZE + idx + 1}</td>
-                  <td>
+                  <td data-label="No" className="text-center text-muted">{(page - 1) * PAGE_SIZE + idx + 1}</td>
+                  <td data-label="Nama Campaign">
                     <button onClick={() => openDetail(c)} className="block font-semibold text-ink hover:text-brand text-left">
                       {c.name}
                     </button>
                     <span className="block text-[12px] text-muted">oleh {c.createdBy.name}</span>
                   </td>
-                  <td><Badge tone="blue">{c.channelType}</Badge></td>
-                  <td className="text-[13px]">{c._count.recipients} penerima</td>
-                  <td>
+                  <td data-label="Channel"><Badge tone="blue">{c.channelType}</Badge></td>
+                  <td data-label="Audience" className="text-[13px]">{c._count.recipients} penerima</td>
+                  <td data-label="Status">
                     <Badge tone={STATUS_TONE[c.status] ?? 'gray'}>
                       {c.status === 'DRAFT' ? 'Draft' : c.status === 'SCHEDULED' ? 'Terjadwal' : c.status === 'SENDING' ? 'Mengirim…' : c.status === 'SENT' ? 'Terkirim' : c.status}
                     </Badge>
                     {c.scheduledAt && c.status === 'SCHEDULED' && (
-                      <span className="block text-[11.5px] text-muted mt-0.5">{formatDateTime(c.scheduledAt)}</span>
+                      <span className="block text-[12.5px] text-muted mt-0.5">{formatDateTime(c.scheduledAt)}</span>
                     )}
                   </td>
-                  <td className="text-[13px]">
+                  <td data-label="Terkirim" className="text-[13px]">
                     {c.sentCount} <span className="text-muted">/ dibaca {c.readCount}</span>
                   </td>
-                  <td className="text-[13px] text-muted">{formatDateTime(c.createdAt)}</td>
-                  <td className="!text-right">
+                  <td data-label="Dibuat" className="text-[13px] text-muted">{formatDateTime(c.createdAt)}</td>
+                  <td data-label="Aksi" className="!text-right">
                     <ActionMenu
                       items={[
                         { label: 'Detail', icon: Eye, onClick: () => openDetail(c) },
@@ -440,7 +440,7 @@ export function BroadcastClient() {
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-medium text-ink">{c.name}</span>
-                        <span className="block text-[11.5px] text-muted">{c.phone}</span>
+                        <span className="block text-[12.5px] text-muted">{c.phone}</span>
                       </span>
                     </label>
                   ))}
@@ -626,7 +626,7 @@ export function BroadcastClient() {
             <div>
               <p className="text-muted text-[12px] mb-2">Penerima ({detail.recipients?.length ?? 0})</p>
               <div className="max-h-64 overflow-x-auto overflow-y-auto rounded-card border border-line">
-                <table className="w-full text-[12.5px]">
+                <table className="w-full text-[12.5px] table-cards">
                   <thead className="sticky top-0 bg-canvas">
                     <tr className="text-left text-muted">
                       <th className="w-11 p-2.5 font-medium text-center">No</th>
@@ -639,15 +639,15 @@ export function BroadcastClient() {
                   <tbody>
                     {(detail.recipients ?? []).map((r: any, idx: number) => (
                       <tr key={r.id} className="border-t border-line/60">
-                        <td className="p-2.5 text-center text-muted">{idx + 1}</td>
-                        <td className="p-2.5 text-ink">{r.customer?.name || '—'}</td>
-                        <td className="p-2.5 text-muted">{r.phone}</td>
-                        <td className="p-2.5">
+                        <td data-label="No" className="p-2.5 text-center text-muted">{idx + 1}</td>
+                        <td data-label="Nama" className="p-2.5 text-ink">{r.customer?.name || '—'}</td>
+                        <td data-label="Telepon" className="p-2.5 text-muted">{r.phone}</td>
+                        <td data-label="Status" className="p-2.5">
                           <Badge tone={r.status === 'SENT' ? 'green' : r.status === 'FAILED' ? 'red' : 'gray'}>
                             {r.status === 'SENT' ? 'Terkirim' : r.status === 'FAILED' ? 'Gagal' : r.status}
                           </Badge>
                         </td>
-                        <td className="p-2.5">
+                        <td data-label="Dibaca" className="p-2.5">
                           {r.readAt ? (
                             <span className="inline-flex items-center gap-1 text-[12px] font-medium text-blue-600">
                               <Eye className="h-3.5 w-3.5" /> {formatDateTime(r.readAt)}

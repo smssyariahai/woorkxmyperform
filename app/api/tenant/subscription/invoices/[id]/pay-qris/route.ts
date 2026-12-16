@@ -21,6 +21,10 @@ import {
   sayaBayarPaymentUrlOf,
 } from '@/lib/sayabayar';
 import { settleQrisInvoice } from '@/lib/tenant/qris-settlement';
+import { randomUUID } from 'node:crypto';
+
+/** Klaim pembuatan QRIS berlaku 2 menit (cukup untuk panggilan SayaBayar). */
+const QRIS_CLAIM_MS = 2 * 60_000;
 
 export const dynamic = 'force-dynamic';
 
@@ -140,6 +144,42 @@ export async function POST(
       }
     }
 
+    // B-4: klaim pembuatan QRIS — dua klik bersamaan hanya satu yang
+    // memanggil SayaBayar. Yang kalah: kembalikan QR yang sudah ada
+    // bila sudah tersimpan, selain itu 409 minta coba lagi (bukan
+    // membuat invoice SayaBayar kedua yang yatim).
+    const claimToken = randomUUID();
+    const claimStaleBefore = new Date(Date.now() - QRIS_CLAIM_MS);
+    const claimed = await masterPrisma.subscriptionInvoice.updateMany({
+      where: {
+        id: invoice.id,
+        status: 'Belum Dibayar',
+        OR: [
+          { qrisClaimAt: null },
+          { qrisClaimAt: { lt: claimStaleBefore } },
+        ],
+      },
+      data: { qrisClaimAt: new Date(), qrisClaimToken: claimToken },
+    });
+    if (claimed.count !== 1) {
+      const fresh = await masterPrisma.subscriptionInvoice.findUnique({
+        where: { id: invoice.id },
+      });
+      if (fresh?.sayaBayarInvoiceId && fresh.sayaBayarPaymentUrl) {
+        return apiOk({
+          paymentUrl: fresh.sayaBayarPaymentUrl,
+          sayaBayarInvoiceId: fresh.sayaBayarInvoiceId,
+          status: fresh.sayaBayarStatus ?? 'pending',
+          invoice: shapeInvoice(fresh),
+        });
+      }
+      return apiErr(
+        'Pembayaran QRIS sedang dibuat — tunggu sebentar lalu coba lagi.',
+        409,
+      );
+    }
+
+    try {
     // Customer = PIC/admin tenant (nama + email dari akun pemanggil).
     const customer = await resolveCustomer(u, own.tenant.companyName);
     const total = invoiceTransferTotal(invoice);
@@ -164,6 +204,24 @@ export async function POST(
         502,
       );
     }
+    // B-4: catat attempt DULU (semua ID SayaBayar pernah dibuat bisa
+    // direkonsiliasi), baru tunjuk sebagai QR aktif + lepas klaim.
+    await masterPrisma.qrisPaymentAttempt.upsert({
+      where: { sayaBayarInvoiceId: created.id },
+      update: {
+        paymentUrl,
+        status: String(created.status ?? 'pending'),
+        amount: sayaBayarAmountOf(created),
+      },
+      create: {
+        invoiceId: invoice.id,
+        tenantId: invoice.tenantId,
+        sayaBayarInvoiceId: created.id,
+        paymentUrl,
+        status: String(created.status ?? 'pending'),
+        amount: sayaBayarAmountOf(created),
+      },
+    });
     const updated = await masterPrisma.subscriptionInvoice.update({
       where: { id: invoice.id },
       data: {
@@ -171,6 +229,8 @@ export async function POST(
         sayaBayarPaymentUrl: paymentUrl,
         sayaBayarStatus: String(created.status ?? 'pending'),
         sayaBayarAmount: sayaBayarAmountOf(created),
+        qrisClaimAt: null,
+        qrisClaimToken: null,
       },
     });
     return apiOk({
@@ -179,6 +239,16 @@ export async function POST(
       status: String(created.status ?? 'pending'),
       invoice: shapeInvoice(updated),
     });
+    } catch (e) {
+      // Lepas klaim supaya percobaan berikutnya tidak menunggu 2 menit.
+      await masterPrisma.subscriptionInvoice
+        .updateMany({
+          where: { id: invoice.id, qrisClaimToken: claimToken },
+          data: { qrisClaimAt: null, qrisClaimToken: null },
+        })
+        .catch(() => {});
+      throw e;
+    }
   } catch (e: any) {
     if (e instanceof Response) return e;
     if (e instanceof LifecycleError) return apiErr(e.message, e.status);

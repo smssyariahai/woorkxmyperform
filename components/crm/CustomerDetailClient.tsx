@@ -500,7 +500,7 @@ export function CustomerDetailClient({ id }: { id: string }) {
                       {t.body && (
                         <p className="mt-0.5 whitespace-pre-wrap break-words text-[12.5px] text-muted">{t.body}</p>
                       )}
-                      <p className="mt-0.5 text-[11px] text-muted">
+                      <p className="mt-0.5 text-[12px] text-muted">
                         {[t.actorName, formatDateTime(t.at), timeAgo(t.at)].filter(Boolean).join(' · ')}
                       </p>
                     </div>
@@ -547,7 +547,7 @@ export function CustomerDetailClient({ id }: { id: string }) {
                   <FileText className="h-5 w-5 shrink-0 text-muted" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium text-ink">{a.fileName}</p>
-                    <p className="text-[11.5px] text-muted">
+                    <p className="text-[12.5px] text-muted">
                       {(a.size / 1024).toLocaleString('id-ID', { maximumFractionDigits: 0 })} KB
                       {a.uploadedByName ? ` · ${a.uploadedByName}` : ''} · {timeAgo(a.createdAt)}
                     </p>
@@ -715,7 +715,7 @@ export function CustomerDetailClient({ id }: { id: string }) {
                     <Badge tone={f.status === 'PENDING' ? 'amber' : f.status === 'DONE' ? 'green' : 'gray'}>
                       {f.status === 'PENDING' ? 'Menunggu' : f.status === 'DONE' ? 'Selesai' : 'Batal'}
                     </Badge>
-                    {f.assignedTo && <span className="text-[11.5px] text-muted">{f.assignedTo.name}</span>}
+                    {f.assignedTo && <span className="text-[12.5px] text-muted">{f.assignedTo.name}</span>}
                   </div>
                   {f.notes && <p className="mt-1 text-[12px] text-muted">{f.notes}</p>}
                 </div>
@@ -780,7 +780,7 @@ export function CustomerDetailClient({ id }: { id: string }) {
                     </Badge>
                     {money(d.value) && <Badge tone="green">{money(d.value)}</Badge>}
                   </div>
-                  <p className="mt-1.5 text-[11.5px] text-muted">
+                  <p className="mt-1.5 text-[12.5px] text-muted">
                     {[
                       d.expectedCloseAt ? `Closing ${formatDateTime(d.expectedCloseAt)}` : null,
                       d.owner ? `Pemilik ${d.owner.name}` : null,

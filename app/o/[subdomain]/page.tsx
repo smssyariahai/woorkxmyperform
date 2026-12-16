@@ -249,7 +249,7 @@ export default async function OfficeSitePage({ params }: { params: { subdomain: 
             <div key={s.label} className="card !p-4 sm:!p-6 text-center">
               <s.icon className="h-5 w-5 sm:h-6 sm:w-6 mx-auto text-brand" />
               <p className="mt-2 text-[14px] sm:text-[16px] font-bold text-ink truncate">{s.value}</p>
-              <p className="text-[11.5px] sm:text-[12.5px] text-muted">{s.label}</p>
+              <p className="text-[12.5px] sm:text-[12.5px] text-muted">{s.label}</p>
             </div>
           ))}
         </div>

@@ -70,9 +70,9 @@ export function DashboardSection() {
     { label: 'Hadir', value: t.present },
     { label: 'Terlambat', value: t.late },
     { label: 'Pulang Awal', value: t.earlyLeave },
-    { label: 'Belum Check Out', value: t.incomplete },
+    { label: 'Belum absen pulang', value: t.incomplete },
     { label: 'Alpha', value: t.absent },
-    { label: 'Belum Check In', value: t.notYetCheckedIn },
+    { label: 'Belum absen masuk', value: t.notYetCheckedIn },
     { label: 'Cuti', value: t.leave },
   ];
   const maxTrend = Math.max(1, ...data.trend.map((d) => d.present + d.late + d.absent));
@@ -110,7 +110,7 @@ export function DashboardSection() {
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {cards.map((c) => (
           <div key={c.label} className="rounded-btn bg-slate-50 p-3 text-center dark:bg-slate-800/60">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-muted">{c.label}</p>
+            <p className="text-[12px] font-medium uppercase tracking-wide text-muted">{c.label}</p>
             <p className="mt-1 text-[24px] font-bold leading-none text-ink">{c.value}</p>
           </div>
         ))}
@@ -130,19 +130,19 @@ export function DashboardSection() {
               const h = Math.max(4, Math.round((total / maxTrend) * 96));
               return (
                 <div key={d.date} className="flex flex-1 flex-col items-center gap-1" title={`${formatDateKey(d.date)}: hadir ${d.present}, terlambat ${d.late}, alpha ${d.absent}`}>
-                  <span className="text-[11px] font-semibold text-ink">{total}</span>
+                  <span className="text-[12px] font-semibold text-ink">{total}</span>
                   <div className="flex h-24 w-full items-end justify-center gap-0.5">
                     <div className="w-2/5 rounded-t bg-emerald-500" style={{ height: `${Math.max(2, Math.round((d.present / maxTrend) * 96))}px` }} />
                     <div className="w-2/5 rounded-t bg-amber-500" style={{ height: `${Math.max(d.late > 0 ? 3 : 0, Math.round((d.late / maxTrend) * 96))}px` }} />
                     <div className="w-2/5 rounded-t bg-red-400" style={{ height: `${Math.max(d.absent > 0 ? 3 : 0, Math.round((d.absent / maxTrend) * 96))}px` }} />
                   </div>
-                  <span className="text-[10px] text-muted">{formatDateKey(d.date).slice(0, 6)}</span>
+                  <span className="text-[12px] text-muted">{formatDateKey(d.date).slice(0, 6)}</span>
                 </div>
               );
             })}
           </div>
         )}
-        <p className="mt-2 flex flex-wrap gap-3 text-[11px] text-muted">
+        <p className="mt-2 flex flex-wrap gap-3 text-[12px] text-muted">
           <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Hadir</span>
           <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm bg-amber-500" /> Terlambat</span>
           <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm bg-red-400" /> Alpha</span>
@@ -159,7 +159,7 @@ export function DashboardSection() {
             </p>
           ) : (
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-left text-[13px]">
+              <table className="w-full text-left text-[13px] table-cards">
                 <thead>
                   <tr className="border-b border-line text-[12px] text-muted">
                     <th className="w-11 py-1.5 pr-2 text-center font-medium">No</th>
@@ -174,13 +174,13 @@ export function DashboardSection() {
                 <tbody>
                   {data.byDepartment.map((d, idx) => (
                     <tr key={d.departmentId ?? '__none__'} className="border-b border-line last:border-0">
-                      <td className="py-1.5 pr-2 text-center text-muted">{idx + 1}</td>
-                      <td className="py-1.5 pr-2 font-medium text-ink">{d.departmentName}</td>
-                      <td className="py-1.5 pr-2 text-ink">{d.total}</td>
-                      <td className="py-1.5 pr-2 text-ink">{d.present}</td>
-                      <td className="py-1.5 pr-2 text-ink">{d.late}</td>
-                      <td className="py-1.5 pr-2 text-ink">{d.absent}</td>
-                      <td className="py-1.5 text-ink">{d.leave}</td>
+                      <td data-label="No" className="py-1.5 pr-2 text-center text-muted">{idx + 1}</td>
+                      <td data-label="Departemen" className="py-1.5 pr-2 font-medium text-ink">{d.departmentName}</td>
+                      <td data-label="Total" className="py-1.5 pr-2 text-ink">{d.total}</td>
+                      <td data-label="Hadir" className="py-1.5 pr-2 text-ink">{d.present}</td>
+                      <td data-label="Terlambat" className="py-1.5 pr-2 text-ink">{d.late}</td>
+                      <td data-label="Alpha" className="py-1.5 pr-2 text-ink">{d.absent}</td>
+                      <td data-label="Cuti" className="py-1.5 text-ink">{d.leave}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -220,7 +220,7 @@ export function DashboardSection() {
                 <li key={r.id} className="flex items-center justify-between rounded-btn border border-line px-3 py-2 text-[13px]">
                   <span className="text-ink">
                     {r.userName ?? r.userEmail ?? '—'}
-                    <span className="block text-[11px] text-muted">
+                    <span className="block text-[12px] text-muted">
                       {r.checkInAt ? `Masuk ${formatTimeId(r.checkInAt)}` : ''} · {r.shiftName ?? ''}
                     </span>
                   </span>
@@ -232,7 +232,7 @@ export function DashboardSection() {
             </ul>
           )}
           <h3 className="mt-4 flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-            <Clock className="h-4 w-4 text-violet-500" /> Belum Check Out ({data.notCheckedOut.length})
+            <Clock className="h-4 w-4 text-violet-500" /> Belum absen pulang ({data.notCheckedOut.length})
           </h3>
           {data.notCheckedOut.length === 0 ? (
             <p className="mt-2 rounded-btn bg-slate-50 px-3 py-4 text-center text-[12px] text-muted dark:bg-slate-800/60">
@@ -244,7 +244,7 @@ export function DashboardSection() {
                 <li key={r.id} className="flex items-center justify-between rounded-btn border border-line px-3 py-2 text-[13px]">
                   <span className="text-ink">
                     {r.userName ?? r.userEmail ?? '—'}
-                    <span className="block text-[11px] text-muted">
+                    <span className="block text-[12px] text-muted">
                       {recordStatusLabel(r.status)} · {r.checkInAt ? `masuk ${formatTimeId(r.checkInAt)}` : ''}
                     </span>
                   </span>

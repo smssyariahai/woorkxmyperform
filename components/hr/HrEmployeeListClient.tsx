@@ -194,7 +194,7 @@ export function HrEmployeeListClient() {
       ) : (
         <Card className="!p-0 overflow-hidden">
           <div className="table-wrap !border-0 !rounded-none">
-            <table className="table">
+            <table className="table table-cards">
               <thead>
                 <tr>
                   <th className="w-11 text-center">No</th>
@@ -214,21 +214,21 @@ export function HrEmployeeListClient() {
                   const latest = e.contracts?.[0];
                   return (
                     <tr key={e.id}>
-                      <td className="text-center text-muted">{idx + 1}</td>
-                      <td className="font-mono text-[13px]">{e.employeeNo}</td>
-                      <td className="font-medium text-ink">{e.name}</td>
-                      <td className="text-muted font-mono text-[13px]">{e.nik || '—'}</td>
-                      <td className="text-muted">{e.position}</td>
-                      <td className="text-muted">{e.department || '—'}</td>
-                      <td className="text-muted">{tgl(e.joinDate)}</td>
-                      <td>
+                      <td data-label="No" className="text-center text-muted">{idx + 1}</td>
+                      <td data-label="No. Karyawan" className="font-mono text-[13px]">{e.employeeNo}</td>
+                      <td data-label="Nama" className="font-medium text-ink">{e.name}</td>
+                      <td data-label="NIK" className="text-muted font-mono text-[13px]">{e.nik || '—'}</td>
+                      <td data-label="Jabatan" className="text-muted">{e.position}</td>
+                      <td data-label="Departemen" className="text-muted">{e.department || '—'}</td>
+                      <td data-label="Bergabung" className="text-muted">{tgl(e.joinDate)}</td>
+                      <td data-label="Kontrak">
                         {latest ? (
                           <span className={latest.type === 'PKWTT' ? 'badge-green' : 'badge-blue'}>{latest.type}</span>
                         ) : (
                           <span className="text-muted text-[12px]">Belum ada</span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Status">
                         <span className={EMP_STATUS[e.status]?.cls || 'badge'}>
                           {EMP_STATUS[e.status]?.label || e.status}
                         </span>

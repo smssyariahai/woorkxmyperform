@@ -1,5 +1,6 @@
 import { apiOk, apiErr } from '@/lib/utils';
 import { getRegistrationStatusByToken } from '@/lib/tenant/tenant-registration';
+import { publicReadRateLimit } from '@/lib/public-cache';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,8 @@ export async function GET(
   req: Request,
   { params }: { params: { id: string } },
 ) {
+  const limited = await publicReadRateLimit(req);
+  if (limited) return limited;
   try {
     const token = new URL(req.url).searchParams.get('token') ?? '';
     const status = await getRegistrationStatusByToken(params.id, token);

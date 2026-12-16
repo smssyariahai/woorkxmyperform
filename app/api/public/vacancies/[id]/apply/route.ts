@@ -2,9 +2,11 @@ import { prisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
 import { getTenantClientForCode } from '@/lib/tenant/resolver';
 import { apiOk, apiErr } from '@/lib/utils';
+import { getClientIpFromRequest } from '@/lib/client-ip';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
+import { sniffDocumentExt } from '@/lib/file-serve';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +21,12 @@ const ALLOWED_MIME = [
 const hits = new Map<string, number[]>();
 function throttled(ip: string): boolean {
   const now = Date.now();
+  // K-32: bersihkan entri basi agar Map tidak tumbuh tanpa batas.
+  if (hits.size > 1000) {
+    for (const [k, v] of hits) {
+      if (v.every((t) => now - t >= 3600_000)) hits.delete(k);
+    }
+  }
   const arr = (hits.get(ip) || []).filter((t) => now - t < 3600_000);
   arr.push(now);
   hits.set(ip, arr);
@@ -74,8 +82,8 @@ async function findOpenVacancy(id: string): Promise<{ client: any; vacancy: { id
  */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-      || (req as any).ip || 'unknown';
+    // K-14: CF-Connecting-IP (ditulis Cloudflare), bukan XFF kiriman client.
+    const ip = getClientIpFromRequest(req);
     if (throttled(ip)) return apiErr('Terlalu banyak percobaan. Coba lagi nanti.', 429);
 
     const found = await findOpenVacancy(params.id);
@@ -87,12 +95,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return apiErr('Pengiriman ditolak.', 400); // honeypot
     }
 
-    const name = String(form.get('name') || '').trim();
-    const phone = String(form.get('phone') || '').trim();
+    // K-32: batas panjang semua field teks publik.
+    const field = (k: string, max: number) => String(form.get(k) || '').trim().slice(0, max);
+    const name = field('name', 120);
+    const phone = field('phone', 32);
     if (name.length < 3) return apiErr('Nama lengkap minimal 3 karakter.', 422);
     if (phone.replace(/\D/g, '').length < 9) return apiErr('Nomor telepon/WhatsApp tidak valid.', 422);
 
-    const email = String(form.get('email') || '').trim();
+    const email = field('email', 254);
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return apiErr('Format email tidak valid.', 422);
     }
@@ -106,11 +116,16 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       if (!ALLOWED_MIME.includes(cv.type)) {
         return apiErr('Format CV harus PDF, DOC, atau DOCX.', 422);
       }
+      const buf = Buffer.from(await cv.arrayBuffer());
+      // K-22: ekstensi dari magic bytes isi file, bukan nama bebas.
+      const claimed = (cv.name.split('.').pop() || '').toLowerCase();
+      const ext = sniffDocumentExt(buf, claimed);
+      if (!ext || !['.pdf', '.doc', '.docx'].includes(ext)) {
+        return apiErr('Isi file CV tidak cocok dengan format PDF, DOC, atau DOCX.', 422);
+      }
       const dir = join(process.cwd(), 'uploads', 'cv');
       await mkdir(dir, { recursive: true });
-      const ext = (cv.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf';
-      const stored = `${randomUUID()}.${ext}`;
-      const buf = Buffer.from(await cv.arrayBuffer());
+      const stored = `${randomUUID()}${ext}`;
       await writeFile(join(dir, stored), buf);
       cvName = cv.name.slice(0, 120);
       // path sementara; dilengkapi dengan id kandidat setelah dibuat
@@ -129,13 +144,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         name,
         email: email || null,
         phone,
-        address: String(form.get('address') || '').trim() || null,
+        address: field('address', 500) || null,
         birthDate,
-        education: String(form.get('education') || '').trim() || null,
-        experience: String(form.get('experience') || '').trim() || null,
+        education: field('education', 500) || null,
+        experience: field('experience', 2000) || null,
         source: 'Website Karir',
         stage: 'LAMARAN',
-        notes: String(form.get('notes') || '').trim() || null,
+        notes: field('notes', 2000) || null,
         cvUrl,
         cvName,
       },

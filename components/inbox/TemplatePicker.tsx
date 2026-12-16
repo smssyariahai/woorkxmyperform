@@ -116,7 +116,7 @@ export function TemplatePicker({
                 <button
                   onClick={() => setCat('')}
                   className={cn(
-                    'rounded-full px-2.5 py-0.5 text-[11.5px] font-medium border transition-colors',
+                    'rounded-full px-2.5 py-0.5 text-[12.5px] font-medium border transition-colors',
                     !cat ? 'bg-brand text-white border-brand' : 'border-line text-muted hover:text-ink'
                   )}
                 >
@@ -127,7 +127,7 @@ export function TemplatePicker({
                     key={c}
                     onClick={() => setCat(cat === c ? '' : c)}
                     className={cn(
-                      'rounded-full px-2.5 py-0.5 text-[11.5px] font-medium border transition-colors',
+                      'rounded-full px-2.5 py-0.5 text-[12.5px] font-medium border transition-colors',
                       cat === c ? 'bg-brand text-white border-brand' : 'border-line text-muted hover:text-ink'
                     )}
                   >
@@ -151,9 +151,9 @@ export function TemplatePicker({
               >
                 <div className="flex items-center gap-2">
                   <span className="text-[13px] font-semibold text-ink truncate">{t.name}</span>
-                  <span className="badge !text-[10.5px] !py-0.5 !px-2 shrink-0">{t.category}</span>
+                  <span className="badge !text-[12px] !py-0.5 !px-2 shrink-0">{t.category}</span>
                   {t.usageCount > 0 && (
-                    <span className="ml-auto text-[10.5px] text-muted shrink-0">{t.usageCount}× dipakai</span>
+                    <span className="ml-auto text-[12px] text-muted shrink-0">{t.usageCount}× dipakai</span>
                   )}
                 </div>
                 <p className="mt-1 text-[12px] text-muted line-clamp-2 whitespace-pre-wrap">

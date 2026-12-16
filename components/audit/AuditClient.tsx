@@ -132,7 +132,7 @@ export function AuditClient() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table table-cards">
             <thead>
               <tr>
                 <th className="w-11 text-center">No</th>
@@ -147,9 +147,9 @@ export function AuditClient() {
             <tbody>
               {items.map((l, idx) => (
                 <tr key={l.id}>
-                  <td className="text-center text-muted">{rowStart + idx + 1}</td>
-                  <td className="text-[12.5px] text-muted whitespace-nowrap">{formatDateTime(l.createdAt)}</td>
-                  <td>
+                  <td data-label="No" className="text-center text-muted">{rowStart + idx + 1}</td>
+                  <td data-label="Waktu" className="text-[12.5px] text-muted whitespace-nowrap">{formatDateTime(l.createdAt)}</td>
+                  <td data-label="User">
                     {l.user ? (
                       <span className="flex items-center gap-2">
                         <Avatar name={l.user.name} size={28} />
@@ -159,12 +159,12 @@ export function AuditClient() {
                       <span className="text-[13px] text-muted">Sistem</span>
                     )}
                   </td>
-                  <td>
+                  <td data-label="Aksi">
                     <Badge tone="blue">{l.action.replace(/_/g, ' ')}</Badge>
                   </td>
-                  <td className="text-[13px] text-muted">{l.module}</td>
-                  <td className="text-[13px] text-ink max-w-[380px]">{l.description ?? '-'}</td>
-                  <td className="text-[12.5px] text-muted">{l.ipAddress ?? '-'}</td>
+                  <td data-label="Modul" className="text-[13px] text-muted">{l.module}</td>
+                  <td data-label="Deskripsi" className="text-[13px] text-ink max-w-[380px]">{l.description ?? '-'}</td>
+                  <td data-label="IP" className="text-[12.5px] text-muted">{l.ipAddress ?? '-'}</td>
                 </tr>
               ))}
             </tbody>

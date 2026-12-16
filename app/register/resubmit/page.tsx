@@ -88,7 +88,7 @@ function ResubmitInner() {
       registrationId={ref}
       statusToken={token}
       onSuccess={(data) =>
-        router.push(`/register/status?ref=${encodeURIComponent(data.registrationId)}&token=${encodeURIComponent(data.statusToken)}`)
+        router.push(`/register/status?ref=${encodeURIComponent(data.registrationId)}&token=${encodeURIComponent(data.statusToken ?? token ?? '')}`)
       }
     />
   );

@@ -123,20 +123,20 @@ export function CompaniesModal({
           <p className="text-sm text-muted">Belum ada perusahaan.</p>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table-cards">
               <thead><tr><th className="w-11 !px-3 !text-center !normal-case">No</th><th>Nama</th><th>Pelanggan</th><th className="!text-right">Aksi</th></tr></thead>
               <tbody>
                 {items.map((c, i) => (
                   <tr key={c.id}>
-                    <td className="!px-3 text-center text-muted">{i + 1}</td>
-                    <td>
+                    <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                    <td data-label="Nama">
                       <button type="button" className="font-semibold text-ink hover:text-brand hover:underline" onClick={() => showDetail(c)}>
                         {c.name}
                       </button>
                       {c.industry && <span className="block text-[12px] text-muted">{c.industry}</span>}
                     </td>
-                    <td className="text-[13px] text-muted">{c.customerCount ?? 0}</td>
-                    <td>
+                    <td data-label="Pelanggan" className="text-[13px] text-muted">{c.customerCount ?? 0}</td>
+                    <td data-label="Aksi">
                       <div className="flex justify-end">
                         <ActionMenu items={[
                           { label: 'Lihat detail', icon: Pencil, onClick: () => showDetail(c) },
@@ -271,15 +271,15 @@ export function ImportModal({
                 .map(([f, i]: any) => `${f} → "${preview.headers[i]}"`).join(', ')}
             </p>
             <div className="table-wrap max-h-72 overflow-auto">
-              <table className="table">
+              <table className="table table-cards">
                 <thead><tr><th className="w-11 !px-3 !text-center !normal-case">No</th><th>Nama</th><th>Kontak</th><th>Status</th></tr></thead>
                 <tbody>
                   {preview.rows.map((r: any) => (
                     <tr key={r.rowNumber}>
-                      <td className="!px-3 text-center text-muted">{r.rowNumber}</td>
-                      <td>{r.name}{r.company ? <span className="block text-[12px] text-muted">{r.company}</span> : null}</td>
-                      <td className="text-[13px] text-muted">{[r.phone, r.email].filter(Boolean).join(' · ') || '-'}</td>
-                      <td className="text-[13px]">
+                      <td data-label="No" className="!px-3 text-center text-muted">{r.rowNumber}</td>
+                      <td data-label="Nama">{r.name}{r.company ? <span className="block text-[12px] text-muted">{r.company}</span> : null}</td>
+                      <td data-label="Kontak" className="text-[13px] text-muted">{[r.phone, r.email].filter(Boolean).join(' · ') || '-'}</td>
+                      <td data-label="Status" className="text-[13px]">
                         {statusLabel[r.status] ?? r.status}
                         {r.errors?.length ? <span className="block text-[12px] text-red-600">{r.errors.join(' ')}</span> : null}
                       </td>
@@ -497,16 +497,16 @@ export function CustomFieldsModal({
           <p className="text-sm text-muted">Belum ada field custom. Definisi hanya bisa dibuat admin (izin Pengaturan).</p>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table-cards">
               <thead><tr><th className="w-11 !px-3 !text-center !normal-case">No</th><th>Field</th><th>Jenis</th><th>Status</th><th className="!text-right">Aksi</th></tr></thead>
               <tbody>
                 {defs.map((d, i) => (
                   <tr key={d.id}>
-                    <td className="!px-3 text-center text-muted">{i + 1}</td>
-                    <td>{d.label}{d.required ? ' *' : ''}<span className="block text-[12px] text-muted">{d.key}</span></td>
-                    <td className="text-[13px] text-muted">{typeLabel[d.type] ?? d.type}</td>
-                    <td className="text-[13px] text-muted">{d.isActive ? 'Aktif' : 'Nonaktif'}</td>
-                    <td>
+                    <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                    <td data-label="Field">{d.label}{d.required ? ' *' : ''}<span className="block text-[12px] text-muted">{d.key}</span></td>
+                    <td data-label="Jenis" className="text-[13px] text-muted">{typeLabel[d.type] ?? d.type}</td>
+                    <td data-label="Status" className="text-[13px] text-muted">{d.isActive ? 'Aktif' : 'Nonaktif'}</td>
+                    <td data-label="Aksi">
                       <div className="flex justify-end">
                         <ActionMenu items={[
                           { label: d.isActive ? 'Nonaktifkan' : 'Aktifkan kembali', icon: Pencil, onClick: () => toggle(d) },

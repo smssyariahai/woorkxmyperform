@@ -63,7 +63,7 @@ export function Reminders({
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-medium text-ink">{n.title}</p>
                 {n.body && <p className="mt-0.5 line-clamp-2 text-[12px] text-muted">{n.body}</p>}
-                <p className="mt-0.5 text-[11px] text-muted">{timeAgo(n.createdAt)}</p>
+                <p className="mt-0.5 text-[12px] text-muted">{timeAgo(n.createdAt)}</p>
               </div>
               <button
                 type="button"

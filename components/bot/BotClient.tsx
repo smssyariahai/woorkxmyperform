@@ -200,7 +200,7 @@ export function BotClient() {
                 {f.nodes.map((n, i) => (
                   <div key={n.id ?? i}>
                     <div className={cn('rounded-xl border px-4 py-3', NODE_TONE[n.type])}>
-                      <p className="text-[10.5px] font-bold uppercase tracking-wider opacity-70">
+                      <p className="text-[12px] font-bold uppercase tracking-wider opacity-70">
                         {n.type === 'TRIGGER' ? 'Ketika' : n.type === 'CONDITION' ? 'Jika' : 'Maka'}
                       </p>
                       <p className="text-[13.5px] font-semibold mt-0.5">{n.name}</p>

@@ -42,7 +42,7 @@ export function FavoritesSection({
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand dark:bg-brand-900/30">
                 <Icon className="h-5 w-5" />
               </span>
-              <span className="text-[12.5px] max-sm:text-[11.5px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">{m.label}</span>
+              <span className="text-[12.5px] max-sm:text-[12.5px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">{m.label}</span>
             </Link>
           );
         })}

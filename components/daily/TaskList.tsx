@@ -114,7 +114,7 @@ export function TaskList({
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted">
                     <span
                       className={cn(
-                        'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                        'rounded-full px-2 py-0.5 text-[12px] font-semibold',
                         PRIORITY_STYLE[t.priorityLabel] ?? PRIORITY_STYLE.Medium
                       )}
                     >

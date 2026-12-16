@@ -75,7 +75,7 @@ export function MiniCalendar({ current, onSelect, eventDays, holidays, firstDay 
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center">
         {weekdays.map((w) => (
-          <span key={w} className="pb-1 text-[10px] font-bold uppercase tracking-wide text-muted">
+          <span key={w} className="pb-1 text-[11px] font-bold uppercase tracking-wide text-muted">
             {dayShortName(w)}
           </span>
         ))}

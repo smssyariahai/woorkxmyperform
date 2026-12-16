@@ -242,7 +242,7 @@ export function OvertimeSection({ canManage }: { canManage: boolean }) {
                     </p>
                   )}
                 </div>
-                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', REVIEW_STATUS_BADGE[o.status] ?? '')}>
+                <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', REVIEW_STATUS_BADGE[o.status] ?? '')}>
                   {REVIEW_STATUS_LABELS[o.status] ?? o.status}
                 </span>
               </div>

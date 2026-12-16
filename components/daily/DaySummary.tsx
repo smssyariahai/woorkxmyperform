@@ -49,19 +49,19 @@ export function DaySummary({
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-btn bg-slate-50 p-3 text-center dark:bg-slate-800/60">
             <p className="text-[20px] font-bold text-ink">{summary.tasksCompleted.length}</p>
-            <p className="text-[11px] text-muted">Tugas Selesai</p>
+            <p className="text-[12px] text-muted">Tugas Selesai</p>
           </div>
           <div className="rounded-btn bg-slate-50 p-3 text-center dark:bg-slate-800/60">
             <p className="text-[20px] font-bold text-ink">{summary.tasksPending.length}</p>
-            <p className="text-[11px] text-muted">Belum Selesai</p>
+            <p className="text-[12px] text-muted">Belum Selesai</p>
           </div>
           <div className="rounded-btn bg-slate-50 p-3 text-center dark:bg-slate-800/60">
             <p className="text-[20px] font-bold text-ink">{summary.agendaDone}/{summary.agendaTotal}</p>
-            <p className="text-[11px] text-muted">Agenda Terlaksana</p>
+            <p className="text-[12px] text-muted">Agenda Terlaksana</p>
           </div>
           <div className="rounded-btn bg-slate-50 p-3 text-center dark:bg-slate-800/60">
             <p className="text-[20px] font-bold text-red-600 dark:text-red-400">{summary.missedDeadlines}</p>
-            <p className="text-[11px] text-muted">Deadline Terlewat</p>
+            <p className="text-[12px] text-muted">Deadline Terlewat</p>
           </div>
         </div>
       )}

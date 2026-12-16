@@ -1,5 +1,6 @@
 // Rute super-admin / platform (P2-2 Phase 4): baca data platform dan legacy eksplisit.
 // JANGAN pakai proxy `prisma` — rapuh bila super admin suatu hari punya sesi tenant.
+import { passwordPolicyError } from '@/lib/password-policy'; // K-33
 import { legacyPrisma as prisma } from '@/lib/db';
 import { requireSuperAdmin } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
@@ -163,8 +164,8 @@ export async function POST(req: Request) {
     // password di login pertama). Akun lama yang dipromosikan: password
     // diabaikan, tidak ditimpa.
     const password = String(body?.password || '').trim();
-    if (!existingUser && password.length < 8) {
-      return apiErr('Password awal minimal 8 karakter.', 422);
+    if (!existingUser && passwordPolicyError(password)) {
+      return apiErr(passwordPolicyError(password) ?? 'Password awal tidak valid.', 422);
     }
 
     // Keanggotaan WOORK.ID (role Karyawan) untuk akun yang belum punya

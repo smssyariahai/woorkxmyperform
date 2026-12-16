@@ -1,5 +1,7 @@
 // Rute super-admin / platform (P2-2 Phase 4): baca data platform dan legacy eksplisit.
 // JANGAN pakai proxy `prisma` — rapuh bila super admin suatu hari punya sesi tenant.
+import { passwordPolicyError } from '@/lib/password-policy'; // K-33
+import { hashToken } from '@/lib/token-hash';
 import { legacyPrisma as prisma } from '@/lib/db';
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
@@ -118,7 +120,7 @@ export async function POST(req: Request) {
     if (!adminName || !adminEmail || !adminPassword) {
       return apiErr('Data admin kantor (nama, email, password) wajib diisi.', 422);
     }
-    if (adminPassword.length < 8) return apiErr('Password admin minimal 8 karakter.', 422);
+    const pwErr = passwordPolicyError(adminPassword); if (pwErr) return apiErr(pwErr, 422);
 
     // Paket langganan (Bab 9, wizard Buat Kantor): tier pengguna + tier
     // storage + modul berbayar + siklus. Dipetakan dari kunci lama ke kunci
@@ -442,7 +444,7 @@ export async function POST(req: Request) {
             selfAssessmentJson: JSON.stringify({ wizardPhase3: wizardProfile }),
             npwpStatus: 'HAS_NPWP',
             status: 'APPROVED',
-            statusToken: randomUUID(),
+            statusToken: hashToken(randomUUID()), // K-12: hash, bukan plaintext
             decidedByUserId: ctx.userId,
             decidedAt: new Date(),
             tenantId: created.tenantId,

@@ -19,7 +19,7 @@ export function ActivitySection({ activities }: { activities: any[] }) {
                 {a.customer && <> · <span className="text-muted">{a.customer.name}</span></>}
               </p>
               {a.description && <p className="text-[12px] text-muted truncate">{a.description}</p>}
-              <p className="text-[11px] text-muted mt-0.5">{timeAgo(a.createdAt)}</p>
+              <p className="text-[12px] text-muted mt-0.5">{timeAgo(a.createdAt)}</p>
             </div>
           </div>
         ))}

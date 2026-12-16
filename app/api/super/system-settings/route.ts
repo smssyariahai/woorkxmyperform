@@ -1,7 +1,7 @@
 import { requireSuperAdmin } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
-import { getSystemSettings, setSystemSettings, SETTING_KEYS } from '@/lib/system-settings';
+import { getSystemSettings, setSystemSettings, SETTING_KEYS, isTurnstileEnabled } from '@/lib/system-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +12,9 @@ export async function GET(req: Request) {
     const settings = await getSystemSettings();
     const data: Record<string, string> = {};
     for (const k of SETTING_KEYS) data[k] = settings[k] ?? '';
-    return apiOk(data);
+    // K-3: status Turnstile efektif (DB atau env) untuk banner
+    // peringatan admin — hanya flag, bukan nilai secret.
+    return apiOk({ ...data, turnstileConfigured: await isTurnstileEnabled() });
   } catch (e: any) {
     if (e instanceof Response) return e;
     return apiErr('Gagal memuat pengaturan.', 500);

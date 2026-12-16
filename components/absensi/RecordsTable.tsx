@@ -29,7 +29,7 @@ const STATUS_OPTIONS = [
   { value: 'PRESENT', label: 'Hadir' },
   { value: 'LATE', label: 'Terlambat' },
   { value: 'EARLY_LEAVE', label: 'Pulang Awal' },
-  { value: 'INCOMPLETE', label: 'Belum Check Out' },
+  { value: 'INCOMPLETE', label: 'Belum absen pulang' },
 ];
 
 /** Thumbnail selfie (klik = buka lightbox dalam aplikasi). */
@@ -183,13 +183,13 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
             { label: 'Hadir', value: summary.present },
             { label: 'Terlambat', value: summary.late },
             { label: 'Pulang Awal', value: summary.earlyLeave },
-            { label: 'Belum Check Out', value: summary.incomplete },
+            { label: 'Belum absen pulang', value: summary.incomplete },
             { label: 'Alpha', value: summary.alpha ?? '—' },
             { label: 'Cuti (hari)', value: summary.leaveDays },
             { label: 'Lembur', value: formatMinutes(summary.totalOvertimeMinutes) },
           ].map((s) => (
             <div key={s.label} className="rounded-btn bg-slate-50 p-2.5 text-center dark:bg-slate-800/60">
-              <p className="text-[11px] text-muted">{s.label}</p>
+              <p className="text-[12px] text-muted">{s.label}</p>
               <p className="mt-0.5 text-[15px] font-bold text-ink">{s.value}</p>
             </div>
           ))}
@@ -213,7 +213,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
       ) : (
         <>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-[13px]">
+            <table className="w-full min-w-[760px] text-left text-[13px] table-cards">
               <thead>
                 <tr className="border-b border-line text-[12px] text-muted">
                   <th className="w-11 py-2 pr-2 text-center font-medium">No</th>
@@ -236,31 +236,31 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                     onClick={() => void openDetail(r)}
                     className="cursor-pointer border-b border-line last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   >
-                    <td className="py-2 pr-2 text-center text-muted">{rowStart + idx + 1}</td>
-                    <td className="py-2 pr-2 font-medium text-ink">{formatDateKey(r.date)}</td>
+                    <td data-label="No" className="py-2 pr-2 text-center text-muted">{rowStart + idx + 1}</td>
+                    <td data-label="Tanggal" className="py-2 pr-2 font-medium text-ink">{formatDateKey(r.date)}</td>
                     {canManage && (
-                      <td className="py-2 pr-2 text-ink">
+                      <td data-label="Karyawan" className="py-2 pr-2 text-ink">
                         {r.userName ?? r.userEmail ?? '—'}
-                        {r.position ? <span className="block text-[11px] text-muted">{r.position}</span> : null}
+                        {r.position ? <span className="block text-[12px] text-muted">{r.position}</span> : null}
                       </td>
                     )}
-                    <td className="py-2 pr-2 text-ink">{r.checkInAt ? formatTimeId(r.checkInAt) : '—'}</td>
-                    <td className="py-2 pr-2 text-ink">{r.checkOutAt ? formatTimeId(r.checkOutAt) : '—'}</td>
-                    <td className="py-2 pr-2">
+                    <td data-label="Masuk" className="py-2 pr-2 text-ink">{r.checkInAt ? formatTimeId(r.checkInAt) : '—'}</td>
+                    <td data-label="Pulang" className="py-2 pr-2 text-ink">{r.checkOutAt ? formatTimeId(r.checkOutAt) : '—'}</td>
+                    <td data-label="Foto" className="py-2 pr-2">
                       <span className="flex items-center gap-1">
                         <PhotoThumb url={r.checkInPhotoUrl} label="Foto check in" onOpen={openLightbox} />
                         <PhotoThumb url={r.checkOutPhotoUrl} label="Foto check out" onOpen={openLightbox} />
                       </span>
                     </td>
-                    <td className="py-2 pr-2 text-ink">{r.workMinutes > 0 ? formatMinutes(r.workMinutes) : '—'}</td>
-                    <td className="py-2 pr-2">
-                      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', recordStatusBadge(r.status))}>
+                    <td data-label="Jam Kerja" className="py-2 pr-2 text-ink">{r.workMinutes > 0 ? formatMinutes(r.workMinutes) : '—'}</td>
+                    <td data-label="Status" className="py-2 pr-2">
+                      <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', recordStatusBadge(r.status))}>
                         {recordStatusLabel(r.status)}
                       </span>
                     </td>
-                    <td className="py-2 pr-2 text-ink">{r.lateMinutes > 0 ? formatMinutes(r.lateMinutes) : '—'}</td>
-                    <td className="py-2 pr-2 text-ink">{r.overtimeMinutes > 0 ? formatMinutes(r.overtimeMinutes) : '—'}</td>
-                    <td className="py-2 pr-2 text-muted">
+                    <td data-label="Terlambat" className="py-2 pr-2 text-ink">{r.lateMinutes > 0 ? formatMinutes(r.lateMinutes) : '—'}</td>
+                    <td data-label="Lembur" className="py-2 pr-2 text-ink">{r.overtimeMinutes > 0 ? formatMinutes(r.overtimeMinutes) : '—'}</td>
+                    <td data-label="Lokasi" className="py-2 pr-2 text-muted">
                       {r.locationName ?? '—'}
                       {r.isRemote ? ' (Remote)' : ''}
                     </td>
@@ -329,7 +329,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Status</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Status</dt>
                 <dd className="mt-0.5">
                   <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', recordStatusBadge(detail.status))}>
                     {recordStatusLabel(detail.status)}
@@ -337,36 +337,36 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Shift</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Shift</dt>
                 <dd className="mt-0.5 text-ink">
                   {detail.shiftName ?? '—'}
                   {detail.shiftStartTime ? ` (${formatHHMM(detail.shiftStartTime)}–${formatHHMM(detail.shiftEndTime)})` : ''}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Jam Masuk</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Jam Masuk</dt>
                 <dd className="mt-0.5 text-ink">
                   {detail.checkInAt ? formatTimeId(detail.checkInAt) : '—'}
                   {detail.checkInMethod ? ` · ${METHOD_LABELS[detail.checkInMethod] ?? detail.checkInMethod}` : ''}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Jam Pulang</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Jam Pulang</dt>
                 <dd className="mt-0.5 text-ink">
                   {detail.checkOutAt ? formatTimeId(detail.checkOutAt) : '—'}
                   {detail.checkOutMethod ? ` · ${METHOD_LABELS[detail.checkOutMethod] ?? detail.checkOutMethod}` : ''}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Jam Kerja</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Jam Kerja</dt>
                 <dd className="mt-0.5 text-ink">{formatMinutes(detail.workMinutes)}</dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Istirahat</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Istirahat</dt>
                 <dd className="mt-0.5 text-ink">{formatMinutes(detail.breakMinutes)}</dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Terlambat / Pulang Awal</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Terlambat / Pulang Awal</dt>
                 <dd className="mt-0.5 text-ink">
                   {detail.lateMinutes > 0 ? formatMinutes(detail.lateMinutes) : '—'}
                   {' / '}
@@ -374,18 +374,18 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Lembur</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Lembur</dt>
                 <dd className="mt-0.5 text-ink">{formatMinutes(detail.overtimeMinutes)}</dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Lokasi</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Lokasi</dt>
                 <dd className="mt-0.5 text-ink">
                   {detail.locationName ?? '—'}
                   {detail.isRemote ? ' (Remote)' : ''}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wide text-muted">Jadwal</dt>
+                <dt className="text-[12px] uppercase tracking-wide text-muted">Jadwal</dt>
                 <dd className="mt-0.5 text-ink">{detail.scheduleName ?? '—'}</dd>
               </div>
             </dl>
@@ -408,7 +408,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={detail.checkInPhotoUrl} alt="Foto selfie check in" className="h-28 w-28 rounded-btn border border-line object-cover" />
-                      <span className="mt-1 block text-center text-[11px] text-muted">Check in</span>
+                      <span className="mt-1 block text-center text-[12px] text-muted">Check in</span>
                     </button>
                   )}
                   {detail.checkOutPhotoUrl && (
@@ -420,7 +420,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={detail.checkOutPhotoUrl} alt="Foto selfie check out" className="h-28 w-28 rounded-btn border border-line object-cover" />
-                      <span className="mt-1 block text-center text-[11px] text-muted">Check out</span>
+                      <span className="mt-1 block text-center text-[12px] text-muted">Check out</span>
                     </button>
                   )}
                 </div>
@@ -439,7 +439,7 @@ export function RecordsTable({ canManage }: { canManage: boolean }) {
                       <span className="font-medium text-ink">{c.type}</span>
                       {' — '}
                       <span className="text-muted">{c.reason}</span>
-                      <span className={cn('ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold', c.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : c.status === 'REJECTED' ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300')}>
+                      <span className={cn('ml-2 rounded-full px-2 py-0.5 text-[12px] font-semibold', c.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : c.status === 'REJECTED' ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300')}>
                         {c.status === 'APPROVED' ? 'Disetujui' : c.status === 'REJECTED' ? 'Ditolak' : 'Menunggu'}
                       </span>
                     </li>

@@ -141,7 +141,7 @@ export function TemplateManager({ open, onClose }: { open: boolean; onClose: () 
                 >
                   <div className="flex items-center gap-2">
                     <span className="text-[13px] font-semibold text-ink truncate">{t.name}</span>
-                    <span className="badge !text-[10.5px] !py-0.5 !px-2 shrink-0">{t.category}</span>
+                    <span className="badge !text-[12px] !py-0.5 !px-2 shrink-0">{t.category}</span>
                     <ActionMenu
                       label="Menu aksi template"
                       className="ml-auto shrink-0"
@@ -208,7 +208,7 @@ export function TemplateManager({ open, onClose }: { open: boolean; onClose: () 
                   rows={5}
                   className="input mt-1 w-full resize-y"
                 />
-                <p className="mt-1 text-[11.5px] text-muted">
+                <p className="mt-1 text-[12.5px] text-muted">
                   Tip: tulis <code className="px-1 rounded bg-slate-100 dark:bg-slate-800">{'{{nama}}'}</code> untuk
                   disisipi nama pelanggan otomatis.
                 </p>

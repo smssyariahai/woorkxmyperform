@@ -35,7 +35,7 @@ export function Priorities({ groups, loading }: { groups: PriorityGroup[]; loadi
                 >
                   <span>
                     <span className="text-[13px] font-semibold text-ink">{g.label}</span>
-                    <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-muted dark:bg-slate-800">
+                    <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-muted dark:bg-slate-800">
                       {g.tasks.length}
                     </span>
                     <span className="mt-0.5 block text-[12px] text-muted">{g.reason}</span>
@@ -51,7 +51,7 @@ export function Priorities({ groups, loading }: { groups: PriorityGroup[]; loadi
                         <li key={t.id} className="flex items-center justify-between gap-2 py-1.5">
                           <span className="min-w-0">
                             <span className="block truncate text-[13px] text-ink">{t.title}</span>
-                            <span className="text-[11px] text-muted">
+                            <span className="text-[12px] text-muted">
                               {t.priorityLabel} · {t.statusLabel}
                               {t.taskDate ? ` · ${t.taskDate}` : ''}
                             </span>

@@ -354,10 +354,10 @@ function LocationsManager({
                 <p className="text-[13px] font-medium text-ink">
                   {loc.name}
                   {loc.isDefault && (
-                    <span className="ml-2 rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">Default</span>
+                    <span className="ml-2 rounded-full bg-brand px-2 py-0.5 text-[12px] font-semibold text-white">Default</span>
                   )}
                   {!loc.isActive && (
-                    <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-muted dark:bg-slate-800">Nonaktif</span>
+                    <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-muted dark:bg-slate-800">Nonaktif</span>
                   )}
                 </p>
                 <p className="mt-0.5 text-[12px] text-muted">
@@ -585,8 +585,8 @@ function ShiftsManager({ shifts, onChanged }: { shifts: Shift[]; onChanged: () =
                 <div>
                   <p className="text-[13px] font-medium text-ink">
                     {s.name}
-                    {s.isNightShift && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">Malam</span>}
-                    {!s.isActive && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-muted dark:bg-slate-800">Nonaktif</span>}
+                    {s.isNightShift && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-[12px] font-semibold text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">Malam</span>}
+                    {!s.isActive && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-muted dark:bg-slate-800">Nonaktif</span>}
                   </p>
                   <p className="mt-0.5 text-[12px] text-muted">
                     {formatHHMM(s.startTime)}–{formatHHMM(s.endTime)} WIB · istirahat {s.breakMinutes} mnt · toleransi {s.graceLateMinutes} mnt
@@ -839,10 +839,10 @@ function SchedulesManager({
                   <p className="text-[13px] font-medium text-ink">
                     {s.name}
                     {s.isDefault && (
-                      <span className="ml-2 rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">Default</span>
+                      <span className="ml-2 rounded-full bg-brand px-2 py-0.5 text-[12px] font-semibold text-white">Default</span>
                     )}
                     {!s.isActive && (
-                      <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-muted dark:bg-slate-800">Nonaktif</span>
+                      <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-muted dark:bg-slate-800">Nonaktif</span>
                     )}
                   </p>
                   <p className="mt-0.5 text-[12px] text-muted">
@@ -857,7 +857,7 @@ function SchedulesManager({
                         <span
                           key={idx}
                           className={cn(
-                            'rounded-full px-2 py-0.5 text-[11px] font-medium',
+                            'rounded-full px-2 py-0.5 text-[12px] font-medium',
                             sh ? 'bg-slate-100 text-ink dark:bg-slate-800' : 'bg-slate-50 text-muted dark:bg-slate-800/40'
                           )}
                           title={`${day}: ${sh ? `${sh.name} (${sh.startTime}–${sh.endTime})` : 'Libur'}`}

@@ -411,7 +411,7 @@ export function DashboardCustomizeButton() {
                 !s.visible && 'opacity-55'
               )}
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[11px] font-bold text-brand dark:bg-brand-900/40">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[12px] font-bold text-brand dark:bg-brand-900/40">
                 {i + 1}
               </span>
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
@@ -562,7 +562,7 @@ export function DashboardCustomizeButton() {
                   >
                     <Check className="h-3.5 w-3.5" />
                   </span>
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[11px] font-bold text-brand dark:bg-brand-900/40">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[12px] font-bold text-brand dark:bg-brand-900/40">
                     {i + 1}
                   </span>
                   {renaming ? (

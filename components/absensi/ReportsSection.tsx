@@ -129,7 +129,7 @@ export function ReportsSection() {
             { label: 'Lembur', value: formatMinutes(totals.overtimeMinutes) },
           ].map((s) => (
             <div key={s.label} className="rounded-btn bg-slate-50 p-2.5 text-center dark:bg-slate-800/60">
-              <p className="text-[11px] text-muted">{s.label}</p>
+              <p className="text-[12px] text-muted">{s.label}</p>
               <p className="mt-0.5 text-[15px] font-bold text-ink">{s.value}</p>
             </div>
           ))}
@@ -150,7 +150,7 @@ export function ReportsSection() {
         </p>
       ) : (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-[13px]">
+          <table className="w-full min-w-[820px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-b border-line text-[12px] text-muted">
                 <th className="w-11 py-2 pr-2 text-center font-medium">No</th>
@@ -170,14 +170,14 @@ export function ReportsSection() {
             <tbody>
               {data.rows.map((r, idx) => (
                 <tr key={r.userId} className="border-b border-line last:border-0">
-                  <td className="py-2 pr-2 text-center text-muted">{idx + 1}</td>
-                  <td className="py-2 pr-2 font-medium text-ink">
+                  <td data-label="No" className="py-2 pr-2 text-center text-muted">{idx + 1}</td>
+                  <td data-label="Karyawan" className="py-2 pr-2 font-medium text-ink">
                     {r.name ?? r.email ?? '—'}
-                    <span className="block text-[11px] font-normal text-muted">
+                    <span className="block text-[12px] font-normal text-muted">
                       {[r.position, r.department].filter(Boolean).join(' · ') || '—'}
                     </span>
                   </td>
-                  <td className="py-2 pr-2">
+                  <td data-label="Foto" className="py-2 pr-2">
                     {r.latestPhotoUrl ? (
                       <button
                         type="button"
@@ -192,15 +192,15 @@ export function ReportsSection() {
                       <span className="text-muted">—</span>
                     )}
                   </td>
-                  <td className="py-2 pr-2 text-ink">{r.workDays}</td>
-                  <td className="py-2 pr-2 text-ink">{r.present}</td>
-                  <td className="py-2 pr-2 text-ink">{r.late}</td>
-                  <td className="py-2 pr-2 text-ink">{r.lateMinutes}</td>
-                  <td className="py-2 pr-2 text-ink">{r.earlyLeave}</td>
-                  <td className="py-2 pr-2 text-ink">{formatMinutes(r.overtimeMinutes)}</td>
-                  <td className="py-2 pr-2 text-ink">{formatMinutes(r.workMinutes)}</td>
-                  <td className="py-2 pr-2 text-ink">{r.absent}</td>
-                  <td className="py-2 text-ink">{r.leaveDays}</td>
+                  <td data-label="Hari Kerja" className="py-2 pr-2 text-ink">{r.workDays}</td>
+                  <td data-label="Hadir" className="py-2 pr-2 text-ink">{r.present}</td>
+                  <td data-label="Terlambat" className="py-2 pr-2 text-ink">{r.late}</td>
+                  <td data-label="Mnt Terlambat" className="py-2 pr-2 text-ink">{r.lateMinutes}</td>
+                  <td data-label="Pulang Awal" className="py-2 pr-2 text-ink">{r.earlyLeave}</td>
+                  <td data-label="Lembur" className="py-2 pr-2 text-ink">{formatMinutes(r.overtimeMinutes)}</td>
+                  <td data-label="Jam Kerja" className="py-2 pr-2 text-ink">{formatMinutes(r.workMinutes)}</td>
+                  <td data-label="Alpha" className="py-2 pr-2 text-ink">{r.absent}</td>
+                  <td data-label="Cuti" className="py-2 text-ink">{r.leaveDays}</td>
                 </tr>
               ))}
             </tbody>

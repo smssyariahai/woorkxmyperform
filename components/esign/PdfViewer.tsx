@@ -378,7 +378,7 @@ export function PdfViewer({
                   }}
                 >
                   <span
-                    className="absolute -top-6 left-0 flex max-w-full items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                    className="absolute -top-6 left-0 flex max-w-full items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[12px] font-semibold text-white"
                     style={{ backgroundColor: box.color }}
                   >
                     <span className="truncate">{box.label}</span>
@@ -411,7 +411,7 @@ export function PdfViewer({
                 height: `${selected.height * 100}%`,
               }}
             >
-              <span className="absolute -top-6 left-0 whitespace-nowrap rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+              <span className="absolute -top-6 left-0 whitespace-nowrap rounded bg-brand-600 px-1.5 py-0.5 text-[12px] font-semibold text-white">
                 Tanda tangan
               </span>
             </div>

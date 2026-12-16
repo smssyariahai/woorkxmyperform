@@ -1,4 +1,6 @@
 import { apiOk, apiErr } from '@/lib/utils';
+import { getClientIpFromRequest } from '@/lib/client-ip';
+import { hitRateLimits } from '@/lib/auth-rate-limit';
 import {
   createTenantRegistration,
   RegistrationError,
@@ -95,6 +97,17 @@ export async function POST(req: Request) {
         .getAll('supportingDocs')
         .filter((v): v is File => v instanceof File),
     };
+    // K-3: batasi spam pendaftaran per IP + email PIC sebelum diproses.
+    const rl = await hitRateLimits([
+      ['registration-ip', getClientIpFromRequest(req)],
+      ['registration-email', input.picEmail.toLowerCase().trim()],
+    ]);
+    if (!rl.allowed) {
+      return apiErr(
+        `Terlalu banyak percobaan pendaftaran. Coba lagi dalam ${Math.ceil(rl.retryAfterSec / 60)} menit.`,
+        429,
+      );
+    }
     const { id, statusToken, status, deduped } = await createTenantRegistration(input, files);
     return apiOk(
       { registrationId: id, statusToken, status, deduped },

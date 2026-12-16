@@ -107,7 +107,7 @@ export function CheckInCard({
             status: 'denied',
             latitude: null,
             longitude: null,
-            message: 'Izin lokasi ditolak — aktifkan izin lokasi browser agar bisa check in.',
+            message: 'Izin lokasi ditolak — aktifkan izin lokasi browser agar bisa absen masuk.',
           });
         } else if (err.code === err.TIMEOUT) {
           setGps({ status: 'error', latitude: null, longitude: null, message: 'Waktu pengambilan lokasi habis. Coba lagi.' });
@@ -145,7 +145,7 @@ export function CheckInCard({
   async function submit(kind: 'in' | 'out') {
     if (!status) return;
     if (!canCheckIn) {
-      toast.error('Anda tidak memiliki izin check in.');
+      toast.error('Anda tidak memiliki izin absen masuk.');
       return;
     }
     // Geofence wajib + belum ada lokasi -> jangan kirim, arahkan ke pengaturan.
@@ -258,7 +258,7 @@ export function CheckInCard({
         <button
           type="button"
           onClick={() => void loadStatus()}
-          className="mt-3 rounded-btn border border-line px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="mt-3 inline-flex min-h-11 items-center rounded-btn border border-line px-3.5 py-2 text-[12.5px] font-medium text-ink hover:bg-slate-50 dark:hover:bg-slate-800"
         >
           Coba lagi
         </button>
@@ -286,8 +286,9 @@ export function CheckInCard({
         <button
           type="button"
           onClick={() => void loadStatus()}
-          className="rounded-btn p-1.5 text-muted hover:bg-slate-100 hover:text-ink dark:hover:bg-slate-800"
+          className="flex h-11 w-11 items-center justify-center rounded-btn text-muted hover:bg-slate-100 hover:text-ink dark:hover:bg-slate-800"
           title="Muat ulang status"
+          aria-label="Muat ulang status absensi"
         >
           <RefreshCw className="h-4 w-4" />
         </button>
@@ -300,13 +301,13 @@ export function CheckInCard({
           <div className="text-[13px]">
             <p className="font-semibold text-amber-800 dark:text-amber-200">Belum ada lokasi kantor</p>
             <p className="mt-0.5 text-amber-700 dark:text-amber-300">
-              Check in memakai geofence, tapi belum ada lokasi kantor yang dibuat. Minta admin/HRD membuat
+              Absensi memakai titik lokasi kantor, tapi belum ada lokasi kantor yang dibuat. Minta admin/HRD membuat
               lokasi dulu di Pengaturan &gt; Lokasi.
             </p>
             <button
               type="button"
               onClick={onGoToSettings}
-              className="mt-2 inline-flex items-center gap-1 rounded-btn bg-amber-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
+              className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-btn bg-amber-700 px-3.5 py-2 text-[12.5px] font-semibold text-white hover:opacity-90"
             >
               <Settings2 className="h-3.5 w-3.5" /> Buka Pengaturan Lokasi
             </button>
@@ -333,7 +334,7 @@ export function CheckInCard({
           <Moon className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             Masih ada absensi terbuka dari tanggal {status.openRecordDate} (shift malam). Silakan check out dulu
-            sebelum check in hari ini.
+            sebelum absen masuk hari ini.
           </p>
         </div>
       )}
@@ -341,7 +342,7 @@ export function CheckInCard({
       {/* Ringkasan shift */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-btn bg-slate-50 p-3 dark:bg-slate-800/60">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Shift</p>
+          <p className="text-[12px] font-medium uppercase tracking-wide text-muted">Shift</p>
           <p className="mt-1 text-[14px] font-semibold text-ink">
             {shift ? shift.name : 'Tanpa shift'}
             {shift?.isNightShift ? ' (Malam)' : ''}
@@ -351,7 +352,7 @@ export function CheckInCard({
           </p>
         </div>
         <div className="rounded-btn bg-slate-50 p-3 dark:bg-slate-800/60">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Jam Masuk</p>
+          <p className="text-[12px] font-medium uppercase tracking-wide text-muted">Jam Masuk</p>
           <p className="mt-1 font-mono text-[14px] font-semibold text-ink">
             {rec?.checkInAt ? `${formatTimeSecondsId(rec.checkInAt)} WIB` : '—'}
           </p>
@@ -360,7 +361,7 @@ export function CheckInCard({
           </p>
         </div>
         <div className="rounded-btn bg-slate-50 p-3 dark:bg-slate-800/60">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Jam Pulang</p>
+          <p className="text-[12px] font-medium uppercase tracking-wide text-muted">Jam Pulang</p>
           <p className="mt-1 font-mono text-[14px] font-semibold text-ink">
             {rec?.checkOutAt ? `${formatTimeSecondsId(rec.checkOutAt)} WIB` : '—'}
           </p>
@@ -369,7 +370,7 @@ export function CheckInCard({
           </p>
         </div>
         <div className="rounded-btn bg-slate-50 p-3 dark:bg-slate-800/60">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Status</p>
+          <p className="text-[12px] font-medium uppercase tracking-wide text-muted">Status</p>
           {rec ? (
             <>
               <p className="mt-1">
@@ -388,7 +389,7 @@ export function CheckInCard({
               </p>
             </>
           ) : (
-            <p className="mt-1 text-[14px] font-semibold text-ink">Belum check in</p>
+            <p className="mt-1 text-[14px] font-semibold text-ink">Belum absen masuk</p>
           )}
         </div>
       </div>
@@ -403,7 +404,7 @@ export function CheckInCard({
             type="button"
             onClick={requestGps}
             disabled={gps.status === 'locating'}
-            className="inline-flex items-center gap-1 rounded-btn border border-line px-2.5 py-1 text-[12px] font-medium text-ink hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-btn border border-line px-3 py-2 text-[12.5px] font-medium text-ink hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
           >
             {gps.status === 'locating' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Navigation className="h-3.5 w-3.5" />}
             {gps.status === 'locating' ? 'Mengambil…' : 'Perbarui lokasi'}
@@ -411,8 +412,8 @@ export function CheckInCard({
         </div>
         {gps.status === 'locating' && <p className="mt-2 text-[12px] text-muted">Mengambil lokasi…</p>}
         {gps.status === 'ready' && gps.latitude !== null && gps.longitude !== null && (
-          <p className="mt-2 text-[12px] text-muted">
-            {gps.latitude.toFixed(6)}, {gps.longitude.toFixed(6)}
+          <p className="mt-2 text-[12.5px] text-muted">
+            Lokasi terdeteksi
             {nearest && (
               <>
                 {' — '}Lokasi terdekat: <span className="font-medium text-ink">{nearest.loc.name}</span> (
@@ -432,20 +433,22 @@ export function CheckInCard({
       {/* Catatan + remote + tombol */}
       {canCheckIn && (
         <div className="mt-4">
+          <label className="label" htmlFor="absensi-catatan">Catatan (opsional)</label>
           <input
+            id="absensi-catatan"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Catatan (opsional, mis. dinas luar)"
+            placeholder="Mis. dinas luar"
             maxLength={500}
-            className="w-full rounded-btn border border-line bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-brand dark:bg-slate-800"
+            className="input"
           />
           {status.setting.allowRemoteCheckIn && (
-            <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+            <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] text-ink">
               <input
                 type="checkbox"
                 checked={isRemote}
                 onChange={(e) => setIsRemote(e.target.checked)}
-                className="h-4 w-4 accent-brand"
+                className="h-5 w-5 accent-[#0670E8]"
               />
               Kerja remote (di luar lokasi kantor)
             </label>
@@ -455,10 +458,10 @@ export function CheckInCard({
               type="button"
               onClick={() => void submit('in')}
               disabled={!status.canCheckIn || submitting !== null || selfieBusy}
-              className="flex flex-1 items-center justify-center gap-2 rounded-btn bg-brand px-4 py-3 text-[14px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-btn bg-brand-600 px-4 py-3 text-[14px] font-semibold text-white hover:bg-brand-700 disabled:opacity-40"
             >
               {submitting === 'in' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
-              Check In
+              Absen Masuk
             </button>
             <button
               type="button"
@@ -467,12 +470,12 @@ export function CheckInCard({
               className="flex flex-1 items-center justify-center gap-2 rounded-btn border border-line bg-white px-4 py-3 text-[14px] font-semibold text-ink hover:bg-slate-50 disabled:opacity-40 dark:bg-slate-800 dark:hover:bg-slate-700"
             >
               {submitting === 'out' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
-              Check Out
+              Absen Pulang
             </button>
           </div>
           {status.setting.requireSelfie && (
             <p className="mt-2 text-center text-[12px] text-muted">
-              Foto selfie wajib saat check in/out — kamera depan akan terbuka setelah lokasi lolos.
+              Foto selfie wajib saat absen masuk/pulang — kamera depan akan terbuka setelah lokasi lolos.
             </p>
           )}
           {selfieBusy && (
@@ -483,14 +486,14 @@ export function CheckInCard({
           )}
           {!status.canCheckIn && status.canCheckOut && (
             <p className="mt-2 text-center text-[12px] text-muted">
-              Anda sudah check in{rec?.checkInAt ? ` pukul ${formatTimeSecondsId(rec.checkInAt)} WIB` : ''}. Jangan lupa check out.
+              Anda sudah absen masuk{rec?.checkInAt ? ` pukul ${formatTimeSecondsId(rec.checkInAt)} WIB` : ''}. Jangan lupa absen pulang.
             </p>
           )}
         </div>
       )}
       {!canCheckIn && (
         <p className="mt-4 rounded-btn bg-slate-50 px-3 py-2 text-center text-[12px] text-muted dark:bg-slate-800/60">
-          Anda tidak memiliki izin check in.
+          Anda tidak memiliki izin absen masuk.
         </p>
       )}
 
@@ -501,7 +504,7 @@ export function CheckInCard({
       {/* Modal kamera selfie (hanya bila toggle requireSelfie ON). */}
       <SelfieCapture
         open={selfieKind !== null}
-        title={selfieKind === 'out' ? 'Foto Selfie — Check Out' : 'Foto Selfie — Check In'}
+        title={selfieKind === 'out' ? 'Foto Selfie — Absen Pulang' : 'Foto Selfie — Absen Masuk'}
         onClose={() => setSelfieKind(null)}
         onCapture={(file) => void handleSelfieCapture(file)}
       />

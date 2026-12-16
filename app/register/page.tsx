@@ -9,7 +9,11 @@ export default function RegisterPage() {
     <RegistrationForm
       mode="create"
       onSuccess={(data) =>
-        router.push(`/register/status?ref=${encodeURIComponent(data.registrationId)}&token=${encodeURIComponent(data.statusToken)}`)
+        router.push(
+          data.statusToken
+            ? `/register/status?ref=${encodeURIComponent(data.registrationId)}&token=${encodeURIComponent(data.statusToken)}`
+            : '/register/status',
+        )
       }
     />
   );

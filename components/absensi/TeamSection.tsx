@@ -113,7 +113,7 @@ export function TeamSection() {
     { key: 'online', label: 'Sedang Online', icon: Users, members: data.online, empty: 'Tidak ada yang sedang online.' },
     { key: 'inMeeting', label: 'Sedang Meeting', icon: Video, members: data.inMeeting, empty: 'Tidak ada yang sedang meeting.' },
     { key: 'onLeave', label: 'Cuti Hari Ini', icon: Palmtree, members: data.onLeave, empty: 'Tidak ada yang cuti hari ini.' },
-    { key: 'off', label: 'Off / Belum Check In', icon: CircleOff, members: data.off, empty: 'Semua sudah check in.' },
+    { key: 'off', label: 'Libur / Belum absen masuk', icon: CircleOff, members: data.off, empty: 'Semua sudah absen masuk.' },
   ];
 
   return (
@@ -145,7 +145,7 @@ export function TeamSection() {
             <div key={g.key}>
               <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
                 <Icon className="h-4 w-4 text-brand" /> {g.label}
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-muted dark:bg-slate-800">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-muted dark:bg-slate-800">
                   {g.members.length}
                 </span>
               </p>

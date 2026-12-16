@@ -1,15 +1,17 @@
+import { passwordPolicyError } from '@/lib/password-policy'; // K-33
 import { prisma, legacyPrisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { hashPassword } from '@/lib/password';
+import { revokeAllSessions } from '@/lib/session-revocation';
 import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 
 const resetSchema = z.object({
-  newPassword: z.string().min(8, 'Password baru minimal 8 karakter').max(100),
+  newPassword: z.string().max(100).refine((v) => !passwordPolicyError(v), (v) => ({ message: passwordPolicyError(v) ?? 'Password tidak valid.' })),
 });
 
 /** POST /api/team/:id/reset-password — admin mereset password anggota */
@@ -61,6 +63,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return apiErr('Akun identitas anggota tidak ditemukan.', 500);
     }
 
+    // K-4: reset password admin mencabut semua sesi anggota ini.
+    await revokeAllSessions({ email: membership.user.email });
     await audit({
       organizationId: ctx.organizationId,
       userId: ctx.userId,

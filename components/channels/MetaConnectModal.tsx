@@ -70,7 +70,7 @@ export function MetaConnectModal({
             Log in via Facebook
           </button>
         </div>
-        <p className="mx-auto mt-4 max-w-[340px] text-[11.5px] text-muted">
+        <p className="mx-auto mt-4 max-w-[340px] text-[12.5px] text-muted">
           Dengan menghubungkan, Anda menyetujui WOORK mengakses pesan Halaman/Akun Bisnis Anda via Meta.
         </p>
       </div>

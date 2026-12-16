@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requirePermission } from '@/lib/auth-helpers';
+import { requirePermission, getUserPermissions, assertCanGrant, getFreshMemberRoleName } from '@/lib/auth-helpers';
 import { syncMemberRoleStores } from '@/lib/tenant/member-identity';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -24,8 +24,10 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     if (membership.userId === ctx.userId) {
       return apiErr('Tidak dapat mengubah akun sendiri.', 409);
     }
+    // K-31: role segar dari DB (ctx.role beku di JWT) untuk cek OWNER.
+    const freshRole = (await getFreshMemberRoleName(ctx)) ?? ctx.role;
     // Hanya owner yang boleh mengelola sesama owner
-    if (membership.role.name === 'OWNER' && ctx.role !== 'OWNER') {
+    if (membership.role.name === 'OWNER' && freshRole !== 'OWNER' && !ctx.isSuperAdmin) {
       return apiErr('Hanya owner yang dapat mengubah akun owner lain.', 403);
     }
 
@@ -34,11 +36,16 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     if (body.role) {
       const role = await prisma.role.findFirst({
         where: { organizationId: ctx.organizationId, name: body.role },
+        include: { permissions: { include: { permission: true } } },
       });
       if (!role) return apiErr('Role tidak valid.', 422);
-      if (role.name === 'OWNER' && ctx.role !== 'OWNER') {
+      if (role.name === 'OWNER' && freshRole !== 'OWNER' && !ctx.isSuperAdmin) {
         return apiErr('Hanya owner yang dapat memberikan role owner.', 403);
       }
+      // K-31: anti-eskalasi sama seperti jalur admin/users —
+      // hanya boleh memberi role dengan permission yang dimiliki.
+      const granterKeys = await getUserPermissions(ctx);
+      assertCanGrant(granterKeys, role.permissions.map((rp) => rp.permission.key));
       if (membership.role.name === 'OWNER' && role.name !== 'OWNER') {
         const ownerCount = await prisma.membership.count({
           where: { organizationId: ctx.organizationId, role: { name: 'OWNER' }, status: 'ACTIVE' },
@@ -98,7 +105,8 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     if (!memberUser) return apiErr('Anggota tidak ditemukan.', 404);
     const membership = { ...membershipRow, user: memberUser };
     if (membership.userId === ctx.userId) return apiErr('Tidak dapat menghapus akun sendiri.', 409);
-    if (membership.role.name === 'OWNER' && ctx.role !== 'OWNER') {
+    const freshRole = (await getFreshMemberRoleName(ctx)) ?? ctx.role;
+    if (membership.role.name === 'OWNER' && freshRole !== 'OWNER' && !ctx.isSuperAdmin) {
       return apiErr('Hanya owner yang dapat menghapus akun owner lain.', 403);
     }
     if (membership.role.name === 'OWNER') {

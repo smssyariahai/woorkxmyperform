@@ -1,3 +1,4 @@
+import { uploadImageHeaders } from '@/lib/file-serve';
 import { prisma } from '@/lib/db';
 import { getAuthContext } from '@/lib/auth-helpers';
 import { readFile } from 'fs/promises';
@@ -73,6 +74,8 @@ export async function GET(req: Request) {
     headers: {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'public, max-age=3600',
+      // K-2: SVG lama/media disajikan CSP sandbox + nosniff.
+      ...uploadImageHeaders(ext),
     },
   });
 }

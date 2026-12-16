@@ -88,10 +88,114 @@ export async function GET(req: Request) {
       return true;
     });
 
+    // B-12: muat HANYA jendela periode yang diminta (dulu: seluruh
+    // talTask + lock org tanpa filter tiap request). Rentang ekstrem
+    // ditolak supaya loop grup + query tetap terbatas.
+    const nowD = new Date();
+    let taskWhere: any;
+    let lockWhere: any;
+    if (period === 'daily') {
+      const { y, m, day } = talWibParts(nowD);
+      const todayWib = talDateStr(y, m, day);
+      const dMin = startRaw || todayWib;
+      const dMax = endRaw || dMin;
+      const [lo, hi] = dMin <= dMax ? [dMin, dMax] : [dMax, dMin];
+      const spanDays =
+        (new Date(`${hi}T00:00:00Z`).getTime() -
+          new Date(`${lo}T00:00:00Z`).getTime()) / 86400000;
+      if (!Number.isFinite(spanDays) || spanDays > 366) {
+        return apiErr('Rentang tanggal harian maksimal 366 hari.', 400);
+      }
+      taskWhere = {
+        organizationId: ctx.organizationId,
+        type: 'daily',
+        taskDate: {
+          gte: new Date(`${lo}T00:00:00Z`),
+          lte: new Date(`${hi}T00:00:00Z`),
+        },
+      };
+      lockWhere = {
+        organizationId: ctx.organizationId,
+        scope: 'daily',
+        OR: [
+          { scopeKey: { gte: lo, lte: hi } },
+          { scopeKey: { gte: `daily_${lo}`, lte: `daily_${hi}` } },
+        ],
+      };
+    } else if (period === 'weekly' || period === 'monthly') {
+      const sY = Number(url.searchParams.get('startYear') || nowD.getUTCFullYear());
+      const sM = Number(url.searchParams.get('startMonth') || nowD.getUTCMonth() + 1);
+      const eY = Number(url.searchParams.get('endYear') || sY);
+      const eM = Number(url.searchParams.get('endMonth') || sM);
+      const loIdx = Math.min(sY * 12 + sM, eY * 12 + eM);
+      const hiIdx = Math.max(sY * 12 + sM, eY * 12 + eM);
+      if (
+        ![sY, sM, eY, eM].every(Number.isFinite) ||
+        sM < 1 || sM > 12 || eM < 1 || eM > 12 ||
+        hiIdx - loIdx > 35
+      ) {
+        return apiErr('Rentang bulan maksimal 36 bulan.', 400);
+      }
+      const loY = Math.floor((loIdx - 1) / 12);
+      const loM = loIdx - loY * 12;
+      const hiY = Math.floor((hiIdx - 1) / 12);
+      const hiM = hiIdx - hiY * 12;
+      // Jendela harian diperlebar ±7 hari (hari minggu bisa menyeberang bulan).
+      const winStart = new Date(Date.UTC(loY, loM - 1, 1) - 7 * 86400000);
+      const winEnd = new Date(Date.UTC(hiY, hiM, 0) + 7 * 86400000);
+      taskWhere = {
+        organizationId: ctx.organizationId,
+        OR: [
+          { type: 'daily', taskDate: { gte: winStart, lte: winEnd } },
+          { type: 'weekly', weekYear: { gte: loY - 1, lte: hiY + 1 } },
+          { type: 'monthly', year: { gte: loY, lte: hiY } },
+        ],
+      };
+      const years: number[] = [];
+      for (let yy = loY - 1; yy <= hiY + 1; yy++) years.push(yy);
+      lockWhere = {
+        organizationId: ctx.organizationId,
+        OR: years.flatMap((yy) => [
+          { scopeKey: { startsWith: String(yy) } },
+          { scopeKey: { startsWith: `daily_${yy}` } },
+          { scopeKey: { startsWith: `weekly_${yy}` } },
+          { scopeKey: { startsWith: `monthly_${yy}` } },
+        ]),
+      };
+    } else {
+      const sY = Number(url.searchParams.get('startYear') || nowD.getUTCFullYear());
+      const eY = Number(url.searchParams.get('endYear') || sY);
+      if (![sY, eY].every(Number.isFinite) || Math.abs(eY - sY) > 9) {
+        return apiErr('Rentang tahun maksimal 10 tahun.', 400);
+      }
+      const loY = Math.min(sY, eY);
+      const hiY = Math.max(sY, eY);
+      taskWhere = {
+        organizationId: ctx.organizationId,
+        type: 'monthly',
+        year: { gte: loY, lte: hiY },
+      };
+      const years: number[] = [];
+      for (let yy = loY; yy <= hiY; yy++) years.push(yy);
+      lockWhere = {
+        organizationId: ctx.organizationId,
+        scope: 'monthly',
+        OR: years.flatMap((yy) => [
+          { scopeKey: { startsWith: String(yy) } },
+          { scopeKey: { startsWith: `monthly_${yy}` } },
+        ]),
+      };
+    }
+
     const [tasks, locks, obligations] = await Promise.all([
-      prisma.talTask.findMany({ where: { organizationId: ctx.organizationId } }),
-      prisma.talLockReport.findMany({ where: { organizationId: ctx.organizationId } }),
-      prisma.talUserObligation.findMany({ where: { organizationId: ctx.organizationId } }),
+      prisma.talTask.findMany({ where: taskWhere }),
+      prisma.talLockReport.findMany({ where: lockWhere }),
+      prisma.talUserObligation.findMany({
+        where: {
+          organizationId: ctx.organizationId,
+          userId: { in: users.map((u) => u.id) },
+        },
+      }),
     ]);
 
     const oblByUser = new Map(obligations.map((o) => [o.userId, o]));

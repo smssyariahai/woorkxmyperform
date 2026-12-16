@@ -99,7 +99,7 @@ export function AutomationRulesCard() {
       </div>
 
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-[13px]">
+        <table className="w-full text-[13px] table-cards">
           <thead><tr className="border-b border-line text-left text-muted">
             <th className="py-2 pr-2 w-10">No</th><th className="py-2 pr-2">Aturan</th>
             <th className="py-2 pr-2">Pemicu</th><th className="py-2 pr-2">Aksi</th>
@@ -109,13 +109,13 @@ export function AutomationRulesCard() {
             {rules.length === 0 && <tr><td colSpan={7} className="py-3 text-muted">Belum ada aturan otomasi.</td></tr>}
             {rules.map((r, i) => (
               <tr key={r.id} className="border-b border-line/60">
-                <td className="py-2 pr-2 text-muted">{i + 1}</td>
-                <td className="py-2 pr-2 font-semibold text-ink">{r.name}</td>
-                <td className="py-2 pr-2 text-muted">{TRIGGER_LABEL[r.triggerType] ?? r.triggerType}: “{r.triggerValue}”</td>
-                <td className="py-2 pr-2 text-muted">{(r.actions ?? []).map(describeAction).join(', ')}</td>
-                <td className="py-2 pr-2 text-muted">{r.priority}</td>
-                <td className="py-2 pr-2"><Badge tone={r.isActive ? 'green' : 'gray'}>{r.isActive ? 'Aktif' : 'Nonaktif'}</Badge></td>
-                <td className="py-2">
+                <td data-label="No" className="py-2 pr-2 text-muted">{i + 1}</td>
+                <td data-label="Aturan" className="py-2 pr-2 font-semibold text-ink">{r.name}</td>
+                <td data-label="Pemicu" className="py-2 pr-2 text-muted">{TRIGGER_LABEL[r.triggerType] ?? r.triggerType}: “{r.triggerValue}”</td>
+                <td data-label="Aksi" className="py-2 pr-2 text-muted">{(r.actions ?? []).map(describeAction).join(', ')}</td>
+                <td data-label="Prioritas" className="py-2 pr-2 text-muted">{r.priority}</td>
+                <td data-label="Status" className="py-2 pr-2"><Badge tone={r.isActive ? 'green' : 'gray'}>{r.isActive ? 'Aktif' : 'Nonaktif'}</Badge></td>
+                <td data-label="Aksi" className="py-2">
                   <ActionMenu label={`Menu aturan ${r.name}`} items={[
                     { label: 'Ubah', icon: Pencil, onClick: () => setForm({ ...r }) },
                     { label: r.isActive ? 'Nonaktifkan' : 'Aktifkan', icon: Power, onClick: () => toggle(r) },
@@ -132,7 +132,7 @@ export function AutomationRulesCard() {
         <>
           <h3 className="mt-6 text-[14px] font-bold text-ink">Log Eksekusi Terakhir</h3>
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full text-[13px]">
+            <table className="w-full text-[13px] table-cards">
               <thead><tr className="border-b border-line text-left text-muted">
                 <th className="py-2 pr-2 w-10">No</th><th className="py-2 pr-2">Waktu</th>
                 <th className="py-2 pr-2">Aturan</th><th className="py-2 pr-2">Hasil</th><th className="py-2">Detail</th>
@@ -140,11 +140,11 @@ export function AutomationRulesCard() {
               <tbody>
                 {logs.map((l, i) => (
                   <tr key={l.id} className="border-b border-line/60">
-                    <td className="py-2 pr-2 text-muted">{i + 1}</td>
-                    <td className="py-2 pr-2 text-muted">{new Date(l.createdAt).toLocaleString('id-ID')}</td>
-                    <td className="py-2 pr-2 text-ink">{l.ruleName ?? '—'}</td>
-                    <td className="py-2 pr-2"><Badge tone={l.status === 'EXECUTED' ? 'green' : l.status === 'FAILED' ? 'red' : 'gray'}>{l.status}</Badge></td>
-                    <td className="py-2 text-muted">{l.detail ?? ''}</td>
+                    <td data-label="No" className="py-2 pr-2 text-muted">{i + 1}</td>
+                    <td data-label="Waktu" className="py-2 pr-2 text-muted">{new Date(l.createdAt).toLocaleString('id-ID')}</td>
+                    <td data-label="Aturan" className="py-2 pr-2 text-ink">{l.ruleName ?? '—'}</td>
+                    <td data-label="Hasil" className="py-2 pr-2"><Badge tone={l.status === 'EXECUTED' ? 'green' : l.status === 'FAILED' ? 'red' : 'gray'}>{l.status}</Badge></td>
+                    <td data-label="Detail" className="py-2 text-muted">{l.detail ?? ''}</td>
                   </tr>
                 ))}
               </tbody>

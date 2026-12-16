@@ -221,7 +221,7 @@ export function CrmApiClient() {
             />
           ) : (
             <div className="table-wrap">
-              <table className="table">
+              <table className="table table-cards">
                 <thead>
                   <tr>
                     <th className="w-11 !px-3 !text-center !normal-case">No</th>
@@ -235,18 +235,18 @@ export function CrmApiClient() {
                     const expired = row.expiresAt && new Date(row.expiresAt).getTime() <= Date.now();
                     return (
                       <tr key={row.id}>
-                        <td className="!px-3 text-center text-muted">{i + 1}</td>
-                        <td className="font-medium text-ink">{row.name}</td>
-                        <td className="font-mono text-xs text-muted">{row.keyPrefix}…</td>
-                        <td className="text-muted">{row.scopes.map((s) => CRM_API_SCOPE_LABELS[s as keyof typeof CRM_API_SCOPE_LABELS] ?? s).join(', ')}</td>
-                        <td className="text-muted">{fmtDate(row.lastUsedAt)}</td>
-                        <td className="text-muted">{fmtDate(row.expiresAt)}</td>
-                        <td>
+                        <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                        <td data-label="Nama" className="font-medium text-ink">{row.name}</td>
+                        <td data-label="Awalan Kunci" className="font-mono text-xs text-muted">{row.keyPrefix}…</td>
+                        <td data-label="Izin" className="text-muted">{row.scopes.map((s) => CRM_API_SCOPE_LABELS[s as keyof typeof CRM_API_SCOPE_LABELS] ?? s).join(', ')}</td>
+                        <td data-label="Terakhir Dipakai" className="text-muted">{fmtDate(row.lastUsedAt)}</td>
+                        <td data-label="Kedaluwarsa" className="text-muted">{fmtDate(row.expiresAt)}</td>
+                        <td data-label="Status">
                           <Badge tone={row.revokedAt ? 'red' : expired ? 'amber' : 'green'}>
                             {row.revokedAt ? 'Dicabut' : expired ? 'Kedaluwarsa' : 'Aktif'}
                           </Badge>
                         </td>
-                        <td>
+                        <td data-label="Aksi">
                           <ActionMenu
                             items={[
                               { label: 'Rotasi kunci', icon: RefreshCw, disabled: !!row.revokedAt, onClick: () => rotateKey(row) },
@@ -266,7 +266,7 @@ export function CrmApiClient() {
             <Card>
               <CardTitle>Log Akses API Terakhir</CardTitle>
               <div className="table-wrap mt-3">
-                <table className="table">
+                <table className="table table-cards">
                   <thead>
                     <tr>
                       <th className="w-11 !px-3 !text-center !normal-case">No</th>
@@ -276,12 +276,12 @@ export function CrmApiClient() {
                   <tbody>
                     {accessLog.slice(0, 20).map((row, i) => (
                       <tr key={row.id}>
-                        <td className="!px-3 text-center text-muted">{i + 1}</td>
-                        <td className="text-muted">{fmtDate(row.createdAt)}</td>
-                        <td>{row.method}</td>
-                        <td className="font-mono text-xs">{row.path}</td>
-                        <td className="text-muted">{row.scope ?? '-'}</td>
-                        <td><Badge tone={row.status < 300 ? 'green' : row.status < 500 ? 'amber' : 'red'}>{row.status}</Badge></td>
+                        <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                        <td data-label="Waktu" className="text-muted">{fmtDate(row.createdAt)}</td>
+                        <td data-label="Metode">{row.method}</td>
+                        <td data-label="Path" className="font-mono text-xs">{row.path}</td>
+                        <td data-label="Izin" className="text-muted">{row.scope ?? '-'}</td>
+                        <td data-label="Status"><Badge tone={row.status < 300 ? 'green' : row.status < 500 ? 'amber' : 'red'}>{row.status}</Badge></td>
                       </tr>
                     ))}
                   </tbody>
@@ -304,7 +304,7 @@ export function CrmApiClient() {
             />
           ) : (
             <div className="table-wrap">
-              <table className="table">
+              <table className="table table-cards">
                 <thead>
                   <tr>
                     <th className="w-11 !px-3 !text-center !normal-case">No</th>
@@ -315,13 +315,13 @@ export function CrmApiClient() {
                 <tbody>
                   {webhooks.map((row, i) => (
                     <tr key={row.id}>
-                      <td className="!px-3 text-center text-muted">{i + 1}</td>
-                      <td className="font-medium text-ink">{row.name}</td>
-                      <td className="max-w-[260px] truncate font-mono text-xs text-muted">{row.url}</td>
-                      <td className="text-muted">{row.events.map((e) => CRM_WEBHOOK_EVENT_LABELS[e as keyof typeof CRM_WEBHOOK_EVENT_LABELS] ?? e).join(', ')}</td>
-                      <td className="text-muted">{row.failureCount}</td>
-                      <td><Badge tone={row.isActive ? 'green' : 'gray'}>{row.isActive ? 'Aktif' : 'Nonaktif'}</Badge></td>
-                      <td>
+                      <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                      <td data-label="Nama" className="font-medium text-ink">{row.name}</td>
+                      <td data-label="URL" className="max-w-[260px] truncate font-mono text-xs text-muted">{row.url}</td>
+                      <td data-label="Peristiwa" className="text-muted">{row.events.map((e) => CRM_WEBHOOK_EVENT_LABELS[e as keyof typeof CRM_WEBHOOK_EVENT_LABELS] ?? e).join(', ')}</td>
+                      <td data-label="Gagal Beruntun" className="text-muted">{row.failureCount}</td>
+                      <td data-label="Status"><Badge tone={row.isActive ? 'green' : 'gray'}>{row.isActive ? 'Aktif' : 'Nonaktif'}</Badge></td>
+                      <td data-label="Aksi">
                         <ActionMenu
                           items={[
                             { label: 'Kirim uji', icon: Send, onClick: () => testWebhook(row) },
@@ -343,7 +343,7 @@ export function CrmApiClient() {
             <Card>
               <CardTitle>Log Pengiriman Terakhir</CardTitle>
               <div className="table-wrap mt-3">
-                <table className="table">
+                <table className="table table-cards">
                   <thead>
                     <tr>
                       <th className="w-11 !px-3 !text-center !normal-case">No</th>
@@ -353,13 +353,13 @@ export function CrmApiClient() {
                   <tbody>
                     {deliveries.slice(0, 20).map((row, i) => (
                       <tr key={row.id}>
-                        <td className="!px-3 text-center text-muted">{i + 1}</td>
-                        <td className="text-muted">{fmtDate(row.createdAt)}</td>
-                        <td>{row.subscriptionName}</td>
-                        <td className="font-mono text-xs">{row.eventType}</td>
-                        <td className="text-muted">{row.attempts}</td>
-                        <td><Badge tone={DELIVERY_TONE[row.status] ?? 'gray'}>{row.status}</Badge></td>
-                        <td className="text-muted">{row.lastError ?? (row.lastStatusCode ? `HTTP ${row.lastStatusCode}` : '-')}</td>
+                        <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                        <td data-label="Waktu" className="text-muted">{fmtDate(row.createdAt)}</td>
+                        <td data-label="Webhook">{row.subscriptionName}</td>
+                        <td data-label="Peristiwa" className="font-mono text-xs">{row.eventType}</td>
+                        <td data-label="Percobaan" className="text-muted">{row.attempts}</td>
+                        <td data-label="Status"><Badge tone={DELIVERY_TONE[row.status] ?? 'gray'}>{row.status}</Badge></td>
+                        <td data-label="Keterangan" className="text-muted">{row.lastError ?? (row.lastStatusCode ? `HTTP ${row.lastStatusCode}` : '-')}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -379,7 +379,7 @@ export function CrmApiClient() {
               <code className="font-mono text-xs">{'{ success: false, message, code }'}</code>.
             </p>
             <div className="table-wrap">
-              <table className="table">
+              <table className="table table-cards">
                 <thead>
                   <tr><th className="w-11 !px-3 !text-center !normal-case">No</th><th>Endpoint</th><th>Izin</th><th>Keterangan</th></tr>
                 </thead>
@@ -399,10 +399,10 @@ export function CrmApiClient() {
                     ['PATCH /api/public/v1/deals/:id', 'deals:write', 'Ubah parsial / pindah stage / status OPEN-WON-LOST'],
                   ].map(([endpoint, scope, desc], i) => (
                     <tr key={endpoint}>
-                      <td className="!px-3 text-center text-muted">{i + 1}</td>
-                      <td className="font-mono text-xs">{endpoint}</td>
-                      <td className="font-mono text-xs">{scope}</td>
-                      <td className="text-muted">{desc}</td>
+                      <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                      <td data-label="Endpoint" className="font-mono text-xs">{endpoint}</td>
+                      <td data-label="Izin" className="font-mono text-xs">{scope}</td>
+                      <td data-label="Keterangan" className="text-muted">{desc}</td>
                     </tr>
                   ))}
                 </tbody>

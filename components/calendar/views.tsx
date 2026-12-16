@@ -156,7 +156,7 @@ function AllDayStrip({ events, day, onEventClick, onSlotClick }: { events: Calen
   });
   return (
     <div className="border-b border-line px-1 py-1" onClick={onSlotClick}>
-      <p className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wide text-muted">Sepanjang hari</p>
+      <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted">Sepanjang hari</p>
       {allDay.length === 0 ? (
         <p className="px-1 pb-1 text-[11px] text-muted/60">—</p>
       ) : (
@@ -180,7 +180,7 @@ function HourGrid({ children, onSlotClick, day }: { children: React.ReactNode; o
           style={{ height: HOUR_H }}
           onClick={() => onSlotClick(h)}
         >
-          <div className="w-12 shrink-0 -translate-y-2 pr-1 text-right text-[10px] text-muted">
+          <div className="w-12 shrink-0 -translate-y-2 pr-1 text-right text-[11px] text-muted">
             {String(h).padStart(2, '0')}.00
           </div>
           <div className="flex-1" />
@@ -262,7 +262,7 @@ export function WeekView({ events, holidays, onEventClick, onSlotClick, onDayCli
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="grid grid-cols-7 border-b border-line">
-        <div className="border-r border-line px-1 py-2 text-center text-[10px] font-bold uppercase text-muted">Jam</div>
+        <div className="border-r border-line px-1 py-2 text-center text-[11px] font-bold uppercase text-muted">Jam</div>
         {days.map((d) => {
           const p = jakartaParts(d);
           const isToday = isSameJakartaDay(d, new Date());
@@ -273,12 +273,12 @@ export function WeekView({ events, holidays, onEventClick, onSlotClick, onDayCli
               onClick={() => onDayClick(d)}
               className={cn('border-r border-line px-1 py-2 text-center transition-colors last:border-r-0 hover:bg-slate-50 dark:hover:bg-slate-800/50', isToday && 'bg-brand-50 dark:bg-brand-900/30')}
             >
-              <span className="block text-[10px] font-bold uppercase text-muted">{dayShortName(p.weekday)}</span>
+              <span className="block text-[11px] font-bold uppercase text-muted">{dayShortName(p.weekday)}</span>
               <span className={cn('mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full text-[13px] font-bold', isToday ? 'bg-brand-600 text-white' : 'text-ink')}>
                 {p.day}
               </span>
               {holidays.get(toJakartaDateKey(d)) && (
-                <span className="block truncate text-[10px] font-semibold text-danger">{holidays.get(toJakartaDateKey(d))}</span>
+                <span className="block truncate text-[11px] font-semibold text-danger">{holidays.get(toJakartaDateKey(d))}</span>
               )}
             </button>
           );
@@ -288,7 +288,7 @@ export function WeekView({ events, holidays, onEventClick, onSlotClick, onDayCli
         <div className="grid grid-cols-7">
           <div className="border-r border-line">
             {Array.from({ length: 24 }, (_, h) => (
-              <div key={h} className="flex items-start justify-end border-b border-line/60 pr-1 text-[10px] text-muted" style={{ height: HOUR_H }}>
+              <div key={h} className="flex items-start justify-end border-b border-line/60 pr-1 text-[11px] text-muted" style={{ height: HOUR_H }}>
                 {String(h).padStart(2, '0')}.00
               </div>
             ))}
@@ -314,7 +314,7 @@ export function WeekView({ events, holidays, onEventClick, onSlotClick, onDayCli
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onEventClick(l.ev); }}
                     className={cn(
-                      'absolute overflow-hidden rounded px-1 py-0.5 text-left text-[10px] font-medium leading-tight text-white transition-opacity hover:opacity-90',
+                      'absolute overflow-hidden rounded px-1 py-0.5 text-left text-[11px] font-medium leading-tight text-white transition-opacity hover:opacity-90',
                       l.ev.status === 'CANCELLED' && 'line-through opacity-60'
                     )}
                     style={{
@@ -409,14 +409,14 @@ export function MonthView({ events, holidays, onEventClick, onDayClick, current,
                 {dp.day}
               </span>
               {holidayName && (
-                <span className="mb-0.5 truncate rounded bg-danger/10 px-1 py-px text-[10px] font-bold text-danger">{holidayName}</span>
+                <span className="mb-0.5 truncate rounded bg-danger/10 px-1 py-px text-[11px] font-bold text-danger">{holidayName}</span>
               )}
               <span className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden">
                 {shown.map((ev) => (
                   <span
                     key={ev.id}
                     onClick={(e) => { e.stopPropagation(); onEventClick(ev); }}
-                    className="block cursor-pointer truncate rounded px-1 py-px text-[10px] font-medium text-white transition-opacity hover:opacity-85"
+                    className="block cursor-pointer truncate rounded px-1 py-px text-[11px] font-medium text-white transition-opacity hover:opacity-85"
                     style={{ backgroundColor: ev.categoryColor }}
                     title={ev.title}
                   >
@@ -424,7 +424,7 @@ export function MonthView({ events, holidays, onEventClick, onDayClick, current,
                   </span>
                 ))}
                 {more > 0 && (
-                  <span className="px-1 text-[10px] font-semibold text-brand-600 dark:text-brand-400">+{more} lagi</span>
+                  <span className="px-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400">+{more} lagi</span>
                 )}
               </span>
             </button>
@@ -478,7 +478,7 @@ export function YearView({ events, holidays, onDayClick, current, firstDay, onSe
               </button>
               <div className="grid grid-cols-7 gap-px text-center">
                 {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-                  <span key={i} className="pb-0.5 text-[9px] font-bold uppercase text-muted">
+                  <span key={i} className="pb-0.5 text-[11px] font-bold uppercase text-muted">
                     {dayShortName((firstDay + i) % 7)}
                   </span>
                 ))}
@@ -568,7 +568,7 @@ export function AgendaView({ events, holidays, onEventClick, onLoadMore, hasMore
               <div className="mb-2 flex items-baseline gap-2 border-b border-line pb-1.5">
                 <h3 className={cn('text-[14px] font-bold', isToday ? 'text-brand-700 dark:text-brand-100' : 'text-ink')}>
                   {dayName(jakartaParts(d).weekday)}, {formatDateShortId(d)}
-                  {isToday && <span className="ml-2 rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">Hari ini</span>}
+                  {isToday && <span className="ml-2 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">Hari ini</span>}
                 </h3>
                 {holidayName && <span className="text-[12px] font-semibold text-danger">{holidayName}</span>}
               </div>
@@ -651,7 +651,7 @@ export function TimelineView({ events, holidays, onEventClick, current, onDayCli
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="overflow-x-auto border-b border-line bg-canvas px-3 py-2 dark:bg-slate-800/40">
-        <div className="flex min-w-[720px] items-center gap-0 text-[10px] font-bold uppercase text-muted">
+        <div className="flex min-w-[720px] items-center gap-0 text-[11px] font-bold uppercase text-muted">
           <span className="w-28 shrink-0">Hari</span>
           {[0, 6, 12, 18, 24].map((h, i, arr) => (
             <span key={h} className={cn('shrink-0', i < arr.length - 1 ? 'flex-1' : '')}>

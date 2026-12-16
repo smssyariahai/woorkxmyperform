@@ -185,7 +185,7 @@ export function SaldoMaster() {
                   <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', c.chip)}>
                     <c.icon className="h-5 w-5" />
                   </div>
-                  <p className="text-[11.5px] font-semibold uppercase tracking-wide text-muted">{c.label}</p>
+                  <p className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">{c.label}</p>
                 </div>
                 <p className="mt-3 text-[21px] font-extrabold tracking-tight text-ink tabular-nums">{c.value}</p>
                 <p className="mt-0.5 text-[12px] text-muted">{c.sub}</p>
@@ -224,9 +224,9 @@ export function SaldoMaster() {
           <span className="text-[12px] text-muted">{total.toLocaleString('id-ID')} transaksi</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-[13px]">
+          <table className="w-full min-w-[900px] text-[13px] table-cards">
             <thead>
-              <tr className="border-b border-line bg-slate-50/70 text-left text-[11px] font-semibold uppercase tracking-wide text-muted">
+              <tr className="border-b border-line bg-slate-50/70 text-left text-[12px] font-semibold uppercase tracking-wide text-muted">
                 <th className="w-11 px-3 py-3 text-center">No</th>
                 <th className="px-5 py-3">Tanggal</th>
                 <th className="px-3 py-3">ID</th>
@@ -242,18 +242,18 @@ export function SaldoMaster() {
             <tbody className="divide-y divide-line">
               {txs.map((t, idx) => (
                 <tr key={t.id} className="transition hover:bg-slate-50/80">
-                  <td className="px-3 py-3 text-center text-muted tabular-nums">{(page - 1) * 15 + idx + 1}</td>
-                  <td className="whitespace-nowrap px-5 py-3 text-[12px] text-muted tabular-nums">
+                  <td data-label="No" className="px-3 py-3 text-center text-muted tabular-nums">{(page - 1) * 15 + idx + 1}</td>
+                  <td data-label="Tanggal" className="whitespace-nowrap px-5 py-3 text-[12px] text-muted tabular-nums">
                     {new Date(t.createdAt).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </td>
-                  <td className="px-3 py-3 font-mono text-[12px] font-semibold text-ink">#{t.seq}</td>
-                  <td className="px-3 py-3"><Badge tone={typeTone(t.type)}>{t.typeLabel}</Badge></td>
-                  <td className="px-3 py-3 font-medium text-ink">{t.tenant ?? <span className="text-muted">—</span>}</td>
-                  <td className="max-w-[240px] truncate px-3 py-3 text-[12px] text-muted" title={t.description}>{t.description ?? '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right text-[12px] text-muted tabular-nums">{rp(t.balanceBefore)}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right text-[12.5px] font-semibold text-emerald-600 tabular-nums">{t.in ? `+${rp(t.in)}` : <span className="font-normal text-slate-300">—</span>}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right text-[12.5px] font-semibold text-rose-600 tabular-nums">{t.out ? `−${rp(t.out)}` : <span className="font-normal text-slate-300">—</span>}</td>
-                  <td className="whitespace-nowrap px-5 py-3 text-right text-[12.5px] font-bold text-ink tabular-nums">{rp(t.balanceAfter)}</td>
+                  <td data-label="ID" className="px-3 py-3 font-mono text-[12px] font-semibold text-ink">#{t.seq}</td>
+                  <td data-label="Jenis" className="px-3 py-3"><Badge tone={typeTone(t.type)}>{t.typeLabel}</Badge></td>
+                  <td data-label="Tenant" className="px-3 py-3 font-medium text-ink">{t.tenant ?? <span className="text-muted">—</span>}</td>
+                  <td data-label="Keterangan" className="max-w-[240px] truncate px-3 py-3 text-[12px] text-muted" title={t.description}>{t.description ?? '—'}</td>
+                  <td data-label="Saldo Sebelum" className="whitespace-nowrap px-3 py-3 text-right text-[12px] text-muted tabular-nums">{rp(t.balanceBefore)}</td>
+                  <td data-label="Masuk" className="whitespace-nowrap px-3 py-3 text-right text-[12.5px] font-semibold text-emerald-600 tabular-nums">{t.in ? `+${rp(t.in)}` : <span className="font-normal text-slate-300">—</span>}</td>
+                  <td data-label="Keluar" className="whitespace-nowrap px-3 py-3 text-right text-[12.5px] font-semibold text-rose-600 tabular-nums">{t.out ? `−${rp(t.out)}` : <span className="font-normal text-slate-300">—</span>}</td>
+                  <td data-label="Saldo Sesudah" className="whitespace-nowrap px-5 py-3 text-right text-[12.5px] font-bold text-ink tabular-nums">{rp(t.balanceAfter)}</td>
                 </tr>
               ))}
               {txs.length === 0 && !loading && (

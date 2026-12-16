@@ -187,7 +187,7 @@ export function CrmAutomationClient() {
         />
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table table-cards">
             <thead>
               <tr>
                 <th className="w-11 !px-3 !text-center !normal-case">No</th>
@@ -198,21 +198,21 @@ export function CrmAutomationClient() {
             <tbody>
               {rules.map((rule, i) => (
                 <tr key={rule.id}>
-                  <td className="!px-3 text-center text-muted">{i + 1}</td>
-                  <td className="font-medium text-ink">{rule.name}</td>
-                  <td>{CRM_TRIGGER_LABEL[rule.triggerType] ?? rule.triggerType}</td>
-                  <td className="text-muted">
+                  <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                  <td data-label="Nama" className="font-medium text-ink">{rule.name}</td>
+                  <td data-label="Pemicu">{CRM_TRIGGER_LABEL[rule.triggerType] ?? rule.triggerType}</td>
+                  <td data-label="Kondisi" className="text-muted">
                     {Object.entries(rule.conditions).length === 0
                       ? 'Semua'
                       : Object.entries(rule.conditions).map(([k, v]) => `${k}: ${v}`).join(', ')}
                   </td>
-                  <td>{rule.actions.map(describeCrmAction).join(', ')}</td>
-                  <td>
+                  <td data-label="Aksi">{rule.actions.map(describeCrmAction).join(', ')}</td>
+                  <td data-label="Status">
                     <Badge tone={rule.isActive ? 'green' : 'gray'}>
                       {rule.isActive ? 'Aktif' : 'Nonaktif'}
                     </Badge>
                   </td>
-                  <td>
+                  <td data-label="Aksi">
                     <ActionMenu
                       items={[
                         { label: rule.isActive ? 'Nonaktifkan' : 'Aktifkan', icon: Power, onClick: () => toggle(rule) },
@@ -237,7 +237,7 @@ export function CrmAutomationClient() {
           <p className="px-5 pb-5 text-[13px] text-muted">Belum ada eksekusi tercatat.</p>
         ) : (
           <div className="table-wrap !border-0 !rounded-none">
-            <table className="table">
+            <table className="table table-cards">
               <thead>
                 <tr>
                   <th className="w-11 !px-3 !text-center !normal-case">No</th>
@@ -247,12 +247,12 @@ export function CrmAutomationClient() {
               <tbody>
                 {logs.map((log, i) => (
                   <tr key={log.id}>
-                    <td className="!px-3 text-center text-muted">{i + 1}</td>
-                    <td>{new Date(log.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</td>
-                    <td>{log.ruleName ?? '-'}</td>
-                    <td>{log.customerName ?? '-'}</td>
-                    <td><Badge tone={STATUS_TONE[log.status] ?? 'gray'}>{log.status}</Badge></td>
-                    <td className="text-muted">{log.detail ?? '-'}</td>
+                    <td data-label="No" className="!px-3 text-center text-muted">{i + 1}</td>
+                    <td data-label="Waktu">{new Date(log.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</td>
+                    <td data-label="Aturan">{log.ruleName ?? '-'}</td>
+                    <td data-label="Pelanggan">{log.customerName ?? '-'}</td>
+                    <td data-label="Status"><Badge tone={STATUS_TONE[log.status] ?? 'gray'}>{log.status}</Badge></td>
+                    <td data-label="Keterangan" className="text-muted">{log.detail ?? '-'}</td>
                   </tr>
                 ))}
               </tbody>

@@ -66,7 +66,22 @@ export async function POST(
     if (invoice.status !== 'Belum Dibayar') {
       return apiErr(`Invoice sudah berstatus ${invoice.status}.`, 409);
     }
-    if (!invoice.sayaBayarInvoiceId) {
+    // B-4: cek SEMUA attempt QRIS invoice ini (terbaru dulu) — bayar
+    // ke QR lama tetap terdeteksi lunas, tidak yatim.
+    const attempts = await masterPrisma.qrisPaymentAttempt.findMany({
+      where: { invoiceId: invoice.id },
+      orderBy: { createdAt: 'desc' },
+      select: { sayaBayarInvoiceId: true },
+    });
+    const candidateIds = [
+      ...new Set(
+        [
+          invoice.sayaBayarInvoiceId,
+          ...attempts.map((a) => a.sayaBayarInvoiceId),
+        ].filter((x): x is string => !!x),
+      ),
+    ];
+    if (candidateIds.length === 0) {
       return apiErr(
         'Invoice ini belum punya pembayaran QRIS. Buat pembayaran QRIS dulu.',
         400,
@@ -79,10 +94,21 @@ export async function POST(
         400,
       );
     }
-    const live = await getSayaBayarInvoice(
-      cfg.apiKey,
-      invoice.sayaBayarInvoiceId,
-    );
+    let paidId: string | null = null;
+    let live: Awaited<ReturnType<typeof getSayaBayarInvoice>> | null = null;
+    for (const candidateId of candidateIds) {
+      const candidate = await getSayaBayarInvoice(cfg.apiKey, candidateId);
+      if (!live) live = candidate;
+      if (isSayaBayarPaid(normalizeSayaBayarStatus(candidate.status))) {
+        paidId = candidateId;
+        live = candidate;
+        break;
+      }
+    }
+    if (!live) {
+      return apiErr('Status QRIS tidak bisa dibaca.', 502);
+    }
+    const checkedId = paidId ?? candidateIds[0];
     const rawStatus = String(live.status ?? '');
     const status = normalizeSayaBayarStatus(rawStatus);
     const amount = sayaBayarAmountOf(live);
@@ -109,7 +135,7 @@ export async function POST(
     // Lunas di SayaBayar: konfirmasi dulu (best-effort — status yang
     // menentukan lunas; kegagalan confirm dicatat, tidak membatalkan).
     try {
-      await confirmSayaBayarInvoice(cfg.apiKey, invoice.sayaBayarInvoiceId);
+      await confirmSayaBayarInvoice(cfg.apiKey, checkedId);
     } catch (e: any) {
       console.warn(
         '[check-qris] confirm SayaBayar gagal (lanjut lunasi dari status):',
@@ -119,7 +145,7 @@ export async function POST(
     const actorId = await resolveActorId(u);
     const settled = await settleQrisInvoice({
       invoiceId: invoice.id,
-      sayaBayarInvoiceId: invoice.sayaBayarInvoiceId,
+      sayaBayarInvoiceId: checkedId,
       rawStatus,
       sayaBayarAmount: amount,
       actorId,

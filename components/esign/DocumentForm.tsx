@@ -452,7 +452,7 @@ export function DocumentForm() {
           <FileSignature className="h-5 w-5 text-brand-700" /> Buat Dokumen E-Sign
         </h1>
         <p className="mt-1 text-[13px] text-muted">
-          Tanda tangan elektronik internal — bukan tersertifikasi PSrE.
+          Tanda tangan elektronik internal — bukan tanda tangan tersertifikasi (PSrE).
         </p>
       </div>
 
@@ -668,7 +668,7 @@ export function DocumentForm() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="inline-block min-w-6 rounded bg-brand-50 px-1.5 py-0.5 text-center text-[11px] font-bold text-brand-700 dark:bg-brand-900/40">
+                      <span className="inline-block min-w-6 rounded bg-brand-50 px-1.5 py-0.5 text-center text-[12px] font-bold text-brand-700 dark:bg-brand-900/40">
                         {i + 1}
                       </span>
                       <b className="truncate text-[14px] text-ink">{s.name}</b>

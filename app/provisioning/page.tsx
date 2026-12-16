@@ -135,7 +135,7 @@ function ProvisioningContent() {
               Database siap!
             </p>
             <p className="mt-2 text-sm text-muted">
-              Database {status.companyName} sudah aktif. Anda akan diarahkan ke halaman masuk…
+              Database perusahaan Anda sudah aktif. Anda akan diarahkan ke halaman masuk…
             </p>
           </div>
         ) : (

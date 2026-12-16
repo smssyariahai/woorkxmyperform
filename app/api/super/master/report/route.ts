@@ -3,6 +3,7 @@
 import { legacyPrisma as prisma } from '@/lib/db';
 import { requirePlatformPermission } from '@/lib/auth-helpers';
 import { apiErr } from '@/lib/utils';
+import { toCsv } from '@/lib/csv'; // K-40
 
 export const dynamic = 'force-dynamic';
 
@@ -15,27 +16,22 @@ export async function GET(req: Request) {
       take: 5000,
       include: { organization: { select: { name: true } } },
     });
-    const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = [
-      'Tanggal,ID Transaksi,Jenis,Tenant,Keterangan,Saldo Sebelum,Masuk,Keluar,Saldo Sesudah,Referensi',
-      ...rows.map((r) =>
-        [
-          r.createdAt.toISOString(),
-          r.seq,
-          r.type,
-          r.organization?.name ?? '',
-          r.description ?? '',
-          r.balanceAfter - r.amount,
-          r.amount > 0 ? r.amount : 0,
-          r.amount < 0 ? Math.abs(r.amount) : 0,
-          r.balanceAfter,
-          r.reference,
-        ]
-          .map(esc)
-          .join(','),
-      ),
+    const lines: (string | number | null)[][] = [
+      ['Tanggal', 'ID Transaksi', 'Jenis', 'Tenant', 'Keterangan', 'Saldo Sebelum', 'Masuk', 'Keluar', 'Saldo Sesudah', 'Referensi'],
+      ...rows.map((r) => [
+        r.createdAt.toISOString(),
+        r.seq,
+        r.type,
+        r.organization?.name ?? '',
+        r.description ?? '',
+        r.balanceAfter - r.amount,
+        r.amount > 0 ? r.amount : 0,
+        r.amount < 0 ? Math.abs(r.amount) : 0,
+        r.balanceAfter,
+        r.reference,
+      ]),
     ];
-    return new Response('\uFEFF' + lines.join('\n'), {
+    return new Response('\uFEFF' + toCsv(lines), { // K-40 anti formula-injection
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="saldo-ai-agent-${new Date().toISOString().slice(0, 10)}.csv"`,

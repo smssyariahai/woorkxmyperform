@@ -175,7 +175,7 @@ export function SignPage({ token }: { token: string }) {
             <FileSignature className="h-6 w-6 text-brand-700" /> WOORK · E-Sign
           </p>
           <p className="mt-1 text-[12px] text-muted">
-            Tanda tangan elektronik internal — bukan tersertifikasi PSrE
+            Tanda tangan elektronik internal — bukan tanda tangan tersertifikasi (PSrE)
           </p>
         </header>
 
@@ -226,7 +226,7 @@ export function SignPage({ token }: { token: string }) {
             </Card>
 
             <Card>
-              <CardTitle>Preview Dokumen</CardTitle>
+              <CardTitle>Pratinjau Dokumen</CardTitle>
               <div className="mt-4">
                 <PdfViewer src={info.fileUrl} />
               </div>
@@ -470,7 +470,7 @@ export function SignPage({ token }: { token: string }) {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={sigPreviewSrc}
-                        alt="Preview tanda tangan"
+                        alt="Pratinjau tanda tangan"
                         className="mt-1 max-h-28 rounded-lg border border-line bg-white p-2"
                       />
                     )}

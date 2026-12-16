@@ -72,7 +72,7 @@ export async function GET(req: Request) {
   try {
     await requirePlatformPermission('PLATFORM_BILLING_VIEW', req);
     const now = new Date();
-    const [subs, invoices, logs, settings] = await Promise.all([
+    const [subs, invoices, logs, settings, unlockJobs] = await Promise.all([
       masterPrisma.subscription.findMany({
         include: { tenant: true },
         orderBy: { createdAt: 'asc' },
@@ -86,7 +86,18 @@ export async function GET(req: Request) {
         take: 500,
       }),
       getAutomationSettings(),
+      // B-5: job membuka modul yang belum selesai (penanda monitoring).
+      masterPrisma.paymentUnlockJob.findMany({
+        where: { status: { in: ['PENDING', 'FAILED'] } },
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
+    const unlockByTenant = new Map<string, typeof unlockJobs>();
+    for (const job of unlockJobs) {
+      const list = unlockByTenant.get(job.tenantId) ?? [];
+      list.push(job);
+      unlockByTenant.set(job.tenantId, list);
+    }
     const unpaidByTenant = new Map<string, typeof invoices>();
     for (const inv of invoices) {
       const list = unpaidByTenant.get(inv.tenantId) ?? [];
@@ -132,6 +143,16 @@ export async function GET(req: Request) {
         lastAutoAction: last
           ? { action: last.action, detail: last.detail, createdAt: last.createdAt }
           : null,
+        // B-5: modul belum terbuka padahal sudah lunas (retry otomatis
+        // berjalan; FAILED = perlu tindakan Master).
+        pendingUnlocks: (unlockByTenant.get(sub.tenantId) ?? []).map((j) => ({
+          id: j.id,
+          kind: j.kind,
+          status: j.status,
+          attempts: j.attempts,
+          lastError: j.lastError,
+          nextRetryAt: j.nextRetryAt,
+        })),
       };
     });
     return apiOk({

@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { masterPrisma } from '@/lib/tenant/master';
+import { rotateRegistrationStatusToken } from '@/lib/tenant/tenant-registration';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,6 @@ export async function GET() {
       decisionReason: true,
       decidedAt: true,
       createdAt: true,
-      statusToken: true,
     },
     orderBy: { createdAt: 'desc' },
   });
@@ -45,6 +45,8 @@ export async function GET() {
     decidedAt: reg.decidedAt,
     createdAt: reg.createdAt,
     // Token dipakai halaman status untuk tautan kirim ulang (revisi).
-    statusToken: reg.statusToken,
+    // K-12: plaintext tidak tersimpan — rotasi token untuk sesi
+    // pendaftar yang login ini (tautan email lama berhenti berlaku).
+    statusToken: await rotateRegistrationStatusToken(reg.id),
   });
 }

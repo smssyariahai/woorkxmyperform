@@ -69,7 +69,7 @@ export function RegistrationStepper({
                   ? 'bg-brand text-white ring-4 ring-brand/15'
                   : 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-300'
             }`;
-            const labelClassName = `mt-2 text-center text-[11px] font-medium leading-tight line-clamp-2 sm:text-xs ${
+            const labelClassName = `mt-2 text-center text-[12px] font-medium leading-tight line-clamp-2 sm:text-xs ${
               active ? 'text-ink' : 'text-muted'
             }`;
             return (

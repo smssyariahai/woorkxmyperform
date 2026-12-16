@@ -133,28 +133,29 @@ export function KanbanClient() {
       });
       const j = await r.json();
       if (!j.success) throw new Error(j.message);
-      toast.success('Stage lead diperbarui.');
+      toast.success('Tahap calon pelanggan diperbarui.');
     } catch (e: any) {
       setStages(prev);
-      toast.error(e.message || 'Gagal memindahkan lead.');
+      toast.error(e.message || 'Gagal memindahkan calon pelanggan.');
     }
   }
 
   return (
     <div className="">
-      <div className="flex items-center justify-between gap-3 mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
           <Link href="/crm" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-brand mb-1">
             <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke CRM
           </Link>
-          <h1 className="text-[22px] font-bold text-ink">Kanban Lead</h1>
+          <h1 className="text-[22px] font-bold text-ink">Papan Calon Pelanggan</h1>
+          <p className="mt-1 text-[13px] text-muted">Seret kartu ke tahap lain, atau pakai pilihan “Pindah ke tahap” di tiap kartu — bisa disentuh dan dipakai dengan keyboard.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button className="btn-secondary" onClick={() => { setEditingDeal(null); setDealOpen(true); }}>
-            <Handshake className="h-4 w-4" /> Buat Deal
+            <Handshake className="h-4 w-4" /> Buat Peluang
           </button>
           <Button onClick={() => setLeadOpen(true)}>
-            <Plus className="h-4 w-4" /> Buat Lead
+            <Plus className="h-4 w-4" /> Tambah Calon Pelanggan
           </Button>
         </div>
       </div>
@@ -214,15 +215,36 @@ export function KanbanClient() {
                         )}
                       </span>
                     </Link>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
                       {money(l.value) && <Badge tone="green">{money(l.value)}</Badge>}
                       {l.owner && <span>· {l.owner.name}</span>}
                     </div>
+                    {/* Alternatif sentuh/keyboard untuk drag (Fase 5):
+                        pindah tahap lewat pilihan, tanpa menyeret. */}
+                    <label className="mt-3 block">
+                      <span className="mb-1 block text-[12px] font-medium text-muted">
+                        Pindah ke tahap
+                      </span>
+                      <select
+                        className="input !py-2"
+                        value={s.id}
+                        aria-label={`Pindah ${l.customer.name} ke tahap lain`}
+                        onChange={(e) => {
+                          if (e.target.value !== s.id) moveLead(l.id, e.target.value);
+                        }}
+                      >
+                        {stages.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                 ))}
                 {s.leads.length === 0 && (
-                  <p className="text-center text-[12px] text-muted/70 py-6 border border-dashed border-line rounded-xl">
-                    Seret ke sini
+                  <p className="text-center text-[12.5px] text-muted py-6 border border-dashed border-line rounded-xl">
+                    Belum ada calon pelanggan di tahap ini
                   </p>
                 )}
               </div>
@@ -234,16 +256,16 @@ export function KanbanClient() {
       {!loading && !error && (
         <div className="mt-6">
           <div className="flex items-center justify-between gap-3 mb-3">
-            <h2 className="text-[16px] font-bold text-ink">Deal</h2>
+            <h2 className="text-[16px] font-bold text-ink">Peluang Penjualan</h2>
             <button className="btn-secondary" onClick={() => { setEditingDeal(null); setDealOpen(true); }}>
-              <Plus className="h-4 w-4" /> Buat Deal
+              <Plus className="h-4 w-4" /> Buat Peluang
             </button>
           </div>
           {deals.length === 0 ? (
             <div className="card">
               <EmptyState
-                title="Belum ada deal"
-                description="Deal adalah peluang bernilai untuk pelanggan. Buat deal pertama dari tombol Buat Deal."
+                title="Belum ada peluang penjualan"
+                description="Peluang penjualan adalah calon transaksi bernilai dari pelanggan. Buat yang pertama dari tombol Buat Peluang."
               />
             </div>
           ) : (
@@ -339,11 +361,11 @@ export function KanbanClient() {
       {!loading && !error && stages.every((s) => s.leads.length === 0) && (
         <div className="card mt-2">
           <EmptyState
-            title="Belum ada lead"
-            description="Pipeline masih kosong. Buat lead dari pelanggan yang sudah ada, atau ubah tahap pelanggan di CRM — lead dibuat otomatis mengikuti tahapnya."
+            title="Belum ada calon pelanggan"
+            description="Papan masih kosong. Tambahkan calon pelanggan dari pelanggan yang sudah ada, atau ubah tahap pelanggan di CRM — kartunya dibuat otomatis mengikuti tahapnya."
             action={
               <Button onClick={() => setLeadOpen(true)}>
-                <Plus className="h-4 w-4" /> Buat Lead
+                <Plus className="h-4 w-4" /> Tambah Calon Pelanggan
               </Button>
             }
           />

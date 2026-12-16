@@ -502,7 +502,7 @@ export function DocumentDetail({ id }: { id: string }) {
 
       {/* File / preview */}
       <Card>
-        <CardTitle>{item.originalFilePath ? 'Preview PDF' : 'Unggah PDF'}</CardTitle>
+        <CardTitle>{item.originalFilePath ? 'Pratinjau PDF' : 'Unggah PDF'}</CardTitle>
         <div className="mt-4">
           {item.originalFilePath ? (
             <PdfViewer src={fileUrl} />

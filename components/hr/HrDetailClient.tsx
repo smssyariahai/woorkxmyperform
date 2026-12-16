@@ -308,20 +308,20 @@ export function HrDetailClient({ id }: { id: string }) {
           <p className="text-[13px] text-muted">Belum ada kontrak.</p>
         ) : (
           <div className="table-wrap !border !rounded-xl overflow-hidden">
-            <table className="table">
+            <table className="table table-cards">
               <thead>
                 <tr><th className="w-11 text-center">No</th><th>No. Kontrak</th><th>Jenis</th><th>Jabatan</th><th>Periode</th><th>Gaji</th><th>Status</th></tr>
               </thead>
               <tbody>
                 {contracts.map((c, idx: number) => (
                   <tr key={c.id}>
-                    <td className="text-center text-muted">{idx + 1}</td>
-                    <td className="font-mono text-[13px]">{c.contractNo}</td>
-                    <td><span className={c.type === 'PKWTT' ? 'badge-green' : 'badge-blue'}>{c.type}</span></td>
-                    <td className="text-muted">{c.position}</td>
-                    <td className="text-muted text-[13px]">{tgl(c.startDate)} – {c.endDate ? tgl(c.endDate) : '∞'}</td>
-                    <td className="text-muted">{rupiah(c.salary)}</td>
-                    <td><span className={CONTRACT_STATUS[c.status]?.cls || 'badge'}>{CONTRACT_STATUS[c.status]?.label || c.status}</span></td>
+                    <td data-label="No" className="text-center text-muted">{idx + 1}</td>
+                    <td data-label="No. Kontrak" className="font-mono text-[13px]">{c.contractNo}</td>
+                    <td data-label="Jenis"><span className={c.type === 'PKWTT' ? 'badge-green' : 'badge-blue'}>{c.type}</span></td>
+                    <td data-label="Jabatan" className="text-muted">{c.position}</td>
+                    <td data-label="Periode" className="text-muted text-[13px]">{tgl(c.startDate)} – {c.endDate ? tgl(c.endDate) : '∞'}</td>
+                    <td data-label="Gaji" className="text-muted">{rupiah(c.salary)}</td>
+                    <td data-label="Status"><span className={CONTRACT_STATUS[c.status]?.cls || 'badge'}>{CONTRACT_STATUS[c.status]?.label || c.status}</span></td>
                   </tr>
                 ))}
               </tbody>

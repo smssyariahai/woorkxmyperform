@@ -177,7 +177,7 @@ export const SelfieCapture: React.FC<SelfieCaptureProps> = ({ open, title, onClo
           >
             Pilih dari Galeri
           </button>
-          <p className="max-w-xs text-[11px] leading-relaxed text-white/60">
+          <p className="max-w-xs text-[12px] leading-relaxed text-white/60">
             Foto dari galeri tetap diterima sebagai selfie absensi.
           </p>
           <button type="button" onClick={onClose} className="text-sm text-white/70 underline">
@@ -273,7 +273,7 @@ export const SelfieCapture: React.FC<SelfieCaptureProps> = ({ open, title, onClo
               </button>
               <span className="w-12" />
             </div>
-            <p className="pb-1 text-center text-[11px] text-white/60">
+            <p className="pb-1 text-center text-[12px] text-white/60">
               Kamera depan · bila kamera tidak tersedia, pakai tombol galeri
             </p>
           </div>

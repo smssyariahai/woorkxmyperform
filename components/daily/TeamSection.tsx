@@ -58,7 +58,7 @@ export function TeamSection({ team, loading }: { team: TeamResponse | null; load
         ].map((c) => (
           <div key={c.label} className="rounded-btn bg-slate-50 p-3 text-center dark:bg-slate-800/60">
             <p className="text-[20px] font-bold text-ink">{c.value}</p>
-            <p className="text-[11px] text-muted">{c.label}</p>
+            <p className="text-[12px] text-muted">{c.label}</p>
           </div>
         ))}
       </div>
@@ -96,7 +96,7 @@ export function TeamSection({ team, loading }: { team: TeamResponse | null; load
             {(team.availability ?? []).map((a) => (
               <li key={a.userId} className="flex items-center justify-between gap-2 rounded-btn border border-line px-3 py-2">
                 <span className="min-w-0 truncate text-[13px] text-ink">{a.name ?? '—'}</span>
-                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold', AVAIL_STYLE[a.status] ?? AVAIL_STYLE.Available)}>
+                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold', AVAIL_STYLE[a.status] ?? AVAIL_STYLE.Available)}>
                   {a.status === 'On Leave' ? 'Cuti' : a.status === 'In Meeting' ? 'Sedang Meeting' : a.status === 'Busy' ? 'Sibuk' : a.status === 'Off Hours' ? 'Di Luar Jam Kerja' : 'Tersedia'}
                 </span>
               </li>

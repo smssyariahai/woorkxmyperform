@@ -73,7 +73,7 @@ import {
 import { RegistrationStepper } from '@/components/auth/RegistrationStepper';
 import type { OrganizationProfile } from '@/components/perusahaan/PerusahaanClient';
 
-const STEPS = ['Akun Master', 'Perusahaan', 'Dokumen', 'Paket', 'Review'];
+const STEPS = ['Akun Pemilik', 'Perusahaan', 'Dokumen', 'Paket', 'Periksa Ulang'];
 
 /** Organisasi kosong — wizard berjalan sebelum tenant ada. */
 const EMPTY_ORG: OrganizationProfile = {
@@ -262,9 +262,9 @@ export function PublicCompanyWizard({
       }
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim())) {
-      e.adminEmail = 'Email Akun Master tidak valid.';
+      e.adminEmail = 'Email akun pemilik tidak valid.';
     }
-    if (adminPassword.length < 8) e.adminPassword = 'Kata sandi minimal 8 karakter.';
+    if (adminPassword.length < 10) e.adminPassword = 'Kata sandi minimal 10 karakter.';
     else if (adminPassword !== adminPasswordConfirm) {
       e.adminPasswordConfirm = 'Konfirmasi kata sandi tidak cocok.';
     }
@@ -312,15 +312,15 @@ export function PublicCompanyWizard({
 
   function validateStep4(): boolean {
     const e: Record<string, string> = {};
-    if (!pkg.userTierId) e.userTierId = 'Pilih tier pengguna.';
-    if (!pkg.storageTierId) e.storageTierId = 'Pilih tier storage.';
+    if (!pkg.userTierId) e.userTierId = 'Pilih paket jumlah pengguna.';
+    if (!pkg.storageTierId) e.storageTierId = 'Pilih paket penyimpanan.';
     if (
       selectedUserTier &&
       selectedStorageTier &&
       selectedStorageTier.capacityGb !== null &&
       selectedStorageTier.capacityGb < selectedUserTier.minStorageGb
     ) {
-      e.storageTierId = `Storage minimum untuk tier ini adalah ${selectedUserTier.minStorageGb} GB.`;
+      e.storageTierId = `Penyimpanan minimum untuk paket pengguna ini adalah ${selectedUserTier.minStorageGb} GB.`;
     }
     if (startChoice === 'PAID' && pkg.moduleKeys.length === 0) {
       e.moduleKeys = 'Berlangganan berbayar wajib memilih minimal 1 modul berbayar.';
@@ -414,7 +414,7 @@ export function PublicCompanyWizard({
       for (const f of docs.supportingDocs) fd.append('supportingDocs', f);
       // Fase 7: kunci idempotency submit (satu kunci per pengisian wizard).
       fd.append('idempotencyKey', idempotencyKeyRef.current);
-      const data = await apiJson<{ registrationId: string; statusToken: string; status: string }>(
+      const data = await apiJson<{ registrationId: string; statusToken: string | null; status: string }>(
         '/api/public/registrations',
         { method: 'POST', body: fd },
       );
@@ -470,7 +470,7 @@ export function PublicCompanyWizard({
             }}
             canManage
             emailField={
-              <Field label="Email Akun Master *" error={fieldErrors.adminEmail}>
+              <Field label="Email akun pemilik *" error={fieldErrors.adminEmail}>
                 <Input
                   type="email"
                   placeholder="admin@perusahaan.com"
@@ -700,11 +700,11 @@ export function PublicCompanyWizard({
             bagian terkait.
           </p>
 
-          <ReviewSection title="Akun Master" onEdit={() => goToStep(1)}>
+          <ReviewSection title="Akun Pemilik" onEdit={() => goToStep(1)}>
             <ReviewRow label="Nama lengkap" value={master.name} />
             <ReviewRow label="Email" value={adminEmail} />
             <ReviewRow label="Jabatan" value={picPosition || '—'} />
-            <ReviewRow label="Nomor HP PIC" value={master.phone} />
+            <ReviewRow label="Nomor HP penanggung jawab" value={master.phone} />
             <ReviewRow label="Kata sandi" value={adminPassword ? 'Sudah dibuat (tersimpan terenkripsi)' : '—'} />
           </ReviewSection>
 
@@ -756,8 +756,8 @@ export function PublicCompanyWizard({
           </ReviewSection>
 
           <ReviewSection title="Paket & Langganan" onEdit={() => goToStep(4)}>
-            <ReviewRow label="Tier pengguna" value={selectedUserTier?.name ?? '—'} />
-            <ReviewRow label="Tier storage" value={selectedStorageTier?.name ?? '—'} />
+            <ReviewRow label="Paket jumlah pengguna" value={selectedUserTier?.name ?? '—'} />
+            <ReviewRow label="Paket penyimpanan" value={selectedStorageTier?.name ?? '—'} />
             <ReviewRow
               label="Modul"
               value={pkg.moduleKeys.length > 0 ? pkg.moduleKeys.map((k) => catalog?.modules.find((m) => m.moduleKey === k)?.name ?? k).join(', ') : '—'}

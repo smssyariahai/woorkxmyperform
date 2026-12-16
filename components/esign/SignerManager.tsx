@@ -376,14 +376,14 @@ export function SignerManager({
                       >
                         <span className="flex min-w-0 flex-wrap items-center gap-1">
                           <GripVertical className="h-4 w-4 shrink-0 text-muted" />
-                          <span className="mr-1 inline-block min-w-6 rounded bg-brand-50 px-1.5 py-0.5 text-center text-[11px] font-bold text-brand-700">
+                          <span className="mr-1 inline-block min-w-6 rounded bg-brand-50 px-1.5 py-0.5 text-center text-[12px] font-bold text-brand-700">
                             {s.signingOrder}
                           </span>
                           <b>{s.signerName}</b>
                           {s.signerPosition ? <span className="text-muted"> · {s.signerPosition}</span> : null}
                           {s.signerDepartment ? <span className="text-muted"> · {s.signerDepartment}</span> : null}
                           {s.placementPage != null && (
-                            <span className="ml-2 inline-flex items-center gap-0.5 text-[11px] text-muted">
+                            <span className="ml-2 inline-flex items-center gap-0.5 text-[12px] text-muted">
                               <MapPin className="h-3 w-3" /> Hal. {s.placementPage}
                             </span>
                           )}

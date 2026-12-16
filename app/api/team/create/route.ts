@@ -1,7 +1,8 @@
+import { passwordPolicyError } from '@/lib/password-policy'; // K-33
 import { prisma, legacyPrisma } from '@/lib/db';
 import { getTenantClientForCode } from '@/lib/tenant/resolver';
 import { createTenantMember } from '@/lib/tenant/member-identity';
-import { requirePermission } from '@/lib/auth-helpers';
+import { requirePermission, getUserPermissions, assertCanGrant } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { hashPassword } from '@/lib/password';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 const createUserSchema = z.object({
   name: z.string().min(3, 'Nama minimal 3 karakter').max(100),
   email: z.string().email('Format email tidak valid'),
-  password: z.string().min(8, 'Password minimal 8 karakter').max(100),
+  password: z.string().max(100).refine((v) => !passwordPolicyError(v), (v) => ({ message: passwordPolicyError(v) ?? 'Password tidak valid.' })),
   role: z.enum(['ADMIN', 'SUPERVISOR', 'AGENT', 'VIEWER']),
 });
 
@@ -32,8 +33,12 @@ export async function POST(req: Request) {
     const email = parsed.data.email.toLowerCase().trim();
     const role = await prisma.role.findFirst({
       where: { organizationId: ctx.organizationId, name: parsed.data.role },
+      include: { permissions: { include: { permission: true } } },
     });
     if (!role) return apiErr('Role tidak valid.', 422);
+    // K-31: anti-eskalasi — tidak boleh membuat akun berpermission
+    // melebihi yang dimiliki pembuat.
+    assertCanGrant(await getUserPermissions(ctx), role.permissions.map((rp) => rp.permission.key));
 
     // Pembuatan identitas mengikuti konteks pemanggil — JANGAN lewat proxy
     // `prisma`: dalam konteks tenant, proxy menulis ke database tenant yang

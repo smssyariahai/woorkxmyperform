@@ -102,13 +102,13 @@ export function TodaySchedule({
                           : `${formatTimeId(it.startAt)} – ${formatTimeId(it.endAt)}`}
                       </span>
                       <span
-                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium"
                         style={{ backgroundColor: `${it.categoryColor}1a`, color: it.categoryColor }}
                       >
                         {it.categoryLabel}
                       </span>
                       {it.sourceModuleLabel && (
-                        <span className="text-[11px]">{it.sourceModuleLabel}</span>
+                        <span className="text-[12px]">{it.sourceModuleLabel}</span>
                       )}
                     </p>
                     {(it.location || it.attendeeNames.length > 0) && (
@@ -126,7 +126,7 @@ export function TodaySchedule({
                   </div>
                   <span
                     className={cn(
-                      'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                      'shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold',
                       it.timeStatus === 'now' && 'bg-brand text-white',
                       it.timeStatus === 'upcoming' && 'bg-slate-100 text-ink dark:bg-slate-800',
                       it.timeStatus === 'completed' && 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',

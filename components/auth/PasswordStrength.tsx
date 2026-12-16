@@ -37,7 +37,7 @@ export function PasswordStrength({ password }: { password: string }) {
       </div>
       <p className="mt-1 text-[12px] text-muted">
         Kekuatan kata sandi: <span className="font-semibold text-ink">{LABELS[score]}</span>
-        {score < 3 && ' — gunakan minimal 8 karakter dengan huruf besar, angka, dan simbol.'}
+        {score < 3 && ' — gunakan minimal 10 karakter dengan huruf besar, angka, dan simbol.'}
       </p>
     </div>
   );

@@ -203,7 +203,7 @@ export function EsignList() {
           <div>
             <h1 className="text-xl font-bold leading-tight text-ink sm:text-2xl">E-Sign</h1>
             <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
-              Tanda tangan elektronik internal — bukan tersertifikasi PSrE.
+              Tanda tangan elektronik internal — bukan tanda tangan tersertifikasi (PSrE).
             </p>
           </div>
         </div>
@@ -237,7 +237,7 @@ export function EsignList() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-[13.5px]">
             <thead>
-              <tr className="border-b border-line bg-slate-50/70 text-[11.5px] uppercase tracking-wider text-muted dark:bg-slate-800/40">
+              <tr className="border-b border-line bg-slate-50/70 text-[12.5px] uppercase tracking-wider text-muted dark:bg-slate-800/40">
                 <th className="w-11 px-3 py-3.5 text-center font-semibold normal-case">No</th>
                 <th className="px-5 py-3.5 font-semibold">Dokumen</th>
                 <th className="px-4 py-3.5 font-semibold">Kategori</th>
@@ -256,6 +256,15 @@ export function EsignList() {
                   <tr
                     key={d.id}
                     onClick={() => router.push(`/esign/${d.id}`)}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Buka dokumen ${d.title}`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        router.push(`/esign/${d.id}`);
+                      }
+                    }}
                     className="group cursor-pointer border-b border-line/70 last:border-0 transition-colors hover:bg-brand-50/40 dark:hover:bg-slate-800/50"
                   >
                     <td className="px-3 py-3.5 text-center text-muted">{idx + 1}</td>

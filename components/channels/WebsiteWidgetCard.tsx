@@ -312,7 +312,7 @@ export function WebsiteWidgetCard() {
                   {copied ? 'Tersalin' : 'Salin'}
                 </Button>
               </div>
-              <code className="mt-2 block break-all rounded-lg bg-white p-2.5 font-mono text-[11.5px] text-ink">
+              <code className="mt-2 block break-all rounded-lg bg-white p-2.5 font-mono text-[12.5px] text-ink">
                 {snippet}
               </code>
               <p className="mt-2 text-[12px] text-muted">
