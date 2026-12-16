@@ -195,11 +195,30 @@ export async function restoreTenantDb(
       adminConnectionStringForDb(code),
       'CREATE EXTENSION IF NOT EXISTS pg_trgm',
     );
-    await execFileAsync(
-      'psql',
-      ['-h', 'localhost', '-p', '5432', '-U', code, '-d', code, '-w', '-v', 'ON_ERROR_STOP=1', '-f', filePath],
-      { timeout: 300_000, maxBuffer: 10 * 1024 * 1024, env: { ...process.env, PGPASSWORD: password } },
+    // Dump memuat `COMMENT ON EXTENSION pg_trgm` yang hanya boleh
+    // dijalankan pemilik extension (admin, yang baru saja membuatnya di
+    // atas) — sebagai role tenant baris itu gagal "must be owner of
+    // extension" dan ON_ERROR_STOP membatalkan seluruh restore. Saring
+    // baris COMMENT ON EXTENSION ke file sementara; extension-nya sendiri
+    // sudah ada, komentarnya tidak penting.
+    const filteredPath = `${filePath}.restore-tmp.sql`;
+    const dumpSql = fs.readFileSync(filePath, 'utf8');
+    fs.writeFileSync(
+      filteredPath,
+      dumpSql
+        .split('\n')
+        .filter((line) => !/^\s*COMMENT ON EXTENSION\b/i.test(line))
+        .join('\n'),
     );
+    try {
+      await execFileAsync(
+        'psql',
+        ['-h', 'localhost', '-p', '5432', '-U', code, '-d', code, '-w', '-v', 'ON_ERROR_STOP=1', '-f', filteredPath],
+        { timeout: 300_000, maxBuffer: 10 * 1024 * 1024, env: { ...process.env, PGPASSWORD: password } },
+      );
+    } finally {
+      fs.rmSync(filteredPath, { force: true });
+    }
     await runTenantMigrateDeploy(tenantConnectionString(code, password));
     // Pulihkan hak baca backup untuk woo: restore membuat ulang semua tabel
     // (DROP DATABASE menghapus ALTER DEFAULT PRIVILEGES lama) sehingga
