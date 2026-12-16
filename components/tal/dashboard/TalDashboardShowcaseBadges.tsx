@@ -107,7 +107,7 @@ export const TalDashboardShowcaseBadges: React.FC<TalDashboardShowcaseBadgesProp
             <span className="text-xs font-extrabold text-slate-900 block truncate">
               Lencana & Prestasi Musim {seasonYear}
             </span>
-            <span className="text-[10px] text-slate-500">
+            <span className="text-[12px] text-slate-500">
               {earnedBadges.length} lencana telah aktif diraih
             </span>
           </div>
@@ -115,7 +115,7 @@ export const TalDashboardShowcaseBadges: React.FC<TalDashboardShowcaseBadgesProp
 
         <Link
           href="/tal/badges"
-          className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-0.5 shrink-0 px-2 py-1 rounded-lg hover:bg-indigo-50 transition-colors"
+          className="text-[12px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-0.5 shrink-0 px-2 py-1 rounded-lg hover:bg-indigo-50 transition-colors"
         >
           <span>Trophy Room</span>
           <ChevronRight size={13} />
@@ -149,14 +149,14 @@ export const TalDashboardShowcaseBadges: React.FC<TalDashboardShowcaseBadgesProp
                 </div>
                 <div className="min-w-0 pr-1">
                   <div className="flex items-center gap-1">
-                    <span className="font-extrabold text-[11px] text-slate-900 truncate max-w-[120px]">
+                    <span className="font-extrabold text-[12px] text-slate-900 truncate max-w-[120px]">
                       {title}
                     </span>
-                    <span className="text-[9px] bg-amber-200 text-amber-900 px-1 py-0.5 rounded-md font-black">
+                    <span className="text-[12px] bg-amber-200 text-amber-900 px-1 py-0.5 rounded-md font-black">
                       L{b.currentLevel}
                     </span>
                   </div>
-                  <span className="text-[9px] text-slate-500 capitalize block">
+                  <span className="text-[12px] text-slate-500 capitalize block">
                     {tier} Achiever
                   </span>
                 </div>
@@ -165,7 +165,7 @@ export const TalDashboardShowcaseBadges: React.FC<TalDashboardShowcaseBadgesProp
           })}
         </div>
       ) : (
-        <div className="text-[11px] text-slate-400 italic py-1.5 bg-slate-50 rounded-xl px-3 border border-slate-100 flex items-center gap-2">
+        <div className="text-[12px] text-slate-500 italic py-1.5 bg-slate-50 rounded-xl px-3 border border-slate-100 flex items-center gap-2">
           <Sparkles size={14} className="text-amber-400 shrink-0" />
           <span>Kunci rencana dan selesaikan tugas tepat waktu untuk membuka lencana 3D musim {seasonYear}!</span>
         </div>
@@ -177,7 +177,7 @@ export const TalDashboardShowcaseBadges: React.FC<TalDashboardShowcaseBadgesProp
           onClick={() => handleOpenPopup(closestBadge)}
           className="bg-gradient-to-r from-indigo-50/60 via-purple-50/40 to-amber-50/50 rounded-2xl border border-indigo-200/80 p-3 space-y-2 cursor-pointer hover:border-indigo-300 hover:shadow-sm transition-all"
         >
-          <div className="flex items-center justify-between text-[11px]">
+          <div className="flex items-center justify-between text-[12px]">
             <div className="flex items-center gap-2 min-w-0">
               <div className="shrink-0">
                 <TalBadgeEmblem
@@ -188,7 +188,7 @@ export const TalDashboardShowcaseBadges: React.FC<TalDashboardShowcaseBadgesProp
                 />
               </div>
               <div className="min-w-0">
-                <span className="text-[10px] text-indigo-600 font-bold uppercase tracking-wider block">
+                <span className="text-[12px] text-indigo-600 font-bold uppercase tracking-wider block">
                   🎯 Mendekati Target Lencana
                 </span>
                 <strong className="text-slate-900 font-extrabold truncate text-xs block">
@@ -201,7 +201,7 @@ export const TalDashboardShowcaseBadges: React.FC<TalDashboardShowcaseBadgesProp
               <span className="text-xs font-black text-indigo-700 block">
                 {closestBadge.progressPercent}%
               </span>
-              <span className="text-[10px] text-slate-400 font-medium">
+              <span className="text-[12px] text-slate-500 font-medium">
                 {closestBadge.currentValue}/{closestBadge.nextTarget} {closestBadgeUnit}
               </span>
             </div>
@@ -214,7 +214,7 @@ export const TalDashboardShowcaseBadges: React.FC<TalDashboardShowcaseBadgesProp
             />
           </div>
 
-          <div className="flex items-center justify-between text-[10px] text-slate-500">
+          <div className="flex items-center justify-between text-[12px] text-slate-500">
             <span>
               Target: <strong className="text-slate-800">{closestBadge.nextTarget} {closestBadgeUnit}</strong>
             </span>

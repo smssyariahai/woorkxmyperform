@@ -33,10 +33,10 @@ export const TalDashboardQuickActions: React.FC<TalDashboardQuickActionsProps> =
   return (
     <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-sm">
       <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
           Akses Cepat Dinamis
         </span>
-        <span className="text-[10px] text-slate-400 font-medium">
+        <span className="text-[12px] text-slate-500 font-medium">
           Aksi Cepat Harian & Periodik
         </span>
       </div>
@@ -55,7 +55,7 @@ export const TalDashboardQuickActions: React.FC<TalDashboardQuickActionsProps> =
             <span className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition block truncate">
               Rencana Harian
             </span>
-            <span className="text-[10px] text-slate-400 block truncate">
+            <span className="text-[12px] text-slate-500 block truncate">
               Buat / Tambah Task
             </span>
           </div>
@@ -74,7 +74,7 @@ export const TalDashboardQuickActions: React.FC<TalDashboardQuickActionsProps> =
             <span className="text-xs font-bold text-slate-800 group-hover:text-amber-600 transition block truncate">
               Terapkan Template
             </span>
-            <span className="text-[10px] text-slate-400 block truncate">
+            <span className="text-[12px] text-slate-500 block truncate">
               Pilih Preset Rutin
             </span>
           </div>
@@ -87,7 +87,7 @@ export const TalDashboardQuickActions: React.FC<TalDashboardQuickActionsProps> =
           disabled={isDailyReported}
           className={`flex items-center gap-2 p-2 rounded-xl border transition-all text-left group cursor-pointer ${
             isDailyReported
-              ? 'border-emerald-200 bg-emerald-50/30 text-slate-400 cursor-not-allowed'
+              ? 'border-emerald-200 bg-emerald-50/30 text-slate-500 cursor-not-allowed'
               : 'border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50'
           }`}
         >
@@ -104,7 +104,7 @@ export const TalDashboardQuickActions: React.FC<TalDashboardQuickActionsProps> =
             }`}>
               {isDailyReported ? 'Laporan Selesai' : 'Laporkan Hari Ini'}
             </span>
-            <span className="text-[10px] text-slate-400 block truncate">
+            <span className="text-[12px] text-slate-500 block truncate">
               {isDailyReported ? 'Sudah disubmit' : 'Kirim Realisasi Harian'}
             </span>
           </div>
@@ -123,7 +123,7 @@ export const TalDashboardQuickActions: React.FC<TalDashboardQuickActionsProps> =
             <span className="text-xs font-bold text-slate-800 group-hover:text-indigo-600 transition block truncate">
               Lapor Pekan/Bulan
             </span>
-            <span className="text-[10px] text-slate-400 block truncate">
+            <span className="text-[12px] text-slate-500 block truncate">
               Rekapitulasi Periodik
             </span>
           </div>

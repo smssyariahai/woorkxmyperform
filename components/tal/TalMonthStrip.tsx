@@ -73,7 +73,7 @@ export const TalMonthStrip: React.FC<TalMonthStripProps> = ({
       <button
         type="button"
         onClick={handleScrollLeft}
-        className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition shrink-0 hidden sm:block cursor-pointer"
+        className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition shrink-0 hidden sm:block cursor-pointer"
         title="Geser Kiri"
       >
         <ChevronLeft size={16} />
@@ -122,7 +122,7 @@ export const TalMonthStrip: React.FC<TalMonthStripProps> = ({
       <button
         type="button"
         onClick={handleScrollRight}
-        className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition shrink-0 hidden sm:block cursor-pointer"
+        className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition shrink-0 hidden sm:block cursor-pointer"
         title="Geser Kanan"
       >
         <ChevronRight size={16} />

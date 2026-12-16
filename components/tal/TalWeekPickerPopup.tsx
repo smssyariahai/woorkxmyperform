@@ -121,7 +121,7 @@ export const TalWeekPickerPopup: React.FC<TalWeekPickerPopupProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
             title="Tutup"
           >
             <X size={18} />
@@ -155,7 +155,7 @@ export const TalWeekPickerPopup: React.FC<TalWeekPickerPopupProps> = ({
             /* Month + Weeks Matrix Table */
             <div className="space-y-1 divide-y divide-slate-100">
               {/* Header row labels */}
-              <div className="flex items-center gap-2 pb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="flex items-center gap-2 pb-2 px-1 text-[12px] font-bold uppercase tracking-wider text-slate-500">
                 <div className="w-12 sm:w-14 text-center">Bulan</div>
                 <div className="flex-1">Week di Bulan Ini</div>
               </div>
@@ -222,7 +222,7 @@ export const TalWeekPickerPopup: React.FC<TalWeekPickerPopupProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-t border-slate-100 text-xs shrink-0">
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[12px] text-slate-500">
             Total: {totalWeeks} Minggu ({year})
           </span>
           <button

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { Input, Field, PasswordInput } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,12 +38,15 @@ const EMPTY = {
 };
 
 export function SystemSettingsClient() {
+  const { confirm, confirmDialog } = useConfirm();
   const [values, setValues] = useState({ ...EMPTY });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [trialEnabled, setTrialEnabled] = useState(true);
   const [trialSaving, setTrialSaving] = useState(false);
   const [testSending, setTestSending] = useState(false);
+  // K-3: status Turnstile efektif dari server (DB/env) untuk banner.
+  const [turnstileConfigured, setTurnstileConfigured] = useState<boolean | null>(null);
   // Pembayaran QRIS via SayaBayar (2026-12-04). API key TIDAK PERNAH
   // dikembalikan server — hanya flag sudah-terisi; input kosong = key
   // tidak diubah saat simpan.
@@ -60,7 +64,10 @@ export function SystemSettingsClient() {
     fetch('/api/super/system-settings')
       .then((r) => r.json())
       .then((j) => {
-        if (j.success) setValues({ ...EMPTY, ...j.data });
+        if (j.success) {
+          setValues({ ...EMPTY, ...j.data });
+          setTurnstileConfigured(j.data.turnstileConfigured ?? null);
+        }
         else toast.error(j.message || 'Gagal memuat pengaturan.');
       })
       .catch(() => toast.error('Gagal memuat pengaturan.'))
@@ -90,9 +97,12 @@ export function SystemSettingsClient() {
   async function activateLandingTemplate(template: (typeof LANDING_TEMPLATES)[number]) {
     if (activeLandingTemplate === template.key) return;
     if (
-      !confirm(
-        `Aktifkan template "${template.name}" sebagai landing page woork.id? Pengunjung akan langsung melihat tampilan baru ini.`
-      )
+      !(await confirm({
+        title: 'Aktifkan template landing page?',
+        message: `Template "${template.name}" akan menjadi landing page woork.id. Pengunjung akan langsung melihat tampilan baru ini.`,
+        confirmLabel: 'Ya, aktifkan',
+        variant: 'primary',
+      }))
     ) {
       return;
     }
@@ -181,7 +191,7 @@ export function SystemSettingsClient() {
   }
 
   async function clearSayaBayarKey() {
-    if (!confirm('Hapus API key SayaBayar yang tersimpan? Pembayaran QRIS akan nonaktif sampai key baru diisi.')) return;
+    if (!(await confirm({ title: 'Hapus API key SayaBayar?', message: 'API key yang tersimpan akan dihapus. Pembayaran QRIS akan nonaktif sampai key baru diisi.', confirmLabel: 'Ya, hapus key' }))) return;
     setKeySaving(true);
     try {
       const r = await fetch('/api/super/pricing/settings', {
@@ -247,6 +257,7 @@ export function SystemSettingsClient() {
 
   return (
     <div className="max-w-[900px] mx-auto space-y-6">
+      {confirmDialog}
       <div>
         <h1 className="text-[22px] font-bold text-ink flex items-center gap-2">
           <ShieldCheck className="h-6 w-6 text-brand" /> Pengaturan Sistem
@@ -355,6 +366,14 @@ export function SystemSettingsClient() {
           <KeyRound className="h-5 w-5 text-brand" /> Cloudflare Turnstile (Untuk keamanan Login/Register)
         </CardTitle>
         <div className="mt-4 space-y-4">
+          {turnstileConfigured === false && (
+            <div className="rounded-input border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-800" role="alert">
+              Turnstile BELUM AKTIF: Site Key + Secret Key belum terisi, jadi login, daftar,
+              lupa password, dan reset password berjalan tanpa verifikasi CAPTCHA
+              (rate-limit server tetap aktif). Isi kedua kunci dari dashboard Cloudflare
+              untuk mengaktifkannya.
+            </div>
+          )}
           <Field label="Cloudflare Turnstile Site Key">
             <Input
               value={values.turnstile_site_key}
@@ -373,7 +392,7 @@ export function SystemSettingsClient() {
               spellCheck={false}
             />
             <p className="mt-1.5 text-[12.5px] text-muted">
-              Biarkan kosong jika tidak ingin menggunakan Cloudflare CAPTCHA.
+              Kosong = Turnstile nonaktif (tidak disarankan untuk server produksi).
             </p>
           </Field>
           <p className="text-[12.5px] text-muted">

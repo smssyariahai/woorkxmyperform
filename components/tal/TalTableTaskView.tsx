@@ -344,7 +344,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
             title="Tahan & geser untuk memindahkan urutan tugas"
           >
             <div className="flex items-center justify-center min-h-[20px]">
-              <span className="group-hover/no:hidden text-slate-400 font-medium">
+              <span className="group-hover/no:hidden text-slate-500 font-medium">
                 {index + 1}
               </span>
               <span className="hidden group-hover/no:flex items-center justify-center text-blue-600 bg-blue-50 p-1 rounded hover:bg-blue-100 transition shadow-2xs">
@@ -359,7 +359,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
               {task.time ? (
                 <span className="flex items-center gap-1 text-slate-700">
                   <span>{task.time}</span>
-                  <Clock size={12} className="text-slate-400 shrink-0" />
+                  <Clock size={12} className="text-slate-500 shrink-0" />
                 </span>
               ) : (
                 <span className="text-slate-300">-</span>
@@ -374,7 +374,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
                 <span
                   onClick={() => onViewDetail(task)}
                   className={`font-semibold cursor-pointer hover:text-blue-600 transition ${
-                    isDone ? 'line-through text-slate-400' : 'text-slate-800'
+                    isDone ? 'line-through text-slate-500' : 'text-slate-800'
                   }`}
                 >
                   {task.title}
@@ -382,18 +382,18 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
 
                 {/* Category tag */}
                 {task.category === 'result' ? (
-                  <span className="text-[9px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 rounded font-bold">
+                  <span className="text-[12px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 rounded font-bold">
                     Result
                   </span>
                 ) : (
-                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium">
+                  <span className="text-[12px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium">
                     Non Result
                   </span>
                 )}
 
                 {/* Target / Realization */}
                 {task.category === 'result' && task.targetValue !== undefined && (
-                  <span className="text-[10px] text-slate-600 font-semibold bg-slate-100 px-1.5 py-0.2 rounded">
+                  <span className="text-[12px] text-slate-600 font-semibold bg-slate-100 px-1.5 py-0.2 rounded">
                     Target: {task.targetUnit === 'Rupiah' ? formatCurrencyIDR(task.targetValue) : `${task.targetValue} ${task.targetUnit || ''}`}
                     {task.actualValue !== undefined && ` • Realisasi: ${task.targetUnit === 'Rupiah' ? formatCurrencyIDR(task.actualValue) : `${task.actualValue} ${task.targetUnit || ''}`}`}
                   </span>
@@ -401,14 +401,14 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
 
                 {/* Parent Task Badge */}
                 {task.parentTitle && (
-                  <span className="text-[9px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded font-medium truncate max-w-[140px]" title={task.parentTitle}>
+                  <span className="text-[12px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded font-medium truncate max-w-[140px]" title={task.parentTitle}>
                     Parent: {task.parentTitle}
                   </span>
                 )}
 
                 {/* Attachments */}
                 {task.attachments && task.attachments.length > 0 && (
-                  <span className="flex items-center gap-0.5 text-[10px] text-slate-500 font-medium">
+                  <span className="flex items-center gap-0.5 text-[12px] text-slate-500 font-medium">
                     <Paperclip size={10} />
                     {task.attachments.length}
                   </span>
@@ -416,19 +416,19 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
 
                 {/* Rollover Tags */}
                 {task.originalTaskId && (
-                  <span className="text-[9px] bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.2 rounded font-semibold shrink-0" title="Tugas Tambahan hasil Alih Tugas (Rollover)">
+                  <span className="text-[12px] bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.2 rounded font-semibold shrink-0" title="Tugas Tambahan hasil Alih Tugas (Rollover)">
                     Alih Tugas
                   </span>
                 )}
 
                 {task.isRolledOver && task.rolloverAction === 'cancelled' && (
-                  <span className="text-[9px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded font-semibold shrink-0" title={`Dibatalkan: ${task.cancelNotes || '-'}`}>
+                  <span className="text-[12px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded font-semibold shrink-0" title={`Dibatalkan: ${task.cancelNotes || '-'}`}>
                     Dibatalkan
                   </span>
                 )}
 
                 {task.isRolledOver && (task.rolloverAction === 'rollover_tomorrow' || task.rolloverAction === 'rollover_date') && (
-                  <span className="text-[9px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded font-semibold shrink-0" title={`Dialihkan ke ${task.rolloverTargetDate || 'besok'}`}>
+                  <span className="text-[12px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded font-semibold shrink-0" title={`Dialihkan ke ${task.rolloverTargetDate || 'besok'}`}>
                     Dialihkan
                   </span>
                 )}
@@ -447,14 +447,14 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <AlertTriangle size={12} className="text-amber-600 shrink-0" />
-                    <span className="text-[10px] font-bold text-amber-900 shrink-0">
+                    <span className="text-[12px] font-bold text-amber-900 shrink-0">
                       Blocker ({task.blockerCategory || 'Kendala'}):
                     </span>
-                    <span className="text-[10.5px] text-amber-950/90 truncate font-medium">
+                    <span className="text-[12px] text-amber-950/90 truncate font-medium">
                       {task.blockerDescription || (isReported || isMonthLocked ? 'Tidak ada catatan rincian kendala' : 'Klik untuk melengkapi catatan')}
                     </span>
                   </div>
-                  <span className={`text-[9px] underline shrink-0 opacity-0 group-hover/tblblocker:opacity-100 transition ${isReported || isMonthLocked ? 'text-slate-500' : 'text-amber-700'}`}>
+                  <span className={`text-[12px] underline shrink-0 opacity-0 group-hover/tblblocker:opacity-100 transition ${isReported || isMonthLocked ? 'text-slate-500' : 'text-amber-700'}`}>
                     {isReported || isMonthLocked ? 'Lihat' : 'Edit'}
                   </span>
                 </div>
@@ -462,7 +462,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
 
               {/* Description note if any */}
               {task.description && (
-                <p className="text-[11px] text-slate-400 truncate max-w-lg mt-0.5">
+                <p className="text-[12px] text-slate-500 truncate max-w-lg mt-0.5">
                   {task.description}
                 </p>
               )}
@@ -496,7 +496,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
                     {task.assignedUsers.slice(0, 3).map((u, i) => (
                       <div
                         key={i}
-                        className="w-5 h-5 rounded-full ring-1 ring-white bg-gradient-to-tr from-blue-500 to-indigo-600 text-white flex items-center justify-center text-[9px] font-bold overflow-hidden"
+                        className="w-5 h-5 rounded-full ring-1 ring-white bg-gradient-to-tr from-blue-500 to-indigo-600 text-white flex items-center justify-center text-[12px] font-bold overflow-hidden"
                         title={u.name}
                       >
                         {u.fotoProfile ? (
@@ -507,25 +507,25 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
                       </div>
                     ))}
                   </div>
-                  <span className="text-[11px] font-medium text-slate-700 truncate max-w-[90px]">
+                  <span className="text-[12px] font-medium text-slate-700 truncate max-w-[90px]">
                     {task.assignedUsers.map(u => u.name).join(', ')}
                   </span>
                 </div>
               ) : task.assignedTo && task.assignedTo.length > 0 ? (
                 <div className="flex items-center gap-1.5" title={task.assignedTo.join(', ')}>
-                  <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[9px] font-bold shrink-0">
+                  <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[12px] font-bold shrink-0">
                     {task.assignedTo[0].charAt(0).toUpperCase()}
                   </div>
-                  <span className="text-[11px] font-medium text-slate-700 truncate max-w-[90px]">
+                  <span className="text-[12px] font-medium text-slate-700 truncate max-w-[90px]">
                     {task.assignedTo.join(', ')}
                   </span>
                 </div>
               ) : (
-                <span className="text-slate-300 text-[11px]">-</span>
+                <span className="text-slate-300 text-[12px]">-</span>
               )
             )}
             {hideAssignee && (
-              <span className="text-slate-300 text-[11px]">-</span>
+              <span className="text-slate-300 text-[12px]">-</span>
             )}
           </td>
 
@@ -537,7 +537,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
               className={`p-1.5 rounded-lg transition cursor-pointer ${
                 menuAnchor?.taskId === task.id
                   ? 'bg-blue-50 text-blue-600'
-                  : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                  : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
               }`}
               title="Menu Aksi"
             >
@@ -553,7 +553,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+            <tr className="bg-slate-50/80 border-b border-slate-200 text-[12px] font-bold text-slate-600 uppercase tracking-wider">
               <th className="py-2.5 px-3 text-center w-10">
                 <input
                   type="checkbox"
@@ -708,7 +708,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
                         <button
                           type="button"
                           onClick={onAddAdditionalTask}
-                          className="text-[11px] text-amber-900 font-bold hover:underline flex items-center gap-1"
+                          className="text-[12px] text-amber-900 font-bold hover:underline flex items-center gap-1"
                         >
                           <Plus size={12} /> Tambah Lagi
                         </button>
@@ -789,7 +789,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
                 }}
                 className="w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition cursor-pointer"
               >
-                <Eye size={14} className="text-slate-400 shrink-0" />
+                <Eye size={14} className="text-slate-500 shrink-0" />
                 <span>Lihat Detail</span>
               </button>
 
@@ -830,7 +830,7 @@ export const TalTableTaskView: React.FC<TalTableTaskViewProps> = ({
                   }}
                   className="w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition cursor-pointer"
                 >
-                  <Copy size={14} className="text-slate-400 shrink-0" />
+                  <Copy size={14} className="text-slate-500 shrink-0" />
                   <span>Duplikat</span>
                 </button>
               )}

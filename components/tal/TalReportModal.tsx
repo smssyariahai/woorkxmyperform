@@ -300,7 +300,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
     if (!decision) return null;
     if (decision.action === 'cancelled') {
       return (
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">
+        <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">
           Batalkan Tugas
         </span>
       );
@@ -308,13 +308,13 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
     if (type === 'weekly') {
       if (decision.action === 'rollover_date' && decision.targetWeekNumber) {
         return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
+          <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
             Ke Week {decision.targetWeekNumber} ({decision.targetWeekYear})
           </span>
         );
       }
       return (
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
+        <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
           Ke Minggu Berikutnya (W{nextWeekInfo.weekNumber})
         </span>
       );
@@ -322,13 +322,13 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
     if (type === 'monthly') {
       if (decision.action === 'rollover_date' && decision.targetMonth) {
         return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
+          <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
             Ke {INDONESIAN_MONTHS[decision.targetMonth - 1]} {decision.targetYear}
           </span>
         );
       }
       return (
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
+        <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
           Ke Bulan Berikutnya ({nextMonthInfo.label})
         </span>
       );
@@ -336,13 +336,13 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
     // Daily
     if (decision.action === 'rollover_date' && decision.targetDate) {
       return (
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
+        <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
           Ke {formatIndonesianDate(decision.targetDate)}
         </span>
       );
     }
     return (
-      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
+      <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
         Ke Besok
       </span>
     );
@@ -365,13 +365,13 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 leading-tight">Konfirmasi Laporan (Report)</h3>
-              <p className="text-[10.5px] text-emerald-800 font-semibold">{periodLabel}</p>
+              <p className="text-[12px] text-emerald-800 font-semibold">{periodLabel}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-emerald-100/60 transition cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-emerald-100/60 transition cursor-pointer"
           >
             <X size={17} />
           </button>
@@ -394,16 +394,16 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                 <span className="font-bold text-xs text-slate-800">
                   Rincian Capaian Laporan
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
                   {totalDone}/{totalMain} Done ({scorePercent}%)
                 </span>
                 {totalPending > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                  <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
                     {totalPending} Pending
                   </span>
                 )}
               </div>
-              <div className="text-slate-400 pl-2">
+              <div className="text-slate-500 pl-2">
                 {isCapaianOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </div>
             </button>
@@ -413,45 +413,45 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                 {/* Metric Grid - Compact */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs pt-1">
                   <div className="p-1.5 sm:p-2 bg-white rounded-lg border border-slate-200/80">
-                    <span className="text-[9.5px] text-slate-500 font-medium block">Total Tugas</span>
+                    <span className="text-[12px] text-slate-500 font-medium block">Total Tugas</span>
                     <p className="font-bold text-slate-800">{totalTasks} tugas</p>
                   </div>
                   <div className="p-1.5 sm:p-2 bg-white rounded-lg border border-slate-200/80">
-                    <span className="text-[9.5px] text-slate-500 font-medium block">Tugas Utama</span>
+                    <span className="text-[12px] text-slate-500 font-medium block">Tugas Utama</span>
                     <p className="font-bold text-slate-800">{totalMain} tugas</p>
                   </div>
                   {type === 'daily' ? (
                     <div className="p-1.5 sm:p-2 bg-white rounded-lg border border-slate-200/80">
-                      <span className="text-[9.5px] text-slate-500 font-medium block">Tugas Tambahan</span>
+                      <span className="text-[12px] text-slate-500 font-medium block">Tugas Tambahan</span>
                       <p className="font-bold text-amber-600">{totalAdditional} tugas</p>
                     </div>
                   ) : (
                     <div className="p-1.5 sm:p-2 bg-white rounded-lg border border-slate-200/80">
-                      <span className="text-[9.5px] text-slate-500 font-medium block">Tipe Periode</span>
+                      <span className="text-[12px] text-slate-500 font-medium block">Tipe Periode</span>
                       <p className="font-bold text-slate-700 capitalize">{type === 'weekly' ? 'Mingguan' : 'Bulanan'}</p>
                     </div>
                   )}
                   <div className="p-1.5 sm:p-2 bg-emerald-50 rounded-lg border border-emerald-200">
-                    <span className="text-[9.5px] text-emerald-700 font-medium block">Tugas Selesai (Done)</span>
+                    <span className="text-[12px] text-emerald-700 font-medium block">Tugas Selesai (Done)</span>
                     <p className="font-bold text-emerald-700">{totalDone} ({scorePercent}%)</p>
                   </div>
                   <div className="p-1.5 sm:p-2 bg-amber-50 rounded-lg border border-amber-200 col-span-1 sm:col-span-2">
-                    <span className="text-[9.5px] text-amber-800 font-medium block">Tugas Pending (Kendala)</span>
+                    <span className="text-[12px] text-amber-800 font-medium block">Tugas Pending (Kendala)</span>
                     <p className="font-bold text-amber-800 truncate">{totalPending} tugas (Wajib ditentukan alih tugasnya)</p>
                   </div>
                 </div>
 
                 {/* Formula Penilaian - Compact */}
                 <div className="p-2 bg-emerald-50/70 border border-emerald-200/70 rounded-lg space-y-0.5">
-                  <div className="flex items-center justify-between text-[10.5px] font-bold text-emerald-900">
+                  <div className="flex items-center justify-between text-[12px] font-bold text-emerald-900">
                     <span className="flex items-center gap-1">
                       <Calculator size={12} className="text-emerald-700" />
                       Formula Penilaian:
                     </span>
                     <span className="text-emerald-700 font-black text-xs">{scorePercent}%</span>
                   </div>
-                  <p className="text-[10px] font-mono text-emerald-800 break-all">{formulaText}</p>
-                  <p className="text-[10px] font-semibold text-emerald-700">{formulaCalculation}</p>
+                  <p className="text-[12px] font-mono text-emerald-800 break-all">{formulaText}</p>
+                  <p className="text-[12px] font-semibold text-emerald-700">{formulaCalculation}</p>
                 </div>
               </div>
             )}
@@ -473,10 +473,10 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                   <div className="min-w-0">
                     <h4 className="text-xs font-bold text-amber-950 leading-tight flex items-center gap-1.5 flex-wrap">
                       <span>Mekanisme Alih Tugas</span>
-                      <span className="text-[10px] font-normal text-amber-800">
+                      <span className="text-[12px] font-normal text-amber-800">
                         (Task Rollover & Blocker Tracking)
                       </span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900">
+                      <span className="text-[12px] font-bold px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900">
                         {pendingTasks.length} Pending
                       </span>
                     </h4>
@@ -488,7 +488,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                     <button
                       type="button"
                       onClick={toggleAllTasks}
-                      className="text-[10px] font-semibold text-amber-800 hover:text-amber-950 underline cursor-pointer"
+                      className="text-[12px] font-semibold text-amber-800 hover:text-amber-950 underline cursor-pointer"
                     >
                       {allTasksExpanded ? 'Tutup Semua' : 'Buka Semua'}
                     </button>
@@ -505,7 +505,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
 
               {isRolloverSectionOpen && (
                 <div className="p-2.5 sm:p-3 space-y-2">
-                  <p className="text-[10.5px] text-amber-800 font-medium">
+                  <p className="text-[12px] text-amber-800 font-medium">
                     Ditemukan <b>{pendingTasks.length} tugas pending</b>. Tentukan alih tugas untuk masing-masing item di bawah:
                   </p>
 
@@ -535,14 +535,14 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                             className="p-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-amber-50/40 transition select-none"
                           >
                             <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">
+                              <span className="text-[12px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">
                                 Task #{idx + 1}
                               </span>
                               <span className="text-xs font-bold text-slate-800 truncate max-w-[200px] sm:max-w-xs">
                                 {t.title}
                               </span>
                               {t.blockerCategory && (
-                                <span className="text-[9.5px] font-medium px-1.5 py-0.2 rounded bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                                <span className="text-[12px] font-medium px-1.5 py-0.2 rounded bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
                                   {t.blockerCategory}
                                 </span>
                               )}
@@ -550,7 +550,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
 
                             <div className="flex items-center gap-2 shrink-0">
                               {getDecisionSummaryBadge(decision)}
-                              <div className="text-slate-400">
+                              <div className="text-slate-500">
                                 {isOpenTask ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                               </div>
                             </div>
@@ -560,7 +560,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                           {isOpenTask && (
                             <div className="p-2.5 pt-0 border-t border-slate-100 space-y-2 mt-1">
                               {/* Blocker Callout - Compact */}
-                              <div className="p-1.5 bg-amber-50/70 rounded-lg border border-amber-200/70 text-[10.5px] text-amber-900 flex items-start gap-1.5 mt-1">
+                              <div className="p-1.5 bg-amber-50/70 rounded-lg border border-amber-200/70 text-[12px] text-amber-900 flex items-start gap-1.5 mt-1">
                                 <AlertTriangle size={13} className="text-amber-600 shrink-0 mt-0.5" />
                                 <div className="leading-snug">
                                   <span className="font-bold">Kendala ({t.blockerCategory || 'Blocker'}): </span>
@@ -570,7 +570,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
 
                               {/* Rollover 3 Options */}
                               <div className="space-y-1.5 pt-1">
-                                <span className="text-[10.5px] font-bold text-slate-700 block">
+                                <span className="text-[12px] font-bold text-slate-700 block">
                                   Pilih Tindak Lanjut:
                                 </span>
 
@@ -600,7 +600,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                                       {type === 'monthly' && `Opsi A: Rollover ke Bulan Berikutnya (${nextMonthInfo.label})`}
                                       {type === 'daily' && `Opsi A: Rollover ke Besok (${tomorrowInfo.label})`}
                                     </span>
-                                    <span className="text-[10px] text-slate-500 font-normal block leading-tight mt-0.5">
+                                    <span className="text-[12px] text-slate-500 font-normal block leading-tight mt-0.5">
                                       {type === 'weekly' && `Dibuat otomatis sebagai Tugas Utama di minggu berikutnya dengan ID induk tercatat.`}
                                       {type === 'monthly' && `Dibuat otomatis sebagai Tugas Utama di bulan berikutnya dengan ID induk tercatat.`}
                                       {type === 'daily' && `Dibuat otomatis sebagai Tugas Tambahan besok dengan ID induk tercatat.`}
@@ -646,7 +646,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                                       {type === 'monthly' && 'Opsi B: Rollover ke Bulan Tertentu'}
                                       {type === 'daily' && 'Opsi B: Rollover ke Tanggal Tertentu dalam Minggu Berjalan'}
                                     </span>
-                                    <span className="text-[10px] text-slate-500 font-normal block mb-1 leading-tight mt-0.5">
+                                    <span className="text-[12px] text-slate-500 font-normal block mb-1 leading-tight mt-0.5">
                                       {type === 'weekly' && 'Pilih minggu target yang diinginkan:'}
                                       {type === 'monthly' && 'Pilih bulan target yang diinginkan:'}
                                       {type === 'daily' && 'Pilih hari target dalam minggu ini:'}
@@ -727,7 +727,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
                                     <span className="font-bold block text-slate-900 leading-tight">
                                       Opsi C: Tutup / Batalkan Tugas
                                     </span>
-                                    <span className="text-[10px] text-slate-500 font-normal block mb-1 leading-tight mt-0.5">
+                                    <span className="text-[12px] text-slate-500 font-normal block mb-1 leading-tight mt-0.5">
                                       Tugas tidak dialihkan dan ditutup permanen dengan catatan evaluasi.
                                     </span>
 
@@ -759,7 +759,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
           {/* Permanent Lock Warning - Compact */}
           <div className="p-2.5 bg-blue-50/80 border border-blue-200/80 rounded-xl text-blue-900 flex items-start gap-2">
             <Info size={14} className="text-blue-600 shrink-0 mt-0.5" />
-            <div className="text-[10.5px] leading-relaxed">
+            <div className="text-[12px] leading-relaxed">
               <span className="font-bold">Penguncian Permanen: </span>
               <span>
                 Setelah dilaporkan, periode ini berstatus <b>Reported</b>. Detail tugas akan dikunci permanen serta tidak dapat diedit kembali.
@@ -769,7 +769,7 @@ export const TalReportModal: React.FC<TalReportModalProps> = ({
 
           {/* General Report Notes - Compact */}
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+            <label className="block text-[12px] font-bold text-slate-700 mb-1">
               Catatan Evaluasi / Laporan Akhir (Opsional)
             </label>
             <textarea

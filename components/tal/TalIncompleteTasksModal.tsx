@@ -37,13 +37,13 @@ export const TalIncompleteTasksModal: React.FC<TalIncompleteTasksModalProps> = (
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900">Tidak Bisa Melakukan Report</h3>
-              <p className="text-[11px] text-rose-700 font-semibold">{periodLabel}</p>
+              <p className="text-[12px] text-rose-700 font-semibold">{periodLabel}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-rose-100/60 transition cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-rose-100/60 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -53,7 +53,7 @@ export const TalIncompleteTasksModal: React.FC<TalIncompleteTasksModalProps> = (
         <div className="p-5 space-y-3.5">
           <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
             <p className="font-bold">Masih ada tugas yang belum diselesaikan!</p>
-            <p className="mt-1 text-[11px] text-amber-800">
+            <p className="mt-1 text-[12px] text-amber-800">
               Ada <b>{tasks.length} tugas</b> yang berstatus <b>To Do</b> atau <b>On Progress</b>.
               Sebelum mengirimkan Report, semua tugas wajib diperbarui statusnya menjadi <b>Done (Selesai)</b> atau <b>Pending (Ditunda)</b>.
             </p>
@@ -71,7 +71,7 @@ export const TalIncompleteTasksModal: React.FC<TalIncompleteTasksModalProps> = (
               {tasks.map((task, idx) => (
                 <div key={task.id || idx} className="pt-1.5 first:pt-0 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[11px] font-bold text-slate-400 w-4 text-center shrink-0">
+                    <span className="text-[12px] font-bold text-slate-500 w-4 text-center shrink-0">
                       {idx + 1}.
                     </span>
                     <div className="truncate">
@@ -79,13 +79,13 @@ export const TalIncompleteTasksModal: React.FC<TalIncompleteTasksModalProps> = (
                         {task.title}
                       </p>
                       {task.isAdditional && (
-                        <span className="text-[9px] font-bold bg-amber-100 text-amber-800 px-1 py-0.2 rounded">
+                        <span className="text-[12px] font-bold bg-amber-100 text-amber-800 px-1 py-0.2 rounded">
                           Tambahan
                         </span>
                       )}
                     </div>
                   </div>
-                  <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  <span className={`shrink-0 text-[12px] font-bold px-2 py-0.5 rounded-full border ${
                     task.status === 'on_progress' || (task.status as string) === 'in_progress'
                       ? 'bg-blue-50 text-blue-700 border-blue-200'
                       : 'bg-slate-100 text-slate-700 border-slate-200'

@@ -420,7 +420,7 @@ export function SmartFileUploader({
                 className="h-12 w-12 shrink-0 rounded border border-line object-cover"
               />
             ) : (
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-line bg-white text-[11px] font-bold text-danger dark:bg-slate-900">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-line bg-white text-[12px] font-bold text-danger dark:bg-slate-900">
                 {item.file.type === 'application/pdf' ? 'PDF' : <FileText className="h-5 w-5 text-muted" />}
               </span>
             )}

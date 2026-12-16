@@ -179,7 +179,7 @@ export const TalDateStrip: React.FC<TalDateStripProps> = ({
               >
                 {/* Day Name (Red for Sunday or Holiday) */}
                 <span
-                  className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider ${
+                  className={`text-[12px] sm:text-[12px] font-bold uppercase tracking-wider ${
                     isRedDay
                       ? 'text-rose-600 font-extrabold'
                       : isCuti
@@ -209,19 +209,19 @@ export const TalDateStrip: React.FC<TalDateStripProps> = ({
 
                 {/* Holiday or Cuti Badge */}
                 {isCuti ? (
-                  <span className={`text-[8px] font-bold px-1 rounded leading-none mt-0.5 ${
+                  <span className={`text-[12px] font-bold px-1 rounded leading-none mt-0.5 ${
                     isSelected ? 'bg-amber-200 text-amber-950' : 'bg-amber-200 text-amber-900'
                   }`}>
                     Cuti
                   </span>
                 ) : holidayTitle ? (
-                  <span className={`text-[8px] font-bold px-1 rounded leading-none mt-0.5 truncate max-w-[48px] ${
+                  <span className={`text-[12px] font-bold px-1 rounded leading-none mt-0.5 truncate max-w-[48px] ${
                     isSelected ? 'bg-rose-200 text-rose-800' : 'bg-rose-100 text-rose-700'
                   }`}>
                     Libur
                   </span>
                 ) : day.isSunday ? (
-                  <span className={`text-[8px] font-bold px-1 rounded leading-none mt-0.5 ${
+                  <span className={`text-[12px] font-bold px-1 rounded leading-none mt-0.5 ${
                     isSelected ? 'bg-rose-200 text-rose-800' : 'text-rose-400 opacity-60'
                   }`}>
                     Libur

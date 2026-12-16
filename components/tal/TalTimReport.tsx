@@ -23,15 +23,15 @@ function StatCard({ title, sub, total, finish }: { title: string; sub: string; t
   const pct = total > 0 ? Math.round((finish / total) * 100) : 0;
   return (
     <div className="border border-slate-200 rounded-lg p-2.5 sm:p-3 bg-white">
-      <div className="text-[11px] font-semibold text-slate-500">{title}</div>
+      <div className="text-[12px] font-semibold text-slate-500">{title}</div>
       <div className="mt-0.5 text-lg sm:text-xl font-bold text-slate-900">
         {finish}
-        <span className="text-sm text-slate-400"> / {total}</span>
+        <span className="text-sm text-slate-500"> / {total}</span>
       </div>
       <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden">
         <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
       </div>
-      <div className="mt-1 text-[11px] leading-tight text-slate-500">
+      <div className="mt-1 text-[12px] leading-tight text-slate-500">
         {pct}% selesai · {total - finish} belum selesai · {sub}
       </div>
     </div>
@@ -40,12 +40,12 @@ function StatCard({ title, sub, total, finish }: { title: string; sub: string; t
 
 function ChartRows({ rows }: { rows: { label: string; total: number; finish: number }[] }) {
   if (rows.every((r) => r.total === 0)) {
-    return <div className="text-xs text-slate-400 py-1">Belum ada data pada periode ini.</div>;
+    return <div className="text-xs text-slate-500 py-1">Belum ada data pada periode ini.</div>;
   }
   return (
     <div className="space-y-1">
       {rows.map((r) => (
-        <div key={r.label} className="flex items-center gap-2 text-[11px]">
+        <div key={r.label} className="flex items-center gap-2 text-[12px]">
           <span className="w-14 shrink-0 text-slate-500">{r.label}</span>
           <div className="flex-1 h-3 bg-slate-100 rounded overflow-hidden">
             <div className="h-full bg-emerald-500" style={{ width: `${r.total > 0 ? (r.finish / r.total) * 100 : 0}%` }} />
@@ -53,7 +53,7 @@ function ChartRows({ rows }: { rows: { label: string; total: number; finish: num
           <span className="w-12 shrink-0 text-right text-slate-600">
             {r.finish}/{r.total}
           </span>
-          <span className="w-9 shrink-0 text-right text-slate-400">
+          <span className="w-9 shrink-0 text-right text-slate-500">
             {r.total > 0 ? Math.round((r.finish / r.total) * 100) : 0}%
           </span>
         </div>
@@ -72,7 +72,7 @@ function ChartCard({ title, rows }: { title: string; rows: { label: string; tota
 }
 
 function DetailList({ tasks }: { tasks: TalReportTask[] }) {
-  if (!tasks.length) return <div className="text-sm text-slate-400 py-1.5">Belum ada task.</div>;
+  if (!tasks.length) return <div className="text-sm text-slate-500 py-1.5">Belum ada task.</div>;
   return (
     <div className="divide-y divide-slate-100">
       {tasks.map((t) => (
@@ -84,7 +84,7 @@ function DetailList({ tasks }: { tasks: TalReportTask[] }) {
             </div>
           </div>
           <span
-            className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+            className={`shrink-0 text-[12px] font-semibold px-2 py-0.5 rounded-full ${
               t.status === 'done'
                 ? 'bg-emerald-100 text-emerald-700'
                 : t.status === 'pending'
@@ -104,7 +104,7 @@ export function TalTimReport({ report, readOnly }: { report: TalTimReportData; r
   // Pengaman: bila laporan belum lengkap (mis. API berubah bentuk), tampilkan
   // pesan biasa, bukan crash satu halaman.
   if (!report || !report.today || !report.period) {
-    return <div className="text-sm text-slate-400 py-1.5">Belum ada laporan.</div>;
+    return <div className="text-sm text-slate-500 py-1.5">Belum ada laporan.</div>;
   }
   return (
     <div>

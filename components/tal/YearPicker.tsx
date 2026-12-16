@@ -70,7 +70,7 @@ export const YearPicker: React.FC<YearPickerProps> = ({
     <div className={`relative text-left ${className}`} ref={containerRef}>
       <div className="flex flex-col gap-0.5 w-full">
         {label && (
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+          <span className="text-[12px] font-bold text-slate-500 uppercase tracking-wider">
             {label}
           </span>
         )}
@@ -85,7 +85,7 @@ export const YearPicker: React.FC<YearPickerProps> = ({
               {value}
             </span>
           </div>
-          <ChevronDown size={13} className={`text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+          <ChevronDown size={13} className={`text-slate-500 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
         </button>
       </div>
 
@@ -121,7 +121,7 @@ export const YearPicker: React.FC<YearPickerProps> = ({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 sm:hidden"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-100 sm:hidden"
               >
                 <X size={15} />
               </button>

@@ -41,7 +41,7 @@ export const PriorityPill: React.FC<PriorityPillProps> = ({
 
   if (disabled || !onChange) {
     return (
-      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold border ${getStyle(priority)} tracking-wider shrink-0 select-none`}>
+      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-extrabold border ${getStyle(priority)} tracking-wider shrink-0 select-none`}>
         {getLabel(priority)}
       </span>
     );
@@ -63,7 +63,7 @@ export const PriorityPill: React.FC<PriorityPillProps> = ({
         }}
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
-        className={`appearance-none inline-flex items-center pl-1.5 pr-3.5 py-0.5 rounded-full text-[9px] font-extrabold border ${getStyle(priority)} tracking-wider focus:outline-none cursor-pointer transition select-none`}
+        className={`appearance-none inline-flex items-center pl-1.5 pr-3.5 py-0.5 rounded-full text-[12px] font-extrabold border ${getStyle(priority)} tracking-wider focus:outline-none cursor-pointer transition select-none`}
       >
         <option value="low" className="text-emerald-700 font-bold bg-white text-xs">LOW</option>
         <option value="medium" className="text-amber-700 font-bold bg-white text-xs">MEDIUM</option>
@@ -112,7 +112,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({
 
   if (disabled || !onChange) {
     return (
-      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold border ${getStyle(status)} tracking-wider shrink-0 select-none whitespace-nowrap`}>
+      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-extrabold border ${getStyle(status)} tracking-wider shrink-0 select-none whitespace-nowrap`}>
         {getLabel(status)}
       </span>
     );
@@ -134,7 +134,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({
         }}
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
-        className={`appearance-none inline-flex items-center pl-1.5 pr-3.5 py-0.5 rounded-full text-[9px] font-extrabold border ${getStyle(status)} tracking-wider focus:outline-none cursor-pointer transition select-none whitespace-nowrap`}
+        className={`appearance-none inline-flex items-center pl-1.5 pr-3.5 py-0.5 rounded-full text-[12px] font-extrabold border ${getStyle(status)} tracking-wider focus:outline-none cursor-pointer transition select-none whitespace-nowrap`}
       >
         <option value="todo" className="text-blue-700 font-bold bg-white text-xs">TO DO</option>
         <option value="on_progress" className="text-amber-700 font-bold bg-white text-xs">ON PROGRESS</option>

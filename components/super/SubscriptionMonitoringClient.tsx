@@ -909,7 +909,7 @@ export default function SubscriptionMonitoringClient() {
         ) : filtered.length === 0 ? (
           <p className="px-4 pb-4 text-[13.5px] text-muted">Tidak ada tenant yang cocok.</p>
         ) : (
-          <table className="w-full min-w-[1150px] text-left text-[13px]">
+          <table className="w-full min-w-[1150px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-y border-line text-muted">
                 <th className="w-11 px-3 py-3 text-center font-medium">No</th>
@@ -945,15 +945,22 @@ export default function SubscriptionMonitoringClient() {
                       selectedId === it.tenantId ? 'bg-canvas' : ''
                     }`}
                   >
-                    <td className="px-3 py-3 text-center text-muted">{(safePage - 1) * PAGE_SIZE + idx + 1}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="No" className="px-3 py-3 text-center text-muted">{(safePage - 1) * PAGE_SIZE + idx + 1}</td>
+                    <td data-label="Perusahaan" className="px-4 py-3">
                       <span className="font-semibold text-ink">{it.companyName}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
                         <code className="bg-canvas px-1 rounded">{it.tenantCode}</code>
                         <Badge tone={lb.tone}>{lb.label}</Badge>
+                        {Array.isArray(it.pendingUnlocks) && it.pendingUnlocks.length > 0 && (
+                          <Badge tone={it.pendingUnlocks.some((j: any) => j.status === 'FAILED') ? 'red' : 'amber'}>
+                            {it.pendingUnlocks.some((j: any) => j.status === 'FAILED')
+                              ? 'Modul gagal dibuka — perlu tindakan'
+                              : 'Modul belum terbuka — retry otomatis'}
+                          </Badge>
+                        )}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-ink">
+                    <td data-label="Paket" className="px-3 py-3 text-ink">
                       {hasPkg ? (
                         <>
                           {tierLine || 'Paket'}
@@ -980,7 +987,7 @@ export default function SubscriptionMonitoringClient() {
                         </>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-ink">
+                    <td data-label="Harga/bln" className="px-3 py-3 text-ink">
                       {hasPkg ? (
                         typeof pkg.monthlyPrice === 'number' ? (
                           <>
@@ -1000,7 +1007,7 @@ export default function SubscriptionMonitoringClient() {
                         </>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-ink">
+                    <td data-label="Berakhir" className="px-3 py-3 text-ink">
                       {it.dueAt ? (
                         fmtDate(it.dueAt)
                       ) : (
@@ -1010,7 +1017,7 @@ export default function SubscriptionMonitoringClient() {
                         </>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-ink">
+                    <td data-label="Pembayaran" className="px-3 py-3 text-ink">
                       {ps.label ?? ps.status ?? '—'}
                       {unpaid && (
                         <span className="block text-[12px] text-muted">
@@ -1019,7 +1026,7 @@ export default function SubscriptionMonitoringClient() {
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-3">
+                    <td data-label="Sisa tenggang" className="px-3 py-3">
                       {typeof it.graceDaysRemaining === 'number' ? (
                         <span className={it.lifecycleStatus === 'MENUNGGAK' ? 'font-semibold text-amber-600' : 'text-ink'}>
                           {it.graceDaysRemaining} hari
@@ -1028,7 +1035,7 @@ export default function SubscriptionMonitoringClient() {
                         <span className="text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-ink">
+                    <td data-label="Aksi otomatis terakhir" className="px-3 py-3 text-ink">
                       {last ? (
                         <>
                           {autoActionLabel(last.action)}
@@ -1041,7 +1048,7 @@ export default function SubscriptionMonitoringClient() {
                         <span className="text-muted">Belum ada aksi</span>
                       )}
                     </td>
-                    <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions(it)}</td>
+                    <td data-label="Aksi" className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions(it)}</td>
                   </tr>
                 );
               })}
@@ -1460,7 +1467,7 @@ export default function SubscriptionMonitoringClient() {
                   <p className="mt-2 text-[13px] text-muted">Belum ada invoice.</p>
                 ) : (
                   <div className="mt-2 overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-left text-[13px]">
+                    <table className="w-full min-w-[640px] text-left text-[13px] table-cards">
                       <thead>
                         <tr className="border-b border-line text-muted">
                           <th className="w-11 px-3 py-2 text-center font-medium">No</th>
@@ -1474,22 +1481,22 @@ export default function SubscriptionMonitoringClient() {
                       <tbody>
                         {detail.invoices.map((inv: any, idx: number) => (
                           <tr key={inv.id} className="border-b border-line">
-                            <td className="px-3 py-2 text-center text-muted">{idx + 1}</td>
-                            <td className="px-3 py-2 font-medium text-ink">{inv.number}</td>
-                            <td className="px-3 py-2 text-ink">
+                            <td data-label="No" className="px-3 py-2 text-center text-muted">{idx + 1}</td>
+                            <td data-label="Nomor" className="px-3 py-2 font-medium text-ink">{inv.number}</td>
+                            <td data-label="Periode" className="px-3 py-2 text-ink">
                               {fmtDate(inv.periodStart)} – {fmtDate(inv.periodEnd)}
                             </td>
-                            <td className="px-3 py-2 text-ink">
+                            <td data-label="Total transfer" className="px-3 py-2 text-ink">
                               {formatIDR(invoiceTotal(inv))}
                               <span className="block text-[12px] text-muted">
                                 Dasar {formatIDR(inv.baseAmount ?? 0)} + PPN{' '}
                                 {formatIDR(inv.ppnAmount ?? 0)} + kode {inv.uniqueCode ?? '—'}
                               </span>
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-label="Status" className="px-3 py-2">
                               <Badge tone={INVOICE_STATUS_TONE[inv.status] ?? 'gray'}>{inv.status}</Badge>
                             </td>
-                            <td className="px-3 py-2 text-ink">{fmtDateTime(inv.validUntil)}</td>
+                            <td data-label="Berlaku s.d." className="px-3 py-2 text-ink">{fmtDateTime(inv.validUntil)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1505,7 +1512,7 @@ export default function SubscriptionMonitoringClient() {
                   <p className="mt-2 text-[13px] text-muted">Belum ada tindakan otomatis / manual.</p>
                 ) : (
                   <div className="mt-2 overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-left text-[13px]">
+                    <table className="w-full min-w-[640px] text-left text-[13px] table-cards">
                       <thead>
                         <tr className="border-b border-line text-muted">
                           <th className="w-11 px-3 py-2 text-center font-medium">No</th>
@@ -1518,11 +1525,11 @@ export default function SubscriptionMonitoringClient() {
                       <tbody>
                         {detail.autoActions.map((a: any, idx: number) => (
                           <tr key={a.id} className="border-b border-line">
-                            <td className="px-3 py-2 text-center text-muted">{idx + 1}</td>
-                            <td className="px-3 py-2 text-ink">{fmtDateTime(a.createdAt)}</td>
-                            <td className="px-3 py-2 font-medium text-ink">{autoActionLabel(a.action)}</td>
-                            <td className="px-3 py-2 text-ink">{a.actorType ?? '—'}</td>
-                            <td className="px-3 py-2 text-ink">
+                            <td data-label="No" className="px-3 py-2 text-center text-muted">{idx + 1}</td>
+                            <td data-label="Waktu" className="px-3 py-2 text-ink">{fmtDateTime(a.createdAt)}</td>
+                            <td data-label="Aksi" className="px-3 py-2 font-medium text-ink">{autoActionLabel(a.action)}</td>
+                            <td data-label="Aktor" className="px-3 py-2 text-ink">{a.actorType ?? '—'}</td>
+                            <td data-label="Detail / alasan" className="px-3 py-2 text-ink">
                               {a.detail ?? ''}
                               {a.reason ? (
                                 <span className="block text-[12px] text-muted">{a.reason}</span>
@@ -1543,7 +1550,7 @@ export default function SubscriptionMonitoringClient() {
                   <p className="mt-2 text-[13px] text-muted">Belum ada riwayat status.</p>
                 ) : (
                   <div className="mt-2 overflow-x-auto">
-                    <table className="w-full min-w-[560px] text-left text-[13px]">
+                    <table className="w-full min-w-[560px] text-left text-[13px] table-cards">
                       <thead>
                         <tr className="border-b border-line text-muted">
                           <th className="w-11 px-3 py-2 text-center font-medium">No</th>
@@ -1555,16 +1562,16 @@ export default function SubscriptionMonitoringClient() {
                       <tbody>
                         {detail.history.map((h: any, idx: number) => (
                           <tr key={h.id} className="border-b border-line">
-                            <td className="px-3 py-2 text-center text-muted">{idx + 1}</td>
-                            <td className="px-3 py-2 text-ink">{fmtDateTime(h.createdAt)}</td>
-                            <td className="px-3 py-2">
+                            <td data-label="No" className="px-3 py-2 text-center text-muted">{idx + 1}</td>
+                            <td data-label="Waktu" className="px-3 py-2 text-ink">{fmtDateTime(h.createdAt)}</td>
+                            <td data-label="Dari → Ke" className="px-3 py-2">
                               <span className="inline-flex items-center gap-1.5">
                                 <Badge tone={lifecycleBadge(h.fromStatus).tone}>{lifecycleBadge(h.fromStatus).label}</Badge>
                                 <span className="text-muted">→</span>
                                 <Badge tone={lifecycleBadge(h.toStatus).tone}>{lifecycleBadge(h.toStatus).label}</Badge>
                               </span>
                             </td>
-                            <td className="px-3 py-2 text-ink">{h.reason ?? '—'}</td>
+                            <td data-label="Alasan" className="px-3 py-2 text-ink">{h.reason ?? '—'}</td>
                           </tr>
                         ))}
                       </tbody>

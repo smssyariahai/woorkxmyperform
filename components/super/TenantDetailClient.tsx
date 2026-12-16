@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { Field, Input } from '@/components/ui/input';
 import { SmartAutocomplete, CUSTOM_OPTION_VALUE } from '@/components/ui/SmartAutocomplete';
 import { Activity, ArrowLeft, Database, Download, Pause, Play, RotateCcw, Package, CalendarPlus, Ban, Trash2, History, Building2, UserRound, Users, FileText, ScrollText, Pencil } from 'lucide-react';
@@ -492,7 +494,7 @@ function DocumentsTab({ reg, regState }: { reg: any; regState: RegState }) {
       ) : (
         <>
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-[13px]">
+            <table className="w-full min-w-[560px] text-left text-[13px] table-cards">
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -506,12 +508,12 @@ function DocumentsTab({ reg, regState }: { reg: any; regState: RegState }) {
               <tbody>
                 {docs.map((d: any, idx: number) => (
                   <tr key={d.id} className="border-b border-line last:border-0">
-                    <td className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
-                    <td className="py-2.5 pr-3 font-medium text-ink">{d.docType}{d.docSubtype ? ` (${d.docSubtype})` : ''}</td>
-                    <td className="py-2.5 pr-3 break-all">{d.fileName}</td>
-                    <td className="py-2.5 pr-3 text-muted whitespace-nowrap">{formatBytes(d.fileSize)}</td>
-                    <td className="py-2.5 pr-3 text-muted whitespace-nowrap">{fmtDateTime(d.createdAt)}</td>
-                    <td className="py-2.5 text-right whitespace-nowrap">
+                    <td data-label="No" className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
+                    <td data-label="Jenis Dokumen" className="py-2.5 pr-3 font-medium text-ink">{d.docType}{d.docSubtype ? ` (${d.docSubtype})` : ''}</td>
+                    <td data-label="File" className="py-2.5 pr-3 break-all">{d.fileName}</td>
+                    <td data-label="Ukuran" className="py-2.5 pr-3 text-muted whitespace-nowrap">{formatBytes(d.fileSize)}</td>
+                    <td data-label="Diunggah" className="py-2.5 pr-3 text-muted whitespace-nowrap">{fmtDateTime(d.createdAt)}</td>
+                    <td data-label="Aksi" className="py-2.5 text-right whitespace-nowrap">
                       <a
                         href={`/api/super/registrations/${encodeURIComponent(reg.id)}/documents/${encodeURIComponent(d.id)}`}
                         target="_blank"
@@ -856,7 +858,7 @@ function SubscriptionSection({
       </div>
 
       {loading ? (
-        <p className="mt-3 text-sm text-muted text-center py-4">Memuat langganan…</p>
+        <TableSkeleton label="Memuat langganan…" />
       ) : error || !s ? (
         <div className="mt-3">
           <p className="text-sm text-danger">{error || 'Data langganan tidak ditemukan.'}</p>
@@ -1195,7 +1197,7 @@ function SubscriptionSection({
               <p className="mt-2 text-sm text-muted">Belum ada riwayat perubahan status.</p>
             ) : (
               <div className="mt-2 overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-[13px]">
+                <table className="w-full min-w-[560px] text-left text-[13px] table-cards">
                   <thead>
                     <tr className="border-b border-line text-muted">
                       <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -1208,13 +1210,13 @@ function SubscriptionSection({
                   <tbody>
                     {history.map((h: any, idx: number) => (
                       <tr key={h.id} className="border-b border-line last:border-0 align-top">
-                        <td className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
-                        <td className="py-2.5 pr-3 text-muted whitespace-nowrap">{fmtDateTime(h.createdAt)}</td>
-                        <td className="py-2.5 pr-3">
+                        <td data-label="No" className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
+                        <td data-label="Tanggal" className="py-2.5 pr-3 text-muted whitespace-nowrap">{fmtDateTime(h.createdAt)}</td>
+                        <td data-label="Perubahan" className="py-2.5 pr-3">
                           {LIFECYCLE_LABELS[h.fromStatus] ?? h.fromStatus} → {LIFECYCLE_LABELS[h.toStatus] ?? h.toStatus}
                         </td>
-                        <td className="py-2.5 pr-3 break-words">{h.reason || '—'}</td>
-                        <td className="py-2.5 text-muted break-all">{h.changedByName ?? h.changedByUserId ?? '—'}</td>
+                        <td data-label="Alasan" className="py-2.5 pr-3 break-words">{h.reason || '—'}</td>
+                        <td data-label="Oleh" className="py-2.5 text-muted break-all">{h.changedByName ?? h.changedByUserId ?? '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1229,6 +1231,7 @@ function SubscriptionSection({
 }
 
 export function TenantDetailClient({ tenantId }: { tenantId: string }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1295,7 +1298,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
   }, [data?.companyName, regState, tenantId]);
 
   async function postAction(path: string, key: string, okMsg: string, confirmText?: string) {
-    if (confirmText && !confirm(confirmText)) return;
+    if (confirmText && !(await confirm({ title: 'Lanjutkan tindakan ini?', message: confirmText, confirmLabel: 'Ya, lanjutkan' }))) return;
     setBusy(key);
     try {
       const r = await fetch(path, { method: 'POST' });
@@ -1407,7 +1410,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
   if (loading) {
     return (
       <div className="space-y-5">
-        <Card><p className="text-sm text-muted text-center py-8">Memuat detail tenant…</p></Card>
+        <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat detail tenant…" /></Card>
       </div>
     );
   }
@@ -1437,6 +1440,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
 
   return (
     <div className="space-y-5">
+      {confirmDialog}
       <Link href="/admin/tenants" className="inline-flex items-center gap-1 text-[13px] font-medium text-brand hover:underline">
         <ArrowLeft className="h-4 w-4" /> Kembali ke daftar tenant
       </Link>
@@ -1576,7 +1580,7 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
           <p className="mt-3 text-sm text-muted">Belum ada backup untuk tenant ini.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-[13px]">
+            <table className="w-full min-w-[560px] text-left text-[13px] table-cards">
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -1589,11 +1593,11 @@ export function TenantDetailClient({ tenantId }: { tenantId: string }) {
               <tbody>
                 {backups.map((b: any, idx: number) => (
                   <tr key={b.filename} className="border-b border-line last:border-0">
-                    <td className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
-                    <td className="py-2.5 pr-3"><code className="text-[12px] break-all">{b.filename}</code></td>
-                    <td className="py-2.5 pr-3 text-muted">{formatBytes(b.sizeBytes)}</td>
-                    <td className="py-2.5 pr-3 text-muted">{fmtDateTime(b.createdAt)}</td>
-                    <td className="py-2.5 text-right">
+                    <td data-label="No" className="py-2.5 pr-3 text-center text-muted">{idx + 1}</td>
+                    <td data-label="File" className="py-2.5 pr-3"><code className="text-[12px] break-all">{b.filename}</code></td>
+                    <td data-label="Ukuran" className="py-2.5 pr-3 text-muted">{formatBytes(b.sizeBytes)}</td>
+                    <td data-label="Dibuat" className="py-2.5 pr-3 text-muted">{fmtDateTime(b.createdAt)}</td>
+                    <td data-label="Aksi" className="py-2.5 text-right">
                       <ActionMenu
                         items={[{ label: 'Restore', icon: History, disabled: busy !== '', onClick: () => restoreBackup(b.filename) }]}
                       />

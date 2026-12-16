@@ -108,7 +108,7 @@ export const TalDashboardPerformanceChart: React.FC<TalDashboardPerformanceChart
               className="absolute left-0 right-0 border-t border-dashed border-slate-300 pointer-events-none z-0"
               style={{ bottom: `${(100 / maxScore) * 80}px` }}
             >
-              <span className="absolute -top-3.5 left-0 text-[9px] font-bold text-slate-400 bg-white/95 px-1 py-0.5 rounded shadow-sm border border-slate-100">
+              <span className="absolute -top-3.5 left-0 text-[12px] font-bold text-slate-500 bg-white/95 px-1 py-0.5 rounded shadow-sm border border-slate-100">
                 Target 100%
               </span>
             </div>
@@ -120,7 +120,7 @@ export const TalDashboardPerformanceChart: React.FC<TalDashboardPerformanceChart
                 : 4;
               return (
                 <div key={idx} className="flex-1 h-full flex flex-col items-center justify-end gap-1.5 z-10 group">
-                  <span className="text-[10px] font-bold text-slate-700 opacity-90 group-hover:opacity-100 group-hover:scale-110 transition shrink-0">
+                  <span className="text-[12px] font-bold text-slate-700 opacity-90 group-hover:opacity-100 group-hover:scale-110 transition shrink-0">
                     {item.score}%
                   </span>
                   <div className="w-full max-w-[28px] bg-slate-100/90 rounded-t-md h-20 flex items-end justify-center overflow-hidden border-t border-x border-slate-200/50">
@@ -137,7 +137,7 @@ export const TalDashboardPerformanceChart: React.FC<TalDashboardPerformanceChart
           </div>
 
           {/* Week Labels */}
-          <div className="flex justify-between gap-2 px-2 pt-1.5 text-[10px] font-semibold text-slate-500">
+          <div className="flex justify-between gap-2 px-2 pt-1.5 text-[12px] font-semibold text-slate-500">
             {weeklyTrends.map((item, idx) => (
               <span
                 key={idx}
@@ -153,7 +153,7 @@ export const TalDashboardPerformanceChart: React.FC<TalDashboardPerformanceChart
         <div className="sm:col-span-5 bg-gradient-to-br from-slate-50 to-slate-100/70 rounded-xl border border-slate-200/90 p-3 flex flex-col justify-between text-center relative shadow-sm">
           <div>
             <div className="flex items-center justify-center gap-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+              <span className="text-[12px] font-bold text-slate-500 uppercase tracking-wider">
                 Capaian {monthName}
               </span>
             </div>
@@ -166,26 +166,26 @@ export const TalDashboardPerformanceChart: React.FC<TalDashboardPerformanceChart
               </span>
             </div>
 
-            <span className="text-[10px] text-slate-400 block mt-0.5">
+            <span className="text-[12px] text-slate-500 block mt-0.5">
               Target Bulanan: {monthlyTarget}%
             </span>
 
             {/* Score Formula Breakdown */}
             {scoreBreakdown && (
-              <div className="mt-1.5 pt-1.5 border-t border-slate-200/80 text-[10px] text-slate-500 text-left px-1 space-y-0.5">
+              <div className="mt-1.5 pt-1.5 border-t border-slate-200/80 text-[12px] text-slate-500 text-left px-1 space-y-0.5">
                 {isStructural ? (
                   <>
-                    <div className="flex justify-between items-center text-[9.5px]">
+                    <div className="flex justify-between items-center text-[12px]">
                       <span>Task Bulanan (20%):</span>
                       <span className="font-semibold text-slate-700">{scoreBreakdown.nilaiTaskBulanan}%</span>
                     </div>
-                    <div className="flex justify-between items-center text-[9.5px]">
+                    <div className="flex justify-between items-center text-[12px]">
                       <span>Avg Mingguan (80%):</span>
                       <span className="font-semibold text-slate-700">{scoreBreakdown.avgNilaiTalMingguan}%</span>
                     </div>
                   </>
                 ) : (
-                  <div className="flex justify-between items-center text-[9.5px]">
+                  <div className="flex justify-between items-center text-[12px]">
                     <span>Avg Mingguan:</span>
                     <span className="font-semibold text-slate-700">{scoreBreakdown.avgNilaiTalMingguan}%</span>
                   </div>
@@ -201,7 +201,7 @@ export const TalDashboardPerformanceChart: React.FC<TalDashboardPerformanceChart
                 style={{ width: `${Math.min(100, Math.max(0, (monthlyScore / monthlyTarget) * 100))}%` }}
               />
             </div>
-            <span className="text-[9px] text-slate-600 font-semibold block mt-1">
+            <span className="text-[12px] text-slate-600 font-semibold block mt-1">
               {monthlyScore >= monthlyTarget
                 ? '✅ Target Tercapai'
                 : monthlyScore > 0

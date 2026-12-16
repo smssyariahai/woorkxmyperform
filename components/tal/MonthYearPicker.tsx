@@ -106,7 +106,7 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
     <div className={`relative text-left ${className}`} ref={containerRef}>
       <div className="flex flex-col gap-0.5 w-full">
         {label && (
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+          <span className="text-[12px] font-bold text-slate-500 uppercase tracking-wider">
             {label}
           </span>
         )}
@@ -121,7 +121,7 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
               {currentMonthShort} {value.year}
             </span>
           </div>
-          <ChevronDown size={13} className={`text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+          <ChevronDown size={13} className={`text-slate-500 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
         </button>
       </div>
 
@@ -158,7 +158,7 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
                   className="px-3 py-1 rounded-lg hover:bg-blue-50 text-slate-900 hover:text-blue-700 font-extrabold text-sm tracking-tight transition cursor-pointer flex items-center gap-1"
                 >
                   <span>{tempYear}</span>
-                  <ChevronDown size={13} className="text-slate-400" />
+                  <ChevronDown size={13} className="text-slate-500" />
                 </button>
 
                 <div className="flex items-center gap-1">
@@ -174,7 +174,7 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
                     type="button"
                     onClick={() => setIsOpen(false)}
                     title="Tutup"
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition cursor-pointer"
                   >
                     <X size={15} />
                   </button>
@@ -236,7 +236,7 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
                     type="button"
                     onClick={() => setViewMode('month')}
                     title="Tutup Pilihan Tahun"
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition cursor-pointer"
                   >
                     <X size={15} />
                   </button>
@@ -269,7 +269,7 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewMode('month')}
-                  className="text-[11px] font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer"
+                  className="text-[12px] font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer"
                 >
                   Kembali ke Bulan
                 </button>

@@ -27,10 +27,10 @@ export const TalGamificationHeroBanner: React.FC<TalGamificationHeroBannerProps>
 
         {/* Top Tag & Season */}
         <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
-          <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md border border-white/25 text-white">
+          <span className="text-[12px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md border border-white/25 text-white">
             SEASON {seasonYear} • GAMIFIKASI TAL
           </span>
-          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-sm animate-pulse">
+          <span className="text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-sm animate-pulse">
             NEW
           </span>
         </div>
@@ -101,7 +101,7 @@ export const TalGamificationHeroBanner: React.FC<TalGamificationHeroBannerProps>
             <Flame size={15} className="text-yellow-200 animate-bounce" />
             <span>DISIPLIN TERBAIK</span>
           </div>
-          <span className="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full border border-white/20">
+          <span className="text-[12px] font-bold bg-white/20 px-2 py-0.5 rounded-full border border-white/20">
             Pekan Ini
           </span>
         </div>
@@ -122,7 +122,7 @@ export const TalGamificationHeroBanner: React.FC<TalGamificationHeroBannerProps>
           </div>
 
           <div className="mt-4 bg-black/15 rounded-2xl p-2.5 border border-white/10">
-            <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+            <div className="flex items-center justify-between text-[12px] font-bold mb-1">
               <span>Progres Rekor</span>
               <span>{Math.min(100, Math.round((currentStreak / 30) * 100))}%</span>
             </div>
@@ -132,7 +132,7 @@ export const TalGamificationHeroBanner: React.FC<TalGamificationHeroBannerProps>
                 style={{ width: `${Math.min(100, Math.max(8, (currentStreak / 30) * 100))}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] text-amber-100/90 mt-1.5">
+            <div className="flex items-center justify-between text-[12px] text-amber-100/90 mt-1.5">
               <span>{currentStreak} hari aktif</span>
               <span>Sisa {Math.max(0, 30 - currentStreak)} hari lagi</span>
             </div>
@@ -140,7 +140,7 @@ export const TalGamificationHeroBanner: React.FC<TalGamificationHeroBannerProps>
         </div>
 
         <div className="relative z-10 pt-1">
-          <p className="text-[11px] text-amber-100/90 italic text-center">
+          <p className="text-[12px] text-amber-100/90 italic text-center">
             "Disiplin adalah jembatan antara tujuan dan pencapaian."
           </p>
         </div>

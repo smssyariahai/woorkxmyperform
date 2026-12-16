@@ -731,7 +731,7 @@ export function TalAdminDatabaseTab() {
             )}
             <span className="text-xs sm:text-sm font-semibold">{feedback.message}</span>
           </div>
-          <button type="button" onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-600">
+          <button type="button" onClick={() => setFeedback(null)} className="text-slate-500 hover:text-slate-600">
             <X size={16} />
           </button>
         </div>
@@ -799,7 +799,7 @@ export function TalAdminDatabaseTab() {
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
               <input
                 type="text"
                 placeholder="Cari nama, email, divisi..."
@@ -811,7 +811,7 @@ export function TalAdminDatabaseTab() {
                 <button
                   type="button"
                   onClick={() => setUserSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
                 >
                   <X size={14} />
                 </button>
@@ -852,7 +852,7 @@ export function TalAdminDatabaseTab() {
                   <th className="py-3 px-4 text-center">
                     <div className="flex items-center justify-center gap-1.5">
                       <span className="text-blue-700 font-bold">TAL Harian</span>
-                      <button type="button" onClick={() => handleSetAllObligations('daily', !Object.values(obligations).every((o) => o.daily))} title="Toggle Semua Harian" className="text-slate-400 hover:text-blue-600">
+                      <button type="button" onClick={() => handleSetAllObligations('daily', !Object.values(obligations).every((o) => o.daily))} title="Toggle Semua Harian" className="text-slate-500 hover:text-blue-600">
                         <Check size={13} />
                       </button>
                     </div>
@@ -860,7 +860,7 @@ export function TalAdminDatabaseTab() {
                   <th className="py-3 px-4 text-center">
                     <div className="flex items-center justify-center gap-1.5">
                       <span className="text-amber-700 font-bold">TAL Mingguan</span>
-                      <button type="button" onClick={() => handleSetAllObligations('weekly', !Object.values(obligations).every((o) => o.weekly))} title="Toggle Semua Mingguan" className="text-slate-400 hover:text-amber-600">
+                      <button type="button" onClick={() => handleSetAllObligations('weekly', !Object.values(obligations).every((o) => o.weekly))} title="Toggle Semua Mingguan" className="text-slate-500 hover:text-amber-600">
                         <Check size={13} />
                       </button>
                     </div>
@@ -868,7 +868,7 @@ export function TalAdminDatabaseTab() {
                   <th className="py-3 px-4 text-center">
                     <div className="flex items-center justify-center gap-1.5">
                       <span className="text-emerald-700 font-bold">TAL Bulanan</span>
-                      <button type="button" onClick={() => handleSetAllObligations('monthly', !Object.values(obligations).every((o) => o.monthly))} title="Toggle Semua Bulanan" className="text-slate-400 hover:text-emerald-600">
+                      <button type="button" onClick={() => handleSetAllObligations('monthly', !Object.values(obligations).every((o) => o.monthly))} title="Toggle Semua Bulanan" className="text-slate-500 hover:text-emerald-600">
                         <Check size={13} />
                       </button>
                     </div>
@@ -879,7 +879,7 @@ export function TalAdminDatabaseTab() {
               <tbody className="divide-y divide-slate-100">
                 {loadingUsers || loadingObligations ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-8 text-slate-400">
+                    <td colSpan={7} className="text-center py-8 text-slate-500">
                       <div className="flex items-center justify-center gap-2">
                         <RefreshCw size={16} className="animate-spin text-blue-600" />
                         <span>Memuat data kewajiban pengguna...</span>
@@ -888,7 +888,7 @@ export function TalAdminDatabaseTab() {
                   </tr>
                 ) : filteredUsersList.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-8 text-slate-400">Tidak ada pengguna yang cocok dengan kriteria pencarian.</td>
+                    <td colSpan={7} className="text-center py-8 text-slate-500">Tidak ada pengguna yang cocok dengan kriteria pencarian.</td>
                   </tr>
                 ) : (
                   filteredUsersList.map((userItem, idx) => {
@@ -897,7 +897,7 @@ export function TalAdminDatabaseTab() {
                     const isAllInactive = !obl.daily && !obl.weekly && !obl.monthly;
                     return (
                       <tr key={userItem.id} className="hover:bg-slate-50/80 transition">
-                        <td className="py-3 px-4 text-center text-slate-400 font-mono text-[11px]">{idx + 1}</td>
+                        <td className="py-3 px-4 text-center text-slate-500 font-mono text-[12px]">{idx + 1}</td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs uppercase">
@@ -905,13 +905,13 @@ export function TalAdminDatabaseTab() {
                             </div>
                             <div>
                               <div className="font-bold text-slate-900">{userItem.nama}</div>
-                              <div className="text-[11px] text-slate-400 font-mono">{userItem.email}</div>
+                              <div className="text-[12px] text-slate-500 font-mono">{userItem.email}</div>
                             </div>
                           </div>
                         </td>
                         <td className="py-3 px-4">
                           <div className="text-slate-700 font-medium">{userItem.posisi || userItem.role || '-'}</div>
-                          <div className="text-[11px] text-slate-400">{userItem.divisi || 'Semua Divisi'}</div>
+                          <div className="text-[12px] text-slate-500">{userItem.divisi || 'Semua Divisi'}</div>
                         </td>
                         {(
                           [
@@ -928,7 +928,7 @@ export function TalAdminDatabaseTab() {
                                 onChange={() => handleToggleObligation(userItem.id, field)}
                                 className={`w-4 h-4 rounded border-slate-300 focus:ring-blue-500 cursor-pointer ${checkClass}`}
                               />
-                              <span className={`text-[11px] font-semibold ${obl[field] ? labelClass : 'text-slate-400 line-through'}`}>
+                              <span className={`text-[12px] font-semibold ${obl[field] ? labelClass : 'text-slate-500 line-through'}`}>
                                 {obl[field] ? onLabel : offLabel}
                               </span>
                             </label>
@@ -936,18 +936,18 @@ export function TalAdminDatabaseTab() {
                         ))}
                         <td className="py-3 px-4 text-center">
                           {isAllActive ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full font-bold text-[10px]">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full font-bold text-[12px]">
                               <CheckCircle2 size={12} /> Semua Tab Aktif
                             </span>
                           ) : isAllInactive ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 text-rose-700 rounded-full font-bold text-[10px]">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 text-rose-700 rounded-full font-bold text-[12px]">
                               <UserX size={12} /> Semua Tab Nonaktif
                             </span>
                           ) : (
                             <div className="flex items-center justify-center gap-1">
-                              {obl.daily && <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded text-[10px] font-bold">Harian</span>}
-                              {obl.weekly && <span className="px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded text-[10px] font-bold">Mingguan</span>}
-                              {obl.monthly && <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[10px] font-bold">Bulanan</span>}
+                              {obl.daily && <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded text-[12px] font-bold">Harian</span>}
+                              {obl.weekly && <span className="px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded text-[12px] font-bold">Mingguan</span>}
+                              {obl.monthly && <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[12px] font-bold">Bulanan</span>}
                             </div>
                           )}
                         </td>
@@ -995,51 +995,51 @@ export function TalAdminDatabaseTab() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Aturan Kunci Otomatis</span>
+              <span className="text-[12px] font-bold text-slate-500 uppercase tracking-wider block">Aturan Kunci Otomatis</span>
               <div className="flex items-center gap-2 mt-1">
                 <Clock size={16} className="text-blue-600" />
                 <span className="text-sm font-extrabold text-slate-800">
                   H+{deadlineSettings?.systemLockMonthlyDays ?? 5} Hari Kerja ({deadlineSettings?.systemLockMonthlyTime || '16:00'} WIB)
                 </span>
               </div>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">Dihitung dari akhir bulan kalender</span>
+              <span className="text-[12px] text-slate-500 mt-0.5 block">Dihitung dari akhir bulan kalender</span>
             </div>
             <div className="p-3.5 bg-rose-50/70 border border-rose-200 rounded-xl">
-              <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider block">Total Bulan Terkunci ({monthLockSelectedYear})</span>
+              <span className="text-[12px] font-bold text-rose-700 uppercase tracking-wider block">Total Bulan Terkunci ({monthLockSelectedYear})</span>
               <div className="flex items-center gap-2 mt-1">
                 <Lock size={16} className="text-rose-600" />
                 <span className="text-base font-extrabold text-rose-900">
                   {INDONESIAN_MONTHS.filter((_, idx) => checkIsTalMonthLocked(monthLockSelectedYear, idx + 1, holidays, deadlineSettings, monthLocks, new Date(), cutiDates).isLocked).length} / 12 Bulan
                 </span>
               </div>
-              <span className="text-[10px] text-rose-600/80 mt-0.5 block">Seluruh data TAL pada bulan ini dikunci</span>
+              <span className="text-[12px] text-rose-600/80 mt-0.5 block">Seluruh data TAL pada bulan ini dikunci</span>
             </div>
             <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl">
-              <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">Total Bulan Terbuka ({monthLockSelectedYear})</span>
+              <span className="text-[12px] font-bold text-emerald-700 uppercase tracking-wider block">Total Bulan Terbuka ({monthLockSelectedYear})</span>
               <div className="flex items-center gap-2 mt-1">
                 <Unlock size={16} className="text-emerald-600" />
                 <span className="text-base font-extrabold text-emerald-900">
                   {INDONESIAN_MONTHS.filter((_, idx) => !checkIsTalMonthLocked(monthLockSelectedYear, idx + 1, holidays, deadlineSettings, monthLocks, new Date(), cutiDates).isLocked).length} / 12 Bulan
                 </span>
               </div>
-              <span className="text-[10px] text-emerald-600/80 mt-0.5 block">User bebas mengisi & mengelola TAL</span>
+              <span className="text-[12px] text-emerald-600/80 mt-0.5 block">User bebas mengisi & mengelola TAL</span>
             </div>
             <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl">
-              <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">Override Manual Admin</span>
+              <span className="text-[12px] font-bold text-amber-700 uppercase tracking-wider block">Override Manual Admin</span>
               <div className="flex items-center gap-2 mt-1">
                 <Sliders size={16} className="text-amber-600" />
                 <span className="text-base font-extrabold text-amber-900">
                   {INDONESIAN_MONTHS.filter((_, idx) => checkIsTalMonthLocked(monthLockSelectedYear, idx + 1, holidays, deadlineSettings, monthLocks, new Date(), cutiDates).isManualOverride).length} Bulan
                 </span>
               </div>
-              <span className="text-[10px] text-amber-600/80 mt-0.5 block">Status dikendalikan manual oleh Admin</span>
+              <span className="text-[12px] text-amber-600/80 mt-0.5 block">Status dikendalikan manual oleh Admin</span>
             </div>
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold text-[11px]">
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold text-[12px]">
                   <th className="py-3 px-4 w-12 text-center">No</th>
                   <th className="py-3 px-4 min-w-[140px]">Bulan & Periode</th>
                   <th className="py-3 px-4 min-w-[180px]">Batas Kunci Otomatis</th>
@@ -1061,17 +1061,17 @@ export function TalAdminDatabaseTab() {
                         <div className="font-bold text-slate-900 flex items-center gap-1.5">
                           <span>{mName} {monthLockSelectedYear}</span>
                           {isCurrentMonth && (
-                            <span className="text-[9px] px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded font-bold uppercase">Bulan Ini</span>
+                            <span className="text-[12px] px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded font-bold uppercase">Bulan Ini</span>
                           )}
                         </div>
-                        <span className="text-[10px] text-slate-400 font-mono">ID: {monthKey}</span>
+                        <span className="text-[12px] text-slate-500 font-mono">ID: {monthKey}</span>
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-1.5 text-slate-700 font-medium">
-                          <Clock size={13} className="text-slate-400 shrink-0" />
+                          <Clock size={13} className="text-slate-500 shrink-0" />
                           <span>{lockStatus.deadlineDateStr} ({lockStatus.deadlineTimeStr} WIB)</span>
                         </div>
-                        <span className="text-[10px] text-slate-400">H+{deadlineSettings?.systemLockMonthlyDays ?? 5} Hari Kerja akhir bulan</span>
+                        <span className="text-[12px] text-slate-500">H+{deadlineSettings?.systemLockMonthlyDays ?? 5} Hari Kerja akhir bulan</span>
                       </td>
                       <td className="py-3 px-4">
                         {lockStatus.isLocked ? (
@@ -1101,12 +1101,12 @@ export function TalAdminDatabaseTab() {
                       <td className="py-3 px-4 text-slate-600">
                         {lockStatus.isManualOverride ? (
                           <div className="space-y-0.5">
-                            <div className="text-[11px] font-bold text-slate-800">Oleh: {lockStatus.lockedBy || 'Administrator'}</div>
-                            {lockStatus.reason && <p className="text-[11px] text-slate-600 italic line-clamp-2">&ldquo;{lockStatus.reason}&rdquo;</p>}
-                            {lockStatus.lockedAt && <div className="text-[10px] text-slate-400">{new Date(lockStatus.lockedAt).toLocaleString('id-ID')}</div>}
+                            <div className="text-[12px] font-bold text-slate-800">Oleh: {lockStatus.lockedBy || 'Administrator'}</div>
+                            {lockStatus.reason && <p className="text-[12px] text-slate-600 italic line-clamp-2">&ldquo;{lockStatus.reason}&rdquo;</p>}
+                            {lockStatus.lockedAt && <div className="text-[12px] text-slate-500">{new Date(lockStatus.lockedAt).toLocaleString('id-ID')}</div>}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400 italic">Mengikuti jadwal otomatis sistem (H+{deadlineSettings?.systemLockMonthlyDays ?? 5})</span>
+                          <span className="text-[12px] text-slate-500 italic">Mengikuti jadwal otomatis sistem (H+{deadlineSettings?.systemLockMonthlyDays ?? 5})</span>
                         )}
                       </td>
                       <td className="py-3 px-4 text-right">
@@ -1213,7 +1213,7 @@ export function TalAdminDatabaseTab() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {queriedLocks.length === 0 ? (
-                      <tr><td colSpan={7} className="text-center py-8 text-slate-400">Tidak ada data rencana terkunci yang ditemukan.</td></tr>
+                      <tr><td colSpan={7} className="text-center py-8 text-slate-500">Tidak ada data rencana terkunci yang ditemukan.</td></tr>
                     ) : (
                       queriedLocks.map((lock) => {
                         const isSelected = selectedLockIds.has(lock.id);
@@ -1231,29 +1231,29 @@ export function TalAdminDatabaseTab() {
                                 </div>
                                 <div>
                                   <div className="font-bold text-slate-900">{userInfo.name}</div>
-                                  {userInfo.email && <div className="text-[11px] text-slate-400 font-mono">{userInfo.email}</div>}
+                                  {userInfo.email && <div className="text-[12px] text-slate-500 font-mono">{userInfo.email}</div>}
                                 </div>
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${lock.scope === 'weekly' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                              <span className={`px-2 py-0.5 rounded text-[12px] font-bold ${lock.scope === 'weekly' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
                                 {lock.scope === 'weekly' ? 'Mingguan' : lock.scope === 'monthly' ? 'Bulanan' : 'Harian'}
                               </span>
                             </td>
                             <td className="py-2.5 px-3 font-semibold text-slate-800">{formattedPeriod}</td>
                             <td className="py-2.5 px-3">
                               {lock.isPlanLocked ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 text-rose-700 rounded-full font-bold text-[10px]">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 text-rose-700 rounded-full font-bold text-[12px]">
                                   <AlertTriangle size={11} /> Terkunci
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full font-bold text-[10px]">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full font-bold text-[12px]">
                                   <Unlock size={11} /> Terbuka
                                 </span>
                               )}
                             </td>
-                            <td className="py-2.5 px-3 text-slate-500 text-[11px]">{lock.planLockedAt ? new Date(lock.planLockedAt).toLocaleString('id-ID') : '-'}</td>
-                            <td className="py-2.5 px-3 text-slate-500 text-[11px] italic">{lock.lockNotes || '-'}</td>
+                            <td className="py-2.5 px-3 text-slate-500 text-[12px]">{lock.planLockedAt ? new Date(lock.planLockedAt).toLocaleString('id-ID') : '-'}</td>
+                            <td className="py-2.5 px-3 text-slate-500 text-[12px] italic">{lock.lockNotes || '-'}</td>
                           </tr>
                         );
                       })
@@ -1335,7 +1335,7 @@ export function TalAdminDatabaseTab() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {queriedReports.length === 0 ? (
-                      <tr><td colSpan={7} className="text-center py-8 text-slate-400">Tidak ada data laporan yang ditemukan.</td></tr>
+                      <tr><td colSpan={7} className="text-center py-8 text-slate-500">Tidak ada data laporan yang ditemukan.</td></tr>
                     ) : (
                       queriedReports.map((report) => {
                         const isSelected = selectedReportIds.has(report.id);
@@ -1358,12 +1358,12 @@ export function TalAdminDatabaseTab() {
                                 </div>
                                 <div>
                                   <div className="font-bold text-slate-900">{userInfo.name}</div>
-                                  {userInfo.email && <div className="text-[11px] text-slate-400 font-mono">{userInfo.email}</div>}
+                                  {userInfo.email && <div className="text-[12px] text-slate-500 font-mono">{userInfo.email}</div>}
                                 </div>
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${report.scope === 'daily' ? 'bg-blue-50 text-blue-700' : report.scope === 'weekly' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                              <span className={`px-2 py-0.5 rounded text-[12px] font-bold ${report.scope === 'daily' ? 'bg-blue-50 text-blue-700' : report.scope === 'weekly' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
                                 {report.scope === 'daily' ? 'Harian' : report.scope === 'weekly' ? 'Mingguan' : 'Bulanan'}
                               </span>
                             </td>
@@ -1375,7 +1375,7 @@ export function TalAdminDatabaseTab() {
                                 else if (cleanReason.toLowerCase().startsWith('cuti:')) cleanReason = cleanReason.replace(/^cuti:\s*/i, '');
                                 return (
                                   <div className="mt-1 flex items-center">
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-200/90 rounded-full font-bold text-[10px]">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-200/90 rounded-full font-bold text-[12px]">
                                       <Palmtree size={11} className="text-amber-600 shrink-0" />
                                       <span>Cuti{cleanReason && cleanReason !== 'Cuti' && cleanReason !== 'Izin/Cuti saat hari berjalan' ? `: ${cleanReason}` : ''}</span>
                                     </span>
@@ -1385,15 +1385,15 @@ export function TalAdminDatabaseTab() {
                             </td>
                             <td className="py-2.5 px-3">
                               {report.isReported ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full font-bold text-[10px]">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full font-bold text-[12px]">
                                   <CheckCircle2 size={11} /> Sudah Dilaporkan
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full font-bold text-[10px]">Belum Lapor</span>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full font-bold text-[12px]">Belum Lapor</span>
                               )}
                             </td>
                             <td className="py-2.5 px-3 font-bold text-slate-900">{scoreNum !== null ? `${scoreNum}%` : '-'}</td>
-                            <td className="py-2.5 px-3 text-slate-500 text-[11px]">{report.reportedAt ? new Date(report.reportedAt).toLocaleString('id-ID') : '-'}</td>
+                            <td className="py-2.5 px-3 text-slate-500 text-[12px]">{report.reportedAt ? new Date(report.reportedAt).toLocaleString('id-ID') : '-'}</td>
                           </tr>
                         );
                       })
@@ -1427,7 +1427,7 @@ export function TalAdminDatabaseTab() {
             </button>
           </div>
           <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
             <input
               type="text"
               placeholder="Cari admin, aksi, alasan..."
@@ -1451,7 +1451,7 @@ export function TalAdminDatabaseTab() {
               <tbody className="divide-y divide-slate-100">
                 {loadingAuditLogs ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-8 text-slate-400">
+                    <td colSpan={6} className="text-center py-8 text-slate-500">
                       <div className="flex items-center justify-center gap-2">
                         <RefreshCw size={16} className="animate-spin text-blue-600" />
                         <span>Memuat log riwayat aksi...</span>
@@ -1459,18 +1459,18 @@ export function TalAdminDatabaseTab() {
                     </td>
                   </tr>
                 ) : filteredAuditLogs.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-8 text-slate-400">Belum ada riwayat aksi administratif tercatat.</td></tr>
+                  <tr><td colSpan={6} className="text-center py-8 text-slate-500">Belum ada riwayat aksi administratif tercatat.</td></tr>
                 ) : (
                   filteredAuditLogs.map((log, idx) => (
                     <tr key={log.id || idx} className="hover:bg-slate-50 transition">
-                      <td className="py-2.5 px-4 text-center text-slate-400 font-mono text-[11px]">{idx + 1}</td>
-                      <td className="py-2.5 px-4 text-slate-500 font-mono text-[11px]">{log.createdAt ? new Date(log.createdAt).toLocaleString('id-ID') : '-'}</td>
+                      <td className="py-2.5 px-4 text-center text-slate-500 font-mono text-[12px]">{idx + 1}</td>
+                      <td className="py-2.5 px-4 text-slate-500 font-mono text-[12px]">{log.createdAt ? new Date(log.createdAt).toLocaleString('id-ID') : '-'}</td>
                       <td className="py-2.5 px-4">
                         <div className="font-bold text-slate-900">{log.adminName}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">{log.adminEmail}</div>
+                        <div className="text-[12px] text-slate-500 font-mono">{log.adminEmail}</div>
                       </td>
                       <td className="py-2.5 px-4">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        <span className={`px-2 py-0.5 rounded text-[12px] font-bold ${
                           log.actionType === 'delete_tasks' ? 'bg-rose-50 text-rose-700' :
                           log.actionType === 'unlock_plans' ? 'bg-amber-50 text-amber-700' :
                           log.actionType === 'reset_reports' ? 'bg-emerald-50 text-emerald-700' :
@@ -1666,10 +1666,10 @@ function LockFilterPanel({
           <Filter size={14} className={accentIcon} />
           <span>{filterTitle}</span>
           {!filterOpen && (
-            <span className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ml-2 ${accentChip}`}>{summary}</span>
+            <span className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[12px] font-medium border ml-2 ${accentChip}`}>{summary}</span>
           )}
         </div>
-        <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-[11px]">
+        <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-[12px]">
           <span>{filterOpen ? 'Sembunyikan' : 'Buka Filter'}</span>
           <ChevronDown size={16} className={`transition-transform duration-200 ${filterOpen ? 'rotate-180' : ''}`} />
         </div>

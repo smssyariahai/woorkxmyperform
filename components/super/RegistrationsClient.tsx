@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
 import { ListChecks } from 'lucide-react';
 import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 
@@ -196,13 +197,13 @@ export function RegistrationsClient() {
       )}
 
       {loading ? (
-        <Card><p className="py-8 text-center text-sm text-muted">Memuat antrean pendaftaran…</p></Card>
+        <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat antrean pendaftaran…" /></Card>
       ) : items.length === 0 ? (
         <Card><p className="py-8 text-center text-sm text-muted">Tidak ada pendaftaran pada filter ini.</p></Card>
       ) : (
         <Card className="!p-0 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] text-left text-[13.5px]">
+            <table className="w-full min-w-[1080px] text-left text-[13.5px] table-cards">
               <thead>
                 <tr className="border-b border-line bg-canvas text-muted">
                   <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
@@ -231,39 +232,39 @@ export function RegistrationsClient() {
                     .join(' · ');
                   return (
                     <tr key={it.id} className="border-b border-line align-top last:border-0 hover:bg-canvas/60">
-                      <td className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="No" className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
+                      <td data-label="Perusahaan" className="px-4 py-3">
                         <Link href={`/admin/verifikasi-pendaftaran/${it.id}`} className="font-bold text-ink hover:text-brand">
                           {it.companyName}
                         </Link>
                         {subline && <span className="block text-[12px] text-muted">{subline}</span>}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td data-label="Badan Usaha / Kota" className="px-4 py-3 whitespace-nowrap">
                         <span className="block">{it.legalEntityType || '—'}</span>
                         <span className="text-[12px] text-muted">{it.city || '—'}</span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="PIC" className="px-4 py-3">
                         <span className="block font-medium text-ink">{it.picName}</span>
                         <span className="block break-all text-[12px] text-muted">{it.picEmail}</span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Paket" className="px-4 py-3">
                         <span className="block">{it.packageSummary?.userTierName ?? '—'} · {it.packageSummary?.storageTierName ?? '—'}</span>
                         {(it.packageSummary?.moduleNames?.length ?? 0) > 0 && (
                           <span className="block text-[12px] text-muted">{it.packageSummary.moduleNames.join(', ')}</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-ink">
+                      <td data-label="Harga / bln" className="px-4 py-3 text-right font-semibold whitespace-nowrap text-ink">
                         {it.packageSummary?.monthlyPrice !== null && it.packageSummary?.monthlyPrice !== undefined
                           ? formatIDR(it.packageSummary.monthlyPrice)
                           : 'Harga khusus'}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-muted">
+                      <td data-label="Mulai" className="px-4 py-3 whitespace-nowrap text-muted">
                         {it.startChoice === 'TRIAL' ? 'Trial 30 hari' : 'Langsung berlangganan'}
                         <span className="block text-[12px]">{it.billingCycle === 'YEARLY' ? 'Tahunan' : 'Bulanan'}</span>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap"><Badge tone={meta.tone}>{meta.label}</Badge></td>
-                      <td className="px-4 py-3 whitespace-nowrap text-muted">{fmtDate(it.createdAt)}</td>
-                      <td className="px-4 py-3 text-right">
+                      <td data-label="Status" className="px-4 py-3 whitespace-nowrap"><Badge tone={meta.tone}>{meta.label}</Badge></td>
+                      <td data-label="Didaftarkan" className="px-4 py-3 whitespace-nowrap text-muted">{fmtDate(it.createdAt)}</td>
+                      <td data-label="Aksi" className="px-4 py-3 text-right">
                         <Link href={`/admin/verifikasi-pendaftaran/${it.id}`} className="btn-ghost !px-3 !py-1.5 text-[12px]">Detail</Link>
                       </td>
                     </tr>

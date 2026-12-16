@@ -42,7 +42,7 @@ export const TalFloatingActionBar: React.FC<TalFloatingActionBarProps> = ({
       <div className="bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 px-4 py-2.5 flex items-center gap-2 sm:gap-4 flex-wrap max-w-2xl pointer-events-auto">
         {/* Count & Select All */}
         <div className="flex items-center gap-2 pr-2 border-r border-slate-700 text-xs font-bold">
-          <span className="bg-blue-600 text-white px-2 py-0.5 rounded-full text-[11px]">
+          <span className="bg-blue-600 text-white px-2 py-0.5 rounded-full text-[12px]">
             {selectedCount}
           </span>
           <span className="hidden sm:inline text-slate-300">terpilih</span>
@@ -50,7 +50,7 @@ export const TalFloatingActionBar: React.FC<TalFloatingActionBarProps> = ({
             <button
               type="button"
               onClick={onSelectAll}
-              className="text-[11px] text-blue-400 hover:text-blue-300 ml-1 underline cursor-pointer"
+              className="text-[12px] text-blue-400 hover:text-blue-300 ml-1 underline cursor-pointer"
             >
               Semua ({totalCount})
             </button>
@@ -76,7 +76,7 @@ export const TalFloatingActionBar: React.FC<TalFloatingActionBarProps> = ({
             <option value="pending">Set ke PENDING</option>
             <option value="done">Set ke DONE</option>
           </select>
-          <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400" />
+          <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500" />
         </div>
 
         {/* Copy to date/week/month */}

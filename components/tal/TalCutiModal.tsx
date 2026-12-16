@@ -70,10 +70,10 @@ export const TalCutiModal: React.FC<TalCutiModalProps> = ({
                   ? 'Pengajuan Cuti (Tahap Realisasi)'
                   : 'Tandai Sebagai Hari Cuti'}
               </h3>
-              <p className="text-[11px] text-amber-800 font-semibold">Tanggal: {dateStr}</p>
+              <p className="text-[12px] text-amber-800 font-semibold">Tanggal: {dateStr}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer">
+          <button type="button" onClick={onClose} className="p-1 text-slate-500 hover:text-slate-700 rounded-lg cursor-pointer">
             <X size={18} />
           </button>
         </div>

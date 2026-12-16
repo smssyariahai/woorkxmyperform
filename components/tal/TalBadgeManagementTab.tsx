@@ -388,7 +388,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
         {/* Search & Add button */}
         <div className="flex items-center gap-2">
           <div className="relative w-64 max-w-sm">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               placeholder="Cari lencana..."
@@ -414,7 +414,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[12px] tracking-wider">
               <tr>
                 <th className="py-2.5 px-3 w-11 text-center">No</th>
                 <th className="py-2.5 px-3">Lencana</th>
@@ -428,13 +428,13 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                  <td colSpan={7} className="py-8 text-center text-slate-500">
                     Memuat katalog lencana...
                   </td>
                 </tr>
               ) : filteredBadges.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                  <td colSpan={7} className="py-8 text-center text-slate-500">
                     Tidak ada lencana ditemukan.
                   </td>
                 </tr>
@@ -446,7 +446,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                   return (
                     <tr key={badge.id} className="hover:bg-slate-50/70 transition-colors">
                       {/* No */}
-                      <td className="py-2.5 px-3 text-center text-slate-400 font-medium">{idx + 1}</td>
+                      <td className="py-2.5 px-3 text-center text-slate-500 font-medium">{idx + 1}</td>
                       {/* Name & Icon */}
                       <td className="py-2.5 px-3">
                         <div className="flex items-center gap-2.5">
@@ -460,17 +460,17 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title="Glowing Effect" />
                               )}
                             </div>
-                            <span className="text-[10px] font-mono text-slate-400">{badge.code}</span>
+                            <span className="text-[12px] font-mono text-slate-500">{badge.code}</span>
                           </div>
                         </div>
                       </td>
 
                       {/* Category & Metric */}
                       <td className="py-2.5 px-3">
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 uppercase tracking-wide mb-0.5">
+                        <span className="inline-block px-2 py-0.5 rounded text-[12px] font-semibold bg-slate-100 text-slate-700 uppercase tracking-wide mb-0.5">
                           {badge.category}
                         </span>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[12px] text-slate-500">
                           {badge.metricUnit}
                         </div>
                       </td>
@@ -480,7 +480,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                         <span className="font-bold text-slate-800 text-xs">
                           Level {maxLvl}
                         </span>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[12px] text-slate-500">
                           {maxLvl === 1 ? 'Single-Tier (Bronze)' : `${BADGE_TIERS[maxLvl]?.name} ${BADGE_TIERS[maxLvl]?.emoji}`}
                         </div>
                       </td>
@@ -491,7 +491,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                           {activeLevels.map((lvl) => (
                             <span
                               key={lvl.level}
-                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${BADGE_TIERS[lvl.level].badgeClass}`}
+                              className={`px-1.5 py-0.5 rounded text-[12px] font-bold border ${BADGE_TIERS[lvl.level].badgeClass}`}
                               title={`${BADGE_TIERS[lvl.level].name}: target ${lvl.target} ${badge.metricUnit}`}
                             >
                               {BADGE_TIERS[lvl.level].emoji} {lvl.target}
@@ -503,17 +503,17 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                       {/* Status */}
                       <td className="py-2.5 px-3">
                         {badge.status === 'active' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                             Aktif
                           </span>
                         ) : badge.status === 'inactive' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                             Nonaktif
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                             <Archive size={10} />
                             Diarsipkan
                           </span>
@@ -574,7 +574,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition-colors cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 p-1 rounded-lg transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -585,7 +585,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
               {/* Field Identitas */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
                     Kode Unik
                   </label>
                   <input
@@ -600,7 +600,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
                     Judul Lencana
                   </label>
                   <input
@@ -616,7 +616,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
 
               {/* Deskripsi */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[12px] font-semibold text-slate-700 mb-1">
                   Deskripsi Motivasi
                 </label>
                 <textarea
@@ -631,7 +631,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
               {/* Kategori, Icon, Satuan Target */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
                     Kategori
                   </label>
                   <select
@@ -648,7 +648,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
                     Icon Visual
                   </label>
                   <select
@@ -663,7 +663,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
                     Satuan Target
                   </label>
                   <input
@@ -678,7 +678,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
 
               {/* Tipe Metrik (tambahan WOORK: backup tidak menyediakan UI-nya) */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[12px] font-semibold text-slate-700 mb-1">
                   Tipe Metrik (yang dihitung sistem)
                 </label>
                 <select
@@ -690,7 +690,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                     <option key={m.value} value={m.value}>{m.label}</option>
                   ))}
                 </select>
-                <p className="text-[10px] text-slate-500 mt-1">
+                <p className="text-[12px] text-slate-500 mt-1">
                   Menentukan angka apa yang dihitung evaluasi gamifikasi untuk lencana ini.
                 </p>
               </div>
@@ -702,7 +702,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                     <label className="block text-xs font-bold text-slate-800">
                       Batas Level Maksimal (max_level)
                     </label>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[12px] text-slate-500">
                       Tentukan tingkatan lencana ini ingin berjalan sampai level berapa.
                     </p>
                   </div>
@@ -721,13 +721,13 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
 
                 {/* Preset Helper Button */}
                 <div className="flex items-center justify-between pt-2 border-t border-slate-200/80">
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[12px] text-slate-500">
                     Bebas mengisi angka manual, atau gunakan preset cepat:
                   </span>
                   <button
                     type="button"
                     onClick={handleApply2xPreset}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-md transition-colors"
+                    className="flex items-center gap-1 text-[12px] font-semibold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-md transition-colors"
                   >
                     <Wand2 size={12} />
                     <span>Isi Rekomendasi Kelipatan 2x</span>
@@ -744,7 +744,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
                 {TIER_META.filter((t) => t.level <= formMaxLevel).map((t) => (
                   <div key={t.level} className={`flex items-center gap-2 p-2 rounded-lg border ${t.rowClass}`}>
                     <div className="w-6 text-base text-center">{t.emoji}</div>
-                    <div className="w-24 font-bold text-[11px] text-slate-700">Level {t.level} ({t.name})</div>
+                    <div className="w-24 font-bold text-[12px] text-slate-700">Level {t.level} ({t.name})</div>
                     <div className="flex-1">
                       <input
                         type="number"
@@ -776,7 +776,7 @@ export const TalBadgeManagementTab: React.FC<TalBadgeManagementTabProps> = ({ ca
               </div>
 
               {/* Efek glow */}
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-[12px] font-semibold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={formIsGlow}

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import {
   Activity, RefreshCw, Pause, Play, Eye,
@@ -187,6 +189,7 @@ function buildQuery(q: string, f: Filters, page: number, sortBy: string, sortDir
 }
 
 function TenantsClientInner() {
+  const { confirm, confirmDialog } = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -475,17 +478,17 @@ function TenantsClientInner() {
   }
 
   async function retryProvision(t: any) {
-    if (!confirm(`Ulangi provisioning untuk "${t.companyName}"?`)) return;
+    if (!(await confirm({ title: 'Ulangi penyiapan kantor?', message: `Penyiapan database kantor "${t.companyName}" akan diulangi.`, confirmLabel: 'Ya, ulangi', variant: 'primary' }))) return;
     await postAction(`/api/super/tenants/${t.id}/retry`, `retry:${t.id}`, `Provisioning "${t.companyName}" dimulai ulang.`);
   }
 
   async function toggleSuspend(t: any) {
     const suspending = t.tenantStatus !== 'SUSPENDED';
     if (suspending) {
-      if (!confirm(`Suspend tenant "${t.companyName}"?\n\nPengguna tenant ini TIDAK BISA login sampai tenant diaktifkan kembali. Data tidak dihapus.`)) return;
+      if (!(await confirm({ title: 'Tangguhkan kantor ini?', message: `Kantor "${t.companyName}" akan ditangguhkan.\n\nPenggunanya TIDAK BISA login sampai kantor diaktifkan kembali. Data tidak dihapus.`, confirmLabel: 'Ya, tangguhkan' }))) return;
       await postAction(`/api/super/tenants/${t.id}/suspend`, `suspend:${t.id}`, `Tenant "${t.companyName}" di-suspend.`);
     } else {
-      if (!confirm(`Aktifkan kembali tenant "${t.companyName}"?`)) return;
+      if (!(await confirm({ title: 'Aktifkan kembali kantor?', message: `Kantor "${t.companyName}" akan diaktifkan kembali dan penggunanya bisa login lagi.`, confirmLabel: 'Ya, aktifkan', variant: 'primary' }))) return;
       await postAction(`/api/super/tenants/${t.id}/reactivate`, `suspend:${t.id}`, `Tenant "${t.companyName}" diaktifkan kembali.`);
     }
   }
@@ -554,8 +557,9 @@ function TenantsClientInner() {
 
   return (
     <div className="space-y-5">
+      {confirmDialog}
       <div>
-        <h1 className="text-[22px] font-bold text-ink">List Tenant</h1>
+        <h1 className="text-[22px] font-bold text-ink">Daftar Kantor (Tenant)</h1>
       </div>
 
       {/* Kartu ringkasan — pola SuperDashboard, angka dari GET /api/super/tenants/summary */}
@@ -589,7 +593,7 @@ function TenantsClientInner() {
       </Card>
 
       {loading ? (
-        <Card><p className="text-sm text-muted text-center py-8">Memuat daftar tenant…</p></Card>
+        <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat daftar tenant…" /></Card>
       ) : error ? (
         <Card>
           <p className="text-sm text-danger text-center py-4">{error}</p>
@@ -608,7 +612,7 @@ function TenantsClientInner() {
         </Card>
       ) : (
         <Card className="!p-0 overflow-x-auto">
-          <table className="w-full min-w-[1500px] text-left text-[13px]">
+          <table className="w-full min-w-[1500px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-b border-line text-muted">
                 <th className="w-11 px-3 py-3 text-center font-semibold sticky top-0 bg-white dark:bg-slate-900 z-10">No</th>
@@ -645,16 +649,16 @@ function TenantsClientInner() {
                 const suspended = t.tenantStatus === 'SUSPENDED';
                 return (
                   <tr key={t.id} className="border-b border-line last:border-0 align-top">
-                    <td className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="No" className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
+                    <td data-label="Perusahaan" className="px-4 py-3">
                       <Link href={`/admin/tenants/${t.id}`} className="block font-bold text-ink hover:text-brand">{t.companyName}</Link>
                       <span className="text-[12px] text-muted">{t.companySlug}</span>
                       {t.businessType && (
                         <span className="block text-[12px] text-muted">{t.businessType === 'UMKM' ? 'UMKM' : 'Badan Usaha'}{t.legalEntityType ? ` · ${ENTITY_FORM_LABEL[t.legalEntityType as keyof typeof ENTITY_FORM_LABEL] ?? t.legalEntityType}` : ''}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3"><code className="text-[12px] bg-canvas px-1.5 py-0.5 rounded">{t.tenantCode}</code></td>
-                    <td className="px-4 py-3">
+                    <td data-label="Tenant Code" className="px-4 py-3"><code className="text-[12px] bg-canvas px-1.5 py-0.5 rounded">{t.tenantCode}</code></td>
+                    <td data-label="PIC" className="px-4 py-3">
                       {t.picName ? (
                         <>
                           <span className="block font-medium text-ink">{t.picName}</span>
@@ -664,23 +668,23 @@ function TenantsClientInner() {
                         <span className="text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Database" className="px-4 py-3">
                       <span className="block">{t.databaseName}</span>
                       <span className="text-[12px] text-muted">{t.databaseHost}:{t.databasePort}</span>
                     </td>
-                    <td className="px-4 py-3"><Badge tone={ts.tone}>{ts.label}</Badge></td>
-                    <td className="px-4 py-3">
+                    <td data-label="Status Tenant" className="px-4 py-3"><Badge tone={ts.tone}>{ts.label}</Badge></td>
+                    <td data-label="Status DB" className="px-4 py-3">
                       <div className="flex flex-col gap-1 items-start">
                         <Badge tone={ds.tone}>{ds.label}</Badge>
                         <Badge tone={cs.tone}>{cs.label}</Badge>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Migrasi" className="px-4 py-3">
                       <code className="text-[12px]">{t.migrationVersion || '—'}</code>
                     </td>
-                    <td className="px-4 py-3 text-muted whitespace-nowrap">{fmtDateTime(t.lastHealthCheck)}</td>
-                    <td className="px-4 py-3">{subscriptionCell(t)}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="Kesehatan Terakhir" className="px-4 py-3 text-muted whitespace-nowrap">{fmtDateTime(t.lastHealthCheck)}</td>
+                    <td data-label="Langganan" className="px-4 py-3">{subscriptionCell(t)}</td>
+                    <td data-label="Industri" className="px-4 py-3">
                       {t.industry ? (
                         <>
                           <span className="block">{industryNameByCode.get(t.industry) ?? t.industry}</span>
@@ -690,7 +694,7 @@ function TenantsClientInner() {
                         <span className="text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Verifikasi" className="px-4 py-3">
                       {t.verificationStatus ? (
                         <div className="flex flex-col gap-1 items-start">
                           <Badge tone={t.verificationStatus === 'TERVERIFIKASI' ? 'green' : t.verificationStatus === 'MENUNGGU_VERIFIKASI' ? 'amber' : t.verificationStatus === 'DITOLAK' ? 'red' : 'gray'}>
@@ -706,10 +710,10 @@ function TenantsClientInner() {
                         <span className="text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3" title={typeof t.userCount === 'number' ? 'Jumlah pengguna aktif (Membership AKTIF di database tenant)' : 'Jumlah pengguna tidak terbaca — database tenant tidak dapat diakses saat ini.'}>{typeof t.userCount === 'number' ? t.userCount : '—'}</td>
-                    <td className="px-4 py-3 text-muted">{masaAktifCell(t)}</td>
-                    <td className="px-4 py-3 text-muted whitespace-nowrap">{fmtDate(t.createdAt)}</td>
-                    <td className="px-4 py-3 sticky right-0 bg-white dark:bg-slate-900">
+                    <td data-label="Jumlah Pengguna" className="px-4 py-3" title={typeof t.userCount === 'number' ? 'Jumlah pengguna aktif (Membership AKTIF di database tenant)' : 'Jumlah pengguna tidak terbaca — database tenant tidak dapat diakses saat ini.'}>{typeof t.userCount === 'number' ? t.userCount : '—'}</td>
+                    <td data-label="Masa Aktif" className="px-4 py-3 text-muted">{masaAktifCell(t)}</td>
+                    <td data-label="Tanggal Daftar" className="px-4 py-3 text-muted whitespace-nowrap">{fmtDate(t.createdAt)}</td>
+                    <td data-label="Aksi" className="px-4 py-3 sticky right-0 bg-white dark:bg-slate-900">
                       <div className="flex justify-end">
                         <ActionMenu
                           items={[
@@ -751,7 +755,7 @@ export function TenantsClient() {
     <Suspense
       fallback={
         <div className="space-y-5">
-          <Card><p className="text-sm text-muted text-center py-8">Memuat daftar tenant…</p></Card>
+          <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat daftar tenant…" /></Card>
         </div>
       }
     >

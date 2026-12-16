@@ -56,13 +56,13 @@ export const TalLockPlanModal: React.FC<TalLockPlanModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900">Konfirmasi Kunci Plan</h3>
-              <p className="text-[11px] text-amber-700 font-semibold">{periodLabel}</p>
+              <p className="text-[12px] text-amber-700 font-semibold">{periodLabel}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-amber-100/50 transition cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-amber-100/50 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -76,11 +76,11 @@ export const TalLockPlanModal: React.FC<TalLockPlanModalProps> = ({
             </p>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-2 bg-white rounded-lg border border-slate-200">
-                <span className="text-[10px] text-slate-500 font-medium">Info Periode</span>
+                <span className="text-[12px] text-slate-500 font-medium">Info Periode</span>
                 <p className="font-bold text-slate-800 truncate" title={periodLabel}>{periodLabel}</p>
               </div>
               <div className="p-2 bg-white rounded-lg border border-slate-200">
-                <span className="text-[10px] text-slate-500 font-medium">Jumlah Tugas</span>
+                <span className="text-[12px] text-slate-500 font-medium">Jumlah Tugas</span>
                 <p className="font-bold text-slate-800">{totalTasks} tugas</p>
               </div>
             </div>
@@ -88,7 +88,7 @@ export const TalLockPlanModal: React.FC<TalLockPlanModalProps> = ({
 
           <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
             <p className="font-bold text-amber-950">Aturan Tahap Realisasi:</p>
-            <ul className="list-disc list-inside text-[11px] space-y-0.5 text-amber-800">
+            <ul className="list-disc list-inside text-[12px] space-y-0.5 text-amber-800">
               <li>Detail tugas (judul, waktu, kategori, target) <b>tidak dapat diubah atau dihapus</b>.</li>
               <li>Tugas baru yang ditambahkan akan berstatus sebagai <b>Tugas Tambahan</b>.</li>
               <li>Anda tetap dapat memperbarui <b>Status (Progress Realisasi)</b> dan mengisi catatan capaian.</li>

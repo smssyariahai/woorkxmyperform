@@ -26,13 +26,13 @@ export const TalDashboardGuideCard: React.FC = () => {
             <span className="text-xs font-bold text-slate-800 block leading-snug">
               Petunjuk & Panduan Singkat SOP Operasional TAL
             </span>
-            <span className="text-[11px] text-slate-500 block leading-none">
+            <span className="text-[12px] text-slate-500 block leading-none">
               Ringkasan aturan locking, batas toleransi jam lapor, dan standar disiplin kerja
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-600 shrink-0">
+        <div className="flex items-center gap-1.5 text-[12px] font-bold text-blue-600 shrink-0">
           <span>{isOpen ? 'Tutup Panduan' : 'Lihat Ringkasan SOP'}</span>
           {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </div>
@@ -46,7 +46,7 @@ export const TalDashboardGuideCard: React.FC = () => {
               <Lock size={13} />
               <span>1. Aturan Kunci Rencana (Locking)</span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[12px] text-slate-600 leading-relaxed">
               • <strong>Rencana Mingguan:</strong> Wajib dikunci maksimal <strong>H+2 hari kerja</strong> dari awal pekan (Selasa pukul 23:59).
               <br />
               • <strong>Rencana Bulanan:</strong> Wajib dikunci maksimal <strong>H+3 hari kerja</strong> dari awal bulan.
@@ -61,7 +61,7 @@ export const TalDashboardGuideCard: React.FC = () => {
               <Clock size={13} />
               <span>2. Toleransi Jam Pelaporan</span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[12px] text-slate-600 leading-relaxed">
               • <strong>Laporan Harian:</strong> Batas submit pukul <strong>23:59 WIB</strong> pada hari H atau toleransi pagi hari kerja berikutnya sebelum jam kerja dimulai.
               <br />
               • <strong>Laporan Mingguan:</strong> Submit pencapaian akhir pekan (Jumat/Sabtu) setelah seluruh task selesai dievaluasi.
@@ -74,7 +74,7 @@ export const TalDashboardGuideCard: React.FC = () => {
               <ShieldCheck size={13} />
               <span>3. Alur 4 Langkah Disiplin TAL</span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[12px] text-slate-600 leading-relaxed">
               1. <strong>Plan:</strong> Susun daftar target kerja secara terukur.
               <br />
               2. <strong>Lock:</strong> Kunci rencana untuk komitmen target.

@@ -54,14 +54,14 @@ export const TalDashboardMetrics: React.FC<TalDashboardMetricsProps> = ({
     switch (status) {
       case 'reported':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300/50">
+          <span className="inline-flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300/50">
             <CheckCircle2 size={11} className="text-emerald-600" />
             <span>{label || 'Sudah Laporkan'}</span>
           </span>
         );
       case 'late':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300/50">
+          <span className="inline-flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300/50">
             <AlertCircle size={11} className="text-rose-600" />
             <span>{label || 'Terlambat Laporkan'}</span>
           </span>
@@ -69,7 +69,7 @@ export const TalDashboardMetrics: React.FC<TalDashboardMetricsProps> = ({
       case 'not_reported':
       default:
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300/50">
+          <span className="inline-flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300/50">
             <Clock size={11} className="text-amber-600" />
             <span>{label || 'Belum Laporkan'}</span>
           </span>
@@ -112,9 +112,9 @@ export const TalDashboardMetrics: React.FC<TalDashboardMetricsProps> = ({
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-baseline gap-1.5">
               <span className="text-xl font-black text-slate-900 leading-none">{daily.done}</span>
-              <span className="text-xs font-medium text-slate-400">/ {daily.total} Task</span>
+              <span className="text-xs font-medium text-slate-500">/ {daily.total} Task</span>
             </div>
-            <span className="text-[11px] font-bold text-blue-600">
+            <span className="text-[12px] font-bold text-blue-600">
               {getPercentage(daily.done, daily.total)}%
             </span>
           </div>
@@ -126,7 +126,7 @@ export const TalDashboardMetrics: React.FC<TalDashboardMetricsProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 pt-1 border-t border-slate-100">
+          <div className="flex items-center justify-between text-[12px] font-medium text-slate-500 pt-1 border-t border-slate-100">
             <span>Done: <strong className="text-emerald-600">{daily.done}</strong></span>
             <span>Pending: <strong className="text-amber-600">{daily.pending}</strong></span>
           </div>
@@ -161,9 +161,9 @@ export const TalDashboardMetrics: React.FC<TalDashboardMetricsProps> = ({
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-baseline gap-1.5">
               <span className="text-xl font-black text-slate-900 leading-none">{weekly.done}</span>
-              <span className="text-xs font-medium text-slate-400">/ {weekly.total} Task</span>
+              <span className="text-xs font-medium text-slate-500">/ {weekly.total} Task</span>
             </div>
-            <span className="text-[11px] font-bold text-indigo-600">
+            <span className="text-[12px] font-bold text-indigo-600">
               {getPercentage(weekly.done, weekly.total)}%
             </span>
           </div>
@@ -175,7 +175,7 @@ export const TalDashboardMetrics: React.FC<TalDashboardMetricsProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 pt-1 border-t border-slate-100">
+          <div className="flex items-center justify-between text-[12px] font-medium text-slate-500 pt-1 border-t border-slate-100">
             <span>Done: <strong className="text-emerald-600">{weekly.done}</strong></span>
             <span>Pending: <strong className="text-amber-600">{weekly.pending}</strong></span>
           </div>
@@ -210,9 +210,9 @@ export const TalDashboardMetrics: React.FC<TalDashboardMetricsProps> = ({
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-baseline gap-1.5">
               <span className="text-xl font-black text-slate-900 leading-none">{monthly.done}</span>
-              <span className="text-xs font-medium text-slate-400">/ {monthly.total} Task</span>
+              <span className="text-xs font-medium text-slate-500">/ {monthly.total} Task</span>
             </div>
-            <span className="text-[11px] font-bold text-cyan-600">
+            <span className="text-[12px] font-bold text-cyan-600">
               {getPercentage(monthly.done, monthly.total)}%
             </span>
           </div>
@@ -224,7 +224,7 @@ export const TalDashboardMetrics: React.FC<TalDashboardMetricsProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 pt-1 border-t border-slate-100">
+          <div className="flex items-center justify-between text-[12px] font-medium text-slate-500 pt-1 border-t border-slate-100">
             <span>Done: <strong className="text-emerald-600">{monthly.done}</strong></span>
             <span>Pending: <strong className="text-amber-600">{monthly.pending}</strong></span>
           </div>

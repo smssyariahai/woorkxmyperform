@@ -95,10 +95,10 @@ export const TalGamificationPassCard: React.FC<TalGamificationPassCardProps> = (
           </div>
 
           <div className="text-right">
-            <span className="text-[10px] uppercase tracking-widest font-black text-white/80 block">
+            <span className="text-[12px] uppercase tracking-widest font-black text-white/80 block">
               TAL PASS
             </span>
-            <span className="text-[9px] font-bold bg-white/20 px-2 py-0.5 rounded-full border border-white/20">
+            <span className="text-[12px] font-bold bg-white/20 px-2 py-0.5 rounded-full border border-white/20">
               Season {seasonYear}
             </span>
           </div>
@@ -114,11 +114,11 @@ export const TalGamificationPassCard: React.FC<TalGamificationPassCardProps> = (
         {/* Bottom Row: User Name, Expiry & Tier Badge Emblem */}
         <div className="relative flex items-end justify-between z-10">
           <div className="min-w-0 pr-2">
-            <span className="text-[9px] uppercase tracking-wider text-white/70 block">Discipline Achiever</span>
+            <span className="text-[12px] uppercase tracking-wider text-white/70 block">Discipline Achiever</span>
             <h4 className="text-sm sm:text-base font-extrabold tracking-tight truncate drop-shadow-xs capitalize">
               {displayName}
             </h4>
-            <div className="flex items-center gap-2 mt-1 text-[10px] text-white/85">
+            <div className="flex items-center gap-2 mt-1 text-[12px] text-white/85">
               <span className="flex items-center gap-0.5">
                 <Flame size={11} className="text-amber-300" />
                 <strong>{currentStreak}</strong> Streak
@@ -146,7 +146,7 @@ export const TalGamificationPassCard: React.FC<TalGamificationPassCardProps> = (
 
       {/* Theme Switcher Dots (Disabled / Coming Soon) */}
       <div className="flex items-center justify-center gap-2 pt-1 opacity-70">
-        <span className="text-[10px] text-slate-400 font-medium">Tema Kartu:</span>
+        <span className="text-[12px] text-slate-500 font-medium">Tema Kartu:</span>
         <button
           type="button"
           disabled
@@ -171,7 +171,7 @@ export const TalGamificationPassCard: React.FC<TalGamificationPassCardProps> = (
           className="w-3.5 h-3.5 rounded-full bg-slate-900 cursor-not-allowed opacity-40"
           title="Obsidian Stealth (Coming Soon)"
         />
-        <span className="text-[9px] font-semibold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded ml-1">
+        <span className="text-[12px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded ml-1">
           Kustomisasi Nonaktif
         </span>
       </div>

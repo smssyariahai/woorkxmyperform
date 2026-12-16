@@ -311,7 +311,7 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
                       onViewDetail(task);
                     }}
                     className={`text-xs sm:text-sm font-bold truncate leading-tight cursor-pointer hover:text-blue-600 transition ${
-                      isDone ? 'line-through text-slate-400' : 'text-slate-800'
+                      isDone ? 'line-through text-slate-500' : 'text-slate-800'
                     }`}
                     title={task.title}
                   >
@@ -321,48 +321,48 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
                   {/* Sub info */}
                   <div className="flex items-center gap-1 flex-wrap mt-1">
                     {task.category === 'result' ? (
-                      <span className="text-[9px] bg-amber-50 text-amber-700 border border-amber-200 px-1 py-0.2 rounded font-bold shrink-0">
+                      <span className="text-[12px] bg-amber-50 text-amber-700 border border-amber-200 px-1 py-0.2 rounded font-bold shrink-0">
                         Result
                       </span>
                     ) : (
-                      <span className="text-[9px] bg-slate-100 text-slate-600 px-1 py-0.2 rounded font-medium shrink-0">
+                      <span className="text-[12px] bg-slate-100 text-slate-600 px-1 py-0.2 rounded font-medium shrink-0">
                         Non Result
                       </span>
                     )}
 
                     {task.category === 'result' && task.targetValue !== undefined && (
-                      <span className="text-[10px] text-slate-600 font-semibold truncate max-w-[110px]">
+                      <span className="text-[12px] text-slate-600 font-semibold truncate max-w-[110px]">
                         {task.targetUnit === 'Rupiah' ? formatCurrencyIDR(task.targetValue) : `${task.targetValue} ${task.targetUnit || ''}`}
                       </span>
                     )}
 
                     {task.parentTitle && (
-                      <span className="text-[9px] text-indigo-700 bg-indigo-50 border border-indigo-200 px-1 py-0.2 rounded font-medium truncate max-w-[90px]" title={task.parentTitle}>
+                      <span className="text-[12px] text-indigo-700 bg-indigo-50 border border-indigo-200 px-1 py-0.2 rounded font-medium truncate max-w-[90px]" title={task.parentTitle}>
                         {task.parentTitle}
                       </span>
                     )}
 
                     {task.attachments && task.attachments.length > 0 && (
-                      <span className="flex items-center gap-0.5 text-[10px] text-slate-400 shrink-0">
+                      <span className="flex items-center gap-0.5 text-[12px] text-slate-500 shrink-0">
                         <Paperclip size={10} />
                         {task.attachments.length}
                       </span>
                     )}
 
                     {task.originalTaskId && (
-                      <span className="text-[9px] bg-sky-50 text-sky-700 border border-sky-200 px-1 py-0.2 rounded font-semibold shrink-0" title="Tugas Tambahan hasil Alih Tugas (Rollover)">
+                      <span className="text-[12px] bg-sky-50 text-sky-700 border border-sky-200 px-1 py-0.2 rounded font-semibold shrink-0" title="Tugas Tambahan hasil Alih Tugas (Rollover)">
                         Alih Tugas
                       </span>
                     )}
 
                     {task.isRolledOver && task.rolloverAction === 'cancelled' && (
-                      <span className="text-[9px] bg-rose-50 text-rose-700 border border-rose-200 px-1 py-0.2 rounded font-semibold shrink-0" title={`Dibatalkan: ${task.cancelNotes || '-'}`}>
+                      <span className="text-[12px] bg-rose-50 text-rose-700 border border-rose-200 px-1 py-0.2 rounded font-semibold shrink-0" title={`Dibatalkan: ${task.cancelNotes || '-'}`}>
                         Dibatalkan
                       </span>
                     )}
 
                     {task.isRolledOver && (task.rolloverAction === 'rollover_tomorrow' || task.rolloverAction === 'rollover_date') && (
-                      <span className="text-[9px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1 py-0.2 rounded font-semibold shrink-0" title={`Dialihkan ke ${task.rolloverTargetDate || 'besok'}`}>
+                      <span className="text-[12px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1 py-0.2 rounded font-semibold shrink-0" title={`Dialihkan ke ${task.rolloverTargetDate || 'besok'}`}>
                         Dialihkan
                       </span>
                     )}
@@ -379,7 +379,7 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
                   className={`p-1 rounded-lg transition cursor-pointer ${
                     menuAnchor?.taskId === task.id
                       ? 'bg-blue-50 text-blue-600'
-                      : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                      : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
                   }`}
                   title="Menu Aksi"
                 >
@@ -390,7 +390,7 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
 
             {/* Description */}
             {task.description && (
-              <p className="text-[11px] text-slate-500 mt-1.5 line-clamp-2">
+              <p className="text-[12px] text-slate-500 mt-1.5 line-clamp-2">
                 {task.description}
               </p>
             )}
@@ -411,20 +411,20 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
                 title={isReported || isMonthLocked ? "Lihat rincian kendala blocker (Read Only - Tugas Sudah Dilaporkan/Terkunci)" : "Klik untuk melihat atau mengubah kendala blocker"}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1 text-[10px] font-bold text-amber-900">
+                  <span className="flex items-center gap-1 text-[12px] font-bold text-amber-900">
                     <AlertTriangle size={12} className="text-amber-600 shrink-0" />
                     Blocker: {task.blockerCategory || 'Kendala Tugas'}
                   </span>
-                  <span className={`text-[9px] underline opacity-0 group-hover/blocker:opacity-100 transition ${isReported || isMonthLocked ? 'text-slate-500' : 'text-amber-700'}`}>
+                  <span className={`text-[12px] underline opacity-0 group-hover/blocker:opacity-100 transition ${isReported || isMonthLocked ? 'text-slate-500' : 'text-amber-700'}`}>
                     {isReported || isMonthLocked ? 'Lihat' : 'Edit'}
                   </span>
                 </div>
                 {task.blockerDescription ? (
-                  <p className="text-[10.5px] text-amber-950/90 line-clamp-2 leading-tight mt-0.5 font-medium">
+                  <p className="text-[12px] text-amber-950/90 line-clamp-2 leading-tight mt-0.5 font-medium">
                     {task.blockerDescription}
                   </p>
                 ) : (
-                  <p className="text-[10px] text-amber-700 italic">
+                  <p className="text-[12px] text-amber-700 italic">
                     {isReported || isMonthLocked ? 'Tidak ada rincian kendala' : 'Klik untuk melengkapi catatan kendala'}
                   </p>
                 )}
@@ -439,7 +439,7 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
                     {task.assignedUsers.slice(0, 3).map((u, i) => (
                       <div
                         key={i}
-                        className="w-[18px] h-[18px] rounded-full ring-1 ring-white bg-gradient-to-tr from-blue-500 to-indigo-600 text-white flex items-center justify-center text-[8.5px] font-bold overflow-hidden"
+                        className="w-[18px] h-[18px] rounded-full ring-1 ring-white bg-gradient-to-tr from-blue-500 to-indigo-600 text-white flex items-center justify-center text-[12px] font-bold overflow-hidden"
                         title={u.name}
                       >
                         {u.fotoProfile ? (
@@ -450,16 +450,16 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
                       </div>
                     ))}
                   </div>
-                  <span className="text-[10px] text-slate-500 font-medium truncate">
+                  <span className="text-[12px] text-slate-500 font-medium truncate">
                     {task.assignedUsers.map(u => u.name).join(', ')}
                   </span>
                 </div>
               ) : task.assignedTo && task.assignedTo.length > 0 ? (
                 <div className="flex items-center gap-1 mt-1.5 min-w-0">
-                  <div className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[8px] font-bold shrink-0">
+                  <div className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[12px] font-bold shrink-0">
                     {task.assignedTo[0].charAt(0).toUpperCase()}
                   </div>
-                  <span className="text-[10px] text-slate-500 font-medium truncate">
+                  <span className="text-[12px] text-slate-500 font-medium truncate">
                     {task.assignedTo.join(', ')}
                   </span>
                 </div>
@@ -621,7 +621,7 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
               <button
                 type="button"
                 onClick={onAddAdditionalTask}
-                className="text-[11px] text-amber-800 font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-[12px] text-amber-800 font-bold hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <Plus size={12} /> Tugas Tambahan
               </button>
@@ -695,7 +695,7 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
                 }}
                 className="w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition cursor-pointer"
               >
-                <Eye size={14} className="text-slate-400 shrink-0" />
+                <Eye size={14} className="text-slate-500 shrink-0" />
                 <span>Lihat Detail</span>
               </button>
 
@@ -736,7 +736,7 @@ export const TalCardTaskView: React.FC<TalCardTaskViewProps> = ({
                   }}
                   className="w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition cursor-pointer"
                 >
-                  <Copy size={14} className="text-slate-400 shrink-0" />
+                  <Copy size={14} className="text-slate-500 shrink-0" />
                   <span>Duplikat</span>
                 </button>
               )}

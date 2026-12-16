@@ -132,7 +132,7 @@ export const TalDashboardAlertBanners: React.FC<TalDashboardAlertBannersProps> =
                 {activeHoliday.date === todayStr ? 'Hari Ini Hari Libur / Cuti Bersama: ' : 'Libur Terdekat: '}
                 <strong className="text-amber-800 font-semibold">{activeHoliday.title}</strong>
               </span>
-              <span className="text-[11px] text-amber-700 font-medium">
+              <span className="text-[12px] text-amber-700 font-medium">
                 Tanggal {activeHoliday.date} • {activeHoliday.category === 'cuti_bersama' ? 'Cuti Bersama' : 'Libur Nasional'} (Deadline otomatis digeser ke hari kerja berikutnya)
               </span>
             </div>
@@ -190,7 +190,7 @@ export const TalDashboardAlertBanners: React.FC<TalDashboardAlertBannersProps> =
                     {isPlan ? <Lock size={13} /> : <Clock size={13} />}
                   </div>
                   <div className="min-w-0">
-                    <span className="text-[11px] font-bold text-slate-200 block truncate">
+                    <span className="text-[12px] font-bold text-slate-200 block truncate">
                       {alert.label}
                     </span>
                     <span className={`text-xs font-extrabold flex items-center gap-1 ${isPassed ? 'text-amber-300' : 'text-white'}`}>
@@ -208,7 +208,7 @@ export const TalDashboardAlertBanners: React.FC<TalDashboardAlertBannersProps> =
                   <button
                     type="button"
                     onClick={alert.onAction}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-0.5 shrink-0 cursor-pointer shadow-sm active:scale-95 ${btnBg}`}
+                    className={`px-2.5 py-1 rounded-lg text-[12px] font-bold transition flex items-center gap-0.5 shrink-0 cursor-pointer shadow-sm active:scale-95 ${btnBg}`}
                   >
                     <span>{alert.actionText || (isPlan ? 'Kunci' : 'Lapor')}</span>
                     <ChevronRight size={12} />

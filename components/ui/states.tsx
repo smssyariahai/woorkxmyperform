@@ -63,3 +63,23 @@ export function NoResults({ onClear }: { onClear?: () => void }) {
     />
   );
 }
+
+/** Skeleton daftar/tabel untuk halaman admin (Fase 6: state admin
+ *  disamakan dengan area tenant — bukan sekadar teks "Memuat…"). */
+export function TableSkeleton({ rows = 5, label = 'Memuat data…' }: { rows?: number; label?: string }) {
+  return (
+    <div className="space-y-3 p-4 sm:p-5" role="status" aria-label={label}>
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3">
+          <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-2/5" />
+            <Skeleton className="h-3 w-3/5" />
+          </div>
+          <Skeleton className="hidden h-6 w-20 shrink-0 rounded-full sm:block" />
+        </div>
+      ))}
+    </div>
+  );
+}

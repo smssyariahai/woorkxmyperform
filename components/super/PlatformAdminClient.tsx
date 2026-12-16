@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
 import { Plus, Pencil, Trash2, UserPlus, Search, UserX } from 'lucide-react';
@@ -44,6 +45,7 @@ interface PermDef {
 }
 
 export function PlatformAdminClient() {
+  const { confirm, confirmDialog } = useConfirm();
   const [roles, setRoles] = useState<PlatformRole[]>([]);
   const [modules, setModules] = useState<Record<string, PermDef[]>>({});
   const [admins, setAdmins] = useState<PlatformAdmin[]>([]);
@@ -131,7 +133,7 @@ export function PlatformAdminClient() {
   }
 
   async function removeRole(r: PlatformRole) {
-    if (!confirm(`Hapus role platform "${r.name}"? Tindakan ini permanen.`)) return;
+    if (!(await confirm({ title: 'Hapus role platform?', message: `Role "${r.name}" akan dihapus. Tindakan ini permanen.`, confirmLabel: 'Ya, hapus role' }))) return;
     try {
       const res = await fetch(`/api/super/platform-roles/${r.id}`, { method: 'DELETE' });
       const j = await res.json();
@@ -147,7 +149,7 @@ export function PlatformAdminClient() {
     const roleId = pickRole[u.id];
     if (!roleId) { toast.error('Pilih role platform dulu.'); return; }
     const role = roles.find((r) => r.id === roleId);
-    if (!confirm(`Tugaskan role "${role?.name}" ke ${u.email}? Berlaku segera.`)) return;
+    if (!(await confirm({ title: 'Tugaskan role?', message: `Role "${role?.name}" akan ditugaskan ke ${u.email} dan berlaku segera.`, confirmLabel: 'Ya, tugaskan', variant: 'primary' }))) return;
     try {
       const r = await fetch('/api/super/platform-admins', {
         method: 'POST',
@@ -165,7 +167,7 @@ export function PlatformAdminClient() {
   }
 
   async function revoke(a: PlatformAdmin) {
-    if (!confirm(`Cabut role "${a.roleName}" dari ${a.userEmail}? Berlaku segera.`)) return;
+    if (!(await confirm({ title: 'Cabut role?', message: `Role "${a.roleName}" akan dicabut dari ${a.userEmail} dan berlaku segera.`, confirmLabel: 'Ya, cabut role' }))) return;
     try {
       const r = await fetch(`/api/super/platform-admins?userId=${a.userId}&roleId=${a.roleId}`, { method: 'DELETE' });
       const j = await r.json();
@@ -207,6 +209,7 @@ export function PlatformAdminClient() {
 
   return (
     <div className="space-y-5">
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Admin WOORK</h1>

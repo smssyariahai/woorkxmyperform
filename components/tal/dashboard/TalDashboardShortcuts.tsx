@@ -134,7 +134,7 @@ export const TalDashboardShortcuts: React.FC = () => {
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between px-1">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
           Navigasi Halaman TAL
         </span>
       </div>
@@ -155,7 +155,7 @@ export const TalDashboardShortcuts: React.FC = () => {
                 <span className={`text-xs font-bold text-slate-800 ${item.hoverTextColor} transition block truncate`}>
                   {item.label}
                 </span>
-                <span className="text-[10px] text-slate-400 block truncate">
+                <span className="text-[12px] text-slate-500 block truncate">
                   {item.subLabel}
                 </span>
               </div>

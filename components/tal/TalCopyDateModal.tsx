@@ -345,13 +345,13 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900">{modalTitle}</h3>
-              <p className="text-[11px] text-indigo-700 font-semibold">{tasks.length} Tugas Terpilih</p>
+              <p className="text-[12px] text-indigo-700 font-semibold">{tasks.length} Tugas Terpilih</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200 transition cursor-pointer"
+            className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-slate-200 transition cursor-pointer"
             title="Tutup"
           >
             <X size={18} />
@@ -375,7 +375,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                   {labelTarget} <span className="text-rose-500">*</span>
                 </label>
                 {targetDate && (
-                  <span className="text-[11px] font-semibold text-slate-500">
+                  <span className="text-[12px] font-semibold text-slate-500">
                     {formatIndonesianDate(targetDate)}
                   </span>
                 )}
@@ -421,7 +421,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                     Week {targetWeekNumber} ({INDONESIAN_MONTHS_SHORT[selectedWeekDetails.majorityMonth - 1]} {targetWeekYear})
                   </span>
                 </div>
-                <ChevronDown size={15} className="text-slate-400 shrink-0" />
+                <ChevronDown size={15} className="text-slate-500 shrink-0" />
               </button>
 
               {/* Week Picker Popup */}
@@ -481,7 +481,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsWeekDropdownOpen(false)}
-                          className="p-1 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+                          className="p-1 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
                           title="Tutup"
                         >
                           <X size={16} />
@@ -512,7 +512,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                           </div>
                         ) : (
                           <div className="space-y-1 divide-y divide-slate-100">
-                            <div className="flex items-center gap-2 pb-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <div className="flex items-center gap-2 pb-1.5 px-1 text-[12px] font-bold uppercase tracking-wider text-slate-500">
                               <div className="w-10 text-center">Bulan</div>
                               <div className="flex-1">Week di Bulan Ini</div>
                             </div>
@@ -587,7 +587,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                     {INDONESIAN_MONTHS[targetMonth - 1]} {targetMonthYear}
                   </span>
                 </div>
-                <ChevronDown size={15} className="text-slate-400 shrink-0" />
+                <ChevronDown size={15} className="text-slate-500 shrink-0" />
               </button>
 
               {/* Month Picker Popup */}
@@ -647,7 +647,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsMonthDropdownOpen(false)}
-                          className="p-1 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+                          className="p-1 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
                           title="Tutup"
                         >
                           <X size={16} />
@@ -723,7 +723,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                 <p className="font-bold flex items-center gap-1.5 text-rose-700">
                   <span>Tanggal Target adalah Tanggal Merah</span>
                 </p>
-                <p className="text-[11px] text-rose-600 leading-relaxed">
+                <p className="text-[12px] text-rose-600 leading-relaxed">
                   {targetHolidayTitle}. <strong>Tidak diperbolehkan menyalin tugas ke tanggal merah atau hari libur!</strong>
                 </p>
               </div>
@@ -733,7 +733,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
               <Ban size={16} className="text-amber-600 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <p className="font-bold text-amber-800">Tanggal Target adalah Hari Cuti</p>
-                <p className="text-[11px] text-amber-700 leading-relaxed">
+                <p className="text-[12px] text-amber-700 leading-relaxed">
                   Terdapat agenda cuti pada tanggal ini ({targetCutiReason || 'Cuti'}). <strong>Tidak diperbolehkan menyalin tugas ke tanggal cuti!</strong>
                 </p>
               </div>
@@ -743,7 +743,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
               <Ban size={16} className="text-rose-600 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <p className="font-bold text-rose-700">Periode Target Sudah Dilaporkan (Tahap Selesai)</p>
-                <p className="text-[11px] text-rose-600 leading-relaxed">
+                <p className="text-[12px] text-rose-600 leading-relaxed">
                   {type === 'daily'
                     ? `Laporan harian pada tanggal ini sudah dikunci & dilaporkan.`
                     : type === 'weekly'
@@ -758,7 +758,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
               <Info size={16} className="text-indigo-600 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <p className="font-bold text-indigo-800">Periode Target sudah masuk Tahap Realisasi</p>
-                <p className="text-[11px] text-indigo-700 leading-relaxed">
+                <p className="text-[12px] text-indigo-700 leading-relaxed">
                   Tugas yang disalin akan otomatis dimasukkan sebagai <strong>Tugas Tambahan</strong> pada periode tujuan.
                 </p>
               </div>
@@ -766,7 +766,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
           ) : (
             <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2">
               <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
-              <span className="text-[11px] font-medium">Periode target terbuka & siap menerima tugas salinan.</span>
+              <span className="text-[12px] font-medium">Periode target terbuka & siap menerima tugas salinan.</span>
             </div>
           )}
 
@@ -782,7 +782,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                   if (selectedIds.size === tasks.length) setSelectedIds(new Set());
                   else setSelectedIds(new Set(tasks.map(t => t.id)));
                 }}
-                className="text-[11px] text-indigo-600 font-semibold hover:underline cursor-pointer"
+                className="text-[12px] text-indigo-600 font-semibold hover:underline cursor-pointer"
               >
                 {selectedIds.size === tasks.length ? 'Batal Semua' : 'Pilih Semua'}
               </button>
@@ -803,7 +803,7 @@ export const TalCopyDateModal: React.FC<TalCopyDateModalProps> = ({
                       className="rounded text-indigo-600 focus:ring-indigo-500"
                     />
                     <span className="font-semibold text-slate-800 truncate flex-1">{t.title}</span>
-                    {t.time && <span className="text-[10px] text-slate-400 shrink-0">{t.time}</span>}
+                    {t.time && <span className="text-[12px] text-slate-500 shrink-0">{t.time}</span>}
                   </label>
                 );
               })}

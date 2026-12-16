@@ -67,7 +67,7 @@ export const TalDatePicker: React.FC<TalDatePickerProps> = ({
     <div className={`relative text-left ${className}`} ref={containerRef}>
       <div className="flex flex-col gap-0.5 w-full">
         {label && (
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+          <span className="text-[12px] font-bold text-slate-500 uppercase tracking-wider">
             {label}
           </span>
         )}
@@ -78,14 +78,14 @@ export const TalDatePicker: React.FC<TalDatePickerProps> = ({
         >
           <div className="flex items-center gap-1.5 truncate">
             <Calendar size={13} className="text-blue-600 shrink-0" />
-            <span className="sm:hidden font-mono text-[11px] font-bold">
+            <span className="sm:hidden font-mono text-[12px] font-bold">
               {getFormattedLabel(value).short}
             </span>
             <span className="hidden sm:inline truncate">
               {getFormattedLabel(value).full}
             </span>
           </div>
-          <ChevronDown size={13} className={`text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+          <ChevronDown size={13} className={`text-slate-500 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
         </button>
       </div>
 

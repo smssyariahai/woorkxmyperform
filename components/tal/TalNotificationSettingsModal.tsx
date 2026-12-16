@@ -257,7 +257,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
   const subTabBtn = (id: SubTab, label: string, Icon: React.ComponentType<{ size?: number | string }>) => (
     <button
       onClick={() => setActiveSubTab(id)}
-      className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-t-xl border-b-2 transition flex items-center gap-1.5 whitespace-nowrap text-[11px] sm:text-xs cursor-pointer ${
+      className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-t-xl border-b-2 transition flex items-center gap-1.5 whitespace-nowrap text-[12px] sm:text-xs cursor-pointer ${
         activeSubTab === id
           ? 'border-blue-600 text-blue-700 bg-white shadow-sm'
           : 'border-transparent text-slate-500 hover:text-slate-700'
@@ -272,7 +272,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
     <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 last:border-b-0">
       <div className="pr-2">
         <span className="text-xs font-bold text-slate-800 block">{label}</span>
-        <span className="text-[10.5px] text-slate-500 block">{desc}</span>
+        <span className="text-[12px] text-slate-500 block">{desc}</span>
       </div>
       <input
         type="checkbox"
@@ -326,7 +326,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
               <span className="text-xs font-bold block leading-tight">
                 Mode Jangan Ganggu (DND)
               </span>
-              <span className={`text-[10px] sm:text-[11px] leading-tight block ${settings.dndMode ? 'text-amber-100' : 'text-slate-500'}`}>
+              <span className={`text-[12px] sm:text-[12px] leading-tight block ${settings.dndMode ? 'text-amber-100' : 'text-slate-500'}`}>
                 {settings.dndMode ? 'Notifikasi suara & pop-up dimatikan' : 'Heningkan suara & pop-up sementara'}
               </span>
             </div>
@@ -369,7 +369,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
           {activeSubTab === 'general' && (
             <div className="space-y-3">
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-3.5 space-y-2">
-                <h3 className="text-[11px] font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5 mb-1">
+                <h3 className="text-[12px] font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5 mb-1">
                   <Globe size={13} className="text-blue-600" />
                   Saluran Notifikasi
                 </h3>
@@ -384,12 +384,12 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                       <button
                         type="button"
                         onClick={playTalChime}
-                        className="px-1.5 py-0.5 text-[9.5px] font-bold bg-blue-100 text-blue-700 hover:bg-blue-200 rounded transition cursor-pointer"
+                        className="px-1.5 py-0.5 text-[12px] font-bold bg-blue-100 text-blue-700 hover:bg-blue-200 rounded transition cursor-pointer"
                       >
                         🔊 Tes
                       </button>
                     </div>
-                    <span className="text-[10.5px] text-slate-500 block">Bunyi nada saat ada notifikasi masuk</span>
+                    <span className="text-[12px] text-slate-500 block">Bunyi nada saat ada notifikasi masuk</span>
                   </div>
                   <input
                     type="checkbox"
@@ -406,7 +406,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                       <span className="text-xs font-bold text-slate-800">Notifikasi Android / Browser</span>
                       {pushPermission !== 'unsupported' && (
                         <span
-                          className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded ${
+                          className={`text-[12px] font-bold px-1.5 py-0.5 rounded ${
                             pushPermission === 'granted'
                               ? 'bg-emerald-100 text-emerald-700'
                               : pushPermission === 'denied'
@@ -418,14 +418,14 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                         </span>
                       )}
                     </div>
-                    <span className="text-[10.5px] text-slate-500 block">Pop-up banner, layar kunci &amp; getar</span>
+                    <span className="text-[12px] text-slate-500 block">Pop-up banner, layar kunci &amp; getar</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {pushPermission !== 'granted' && pushPermission !== 'unsupported' && (
                       <button
                         type="button"
                         onClick={handleRequestPush}
-                        className="px-2 py-0.5 bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg text-[10px] font-bold shadow-sm transition cursor-pointer"
+                        className="px-2 py-0.5 bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg text-[12px] font-bold shadow-sm transition cursor-pointer"
                       >
                         Izin
                       </button>
@@ -449,13 +449,13 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
               <div className="p-2.5 sm:p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl flex items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-bold text-indigo-950 block">Uji Coba Notifikasi</span>
-                  <span className="text-[10.5px] text-indigo-800 block">Tes banner, suara chime, dan lonceng</span>
+                  <span className="text-[12px] text-indigo-800 block">Tes banner, suara chime, dan lonceng</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleTestNotification}
                   disabled={testing}
-                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-lg transition shadow-sm flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-bold rounded-lg transition shadow-sm flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
                 >
                   <Send size={12} />
                   <span>{testing ? 'Mengirim...' : 'Tes Sekarang'}</span>
@@ -483,11 +483,11 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                 {settings.enableWeeklyPlanReminder && (
                   <div className="space-y-2 pt-2 border-t border-slate-200">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[11px] font-bold text-slate-700">Jadwal Pemicu:</span>
+                      <span className="text-[12px] font-bold text-slate-700">Jadwal Pemicu:</span>
                       <button
                         type="button"
                         onClick={handleAddWeeklyTrigger}
-                        className="text-[10.5px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                        className="text-[12px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
                       >
                         <Plus size={11} />
                         <span>Tambah</span>
@@ -504,7 +504,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                             <select
                               value={trig.day}
                               onChange={(e) => handleUpdateWeeklyTrigger(trig.id, { day: e.target.value as TalWeeklyPlanTrigger['day'] })}
-                              className="px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] font-semibold flex-1 sm:flex-initial cursor-pointer"
+                              className="px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[12px] font-semibold flex-1 sm:flex-initial cursor-pointer"
                             >
                               {DAYS.map((d) => (
                                 <option key={d.value} value={d.value}>{d.label}</option>
@@ -514,7 +514,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                               type="time"
                               value={trig.time}
                               onChange={(e) => handleUpdateWeeklyTrigger(trig.id, { time: e.target.value })}
-                              className="px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] font-semibold shrink-0"
+                              className="px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[12px] font-semibold shrink-0"
                             />
                           </div>
                           <ActionMenu
@@ -530,7 +530,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                             value={trig.label}
                             onChange={(e) => handleUpdateWeeklyTrigger(trig.id, { label: e.target.value })}
                             placeholder="Keterangan / label pengingat..."
-                            className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] placeholder:text-slate-400"
+                            className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[12px] placeholder:text-slate-500"
                           />
                         </div>
                       </div>
@@ -555,21 +555,21 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                 {settings.enableMonthlyPlanReminder && (
                   <div className="space-y-1.5 pt-2 border-t border-slate-200 text-xs">
                     <div className="flex items-center justify-between bg-white p-2 rounded-lg border border-slate-200 gap-2">
-                      <span className="font-semibold text-slate-800 text-[11px] truncate">H-3 Akhir Bulan</span>
+                      <span className="font-semibold text-slate-800 text-[12px] truncate">H-3 Akhir Bulan</span>
                       <input
                         type="time"
                         value={settings.monthlyPlanTriggers?.[0]?.time || '09:00'}
                         onChange={(e) => handleUpdateMonthlyTriggerTime(0, e.target.value)}
-                        className="px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] font-semibold shrink-0"
+                        className="px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[12px] font-semibold shrink-0"
                       />
                     </div>
                     <div className="flex items-center justify-between bg-white p-2 rounded-lg border border-slate-200 gap-2">
-                      <span className="font-semibold text-slate-800 text-[11px] truncate">Hari Kerja Ke-1 Bulan Baru</span>
+                      <span className="font-semibold text-slate-800 text-[12px] truncate">Hari Kerja Ke-1 Bulan Baru</span>
                       <input
                         type="time"
                         value={settings.monthlyPlanTriggers?.[1]?.time || '08:00'}
                         onChange={(e) => handleUpdateMonthlyTriggerTime(1, e.target.value)}
-                        className="px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] font-semibold shrink-0"
+                        className="px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[12px] font-semibold shrink-0"
                       />
                     </div>
                   </div>
@@ -597,11 +597,11 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                 {settings.enableDailyReportReminder && (
                   <div className="space-y-2 pt-2 border-t border-slate-200">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[11px] font-bold text-slate-700">Waktu Pengingat:</span>
+                      <span className="text-[12px] font-bold text-slate-700">Waktu Pengingat:</span>
                       <button
                         type="button"
                         onClick={handleAddDailyReportTrigger}
-                        className="text-[10.5px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                        className="text-[12px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
                       >
                         <Plus size={11} />
                         <span>Tambah</span>
@@ -618,7 +618,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                             <select
                               value={trig.leadType}
                               onChange={(e) => handleUpdateDailyReportTrigger(trig.id, { leadType: e.target.value })}
-                              className="px-2 py-1 bg-amber-50 text-amber-900 border border-amber-300 hover:border-amber-400 rounded text-[11px] font-bold shrink-0 cursor-pointer focus:ring-1 focus:ring-amber-500 outline-none"
+                              className="px-2 py-1 bg-amber-50 text-amber-900 border border-amber-300 hover:border-amber-400 rounded text-[12px] font-bold shrink-0 cursor-pointer focus:ring-1 focus:ring-amber-500 outline-none"
                               title="Pilih Target Hari Pengingat (H-0, H+1, H-1, dll)"
                             >
                               {LEAD_TYPES.map((l) => (
@@ -629,7 +629,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                               type="time"
                               value={trig.time}
                               onChange={(e) => handleUpdateDailyReportTrigger(trig.id, { time: e.target.value })}
-                              className="px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] font-semibold shrink-0"
+                              className="px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[12px] font-semibold shrink-0"
                             />
                           </div>
                           <ActionMenu
@@ -645,7 +645,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                             value={trig.label}
                             onChange={(e) => handleUpdateDailyReportTrigger(trig.id, { label: e.target.value })}
                             placeholder="Keterangan / label pengingat..."
-                            className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] placeholder:text-slate-400"
+                            className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[12px] placeholder:text-slate-500"
                           />
                         </div>
                       </div>
@@ -661,7 +661,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                   <div className="p-2 bg-white rounded-lg border border-slate-200 flex items-center justify-between">
                     <div>
                       <span className="text-xs font-bold text-slate-800 block">Laporan Mingguan</span>
-                      <span className="text-[10px] text-slate-500">Jumat 16:00 / Senin 08:00</span>
+                      <span className="text-[12px] text-slate-500">Jumat 16:00 / Senin 08:00</span>
                     </div>
                     <input
                       type="checkbox"
@@ -673,7 +673,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                   <div className="p-2 bg-white rounded-lg border border-slate-200 flex items-center justify-between">
                     <div>
                       <span className="text-xs font-bold text-slate-800 block">Laporan Bulanan</span>
-                      <span className="text-[10px] text-slate-500">Akhir Bulan 16:00</span>
+                      <span className="text-[12px] text-slate-500">Akhir Bulan 16:00</span>
                     </div>
                     <input
                       type="checkbox"
@@ -691,7 +691,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
           {activeSubTab === 'tasks' && (
             <div className="space-y-3">
               <div className="p-3 sm:p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <h3 className="text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-1">
+                <h3 className="text-[12px] font-bold text-slate-700 uppercase tracking-wide mb-1">
                   Kolaborasi &amp; Tugas
                 </h3>
 
@@ -703,7 +703,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
                 )}
                 {settings.enableTaskExecutionReminder && (
                   <div className="pb-1.5 border-b border-slate-200/80">
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    <label className="mb-1 block text-[12px] font-semibold text-slate-600">
                       Pengingat Default Task (menit sebelum jam task)
                     </label>
                     <select
@@ -751,7 +751,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
           <button
             type="button"
             onClick={handleResetToDefault}
-            className="text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-rose-700 flex items-center gap-1 transition cursor-pointer"
+            className="text-[12px] sm:text-xs font-semibold text-slate-600 hover:text-rose-700 flex items-center gap-1 transition cursor-pointer"
           >
             <RotateCcw size={12} />
             <span>Reset Standar</span>
@@ -761,7 +761,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-200 rounded-lg sm:rounded-xl transition cursor-pointer"
+              className="px-3 py-1.5 sm:px-4 sm:py-2 text-[12px] sm:text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-200 rounded-lg sm:rounded-xl transition cursor-pointer"
             >
               Tutup
             </button>
@@ -769,7 +769,7 @@ export const TalNotificationSettingsModal: React.FC<TalNotificationSettingsModal
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-3.5 py-1.5 sm:px-5 sm:py-2 text-[11px] sm:text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg sm:rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-1.5 sm:px-5 sm:py-2 text-[12px] sm:text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg sm:rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
             >
               {saving ? 'Menyimpan...' : 'Simpan'}
             </button>

@@ -58,7 +58,7 @@ export const TalDeleteConfirmModal: React.FC<TalDeleteConfirmModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-              <p className="text-[11px] text-rose-600 font-semibold">
+              <p className="text-[12px] text-rose-600 font-semibold">
                 {isBulk ? `${itemCount} Tugas Terpilih` : 'Konfirmasi Penghapusan'}
               </p>
             </div>
@@ -66,7 +66,7 @@ export const TalDeleteConfirmModal: React.FC<TalDeleteConfirmModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-rose-100/60 transition cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-rose-100/60 transition cursor-pointer"
             title="Tutup"
           >
             <X size={18} />
@@ -83,7 +83,7 @@ export const TalDeleteConfirmModal: React.FC<TalDeleteConfirmModalProps> = ({
                   ? `Apakah Anda yakin ingin menghapus ${itemCount} tugas yang dipilih?`
                   : 'Apakah Anda yakin ingin menghapus tugas ini?')}
               </p>
-              <p className="text-[11px] text-rose-700/90 leading-relaxed">
+              <p className="text-[12px] text-rose-700/90 leading-relaxed">
                 Tindakan ini tidak dapat dibatalkan. Tugas yang dihapus akan hilang secara permanen dari daftar Anda.
               </p>
             </div>
@@ -92,7 +92,7 @@ export const TalDeleteConfirmModal: React.FC<TalDeleteConfirmModalProps> = ({
           {/* List of items to delete if provided */}
           {itemNames && itemNames.length > 0 && (
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <label className="text-[12px] font-bold text-slate-500 uppercase tracking-wider">
                 {isBulk ? 'Daftar Tugas yang akan dihapus:' : 'Tugas:'}
               </label>
               <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-xl p-2 bg-slate-50 divide-y divide-slate-100 space-y-1">

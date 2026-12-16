@@ -140,7 +140,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
               <h3 className="text-sm font-bold text-slate-800 leading-tight">
                 Detail Evaluasi Alur TAL (3 Tahap)
               </h3>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-[12px] text-slate-500 font-medium">
                 {periodTitle} • {scope === 'daily' ? 'Harian' : scope === 'weekly' ? 'Mingguan' : 'Bulanan'}
               </p>
             </div>
@@ -148,7 +148,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition cursor-pointer"
+            className="p-1.5 text-slate-500 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition cursor-pointer"
           >
             <X size={17} />
           </button>
@@ -168,14 +168,14 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
           >
             <div className="flex items-center justify-center gap-1 mb-0.5">
               <Lock size={12} className="text-slate-700" />
-              <span className="text-[10px] font-bold text-slate-600 uppercase">1. Planning</span>
+              <span className="text-[12px] font-bold text-slate-600 uppercase">1. Planning</span>
             </div>
             <div className={`text-base font-black leading-tight ${
-              planScore !== undefined ? (planScore >= 100 ? 'text-emerald-600' : 'text-amber-600') : 'text-slate-400'
+              planScore !== undefined ? (planScore >= 100 ? 'text-emerald-600' : 'text-amber-600') : 'text-slate-500'
             }`}>
               {planScore !== undefined ? planScore : '-'}
             </div>
-            <span className="text-[9px] text-slate-500 block leading-tight">
+            <span className="text-[12px] text-slate-500 block leading-tight">
               {planScore !== undefined ? (planScore >= 100 ? 'Tepat Waktu' : 'Terlambat') : 'Belum Terkunci'}
             </span>
           </button>
@@ -192,12 +192,12 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
           >
             <div className="flex items-center justify-center gap-1 mb-0.5">
               <History size={12} className="text-amber-600" />
-              <span className="text-[10px] font-bold text-slate-600 uppercase">2. Realisasi</span>
+              <span className="text-[12px] font-bold text-slate-600 uppercase">2. Realisasi</span>
             </div>
             <div className="text-base font-black text-amber-600 leading-tight">
               {progressScore}%
             </div>
-            <span className="text-[9px] text-slate-500 block leading-tight">
+            <span className="text-[12px] text-slate-500 block leading-tight">
               Pencapaian Task
             </span>
           </button>
@@ -214,14 +214,14 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
           >
             <div className="flex items-center justify-center gap-1 mb-0.5">
               <CheckSquare size={12} className="text-emerald-600" />
-              <span className="text-[10px] font-bold text-slate-600 uppercase">3. Reporting</span>
+              <span className="text-[12px] font-bold text-slate-600 uppercase">3. Reporting</span>
             </div>
             <div className={`text-base font-black leading-tight ${
-              reportScore !== undefined ? (reportScore >= 100 ? 'text-emerald-600' : 'text-amber-600') : 'text-slate-400'
+              reportScore !== undefined ? (reportScore >= 100 ? 'text-emerald-600' : 'text-amber-600') : 'text-slate-500'
             }`}>
               {reportScore !== undefined ? reportScore : '-'}
             </div>
-            <span className="text-[9px] text-slate-500 block leading-tight">
+            <span className="text-[12px] text-slate-500 block leading-tight">
               {reportScore !== undefined ? (reportScore >= 100 ? 'Tepat Waktu' : 'Terlambat') : 'Belum Dilaporkan'}
             </span>
           </button>
@@ -244,7 +244,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Tahap 1: Perencanaan (Planning)
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[12px] text-slate-500">
                     Batas waktu penguncian plan kerja
                   </span>
                 </div>
@@ -257,7 +257,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                     Nilai: {planScore}
                   </span>
                 )}
-                {openSections.planning ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+                {openSections.planning ? <ChevronUp size={16} className="text-slate-500" /> : <ChevronDown size={16} className="text-slate-500" />}
               </div>
             </button>
 
@@ -265,15 +265,15 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
               <div className="p-3.5 bg-white border-t border-slate-200 text-xs space-y-2.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Status Penguncian</span>
+                    <span className="text-[12px] font-bold text-slate-500 uppercase block mb-0.5">Status Penguncian</span>
                     <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-                      <Lock size={13} className={isPlanLocked ? 'text-emerald-600' : 'text-slate-400'} />
+                      <Lock size={13} className={isPlanLocked ? 'text-emerald-600' : 'text-slate-500'} />
                       {isPlanLocked ? 'Terkunci (Locked)' : 'Belum Dikunci (Drafting)'}
                     </span>
                   </div>
 
                   <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Waktu Kunci</span>
+                    <span className="text-[12px] font-bold text-slate-500 uppercase block mb-0.5">Waktu Kunci</span>
                     <span className="font-semibold text-slate-800 flex items-center gap-1.5">
                       <Clock size={13} className="text-slate-500" />
                       {planLockedAt ? formatLockDateTime(planLockedAt) : '-'}
@@ -282,13 +282,13 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                 </div>
 
                 {planDeadlineAt && (
-                  <div className="p-2 bg-blue-50/60 rounded-lg border border-blue-100 flex items-center gap-2 text-[11px] text-blue-900">
+                  <div className="p-2 bg-blue-50/60 rounded-lg border border-blue-100 flex items-center gap-2 text-[12px] text-blue-900">
                     <Calendar size={13} className="text-blue-600 shrink-0" />
                     <span>Batas Waktu: <strong>{formatLockDateTime(planDeadlineAt)}</strong></span>
                   </div>
                 )}
 
-                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[11px] space-y-1">
+                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[12px] space-y-1">
                   <span className="font-bold text-slate-700 block">Aturan Nilai Perencanaan:</span>
                   <ul className="list-disc list-inside text-slate-600 space-y-0.5">
                     <li>Kunci sebelum / tepat batas waktu: <strong>Nilai 100</strong></li>
@@ -314,7 +314,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Tahap 2: Realisasi / Progress
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[12px] text-slate-500">
                     Pencapaian tugas utama & tugas tambahan
                   </span>
                 </div>
@@ -323,7 +323,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                 <span className="px-2 py-0.5 text-xs font-black rounded-md bg-amber-100 text-amber-700">
                   {progressScore}%
                 </span>
-                {openSections.progress ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+                {openSections.progress ? <ChevronUp size={16} className="text-slate-500" /> : <ChevronDown size={16} className="text-slate-500" />}
               </div>
             </button>
 
@@ -331,7 +331,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
               <div className="p-3.5 bg-white border-t border-slate-200 text-xs space-y-3">
                 {/* Progress bar */}
                 <div>
-                  <div className="flex items-center justify-between text-[11px] mb-1">
+                  <div className="flex items-center justify-between text-[12px] mb-1">
                     <span className="text-slate-600 font-semibold">Persentase Realisasi</span>
                     <span className="text-amber-700 font-black">{progressScore}%</span>
                   </div>
@@ -346,13 +346,13 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                 {/* Breakdown table */}
                 <div className="grid grid-cols-2 gap-2 text-center">
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/70">
-                    <span className="text-[10px] text-slate-500 uppercase font-bold block">Tugas Utama</span>
+                    <span className="text-[12px] text-slate-500 uppercase font-bold block">Tugas Utama</span>
                     <span className="font-bold text-slate-800 text-xs">
                       {mainDone} / {mainTotal} Selesai
                     </span>
                   </div>
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/70">
-                    <span className="text-[10px] text-slate-500 uppercase font-bold block">Tugas Tambahan</span>
+                    <span className="text-[12px] text-slate-500 uppercase font-bold block">Tugas Tambahan</span>
                     <span className="font-bold text-slate-800 text-xs">
                       {addDone} Selesai
                     </span>
@@ -360,15 +360,15 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                 </div>
 
                 {/* Formula note */}
-                <div className="p-2.5 bg-amber-50/60 rounded-lg border border-amber-200 text-[11px] space-y-1">
+                <div className="p-2.5 bg-amber-50/60 rounded-lg border border-amber-200 text-[12px] space-y-1">
                   <div className="flex items-center gap-1 font-bold text-amber-900">
                     <Calculator size={13} className="text-amber-700" />
                     <span>Rumus Realisasi / Progress:</span>
                   </div>
-                  <div className="bg-white/80 p-2 rounded font-mono text-[11px] text-amber-950 border border-amber-100">
+                  <div className="bg-white/80 p-2 rounded font-mono text-[12px] text-amber-950 border border-amber-100">
                     = (Task Utama Done [{mainDone}] + Task Tambahan Done [{addDone}]) / Total Task Utama [{mainTotal || 1}]
                   </div>
-                  <p className="text-[10px] text-slate-600">
+                  <p className="text-[12px] text-slate-600">
                     Maksimal nilai realisasi adalah 100%.
                   </p>
                 </div>
@@ -391,7 +391,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Tahap 3: Pelaporan (Reporting)
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[12px] text-slate-500">
                     Batas waktu submit laporan hasil tugas
                   </span>
                 </div>
@@ -404,7 +404,7 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                     Nilai: {reportScore}
                   </span>
                 )}
-                {openSections.reporting ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+                {openSections.reporting ? <ChevronUp size={16} className="text-slate-500" /> : <ChevronDown size={16} className="text-slate-500" />}
               </div>
             </button>
 
@@ -412,15 +412,15 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
               <div className="p-3.5 bg-white border-t border-slate-200 text-xs space-y-2.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Status Laporan</span>
+                    <span className="text-[12px] font-bold text-slate-500 uppercase block mb-0.5">Status Laporan</span>
                     <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-                      <CheckCircle2 size={13} className={isReported ? 'text-emerald-600' : 'text-slate-400'} />
+                      <CheckCircle2 size={13} className={isReported ? 'text-emerald-600' : 'text-slate-500'} />
                       {isReported ? 'Telah Dilaporkan' : 'Belum Dilaporkan'}
                     </span>
                   </div>
 
                   <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Waktu Lapor</span>
+                    <span className="text-[12px] font-bold text-slate-500 uppercase block mb-0.5">Waktu Lapor</span>
                     <span className="font-semibold text-slate-800 flex items-center gap-1.5">
                       <Clock size={13} className="text-slate-500" />
                       {reportedAt ? formatLockDateTime(reportedAt) : '-'}
@@ -429,13 +429,13 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
                 </div>
 
                 {reportDeadlineAt && (
-                  <div className="p-2 bg-emerald-50/60 rounded-lg border border-emerald-100 flex items-center gap-2 text-[11px] text-emerald-900">
+                  <div className="p-2 bg-emerald-50/60 rounded-lg border border-emerald-100 flex items-center gap-2 text-[12px] text-emerald-900">
                     <Calendar size={13} className="text-emerald-600 shrink-0" />
                     <span>Batas Waktu: <strong>{formatLockDateTime(reportDeadlineAt)}</strong></span>
                   </div>
                 )}
 
-                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[11px] space-y-1">
+                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[12px] space-y-1">
                   <span className="font-bold text-slate-700 block">Aturan Nilai Pelaporan:</span>
                   <ul className="list-disc list-inside text-slate-600 space-y-0.5">
                     <li>Submit laporan sebelum / tepat batas waktu: <strong>Nilai 100</strong></li>
@@ -448,8 +448,8 @@ export const TalStageAccordionModal: React.FC<TalStageAccordionModalProps> = ({
 
                 {scopeState?.reportNotes && (
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="text-[10px] font-bold text-slate-500 block mb-0.5">Catatan Laporan:</span>
-                    <p className="text-[11px] text-slate-700 italic">"{scopeState.reportNotes}"</p>
+                    <span className="text-[12px] font-bold text-slate-500 block mb-0.5">Catatan Laporan:</span>
+                    <p className="text-[12px] text-slate-700 italic">"{scopeState.reportNotes}"</p>
                   </div>
                 )}
               </div>

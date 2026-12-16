@@ -189,7 +189,7 @@ export const TalNotificationDropdown: React.FC<TalNotificationDropdownProps> = (
       >
         <Bell size={18} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white font-extrabold text-[10px] rounded-full flex items-center justify-center border-2 border-white animate-pulse">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white font-extrabold text-[12px] rounded-full flex items-center justify-center border-2 border-white animate-pulse">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -210,7 +210,7 @@ export const TalNotificationDropdown: React.FC<TalNotificationDropdownProps> = (
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-800">Pemberitahuan Tugas</span>
                 {unreadCount > 0 && (
-                  <span className="bg-rose-100 text-rose-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                  <span className="bg-rose-100 text-rose-700 text-[12px] font-bold px-1.5 py-0.5 rounded-full">
                     {unreadCount} baru
                   </span>
                 )}
@@ -220,7 +220,7 @@ export const TalNotificationDropdown: React.FC<TalNotificationDropdownProps> = (
                   <button
                     type="button"
                     onClick={handleMarkAllRead}
-                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer"
+                    className="text-[12px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer"
                   >
                     <CheckCheck size={13} />
                     <span>Tandai dibaca</span>
@@ -230,7 +230,7 @@ export const TalNotificationDropdown: React.FC<TalNotificationDropdownProps> = (
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 sm:hidden cursor-pointer"
+                  className="p-1 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-200/60 sm:hidden cursor-pointer"
                   title="Tutup"
                 >
                   <X size={15} />
@@ -241,16 +241,16 @@ export const TalNotificationDropdown: React.FC<TalNotificationDropdownProps> = (
             {/* List */}
             <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
               {loading && notifications.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">
+                <div className="py-8 text-center text-xs text-slate-500">
                   Memuat pemberitahuan...
                 </div>
               ) : notifications.length === 0 ? (
                 <div className="py-10 text-center px-4">
-                  <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2 text-slate-400">
+                  <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2 text-slate-500">
                     <Inbox size={20} />
                   </div>
                   <p className="text-xs font-bold text-slate-700">Tidak ada pemberitahuan</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[12px] text-slate-500 mt-0.5">
                     Notifikasi jadwal pengerjaan, assignment tugas, pengingat rencana & evaluasi akan muncul di sini.
                   </p>
                 </div>
@@ -279,17 +279,17 @@ export const TalNotificationDropdown: React.FC<TalNotificationDropdownProps> = (
                         <p className="text-xs font-bold text-slate-800 truncate flex items-center gap-1">
                           <span className="truncate">{n.title}</span>
                         </p>
-                        <span className="text-[10px] text-slate-400 shrink-0">
+                        <span className="text-[12px] text-slate-500 shrink-0">
                           {formatTimestamp(n.createdAt)}
                         </span>
                       </div>
                       {n.body && (
-                        <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
+                        <p className="text-[12px] text-slate-600 line-clamp-2 leading-snug">
                           {n.body}
                         </p>
                       )}
                       <div className="flex items-center gap-1.5 mt-1.5">
-                        <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                        <span className="text-[12px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                           {n.type}
                         </span>
                       </div>
@@ -300,7 +300,7 @@ export const TalNotificationDropdown: React.FC<TalNotificationDropdownProps> = (
             </div>
 
             {/* Footer */}
-            <div className="p-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 px-3">
+            <div className="p-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[12px] text-slate-500 px-3">
               <span>Notifikasi & Pengingat TAL</span>
               {onOpenSettings ? (
                 <button

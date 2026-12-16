@@ -250,7 +250,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
             <div>
               <h3 className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <span>Katalog Template Rutinitas Kerja</span>
-                <span className="text-[10px] uppercase font-bold bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-blue-400/30 px-2 py-0.5 rounded-full">
+                <span className="text-[12px] uppercase font-bold bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-blue-400/30 px-2 py-0.5 rounded-full">
                   Multi-Level
                 </span>
               </h3>
@@ -271,7 +271,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
+              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -296,15 +296,15 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
         <div className="flex-1 overflow-hidden grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-200">
           {/* Left Sidebar: Template list */}
           <div className="md:col-span-4 flex flex-col bg-slate-50/70 p-3 overflow-y-auto custom-scrollbar">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 px-1 flex items-center justify-between">
+            <div className="text-[12px] font-bold text-slate-500 uppercase tracking-wider mb-2 px-1 flex items-center justify-between">
               <span>Daftar Template ({templates.length})</span>
             </div>
 
             <div className="space-y-2">
               {loading ? (
-                <div className="py-8 text-center text-xs text-slate-400">Memuat template...</div>
+                <div className="py-8 text-center text-xs text-slate-500">Memuat template...</div>
               ) : templates.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">Belum ada template.</div>
+                <div className="py-8 text-center text-xs text-slate-500">Belum ada template.</div>
               ) : (
                 templates.map((tmpl) => {
                   const isSelected = activeTemplate?.id === tmpl.id;
@@ -327,17 +327,17 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                           <h4 className="text-xs font-bold text-slate-800 truncate">{tmpl.name}</h4>
                         </div>
                         {tmpl.isPreset ? (
-                          <span className="text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded shrink-0">
+                          <span className="text-[12px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded shrink-0">
                             Preset
                           </span>
                         ) : (
-                          <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded shrink-0">
+                          <span className="text-[12px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded shrink-0">
                             Kustom
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                      <div className="flex items-center gap-2 text-[12px] text-slate-500">
                         <span>{tmpl.monthlyTasks?.length || 0} Bulanan</span>
                         <span>•</span>
                         <span>{tmpl.weeklyTasks?.length || 0} Mingguan</span>
@@ -365,7 +365,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                     <h3 className="text-sm font-bold text-slate-900 truncate">
                       {isEditing ? formName || 'Tanpa Judul' : activeTemplate.name}
                     </h3>
-                    <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
+                    <span className="text-[12px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
                       {isEditing ? formCategory : activeTemplate.categoryTag || 'Operasional'}
                     </span>
                   </div>
@@ -504,15 +504,15 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                         </div>
                         <div className="p-3 space-y-2 bg-white divide-y divide-slate-100 text-xs">
                           {(activeTemplate.monthlyTasks || []).length === 0 ? (
-                            <p className="text-slate-400 text-[11px]">Tidak ada target bulanan.</p>
+                            <p className="text-slate-500 text-[12px]">Tidak ada target bulanan.</p>
                           ) : (
                             activeTemplate.monthlyTasks.map((task, idx) => (
                               <div key={task.id || idx} className="pt-2 first:pt-0 flex items-start justify-between gap-2">
                                 <div>
                                   <div className="font-semibold text-slate-800">{task.title}</div>
-                                  {task.description && <div className="text-[11px] text-slate-500">{task.description}</div>}
+                                  {task.description && <div className="text-[12px] text-slate-500">{task.description}</div>}
                                 </div>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+                                <span className="text-[12px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
                                   {task.category === 'result'
                                     ? `Result: ${task.targetUnit === 'Rupiah' ? formatCurrencyIDR(task.targetValue || 0) : `${task.targetValue} ${task.targetUnit || ''}`}`
                                     : 'Non Result'}
@@ -531,15 +531,15 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                         </div>
                         <div className="p-3 space-y-2 bg-white divide-y divide-slate-100 text-xs">
                           {(activeTemplate.weeklyTasks || []).length === 0 ? (
-                            <p className="text-slate-400 text-[11px]">Tidak ada target mingguan.</p>
+                            <p className="text-slate-500 text-[12px]">Tidak ada target mingguan.</p>
                           ) : (
                             activeTemplate.weeklyTasks.map((task, idx) => (
                               <div key={task.id || idx} className="pt-2 first:pt-0 flex items-start justify-between gap-2">
                                 <div>
                                   <div className="font-semibold text-slate-800">{task.title}</div>
-                                  {task.description && <div className="text-[11px] text-slate-500">{task.description}</div>}
+                                  {task.description && <div className="text-[12px] text-slate-500">{task.description}</div>}
                                 </div>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+                                <span className="text-[12px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
                                   {task.category === 'result'
                                     ? `Result: ${task.targetUnit === 'Rupiah' ? formatCurrencyIDR(task.targetValue || 0) : `${task.targetValue} ${task.targetUnit || ''}`}`
                                     : 'Non Result'}
@@ -572,11 +572,11 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                       className="flex items-center justify-between text-xs bg-white p-1.5 rounded border border-slate-200/60"
                                     >
                                       <div className="flex items-center gap-2 min-w-0">
-                                        <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">{t.time || '08:00'}</span>
+                                        <span className="font-mono text-[12px] font-bold text-slate-500 shrink-0">{t.time || '08:00'}</span>
                                         <span className="font-medium text-slate-800 truncate">{t.title}</span>
                                       </div>
                                       <span
-                                        className={`text-[9px] px-1.5 py-0.2 rounded font-semibold shrink-0 ${
+                                        className={`text-[12px] px-1.5 py-0.2 rounded font-semibold shrink-0 ${
                                           t.priority === 'high' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'
                                         }`}
                                       >
@@ -597,7 +597,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                       {/* Meta Information Fields */}
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200/80">
                         <div className="sm:col-span-6">
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Template Rutinitas *</label>
+                          <label className="block text-[12px] font-bold text-slate-700 mb-1">Nama Template Rutinitas *</label>
                           <input
                             type="text"
                             value={formName}
@@ -608,7 +608,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                         </div>
 
                         <div className="sm:col-span-3">
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">Kategori</label>
+                          <label className="block text-[12px] font-bold text-slate-700 mb-1">Kategori</label>
                           <select
                             value={formCategory}
                             onChange={(e) => setFormCategory(e.target.value)}
@@ -627,7 +627,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                         </div>
 
                         <div className="sm:col-span-3">
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">Warna Aksen</label>
+                          <label className="block text-[12px] font-bold text-slate-700 mb-1">Warna Aksen</label>
                           <div className="flex items-center gap-1.5 pt-0.5">
                             {COLOR_PRESETS.map((c) => (
                               <button
@@ -644,7 +644,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                         </div>
 
                         <div className="sm:col-span-12">
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">Deskripsi Singkat Template</label>
+                          <label className="block text-[12px] font-bold text-slate-700 mb-1">Deskripsi Singkat Template</label>
                           <textarea
                             value={formDescription}
                             onChange={(e) => setFormDescription(e.target.value)}
@@ -705,7 +705,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
 
                                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
                                   <div>
-                                    <label className="block text-[10px] text-slate-500 mb-0.5">Kategori</label>
+                                    <label className="block text-[12px] text-slate-500 mb-0.5">Kategori</label>
                                     <select
                                       value={task.category}
                                       onChange={(e) => {
@@ -721,7 +721,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                   </div>
 
                                   <div>
-                                    <label className="block text-[10px] text-slate-500 mb-0.5">Prioritas</label>
+                                    <label className="block text-[12px] text-slate-500 mb-0.5">Prioritas</label>
                                     <select
                                       value={task.priority}
                                       onChange={(e) => {
@@ -740,7 +740,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                   {task.category === 'result' && (
                                     <>
                                       <div>
-                                        <label className="block text-[10px] text-slate-500 mb-0.5">Target Angka</label>
+                                        <label className="block text-[12px] text-slate-500 mb-0.5">Target Angka</label>
                                         <input
                                           type="number"
                                           value={task.targetValue || ''}
@@ -754,7 +754,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                         />
                                       </div>
                                       <div>
-                                        <label className="block text-[10px] text-slate-500 mb-0.5">Satuan</label>
+                                        <label className="block text-[12px] text-slate-500 mb-0.5">Satuan</label>
                                         <select
                                           value={task.targetUnit || 'NOA'}
                                           onChange={(e) => {
@@ -829,7 +829,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
 
                                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
                                   <div>
-                                    <label className="block text-[10px] text-slate-500 mb-0.5">Kategori</label>
+                                    <label className="block text-[12px] text-slate-500 mb-0.5">Kategori</label>
                                     <select
                                       value={task.category}
                                       onChange={(e) => {
@@ -845,7 +845,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                   </div>
 
                                   <div>
-                                    <label className="block text-[10px] text-slate-500 mb-0.5">Prioritas</label>
+                                    <label className="block text-[12px] text-slate-500 mb-0.5">Prioritas</label>
                                     <select
                                       value={task.priority}
                                       onChange={(e) => {
@@ -864,7 +864,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                   {task.category === 'result' && (
                                     <>
                                       <div>
-                                        <label className="block text-[10px] text-slate-500 mb-0.5">Target Angka</label>
+                                        <label className="block text-[12px] text-slate-500 mb-0.5">Target Angka</label>
                                         <input
                                           type="number"
                                           value={task.targetValue || ''}
@@ -878,7 +878,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                         />
                                       </div>
                                       <div>
-                                        <label className="block text-[10px] text-slate-500 mb-0.5">Satuan</label>
+                                        <label className="block text-[12px] text-slate-500 mb-0.5">Satuan</label>
                                         <select
                                           value={task.targetUnit || 'NOA'}
                                           onChange={(e) => {
@@ -961,7 +961,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
 
                                 <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
                                   <div>
-                                    <label className="block text-[10px] text-slate-500 mb-0.5">Hari Kerja</label>
+                                    <label className="block text-[12px] text-slate-500 mb-0.5">Hari Kerja</label>
                                     <select
                                       value={task.dayOffset}
                                       onChange={(e) => {
@@ -981,7 +981,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                   </div>
 
                                   <div>
-                                    <label className="block text-[10px] text-slate-500 mb-0.5">Jam Pelaksanaan</label>
+                                    <label className="block text-[12px] text-slate-500 mb-0.5">Jam Pelaksanaan</label>
                                     <input
                                       type="time"
                                       value={task.time || '08:00'}
@@ -995,7 +995,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                   </div>
 
                                   <div>
-                                    <label className="block text-[10px] text-slate-500 mb-0.5">Kategori</label>
+                                    <label className="block text-[12px] text-slate-500 mb-0.5">Kategori</label>
                                     <select
                                       value={task.category}
                                       onChange={(e) => {
@@ -1011,7 +1011,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                   </div>
 
                                   <div>
-                                    <label className="block text-[10px] text-slate-500 mb-0.5">Prioritas</label>
+                                    <label className="block text-[12px] text-slate-500 mb-0.5">Prioritas</label>
                                     <select
                                       value={task.priority}
                                       onChange={(e) => {
@@ -1028,7 +1028,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                                   </div>
 
                                   <div className="sm:col-span-2 flex items-center gap-2 pt-4">
-                                    <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-700">
+                                    <label className="flex items-center gap-1.5 cursor-pointer text-[12px] text-slate-700">
                                       <input
                                         type="checkbox"
                                         checked={task.enableReminder || false}
@@ -1056,7 +1056,7 @@ export const TalRoutineTemplateModal: React.FC<TalRoutineTemplateModalProps> = (
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs">
+              <div className="flex-1 flex flex-col items-center justify-center text-slate-500 text-xs">
                 Pilih atau buat template baru.
               </div>
             )}

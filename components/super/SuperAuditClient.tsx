@@ -116,20 +116,20 @@ export function SuperAuditClient() {
         <p className="text-sm text-muted text-center py-10">Tidak ada aktivitas tercatat.</p>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="table">
+          <table className="table table-cards">
             <thead>
               <tr><th className="w-11 text-center">No</th><th>Waktu</th><th>Kantor</th><th>Pelaku</th><th>Aksi</th><th>Sumber</th><th>Deskripsi</th></tr>
             </thead>
             <tbody>
               {items.map((l, idx) => (
                 <tr key={l.id}>
-                  <td className="text-center text-muted">{rowStart + idx + 1}</td>
-                  <td className="whitespace-nowrap text-muted">{formatDateTime(l.createdAt)}</td>
-                  <td className="font-medium">{l.organization.name}</td>
-                  <td className="text-muted">{l.user ? `${l.user.name}` : 'Sistem'}</td>
-                  <td><Badge tone="blue">{l.action}</Badge></td>
-                  <td>{l.source === 'platform' ? <Badge tone="amber">Platform</Badge> : <Badge tone="gray">Kantor</Badge>}</td>
-                  <td className="text-muted max-w-md">{l.description ?? '—'}</td>
+                  <td data-label="No" className="text-center text-muted">{rowStart + idx + 1}</td>
+                  <td data-label="Waktu" className="whitespace-nowrap text-muted">{formatDateTime(l.createdAt)}</td>
+                  <td data-label="Kantor" className="font-medium">{l.organization.name}</td>
+                  <td data-label="Pelaku" className="text-muted">{l.user ? `${l.user.name}` : 'Sistem'}</td>
+                  <td data-label="Aksi"><Badge tone="blue">{l.action}</Badge></td>
+                  <td data-label="Sumber">{l.source === 'platform' ? <Badge tone="amber">Platform</Badge> : <Badge tone="gray">Kantor</Badge>}</td>
+                  <td data-label="Deskripsi" className="text-muted max-w-md">{l.description ?? '—'}</td>
                 </tr>
               ))}
             </tbody>

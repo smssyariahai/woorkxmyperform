@@ -178,8 +178,8 @@ export function TicketDetail({
             {ticket.replies!.map((r) => (
               <li key={r.id} className="rounded-xl bg-slate-50 p-3">
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                  <User size={13} className="text-slate-400" /> {r.authorName}
-                  <span className="font-normal text-slate-400">• {formatTanggalJam(r.createdAt)}</span>
+                  <User size={13} className="text-slate-500" /> {r.authorName}
+                  <span className="font-normal text-slate-500">• {formatTanggalJam(r.createdAt)}</span>
                 </p>
                 <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{r.content}</p>
               </li>

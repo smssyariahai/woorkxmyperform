@@ -145,7 +145,7 @@ export const TalCalendarPopup: React.FC<TalCalendarPopupProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+            className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -155,7 +155,7 @@ export const TalCalendarPopup: React.FC<TalCalendarPopupProps> = ({
         <div className="p-3.5 sm:p-4">
           {/* Day Names Header */}
           <div className="grid grid-cols-8 text-center text-xs font-bold pb-2.5 border-b border-slate-100">
-            <div className="text-blue-600 font-bold text-[11px]">W#</div>
+            <div className="text-blue-600 font-bold text-[12px]">W#</div>
             <div className="text-rose-500">Su</div>
             <div className="text-slate-600">Mo</div>
             <div className="text-slate-600">Tu</div>
@@ -170,7 +170,7 @@ export const TalCalendarPopup: React.FC<TalCalendarPopupProps> = ({
             {calendarRows.map((row, rIdx) => (
               <div key={rIdx} className="grid grid-cols-8 items-center text-center">
                 {/* Week Number Column matching Image 2 */}
-                <div className="h-8 md:h-9 flex items-center justify-center text-[11px] font-bold text-blue-600 bg-blue-50/80 rounded-lg my-0.5">
+                <div className="h-8 md:h-9 flex items-center justify-center text-[12px] font-bold text-blue-600 bg-blue-50/80 rounded-lg my-0.5">
                   {row.weekNumber}
                 </div>
 

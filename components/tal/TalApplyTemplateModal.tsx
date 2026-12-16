@@ -210,7 +210,7 @@ export default function TalApplyTemplateModal({
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <span>Terapkan Template Rutinitas</span>
               </h3>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[12px] text-slate-300">
                 {scopeType === 'daily'
                   ? `Harian • ${parsedDate.getDate()} ${INDONESIAN_MONTHS[parsedDate.getMonth()]} ${parsedDate.getFullYear()}`
                   : scopeType === 'weekly'
@@ -239,7 +239,7 @@ export default function TalApplyTemplateModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer"
+              className="p-1.5 text-slate-500 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -273,7 +273,7 @@ export default function TalApplyTemplateModal({
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-md text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
                       selectedCategory === cat
                         ? 'bg-indigo-600 text-white shadow-2xs'
                         : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
@@ -288,9 +288,9 @@ export default function TalApplyTemplateModal({
             {/* Template items scroll list */}
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 custom-scrollbar">
               {loading ? (
-                <div className="py-6 text-center text-xs text-slate-400">Memuat katalog...</div>
+                <div className="py-6 text-center text-xs text-slate-500">Memuat katalog...</div>
               ) : filteredTemplates.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">Tidak ditemukan template.</div>
+                <div className="py-6 text-center text-xs text-slate-500">Tidak ditemukan template.</div>
               ) : (
                 filteredTemplates.map((tmpl) => {
                   const isSelected = selectedTemplate?.id === tmpl.id;
@@ -317,22 +317,22 @@ export default function TalApplyTemplateModal({
                           <h4 className="text-xs font-bold text-slate-800 truncate">{tmpl.name}</h4>
                         </div>
                         {tmpl.isPreset && (
-                          <span className="text-[9px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded shrink-0">
+                          <span className="text-[12px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded shrink-0">
                             Preset
                           </span>
                         )}
                       </div>
 
                       {tmpl.description && (
-                        <p className="text-[11px] text-slate-500 line-clamp-1 leading-normal">{tmpl.description}</p>
+                        <p className="text-[12px] text-slate-500 line-clamp-1 leading-normal">{tmpl.description}</p>
                       )}
 
                       {/* Package summary chips */}
-                      <div className="flex items-center gap-1 text-[10px] text-slate-500 pt-0.5">
+                      <div className="flex items-center gap-1 text-[12px] text-slate-500 pt-0.5">
                         <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-medium">{mCount}B</span>
                         <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-medium">{wCount}M</span>
                         <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-medium">{dCount}H</span>
-                        <span className="text-slate-400 ml-auto font-mono text-[10px]">{mCount + wCount + dCount} tugas</span>
+                        <span className="text-slate-500 ml-auto font-mono text-[12px]">{mCount + wCount + dCount} tugas</span>
                       </div>
                     </div>
                   );
@@ -347,7 +347,7 @@ export default function TalApplyTemplateModal({
             <div className="block md:hidden pb-2 mb-2 border-b border-slate-100 shrink-0">
               <div className="grid grid-cols-12 gap-2">
                 <div className="col-span-4">
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  <label className="block text-[12px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                     Grup Rutinitas
                   </label>
                   <select
@@ -368,7 +368,7 @@ export default function TalApplyTemplateModal({
                   </select>
                 </div>
                 <div className="col-span-8">
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  <label className="block text-[12px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                     Pilih Template
                   </label>
                   <select
@@ -406,12 +406,12 @@ export default function TalApplyTemplateModal({
                       />
                       <h3 className="text-sm font-bold text-slate-900 truncate">{selectedTemplate.name}</h3>
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">
+                    <span className="text-[12px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">
                       {selectedTemplate.categoryTag || 'Operasional'}
                     </span>
                   </div>
                   {selectedTemplate.description && (
-                    <p className="text-[11px] text-slate-500 mt-1 line-clamp-1 leading-normal">
+                    <p className="text-[12px] text-slate-500 mt-1 line-clamp-1 leading-normal">
                       {selectedTemplate.description}
                     </p>
                   )}
@@ -436,7 +436,7 @@ export default function TalApplyTemplateModal({
                       />
                       <div className="min-w-0 truncate">
                         <span className="text-xs">Bulanan</span>
-                        <span className="ml-1 text-[10px] text-slate-500 font-normal">({totalMonthlyCount})</span>
+                        <span className="ml-1 text-[12px] text-slate-500 font-normal">({totalMonthlyCount})</span>
                       </div>
                     </label>
 
@@ -456,7 +456,7 @@ export default function TalApplyTemplateModal({
                       />
                       <div className="min-w-0 truncate">
                         <span className="text-xs">Mingguan</span>
-                        <span className="ml-1 text-[10px] text-slate-500 font-normal">({totalWeeklyCount})</span>
+                        <span className="ml-1 text-[12px] text-slate-500 font-normal">({totalWeeklyCount})</span>
                       </div>
                     </label>
 
@@ -476,14 +476,14 @@ export default function TalApplyTemplateModal({
                       />
                       <div className="min-w-0 truncate">
                         <span className="text-xs">Harian</span>
-                        <span className="ml-1 text-[10px] text-slate-500 font-normal">({totalDailyCount})</span>
+                        <span className="ml-1 text-[12px] text-slate-500 font-normal">({totalDailyCount})</span>
                       </div>
                     </label>
                   </div>
 
                   {/* Mode Pemetaan Harian (Single compact line) */}
                   {scopeType === 'daily' && includeDaily && (
-                    <div className="pt-1.5 border-t border-slate-200/50 flex items-center justify-between text-[11px] gap-2 flex-wrap">
+                    <div className="pt-1.5 border-t border-slate-200/50 flex items-center justify-between text-[12px] gap-2 flex-wrap">
                       <span className="text-slate-500">Mapping Harian:</span>
                       <div className="flex items-center gap-3">
                         <label className="flex items-center gap-1 cursor-pointer text-slate-700">
@@ -533,12 +533,12 @@ export default function TalApplyTemplateModal({
                           {selectedTemplate.monthlyTasks.map((task, idx) => (
                             <div key={task.id || idx} className="pt-1 first:pt-0 flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="font-medium text-slate-800 text-[11px]">{task.title}</div>
+                                <div className="font-medium text-slate-800 text-[12px]">{task.title}</div>
                                 {task.description && (
-                                  <div className="text-[10px] text-slate-500 truncate">{task.description}</div>
+                                  <div className="text-[12px] text-slate-500 truncate">{task.description}</div>
                                 )}
                               </div>
-                              <div className="shrink-0 text-[10px]">
+                              <div className="shrink-0 text-[12px]">
                                 {task.category === 'result' ? (
                                   <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-1.5 py-0.2 rounded font-bold">
                                     {task.targetUnit === 'Rupiah'
@@ -546,7 +546,7 @@ export default function TalApplyTemplateModal({
                                       : `${task.targetValue} ${task.targetUnit || ''}`}
                                   </span>
                                 ) : (
-                                  <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded text-[9px]">
+                                  <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded text-[12px]">
                                     Non Result
                                   </span>
                                 )}
@@ -578,12 +578,12 @@ export default function TalApplyTemplateModal({
                           {selectedTemplate.weeklyTasks.map((task, idx) => (
                             <div key={task.id || idx} className="pt-1 first:pt-0 flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="font-medium text-slate-800 text-[11px]">{task.title}</div>
+                                <div className="font-medium text-slate-800 text-[12px]">{task.title}</div>
                                 {task.description && (
-                                  <div className="text-[10px] text-slate-500 truncate">{task.description}</div>
+                                  <div className="text-[12px] text-slate-500 truncate">{task.description}</div>
                                 )}
                               </div>
-                              <div className="shrink-0 text-[10px]">
+                              <div className="shrink-0 text-[12px]">
                                 {task.category === 'result' ? (
                                   <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-1.5 py-0.2 rounded font-bold">
                                     {task.targetUnit === 'Rupiah'
@@ -591,7 +591,7 @@ export default function TalApplyTemplateModal({
                                       : `${task.targetValue} ${task.targetUnit || ''}`}
                                   </span>
                                 ) : (
-                                  <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded text-[9px]">
+                                  <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded text-[12px]">
                                     Non Result
                                   </span>
                                 )}
@@ -627,26 +627,26 @@ export default function TalApplyTemplateModal({
 
                             return (
                               <div key={offset} className="bg-slate-50/70 rounded-md p-1.5 border border-slate-200/60">
-                                <div className="text-[10px] font-bold text-slate-700 mb-1 flex items-center justify-between">
+                                <div className="text-[12px] font-bold text-slate-700 mb-1 flex items-center justify-between">
                                   <span>
                                     {dayName} (Hari ke-{offset})
                                   </span>
-                                  <span className="text-slate-400 font-normal">{dayTasks.length} tugas</span>
+                                  <span className="text-slate-500 font-normal">{dayTasks.length} tugas</span>
                                 </div>
                                 <div className="space-y-0.5">
                                   {dayTasks.map((t, idx) => (
                                     <div
                                       key={t.id || idx}
-                                      className="flex items-center justify-between gap-1 text-[10px] bg-white px-1.5 py-1 rounded border border-slate-200/40"
+                                      className="flex items-center justify-between gap-1 text-[12px] bg-white px-1.5 py-1 rounded border border-slate-200/40"
                                     >
                                       <div className="flex items-center gap-1 min-w-0">
-                                        <span className="font-mono text-[9px] text-slate-400 shrink-0">
+                                        <span className="font-mono text-[12px] text-slate-500 shrink-0">
                                           {t.time || '08:00'}
                                         </span>
                                         <span className="truncate text-slate-700 font-medium">{t.title}</span>
                                       </div>
                                       {t.priority === 'high' && (
-                                        <span className="text-[8px] px-1 py-0.2 rounded font-semibold bg-rose-50 text-rose-700 border border-rose-200/60 shrink-0">
+                                        <span className="text-[12px] px-1 py-0.2 rounded font-semibold bg-rose-50 text-rose-700 border border-rose-200/60 shrink-0">
                                           High
                                         </span>
                                       )}
@@ -663,7 +663,7 @@ export default function TalApplyTemplateModal({
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs">
+              <div className="flex-1 flex flex-col items-center justify-center text-slate-500 text-xs">
                 Pilih template untuk melihat detail.
               </div>
             )}
@@ -682,7 +682,7 @@ export default function TalApplyTemplateModal({
 
         {/* Modal Footer */}
         <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate">
+          <div className="flex items-center gap-1.5 text-[12px] text-slate-500 truncate">
             <Calendar size={13} className="text-indigo-600 shrink-0" />
             <span className="truncate">Tugas baru ditambahkan dengan perlindungan otomatis tanggal merah &amp; cuti.</span>
           </div>

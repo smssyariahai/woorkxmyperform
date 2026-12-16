@@ -130,21 +130,21 @@ export const TalHeatmapStreak: React.FC<TalHeatmapStreakProps> = ({
             </span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
+          <div className="hidden sm:flex items-center gap-1 text-[12px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
             <span>Rekor Terbaik:</span>
             <span className="text-slate-800 font-bold">{bestStreak} hari</span>
           </div>
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-2 text-[10px] sm:text-[11px] text-slate-600">
+        <div className="flex items-center gap-2 text-[12px] sm:text-[12px] text-slate-600">
           {onYearChange && (
             <label className="flex items-center gap-1 font-semibold">
               <span className="text-slate-500">Musim</span>
               <select
                 value={seasonYear}
                 onChange={(e) => onYearChange(Number(e.target.value))}
-                className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-bold text-slate-700 outline-none focus:border-amber-400"
+                className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[12px] font-bold text-slate-700 outline-none focus:border-amber-400"
                 title="Pilih tahun musim heatmap"
               >
                 {[seasonYear - 1, seasonYear, seasonYear + 1].map((y) => (
@@ -189,7 +189,7 @@ export const TalHeatmapStreak: React.FC<TalHeatmapStreakProps> = ({
               {monthLabels.map((m, i) => (
                 <span
                   key={`${m.label}-${i}`}
-                  className="absolute text-[9px] sm:text-[10px] font-semibold text-slate-500 select-none tracking-tight hover:text-slate-800 transition-colors"
+                  className="absolute text-[12px] sm:text-[12px] font-semibold text-slate-500 select-none tracking-tight hover:text-slate-800 transition-colors"
                   style={{ left: `${m.weekIndex * COL_WIDTH}px` }}
                 >
                   {m.label}
@@ -202,7 +202,7 @@ export const TalHeatmapStreak: React.FC<TalHeatmapStreakProps> = ({
           <div className="flex" style={{ gap: `${GAP_SIZE}px` }}>
             {/* Day of week labels: 7 rows with alternating visible labels */}
             <div 
-              className="flex flex-col text-[8px] text-slate-400 font-semibold justify-between select-none pr-1 shrink-0 text-right"
+              className="flex flex-col text-[12px] text-slate-500 font-semibold justify-between select-none pr-1 shrink-0 text-right"
               style={{ width: `${DAY_LABELS_WIDTH}px`, gap: `${GAP_SIZE}px` }}
             >
               <span style={{ height: `${CELL_SIZE}px`, lineHeight: `${CELL_SIZE}px` }}>Min</span>
@@ -246,17 +246,17 @@ export const TalHeatmapStreak: React.FC<TalHeatmapStreakProps> = ({
       </div>
 
       {/* Interactive Tooltip Bar below heatmap */}
-      <div className="text-[11px] text-slate-500 flex items-center justify-between min-h-[18px]">
+      <div className="text-[12px] text-slate-500 flex items-center justify-between min-h-[18px]">
         {hoveredDay ? (
           <span className="text-slate-800 font-medium">
             📅 <span className="font-bold">{hoveredDay.date}</span> — {hoveredDay.tooltipText}
           </span>
         ) : (
-          <span className="text-slate-400 italic text-[10px]">
+          <span className="text-slate-500 italic text-[12px]">
             Arahkan kursor ke kotak untuk melihat catatan kedisiplinan harian
           </span>
         )}
-        <span className="text-[10px] text-slate-400">Musim {seasonYear}</span>
+        <span className="text-[12px] text-slate-500">Musim {seasonYear}</span>
       </div>
     </div>
   );

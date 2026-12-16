@@ -439,23 +439,23 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                 {mode === 'create' ? `Tambah Tugas ${getTypeName()}` : mode === 'edit' ? `Edit Tugas ${getTypeName()}` : `Detail Tugas ${getTypeName()}`}
               </h3>
               {isTaskAdditional && (
-                <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-300">
+                <span className="text-[12px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-300">
                   Tugas Tambahan
                 </span>
               )}
             </div>
             {isPlanLocked && !isReported && !isTaskAdditional && (
-              <p className="text-[11px] text-amber-600 font-medium flex items-center gap-1 mt-0.5">
+              <p className="text-[12px] text-amber-600 font-medium flex items-center gap-1 mt-0.5">
                 <Lock size={12} /> Plan terkunci. Hanya progress (status, catatan & bukti) yang dapat diperbarui.
               </p>
             )}
             {isPlanLocked && !isReported && isTaskAdditional && (
-              <p className="text-[11px] text-amber-700 font-medium flex items-center gap-1 mt-0.5">
+              <p className="text-[12px] text-amber-700 font-medium flex items-center gap-1 mt-0.5">
                 <Info size={12} className="text-amber-600 shrink-0" /> Tugas tambahan pada tahap realisasi dapat diedit atau dihapus sebelum dilaporkan.
               </p>
             )}
             {isReported && (
-              <p className="text-[11px] text-emerald-600 font-medium flex items-center gap-1 mt-0.5">
+              <p className="text-[12px] text-emerald-600 font-medium flex items-center gap-1 mt-0.5">
                 <CheckCircle2 size={12} /> Tugas sudah dilaporkan (Reported) & terkunci.
               </p>
             )}
@@ -464,7 +464,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition"
+            className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition"
           >
             <X size={18} />
           </button>
@@ -631,7 +631,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                   <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200/80 space-y-2.5">
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[11px] font-bold text-amber-900 mb-1">
+                        <label className="block text-[12px] font-bold text-amber-900 mb-1">
                           Nilai Target <span className="text-rose-500">*</span>
                         </label>
                         <input
@@ -645,7 +645,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-amber-900 mb-1">
+                        <label className="block text-[12px] font-bold text-amber-900 mb-1">
                           Satuan Target
                         </label>
                         <select
@@ -664,7 +664,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
 
                     {targetUnit === 'Custom' && (
                       <div>
-                        <label className="block text-[10px] font-bold text-amber-900 mb-1">
+                        <label className="block text-[12px] font-bold text-amber-900 mb-1">
                           Nama Satuan Kustom
                         </label>
                         <input
@@ -736,13 +736,13 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleUser(currentSelfOption)}
-                          className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
+                          className="text-[12px] text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
                         >
                           <UserPlus size={12} />
                           <span>+ Diri Sendiri</span>
                         </button>
                       )}
-                      <span className="text-[11px] font-medium text-slate-400">
+                      <span className="text-[12px] font-medium text-slate-500">
                         {assignedUsers.length} terpilih
                       </span>
                     </div>
@@ -751,7 +751,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                   {/* Selected User Chips */}
                   <div className="flex flex-wrap gap-1.5 min-h-[38px] p-2 bg-slate-50/80 rounded-xl border border-slate-200">
                     {assignedUsers.length === 0 ? (
-                      <div className="text-xs text-slate-400 italic px-1 flex items-center gap-1.5 py-0.5">
+                      <div className="text-xs text-slate-500 italic px-1 flex items-center gap-1.5 py-0.5">
                         <Users size={13} className="text-slate-300" />
                         <span>Belum ada yang ditugaskan. Cari nama anggota di bawah.</span>
                       </div>
@@ -771,7 +771,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                             }`}
                           >
                             {/* Profile photo avatar */}
-                            <div className="w-5 h-5 rounded-full overflow-hidden shrink-0 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-[9px] font-bold">
+                            <div className="w-5 h-5 rounded-full overflow-hidden shrink-0 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-[12px] font-bold">
                               {userItem.fotoProfile ? (
                                 <img
                                   src={userItem.fotoProfile}
@@ -787,7 +787,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                               {userItem.name}
                             </span>
                             {isSelf && (
-                              <span className="text-[9px] font-bold px-1 bg-blue-100 text-blue-700 rounded">
+                              <span className="text-[12px] font-bold px-1 bg-blue-100 text-blue-700 rounded">
                                 Anda
                               </span>
                             )}
@@ -796,7 +796,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleRemoveUser(userItem)}
-                                className="w-4 h-4 rounded-full hover:bg-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center transition cursor-pointer ml-0.5"
+                                className="w-4 h-4 rounded-full hover:bg-slate-200 text-slate-500 hover:text-slate-700 flex items-center justify-center transition cursor-pointer ml-0.5"
                                 title={`Hapus ${userItem.name}`}
                               >
                                 <X size={11} />
@@ -812,7 +812,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                   {!isPlanReadOnly && (
                     <div ref={searchContainerRef} className="relative">
                       <div className="relative flex items-center">
-                        <div className="absolute left-3 text-slate-400 pointer-events-none">
+                        <div className="absolute left-3 text-slate-500 pointer-events-none">
                           <Search size={14} />
                         </div>
                         <input
@@ -839,13 +839,13 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                             }
                           }}
                           placeholder="Ketik 1, 2, 3 huruf untuk mencari atau mengundang karyawan..."
-                          className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs placeholder:text-slate-400"
+                          className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs placeholder:text-slate-500"
                         />
                         {userSearchQuery && (
                           <button
                             type="button"
                             onClick={() => setUserSearchQuery('')}
-                            className="absolute right-2.5 text-slate-400 hover:text-slate-600 p-0.5"
+                            className="absolute right-2.5 text-slate-500 hover:text-slate-600 p-0.5"
                           >
                             <X size={13} />
                           </button>
@@ -899,22 +899,22 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                                           {opt.name}
                                         </span>
                                         {isSelf && (
-                                          <span className="text-[9px] font-bold px-1 bg-blue-100 text-blue-700 rounded shrink-0">
+                                          <span className="text-[12px] font-bold px-1 bg-blue-100 text-blue-700 rounded shrink-0">
                                             Anda
                                           </span>
                                         )}
                                         {userCuti && (
-                                          <span className="text-[9px] font-bold px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded shrink-0 flex items-center gap-0.5">
+                                          <span className="text-[12px] font-bold px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded shrink-0 flex items-center gap-0.5">
                                             Cuti
                                           </span>
                                         )}
                                         {opt.role && !userCuti && (
-                                          <span className="text-[9px] font-medium px-1 bg-slate-100 text-slate-600 rounded shrink-0">
+                                          <span className="text-[12px] font-medium px-1 bg-slate-100 text-slate-600 rounded shrink-0">
                                             {opt.role}
                                           </span>
                                         )}
                                       </div>
-                                      <div className="text-[10px] text-slate-400 truncate">
+                                      <div className="text-[12px] text-slate-500 truncate">
                                         {userCuti ? 'Sedang cuti / tidak dapat ditugaskan' : (opt.email || `@${opt.username || 'user'}`)}
                                       </div>
                                     </div>
@@ -923,7 +923,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                                   {/* Selection Check Indicator */}
                                   <div className="shrink-0">
                                     {userCuti ? (
-                                      <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                      <span className="text-[12px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                                         Libur / Cuti
                                       </span>
                                     ) : selected ? (
@@ -931,7 +931,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                                         <Check size={12} strokeWidth={3} />
                                       </span>
                                     ) : (
-                                      <span className="text-[11px] font-semibold text-blue-600 hover:underline">
+                                      <span className="text-[12px] font-semibold text-blue-600 hover:underline">
                                         + Pilih
                                       </span>
                                     )}
@@ -1036,7 +1036,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
 
                     {/* Kategori Blocker */}
                     <div>
-                      <label className="block text-[11px] font-bold text-amber-950 mb-1.5">
+                      <label className="block text-[12px] font-bold text-amber-950 mb-1.5">
                         Kategori Blocker {!isReadOnly && <span className="text-rose-500">*</span>}
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -1052,7 +1052,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                                 isSelected
                                   ? 'bg-amber-500 text-white border-amber-600 font-bold shadow-2xs'
                                   : isReadOnly
-                                    ? 'bg-slate-50/70 text-slate-400 border-slate-200 opacity-60'
+                                    ? 'bg-slate-50/70 text-slate-500 border-slate-200 opacity-60'
                                     : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100/50 cursor-pointer'
                               } ${isReadOnly ? 'cursor-default' : ''}`}
                             >
@@ -1067,11 +1067,11 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                     {/* Deskripsi Kendala */}
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[11px] font-bold text-amber-950">
+                        <label className="block text-[12px] font-bold text-amber-950">
                           Deskripsi Kendala {!isReadOnly && <span className="text-rose-500">*</span>}
                         </label>
                         {!isReadOnly && (
-                          <div className="text-[10.5px]">
+                          <div className="text-[12px]">
                             <span className={`font-bold ${blockerDescription.trim().length >= 10 ? 'text-emerald-700' : 'text-amber-800'}`}>
                               {blockerDescription.trim().length} / 10
                             </span>
@@ -1110,7 +1110,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                           <span className="text-xs font-bold text-slate-800 block leading-tight">
                             Pengingat Pengerjaan Task
                           </span>
-                          <span className="text-[10px] text-slate-500">
+                          <span className="text-[12px] text-slate-500">
                             Kirim notifikasi audio chime &amp; popup sebelum jam pelaksanaan
                           </span>
                         </div>
@@ -1135,7 +1135,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                             type="button"
                             disabled={isReadOnly}
                             onClick={() => setReminderType('minutes_before')}
-                            className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg border transition ${
+                            className={`flex-1 py-1.5 px-2 text-[12px] font-bold rounded-lg border transition ${
                               reminderType === 'minutes_before'
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
                                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -1147,7 +1147,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                             type="button"
                             disabled={isReadOnly}
                             onClick={() => setReminderType('specific_time')}
-                            className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg border transition ${
+                            className={`flex-1 py-1.5 px-2 text-[12px] font-bold rounded-lg border transition ${
                               reminderType === 'specific_time'
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
                                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -1159,7 +1159,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
 
                         {reminderType === 'minutes_before' ? (
                           <div className="space-y-1">
-                            <label className="block text-[11px] font-semibold text-slate-700">
+                            <label className="block text-[12px] font-semibold text-slate-700">
                               Ingatkan sebelum waktu task ({time || 'Waktu belum diatur'}):
                             </label>
                             <div className="grid grid-cols-4 gap-1.5">
@@ -1182,7 +1182,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                           </div>
                         ) : (
                           <div className="space-y-1">
-                            <label className="block text-[11px] font-semibold text-slate-700">
+                            <label className="block text-[12px] font-semibold text-slate-700">
                               Pukul / Jam Pengingat Khusus:
                             </label>
                             <input
@@ -1238,7 +1238,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                       Lampiran Bukti (Foto / Video / Berkas)
                     </label>
                     {!isReadOnly && (
-                      <label className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer">
+                      <label className="text-[12px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer">
                         <Upload size={13} />
                         <span>Upload File</span>
                         <input
@@ -1253,7 +1253,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                   </div>
 
                   {attachments.length === 0 ? (
-                    <div className="p-4 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center text-xs text-slate-400">
+                    <div className="p-4 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center text-xs text-slate-500">
                       Belum ada lampiran file / foto bukti.
                     </div>
                   ) : (
@@ -1267,7 +1267,7 @@ export const TalTaskModal: React.FC<TalTaskModalProps> = ({
                               <FileText size={28} />
                             </div>
                           )}
-                          <p className="text-[10px] font-semibold text-slate-700 truncate">{att.name}</p>
+                          <p className="text-[12px] font-semibold text-slate-700 truncate">{att.name}</p>
 
                           {!isReadOnly && (
                             <button

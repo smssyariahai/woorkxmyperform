@@ -164,7 +164,7 @@ export const TalDashboardMiniCalendar: React.FC<TalDashboardMiniCalendarProps> =
               setCurrentYear(today.getFullYear());
               setCurrentMonth(today.getMonth());
             }}
-            className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 px-1.5 py-0.5 rounded hover:bg-indigo-50 transition cursor-pointer"
+            className="text-[12px] font-bold text-indigo-600 hover:text-indigo-800 px-1.5 py-0.5 rounded hover:bg-indigo-50 transition cursor-pointer"
           >
             Bulan Ini
           </button>
@@ -183,7 +183,7 @@ export const TalDashboardMiniCalendar: React.FC<TalDashboardMiniCalendarProps> =
         {/* Day name headers with Week column */}
         <div className="grid grid-cols-8 gap-1 items-center pb-0.5">
           <div
-            className="text-[9px] sm:text-[10px] font-bold py-0.5 text-indigo-600 select-none tracking-tight"
+            className="text-[12px] sm:text-[12px] font-bold py-0.5 text-indigo-600 select-none tracking-tight"
             title="Kolom Week (W39, W40, dst) - Klik pekan untuk membuka Tasks Mingguan"
           >
             Week
@@ -191,7 +191,7 @@ export const TalDashboardMiniCalendar: React.FC<TalDashboardMiniCalendarProps> =
           {INDONESIAN_DAYS_SHORT.map((name, idx) => (
             <div
               key={name}
-              className={`text-[10px] font-bold py-0.5 ${idx === 0 ? 'text-rose-500' : 'text-slate-400'}`}
+              className={`text-[12px] font-bold py-0.5 ${idx === 0 ? 'text-rose-500' : 'text-slate-500'}`}
             >
               {name}
             </div>
@@ -212,7 +212,7 @@ export const TalDashboardMiniCalendar: React.FC<TalDashboardMiniCalendarProps> =
                 }
               }}
               title={`Minggu ke-${week.weekNumber} Tahun ${week.weekYear}`}
-              className={`h-7 rounded-lg text-[10px] font-bold flex items-center justify-center transition cursor-pointer select-none tracking-tight ${
+              className={`h-7 rounded-lg text-[12px] font-bold flex items-center justify-center transition cursor-pointer select-none tracking-tight ${
                 week.isCurrentWeek
                   ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/90 shadow-sm hover:bg-indigo-100'
                   : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/80 hover:text-slate-800'
@@ -298,7 +298,7 @@ export const TalDashboardMiniCalendar: React.FC<TalDashboardMiniCalendarProps> =
       </div>
 
       {/* Legend */}
-      <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-1">
+      <div className="flex items-center justify-between text-[12px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-1">
         <span className="flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
           <span>Sudah Lapor</span>

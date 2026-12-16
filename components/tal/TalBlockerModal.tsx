@@ -108,12 +108,12 @@ export const TalBlockerModal: React.FC<TalBlockerModalProps> = ({
                   {isReadOnly ? 'Rincian Kendala & Blocker Tugas' : 'Catat Kendala & Blocker Tugas'}
                 </h3>
                 {isReadOnly && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-[12px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full">
                     <Lock size={9} /> Read Only
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-[12px] text-slate-500 font-medium">
                 {isReadOnly ? 'Tugas telah dilaporkan (Reported) dan tidak dapat diubah' : 'Mekanisme Alih Tugas & Pelacakan Status Pending (Wajib Diisi)'}
               </p>
             </div>
@@ -121,7 +121,7 @@ export const TalBlockerModal: React.FC<TalBlockerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+            className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -131,7 +131,7 @@ export const TalBlockerModal: React.FC<TalBlockerModalProps> = ({
         <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 flex-1">
           {/* Target Task Title Info */}
           <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">
+            <span className="text-[12px] font-bold text-slate-500 uppercase tracking-wider block mb-0.5">
               Tugas Ditandai Pending / Kendala
             </span>
             <p className="text-xs font-bold text-slate-800 break-words">
@@ -146,11 +146,11 @@ export const TalBlockerModal: React.FC<TalBlockerModalProps> = ({
                 1. Kategori Blocker {!isReadOnly && <span className="text-rose-500">*</span>}
               </span>
               {category ? (
-                <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                <span className="text-[12px] text-emerald-600 font-semibold flex items-center gap-1">
                   <Check size={12} /> Kategori Dipilih
                 </span>
               ) : (
-                !isReadOnly && <span className="text-[10px] text-amber-600 font-medium">Wajib pilih salah satu</span>
+                !isReadOnly && <span className="text-[12px] text-amber-600 font-medium">Wajib pilih salah satu</span>
               )}
             </label>
 
@@ -167,7 +167,7 @@ export const TalBlockerModal: React.FC<TalBlockerModalProps> = ({
                       isSelected
                         ? 'bg-amber-50/90 border-amber-500 ring-2 ring-amber-500/20 text-amber-950 font-bold shadow-xs'
                         : isReadOnly
-                          ? 'bg-slate-50/50 border-slate-200 text-slate-400 opacity-60'
+                          ? 'bg-slate-50/50 border-slate-200 text-slate-500 opacity-60'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 cursor-pointer'
                     } ${isReadOnly ? 'cursor-default' : ''}`}
                   >
@@ -185,7 +185,7 @@ export const TalBlockerModal: React.FC<TalBlockerModalProps> = ({
               })}
             </div>
             {touched && !category && !isReadOnly && (
-              <p className="text-[11px] text-rose-600 font-medium mt-1.5 flex items-center gap-1">
+              <p className="text-[12px] text-rose-600 font-medium mt-1.5 flex items-center gap-1">
                 <AlertTriangle size={12} /> Silakan pilih kategori blocker terlebih dahulu.
               </p>
             )}
@@ -198,11 +198,11 @@ export const TalBlockerModal: React.FC<TalBlockerModalProps> = ({
                 2. Deskripsi Kendala {!isReadOnly && <span className="text-rose-500">*</span>}
               </label>
               {!isReadOnly && (
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <span className={`font-bold ${isMinCharMet ? 'text-emerald-600' : 'text-slate-400'}`}>
+                <div className="flex items-center gap-1.5 text-[12px]">
+                  <span className={`font-bold ${isMinCharMet ? 'text-emerald-600' : 'text-slate-500'}`}>
                     {charCount} / 10
                   </span>
-                  <span className={`text-[10px] ${isMinCharMet ? 'text-emerald-600 font-medium' : 'text-amber-700'}`}>
+                  <span className={`text-[12px] ${isMinCharMet ? 'text-emerald-600 font-medium' : 'text-amber-700'}`}>
                     {isMinCharMet ? '(Terpenuhi)' : '(Minimal 10 karakter)'}
                   </span>
                 </div>
@@ -226,14 +226,14 @@ export const TalBlockerModal: React.FC<TalBlockerModalProps> = ({
             />
 
             {isReadOnly ? (
-              <div className="flex items-start gap-1.5 mt-2 p-2.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-[11px] text-amber-900">
+              <div className="flex items-start gap-1.5 mt-2 p-2.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-[12px] text-amber-900">
                 <Lock size={13} className="text-amber-600 shrink-0 mt-0.5" />
                 <p className="leading-relaxed font-medium">
                   Tugas ini sudah dalam status dilaporkan (Reported) atau terkunci. Rincian kendala/blocker ini hanya dapat dilihat (read-only) dan tidak dapat diubah.
                 </p>
               </div>
             ) : (
-              <div className="flex items-start gap-1.5 mt-2 p-2.5 bg-blue-50 border border-blue-200/80 rounded-xl text-[11px] text-blue-900">
+              <div className="flex items-start gap-1.5 mt-2 p-2.5 bg-blue-50 border border-blue-200/80 rounded-xl text-[12px] text-blue-900">
                 <Info size={14} className="text-blue-600 shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
                   Informasi blocker ini akan dicatat untuk evaluasi tim dan wajib ditentukan tindak lanjut alih tugasnya (Rollover ke Besok / Tanggal Lain / Tutup) saat pelaporan report harian/mingguan.

@@ -197,14 +197,14 @@ export function ListFilter({
             else openMenu();
           }}
           className={cn(
-            'input flex h-8 flex-1 items-center gap-2 !py-1.5 text-left text-[13px] text-muted hover:border-brand/60',
+            'input flex min-h-11 flex-1 items-center gap-2 text-left text-[13px] text-muted hover:border-brand/60',
             open && 'border-brand ring-2 ring-brand/15',
           )}
         >
           <Filter className="h-4 w-4 shrink-0" />
           <span className="flex-1 truncate">Tambah filter…</span>
           {activeCount > 0 && (
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white">
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 text-[12px] font-semibold text-white">
               {activeCount}
             </span>
           )}
@@ -216,7 +216,7 @@ export function ListFilter({
           disabled={activeCount === 0}
           title="Reset semua filter"
           aria-label="Reset semua filter"
-          className="btn-ghost inline-flex h-8 w-8 shrink-0 items-center justify-center !px-2 !py-1.5 disabled:opacity-40"
+          className="btn-ghost inline-flex h-11 w-11 shrink-0 items-center justify-center !px-0 !py-0 disabled:opacity-40"
         >
           <RotateCcw className="h-4 w-4" />
         </button>
@@ -227,7 +227,7 @@ export function ListFilter({
           {activeKinds.map((kind) => (
             <span
               key={kind.key}
-              className="inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-line bg-brand-50 px-2.5 text-[12.5px] font-medium text-ink dark:bg-brand-900/20"
+              className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border border-line bg-brand-50 py-1 pl-3 pr-1.5 text-[12.5px] font-medium text-ink dark:bg-brand-900/20"
             >
               <span className="shrink-0 text-muted">{kind.label}:</span>
               <span className="truncate">{formatFilterActive(kind)}</span>
@@ -235,7 +235,7 @@ export function ListFilter({
                 type="button"
                 onClick={() => onRemove(kind.key)}
                 aria-label={`Hapus filter ${kind.label}`}
-                className="ml-0.5 inline-flex shrink-0 items-center justify-center rounded-full p-0.5 text-muted hover:bg-white hover:text-ink dark:hover:bg-slate-800"
+                className="ml-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white hover:text-ink dark:hover:bg-slate-800"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

@@ -210,10 +210,10 @@ function AutocompleteCore(props: CoreProps) {
               <span className="min-w-0 flex-1">
                 <HighlightedLabel label={option.label} query={query} />
                 {matchedAlias && (
-                  <span className="ml-1.5 text-[11px] text-muted">alias: {matchedAlias}</span>
+                  <span className="ml-1.5 text-[12px] text-muted">alias: {matchedAlias}</span>
                 )}
                 {option.category && (
-                  <span className="ml-1.5 text-[11px] text-muted">· {option.category}</span>
+                  <span className="ml-1.5 text-[12px] text-muted">· {option.category}</span>
                 )}
               </span>
               {isSelected && <Check className="h-4 w-4 shrink-0 text-brand" />}
@@ -223,7 +223,7 @@ function AutocompleteCore(props: CoreProps) {
       ))}
       {fuzzy.length > 0 && (
         <div className="border-t border-line">
-          <p className="px-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+          <p className="px-3 pt-2 text-[12px] font-semibold uppercase tracking-wide text-muted">
             Hasil mirip — periksa dulu sebelum memilih
           </p>
           {fuzzy.map(({ option, matchedAlias }) => (
@@ -237,7 +237,7 @@ function AutocompleteCore(props: CoreProps) {
               <span className="min-w-0 flex-1">
                 <HighlightedLabel label={option.label} query={query} />
                 {matchedAlias && (
-                  <span className="ml-1.5 text-[11px] text-muted">alias: {matchedAlias}</span>
+                  <span className="ml-1.5 text-[12px] text-muted">alias: {matchedAlias}</span>
                 )}
               </span>
             </button>

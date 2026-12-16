@@ -7,6 +7,9 @@
 //   scope + scopeKey.
 'use client';
 
+import { escapeHtml } from '@/lib/html-escape'; // K-20
+import { toCsv } from '@/lib/csv'; // K-40
+
 import React, { useState } from 'react';
 import {
   Calculator,
@@ -252,7 +255,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
       const dataToExport = isStructural
         ? yearlyRows.map((r, idx) => ({
             'No': idx + 1,
-            'Bulan': `${r.monthName} ${r.year}`,
+            'Bulan': `${escapeHtml(r.monthName)} ${r.year}`,
             'Nilai Planning Bulanan': r.monthlyPlanScore,
             'Nilai Realisasi Bulanan (%)': r.monthlyRealisasiScore,
             'Nilai Report Bulanan': r.monthlyReportScore,
@@ -262,7 +265,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
           }))
         : yearlyRows.map((r, idx) => ({
             'No': idx + 1,
-            'Bulan': `${r.monthName} ${r.year}`,
+            'Bulan': `${escapeHtml(r.monthName)} ${r.year}`,
             'Nilai TAL Bulanan': r.avgNilaiTalMingguan
           }));
 
@@ -294,7 +297,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
         ];
         rows = yearlyRows.map((r, idx) => [
           idx + 1,
-          `"${r.monthName} ${r.year}"`,
+          `"${escapeHtml(r.monthName)} ${r.year}"`,
           r.monthlyPlanScore,
           r.monthlyRealisasiScore,
           r.monthlyReportScore,
@@ -306,15 +309,12 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
         headers = ['No', 'Bulan', 'Nilai TAL Bulanan'];
         rows = yearlyRows.map((r, idx) => [
           idx + 1,
-          `"${r.monthName} ${r.year}"`,
+          `"${escapeHtml(r.monthName)} ${r.year}"`,
           r.avgNilaiTalMingguan
         ]);
       }
 
-      const csvContent = '\uFEFF' + [
-        headers.join(','),
-        ...rows.map(row => row.join(','))
-      ].join('\r\n');
+      const csvContent = '\uFEFF' + toCsv([headers, ...rows]); // K-40
 
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -370,7 +370,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
           tableRowsHtml += `
             <tr style="border-bottom: 1px solid #cbd5e1; font-size: 11px;">
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1;">${idx + 1}</td>
-              <td style="padding: 6px 8px; text-align: center; border-right: 2px solid #64748b; font-weight: bold;">${r.monthName} ${r.year}</td>
+              <td style="padding: 6px 8px; text-align: center; border-right: 2px solid #64748b; font-weight: bold;">${escapeHtml(r.monthName)} ${r.year}</td>
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1;">${r.monthlyPlanScore}</td>
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1; font-weight: bold;">${r.monthlyRealisasiScore}%</td>
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1;">${r.monthlyReportScore}</td>
@@ -397,7 +397,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
           tableRowsHtml += `
             <tr style="border-bottom: 1px solid #cbd5e1; font-size: 11px;">
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1;">${idx + 1}</td>
-              <td style="padding: 6px 8px; text-align: center; border-right: 2px solid #64748b; font-weight: bold;">${r.monthName} ${r.year}</td>
+              <td style="padding: 6px 8px; text-align: center; border-right: 2px solid #64748b; font-weight: bold;">${escapeHtml(r.monthName)} ${r.year}</td>
               <td style="padding: 6px 8px; text-align: center; border-right: 2px solid #64748b; font-weight: bold; background: #f3e8ff; color: #6b21a8;">${r.avgNilaiTalMingguan}</td>
               <td style="padding: 6px 8px; text-align: center; font-weight: bold; background: #d1fae5; color: #065f46;">${r.avgNilaiTalMingguan}</td>
             </tr>
@@ -421,7 +421,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
           </head>
           <body>
             <h1>TAL: Rekapitulasi Matriks Nilai Tahunan (${isStructural ? 'Level Struktural' : 'Level Staff'})</h1>
-            <p class="meta">Karyawan: <strong>${currentUserName || currentUserEmail}</strong> | Rentang Tahun: <strong>${startYear} s/d ${endYear}</strong> | Dicetak: ${printDate}</p>
+            <p class="meta">Karyawan: <strong>${escapeHtml(currentUserName || currentUserEmail)}</strong> | Rentang Tahun: <strong>${startYear} s/d ${endYear}</strong> | Dicetak: ${printDate}</p>
             <table>
               <thead>
                 ${tableHeaderHtml}
@@ -457,7 +457,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
           <h3 className="text-xs font-bold text-slate-800">
             Matriks Rekapitulasi TAL Tahunan ({yearlyRows.length} Bulan)
           </h3>
-          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+          <span className={`inline-flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-full border ${
             isStructural
               ? 'bg-blue-50 text-blue-700 border-blue-200'
               : 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -469,7 +469,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
 
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
-            <span className="text-[11px] font-bold text-emerald-800">
+            <span className="text-[12px] font-bold text-emerald-800">
               Rata-rata Nilai TAL ({startYear === endYear ? `${startYear}` : `${startYear} - ${endYear}`}):
             </span>
             <span className={`inline-flex items-center gap-1 font-black text-sm px-2.5 py-0.5 rounded-lg border ${getScoreBadgeClass(avgYearlyTal)}`}>
@@ -488,7 +488,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
             >
               <Download size={14} className="text-slate-600" />
               <span>Export</span>
-              <ChevronDown size={13} className={`text-slate-400 transition-transform duration-200 ${isExportOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown size={13} className={`text-slate-500 transition-transform duration-200 ${isExportOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {isExportOpen && (
@@ -531,7 +531,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] text-slate-700 uppercase tracking-tight">
+              <tr className="bg-slate-100/90 border-b border-slate-200 text-[12px] text-slate-700 uppercase tracking-tight">
                 {/* No */}
                 <th rowSpan={2} className="py-2.5 px-2 w-10 font-bold border-r border-slate-200 bg-slate-100 text-center whitespace-nowrap text-slate-500">
                   No
@@ -573,7 +573,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
                   </>
                 )}
               </tr>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[10px] text-slate-600 uppercase tracking-tight">
+              <tr className="bg-slate-50 border-b border-slate-200 text-[12px] text-slate-600 uppercase tracking-tight">
                 {isStructural ? (
                   <>
                     <th className="py-2 px-2.5 text-center border-r border-slate-200 whitespace-nowrap">Plan</th>
@@ -596,7 +596,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
             <tbody className="divide-y divide-slate-100">
               {yearlyRows.length === 0 ? (
                 <tr>
-                  <td colSpan={isStructural ? 8 : 4} className="py-10 text-center text-slate-400 text-xs">
+                  <td colSpan={isStructural ? 8 : 4} className="py-10 text-center text-slate-500 text-xs">
                     Tidak ada data bulan untuk rentang tahun yang dipilih.
                   </td>
                 </tr>
@@ -613,7 +613,7 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
                       }`}
                     >
                       {/* No */}
-                      <td className="py-2.5 px-2 border-r border-slate-200 text-center whitespace-nowrap font-medium text-slate-400">
+                      <td className="py-2.5 px-2 border-r border-slate-200 text-center whitespace-nowrap font-medium text-slate-500">
                         {idx + 1}
                       </td>
 
@@ -698,19 +698,19 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
             <div className="bg-white p-3 rounded-xl border border-slate-200/80 space-y-1">
               <span className="font-bold text-blue-900">Nilai Task Bulanan</span>
-              <p className="text-slate-600 text-[11px]">
+              <p className="text-slate-600 text-[12px]">
                 = (Planning × 40%) + (Realisasi × 40%) + (Reporting × 20%)
               </p>
             </div>
             <div className="bg-white p-3 rounded-xl border border-slate-200/80 space-y-1">
               <span className="font-bold text-amber-900">Avg Nilai TAL Mingguan</span>
-              <p className="text-slate-600 text-[11px]">
+              <p className="text-slate-600 text-[12px]">
                 = Rata-rata Nilai TAL Mingguan di seluruh pekan pada bulan tersebut
               </p>
             </div>
             <div className="bg-white p-3 rounded-xl border border-emerald-200/80 bg-emerald-50/20 space-y-1">
               <span className="font-bold text-emerald-900">Nilai TAL Bulanan</span>
-              <p className="text-emerald-800 text-[11px] font-medium">
+              <p className="text-emerald-800 text-[12px] font-medium">
                 = (Nilai Task Bulanan × 20%) + (Avg Nilai TAL Mingguan × 80%)
               </p>
             </div>
@@ -718,10 +718,10 @@ export const TalYearlyTable: React.FC<TalYearlyTableProps> = ({
         ) : (
           <div className="bg-white p-3 rounded-xl border border-emerald-200/80 bg-emerald-50/20 text-xs space-y-1">
             <span className="font-bold text-emerald-900">Karyawan Level Staff</span>
-            <p className="text-slate-600 text-[11px]">
+            <p className="text-slate-600 text-[12px]">
               Karyawan level Staff tidak diwajibkan membuat Task Bulanan. Evaluasi bulanan dihitung dengan rumus:
             </p>
-            <p className="text-emerald-800 text-[11px] font-bold">
+            <p className="text-emerald-800 text-[12px] font-bold">
               Nilai TAL Bulanan Staff = Avg Nilai TAL Mingguan × 80%
             </p>
           </div>

@@ -18,7 +18,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         variant === 'secondary' && 'btn-secondary',
         variant === 'danger' && 'btn-danger',
         variant === 'ghost' && 'btn-ghost',
-        size === 'sm' && 'px-3 py-1.5 text-[13px]',
+        size === 'sm' && 'min-h-11 px-3.5 py-2 text-[13px]',
         size === 'lg' && 'px-6 py-3 text-[15px]',
         className
       )}

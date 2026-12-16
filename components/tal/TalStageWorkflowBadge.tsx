@@ -101,7 +101,7 @@ export const TalStageWorkflowBadge: React.FC<TalStageWorkflowBadgeProps> = ({
         >
           <Lock size={17} strokeWidth={2.2} className="text-slate-800 shrink-0" />
           {hasPlanScore && (
-            <span className="absolute -top-1.5 -right-1 px-1 py-0.2 min-w-4 text-[9px] font-black rounded-full bg-[#ef4444] text-white shadow-2xs leading-tight text-center">
+            <span className="absolute -top-1.5 -right-1 px-1 py-0.2 min-w-4 text-[12px] font-black rounded-full bg-[#ef4444] text-white shadow-2xs leading-tight text-center">
               {displayPlanScore}
             </span>
           )}
@@ -135,7 +135,7 @@ export const TalStageWorkflowBadge: React.FC<TalStageWorkflowBadgeProps> = ({
         >
           <History size={17} strokeWidth={2.2} className="text-slate-800 shrink-0" />
           {(hasProgressScore || isReported) && (
-            <span className="absolute -top-1.5 -right-1 px-1 py-0.2 min-w-4 text-[9px] font-black rounded-full bg-[#ef4444] text-white shadow-2xs leading-tight text-center">
+            <span className="absolute -top-1.5 -right-1 px-1 py-0.2 min-w-4 text-[12px] font-black rounded-full bg-[#ef4444] text-white shadow-2xs leading-tight text-center">
               {displayProgressScore}
             </span>
           )}
@@ -156,7 +156,7 @@ export const TalStageWorkflowBadge: React.FC<TalStageWorkflowBadgeProps> = ({
           className="relative flex items-center justify-center w-8 h-8 rounded-xl text-slate-800 hover:bg-white/80 transition cursor-pointer"
         >
           <CheckSquare size={17} strokeWidth={2.2} className="text-slate-800 shrink-0" />
-          <span className="absolute -top-1.5 -right-1 px-1 py-0.2 min-w-4 text-[9px] font-black rounded-full bg-[#ef4444] text-white shadow-2xs leading-tight text-center">
+          <span className="absolute -top-1.5 -right-1 px-1 py-0.2 min-w-4 text-[12px] font-black rounded-full bg-[#ef4444] text-white shadow-2xs leading-tight text-center">
             {displayReportScore}
           </span>
         </button>
@@ -185,9 +185,9 @@ export const TalStageWorkflowBadge: React.FC<TalStageWorkflowBadgeProps> = ({
             else if (onClickBadgeContainer) onClickBadgeContainer();
           }}
           title="Tahap 3 Reporting (Belum masuk waktu pelaporan)"
-          className="relative flex items-center justify-center w-8 h-8 rounded-xl text-slate-400 hover:bg-white/80 transition cursor-pointer"
+          className="relative flex items-center justify-center w-8 h-8 rounded-xl text-slate-500 hover:bg-white/80 transition cursor-pointer"
         >
-          <CheckSquare size={17} strokeWidth={2.2} className="text-slate-400 shrink-0" />
+          <CheckSquare size={17} strokeWidth={2.2} className="text-slate-500 shrink-0" />
         </button>
       )}
     </div>

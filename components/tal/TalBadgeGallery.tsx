@@ -378,7 +378,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
           >
             <CreditCard size={14} />
             <span>Member Pass Digital</span>
-            <span className="text-[9px] font-black uppercase tracking-wider bg-purple-200/80 text-purple-900 px-1.5 py-0.5 rounded-full">
+            <span className="text-[12px] font-black uppercase tracking-wider bg-purple-200/80 text-purple-900 px-1.5 py-0.5 rounded-full">
               Soon
             </span>
           </button>
@@ -394,7 +394,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
           >
             <Gift size={14} />
             <span>Hadiah & Apresiasi</span>
-            <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-200/80 text-emerald-900 px-1.5 py-0.5 rounded-full">
+            <span className="text-[12px] font-black uppercase tracking-wider bg-emerald-200/80 text-emerald-900 px-1.5 py-0.5 rounded-full">
               Soon
             </span>
           </button>
@@ -411,21 +411,21 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-full">
+                <span className="text-[12px] font-black uppercase tracking-wider text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-full">
                   Coming Soon
                 </span>
                 <span className="text-xs font-bold text-amber-950">
                   Fitur dalam Proses Development
                 </span>
               </div>
-              <p className="text-[11px] text-amber-800/80 mt-0.5">
+              <p className="text-[12px] text-amber-800/80 mt-0.5">
                 Fitur kustomisasi dan penerbitan Kartu Member Pass Digital sedang dalam tahap pengembangan sistem.
               </p>
             </div>
           </div>
 
           <div className="max-w-md mx-auto text-center space-y-1 mb-2 opacity-80">
-            <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+            <span className="text-[12px] font-black uppercase tracking-widest text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
               SEASON {seasonYear} IDENTITAS PRESTASI
             </span>
             <h3 className="text-base sm:text-lg font-black text-slate-900">
@@ -471,10 +471,10 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
           </div>
 
           {trophies.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400">
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500">
               <Trophy size={36} className="mx-auto mb-2 text-slate-300" />
               <p className="text-sm font-bold text-slate-600">Belum ada arsip lencana di Trophy Room.</p>
-              <p className="text-xs text-slate-400 mt-0.5">Lencana dari musim berjalan ({seasonYear}) akan diarsipkan saat pergantian musim tahunan.</p>
+              <p className="text-xs text-slate-500 mt-0.5">Lencana dari musim berjalan ({seasonYear}) akan diarsipkan saat pergantian musim tahunan.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -508,17 +508,17 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[9px] font-black text-amber-700 uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-amber-50">
+                        <span className="text-[12px] font-black text-amber-700 uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-amber-50">
                           Season {trophy.seasonYear}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[12px] text-slate-500">
                           {new Date(trophy.achievedAt).toLocaleDateString('id-ID')}
                         </span>
                       </div>
                       <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate mt-1">
                         {trophy.badgeTitle}
                       </h4>
-                      <p className="text-[11px] font-semibold text-amber-700 mt-0.5">
+                      <p className="text-[12px] font-semibold text-amber-700 mt-0.5">
                         {tierInfo.emoji} Level {trophy.highestLevel} {tierInfo.name}
                       </p>
                     </div>
@@ -585,7 +585,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
 
             {/* Search Input */}
             <div className="relative w-full sm:w-56">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 type="text"
                 placeholder="Cari lencana kinerja..."
@@ -599,7 +599,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
           {/* Badges Grid (Adopting 3D Stylized Badges from Image 1) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {filteredBadges.length === 0 ? (
-              <div className="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400">
+              <div className="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500">
                 <Award size={36} className="mx-auto mb-2 text-slate-300" />
                 <p className="text-xs font-semibold text-slate-600">Tidak ada lencana yang sesuai dengan filter.</p>
               </div>
@@ -647,31 +647,31 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                       <div className="flex items-start justify-between gap-3 mb-3 relative z-10">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center flex-wrap gap-1.5 mb-1.5">
-                            <span className={`text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${theme.tagBg} ${theme.tagText} ${theme.tagBorder} border shadow-sm`}>
+                            <span className={`text-[12px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${theme.tagBg} ${theme.tagText} ${theme.tagBorder} border shadow-sm`}>
                               {badge.category}
                             </span>
                             {prog.isMastered ? (
-                              <span className="text-[9px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-sm">
+                              <span className="text-[12px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-sm">
                                 👑 Diamond Master
                               </span>
                             ) : prog.currentLevel === 4 ? (
-                              <span className="text-[9px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-sm">
+                              <span className="text-[12px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-sm">
                                 💎 Platinum Tier
                               </span>
                             ) : prog.currentLevel === 3 ? (
-                              <span className="text-[9px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-600 text-white shadow-sm">
+                              <span className="text-[12px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-600 text-white shadow-sm">
                                 🥇 Gold Tier
                               </span>
                             ) : prog.currentLevel === 2 ? (
-                              <span className="text-[9px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-slate-600 to-slate-800 text-white shadow-sm">
+                              <span className="text-[12px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-slate-600 to-slate-800 text-white shadow-sm">
                                 🥈 Silver Tier
                               </span>
                             ) : prog.currentLevel === 1 ? (
-                              <span className="text-[9px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-sm">
+                              <span className="text-[12px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-sm">
                                 🥉 Bronze Tier
                               </span>
                             ) : (
-                              <span className="text-[9px] font-bold px-2.5 py-0.5 rounded-full bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-black/5 dark:border-white/10 shadow-sm">
+                              <span className="text-[12px] font-bold px-2.5 py-0.5 rounded-full bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-black/5 dark:border-white/10 shadow-sm">
                                 🎯 Menuju Lvl 1
                               </span>
                             )}
@@ -684,7 +684,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                           >
                             {badge.title}
                           </h4>
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug line-clamp-2 mt-1">
+                          <p className="text-[12px] text-slate-600 dark:text-slate-300 leading-snug line-clamp-2 mt-1">
                             {badge.description}
                           </p>
                         </div>
@@ -707,7 +707,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                               className={prog.currentLevel === 0 ? 'opacity-85' : ''}
                             />
                             {prog.currentLevel === 0 && (
-                              <span className="absolute -bottom-1 -right-1 bg-slate-900/85 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full border border-white/80 shadow-xs flex items-center gap-0.5">
+                              <span className="absolute -bottom-1 -right-1 bg-slate-900/85 text-white text-[12px] font-black px-1.5 py-0.5 rounded-full border border-white/80 shadow-xs flex items-center gap-0.5">
                                 <Lock size={8} /> L1
                               </span>
                             )}
@@ -741,7 +741,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                                 iconType={lvl.level === 5 ? 'crown' : 'star'}
                                 showSparkles={false}
                               />
-                              <span className={`text-[8px] font-black ${isReached ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>
+                              <span className={`text-[12px] font-black ${isReached ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>
                                 L{lvl.level}
                               </span>
                             </button>
@@ -752,7 +752,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
 
                     {/* Progress Bar & Status Text (Matching Reference Cards) */}
                     <div className="pt-2 relative z-10">
-                      <div className="flex items-baseline justify-between text-[11px] mb-1.5">
+                      <div className="flex items-baseline justify-between text-[12px] mb-1.5">
                         <span className="font-bold text-slate-700 dark:text-slate-300 truncate">
                           {prog.isMastered ? (
                             <span className="font-extrabold text-purple-700 dark:text-purple-300">👑 Master Tuntas!</span>
@@ -764,7 +764,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                         </span>
 
                         <span className="font-black text-slate-900 dark:text-white text-xs shrink-0 ml-1">
-                          {prog.currentValue} <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">/ {prog.nextTarget} {badge.metricUnit}</span>
+                          {prog.currentValue} <span className="text-[12px] text-slate-500 dark:text-slate-400 font-semibold">/ {prog.nextTarget} {badge.metricUnit}</span>
                         </span>
                       </div>
 
@@ -775,7 +775,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                           style={{ width: `${Math.min(100, Math.max(prog.progressPercent > 0 ? 8 : 0, prog.progressPercent))}%` }}
                         >
                           {prog.progressPercent >= 22 && (
-                            <span className="text-[8px] font-black text-white drop-shadow-xs">
+                            <span className="text-[12px] font-black text-white drop-shadow-xs">
                               {prog.progressPercent}%
                             </span>
                           )}
@@ -783,14 +783,14 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                       </div>
 
                       {/* Footer Row with Percentage Pill & Button */}
-                      <div className="mt-2.5 pt-2 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-[11px]">
+                      <div className="mt-2.5 pt-2 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-[12px]">
                         <span className="font-bold text-slate-600 dark:text-slate-300">
                           {prog.progressPercent < 22 && (
                             <span className="font-black text-slate-900 dark:text-white mr-1.5 bg-white/70 dark:bg-slate-800/80 px-1.5 py-0.5 rounded-md border border-black/5 dark:border-white/10 shadow-sm">
                               {prog.progressPercent}%
                             </span>
                           )}
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                          <span className="text-[12px] text-slate-500 dark:text-slate-400 font-medium">
                             {prog.remainingToNext > 0 ? `(sisa ${prog.remainingToNext} lagi)` : 'Target Tercapai!'}
                           </span>
                         </span>
@@ -798,7 +798,7 @@ export const TalBadgeGallery: React.FC<TalBadgeGalleryProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenBadgePopup(badge, prog)}
-                          className={`px-3 py-1 rounded-full ${theme.buttonBg} ${theme.buttonBorder} border font-black text-[10px] shadow-sm hover:shadow-xs transition-all flex items-center gap-1 cursor-pointer hover:scale-105 active:scale-95`}
+                          className={`px-3 py-1 rounded-full ${theme.buttonBg} ${theme.buttonBorder} border font-black text-[12px] shadow-sm hover:shadow-xs transition-all flex items-center gap-1 cursor-pointer hover:scale-105 active:scale-95`}
                         >
                           <span>Detail</span>
                           <ChevronRight size={11} />

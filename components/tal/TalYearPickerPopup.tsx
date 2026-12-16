@@ -67,7 +67,7 @@ export const TalYearPickerPopup: React.FC<TalYearPickerPopupProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+            className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
           >
             <X size={18} />
           </button>

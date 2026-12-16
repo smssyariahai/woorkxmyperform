@@ -31,7 +31,7 @@ export interface ActionMenuProps {
 }
 
 const MENU_WIDTH = 192;
-const ITEM_HEIGHT = 36;
+const ITEM_HEIGHT = 44; // U-2: target sentuh item menu >=44px
 
 function isDivider(item: ActionMenuItem): item is { divider: true } {
   return 'divider' in item && item.divider === true;
@@ -116,7 +116,7 @@ export function ActionMenu({
           if (!disabled) setOpen((v) => !v);
         }}
         className={cn(
-          'inline-flex items-center justify-center rounded-lg p-1.5 transition cursor-pointer',
+          'inline-flex h-11 w-11 items-center justify-center rounded-lg transition cursor-pointer',
           open
             ? 'bg-brand-50 text-brand-700'
             : 'text-muted hover:text-ink hover:bg-canvas',
@@ -164,7 +164,7 @@ export function ActionMenu({
                     aria-disabled={item.disabled}
                     onClick={() => handleItemClick(item.onClick)}
                     className={cn(
-                      'flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-medium transition',
+                      'flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] font-medium transition',
                       item.danger
                         ? 'text-danger hover:bg-danger/10'
                         : 'text-ink hover:bg-brand-50',
@@ -182,7 +182,7 @@ export function ActionMenu({
                 );
               })}
               {visibleItems.length === 0 && (
-                <div className="px-3 py-2 text-[13px] text-muted">
+                <div className="flex min-h-11 items-center px-3 py-2.5 text-[13px] text-muted">
                   Tidak ada aksi
                 </div>
               )}

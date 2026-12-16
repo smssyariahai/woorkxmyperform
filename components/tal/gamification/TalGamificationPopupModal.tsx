@@ -104,7 +104,7 @@ export const TalGamificationPopupModal: React.FC<TalGamificationPopupModalProps>
           <Sparkles size={13} className="text-amber-500" />
           <span>{badge.scoreOrProgressText}</span>
           {badge.targetText && (
-            <span className="text-slate-400 font-normal">({badge.targetText})</span>
+            <span className="text-slate-500 font-normal">({badge.targetText})</span>
           )}
         </div>
 
@@ -125,21 +125,21 @@ export const TalGamificationPopupModal: React.FC<TalGamificationPopupModalProps>
         {/* Milestone Detail Card */}
         <div className="w-full bg-slate-50/80 rounded-2xl p-3 border border-slate-200/60 mb-6 flex items-center justify-around text-xs">
           <div className="text-center">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Level</span>
+            <span className="text-[12px] uppercase font-bold text-slate-500 block tracking-wider">Level</span>
             <strong className="text-slate-800 text-sm font-black">
               {badge.level > 0 ? `Lvl ${badge.level}` : 'Belum'}
             </strong>
           </div>
           <div className="h-7 w-px bg-slate-200" />
           <div className="text-center">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Tier</span>
+            <span className="text-[12px] uppercase font-bold text-slate-500 block tracking-wider">Tier</span>
             <strong className="text-slate-800 text-sm font-black capitalize">
               {badge.tier === 'locked' ? 'Terkunci' : badge.tier}
             </strong>
           </div>
           <div className="h-7 w-px bg-slate-200" />
           <div className="text-center">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Status</span>
+            <span className="text-[12px] uppercase font-bold text-slate-500 block tracking-wider">Status</span>
             <strong className={`text-sm font-black ${badge.isUnlocked ? 'text-emerald-600' : 'text-amber-600'}`}>
               {badge.isMastered ? '👑 Master' : badge.isUnlocked ? 'Tercapai' : 'Dalam Proses'}
             </strong>

@@ -90,14 +90,14 @@ export const TalGamificationRewards: React.FC<TalGamificationRewardsProps> = ({
         </div>
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-full">
+            <span className="text-[12px] font-black uppercase tracking-wider text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-full">
               Coming Soon
             </span>
             <span className="text-xs sm:text-sm font-bold text-amber-950">
               Fitur dalam Proses Development
             </span>
           </div>
-          <p className="text-[11px] sm:text-xs text-amber-800/80 mt-0.5">
+          <p className="text-[12px] sm:text-xs text-amber-800/80 mt-0.5">
             Katalog penukaran hadiah dan apresiasi poin kinerja sedang dalam tahap penyusunan kemitraan reward serta integrasi sistem HR. Semua tombol penukaran dinonaktifkan sementara.
           </p>
         </div>
@@ -114,7 +114,7 @@ export const TalGamificationRewards: React.FC<TalGamificationRewardsProps> = ({
               <div>
                 {/* Top Row: Tag & Cost */}
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                  <span className="text-[12px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                     {item.badgeTag || item.category}
                   </span>
                   <div className="flex items-center gap-1 text-xs font-black text-indigo-600">
@@ -134,7 +134,7 @@ export const TalGamificationRewards: React.FC<TalGamificationRewardsProps> = ({
                 <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug mb-1">
                   {item.title}
                 </h4>
-                <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">
+                <p className="text-[12px] text-slate-500 leading-relaxed line-clamp-2">
                   {item.description}
                 </p>
               </div>
@@ -144,9 +144,9 @@ export const TalGamificationRewards: React.FC<TalGamificationRewardsProps> = ({
                 <button
                   type="button"
                   disabled={true}
-                  className="w-full py-2 px-3 rounded-full text-xs font-bold transition-all bg-slate-100 text-slate-400 border border-slate-200/80 cursor-not-allowed flex items-center justify-center gap-1.5 shadow-sm"
+                  className="w-full py-2 px-3 rounded-full text-xs font-bold transition-all bg-slate-100 text-slate-500 border border-slate-200/80 cursor-not-allowed flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                  <Clock size={12} className="text-slate-400" />
+                  <Clock size={12} className="text-slate-500" />
                   <span>Coming Soon (Disabled)</span>
                 </button>
               </div>
