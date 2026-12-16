@@ -189,21 +189,21 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
             </div>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-ink">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-ink">
                 {d.floor != null ? FLOOR_LABEL[String(d.floor)] : 'Belum dipetakan'}
               </span>
               {d.zone && (
-                <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+                <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[12px] font-semibold text-violet-700">
                   {d.zone}
                 </span>
               )}
               {d.capacity != null && (
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-muted">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[12px] text-muted">
                   Kapasitas {d.capacity}
                 </span>
               )}
               {!d.isActive && (
-                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-danger">
+                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[12px] font-semibold text-danger">
                   Nonaktif
                 </span>
               )}
@@ -217,7 +217,7 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
             {d.description && <p className="mt-2 text-[12.5px] text-muted">{d.description}</p>}
 
             <div className="mt-3 border-t border-line pt-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Agent di divisi ini</p>
+              <p className="text-[12px] font-bold uppercase tracking-wide text-muted">Agent di divisi ini</p>
               {d.agents?.length > 0 ? (
                 <ul className="mt-1.5 space-y-1">
                   {d.agents.map((a: any) => (
@@ -226,7 +226,7 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
                         <Bot className="h-3.5 w-3.5 text-muted" /> {a.name}
                         <span className="text-muted text-[12px]">— {a.role}</span>
                         {a.id === d.headAgentId && (
-                          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10.5px] font-bold text-violet-700">Kepala divisi</span>
+                          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[12px] font-bold text-violet-700">Kepala divisi</span>
                         )}
                       </span>
                       {canManage && (
@@ -317,7 +317,7 @@ export function DepartmentsClient({ perms }: { perms: string[] }) {
                   <option key={a.id} value={a.id}>{a.name} — {a.role}</option>
                 ))}
               </select>
-              <p className="mt-1 text-[11.5px] text-muted">Agent yang ditunjuk sebagai kepala divisi ini. Satu agent boleh mengepalai beberapa divisi; agent tidak harus menjadi anggota divisi ini.</p>
+              <p className="mt-1 text-[12.5px] text-muted">Agent yang ditunjuk sebagai kepala divisi ini. Satu agent boleh mengepalai beberapa divisi; agent tidak harus menjadi anggota divisi ini.</p>
             </Field>
             <label className="flex items-center gap-2 text-[13px] text-ink cursor-pointer">
               <input

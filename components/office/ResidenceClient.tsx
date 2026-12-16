@@ -284,7 +284,7 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
           <h1 className="text-[22px] font-bold text-ink">Staff Residence Management</h1>
         </div>
         {residence && (
-          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${residence.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-danger'}`}>
+          <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${residence.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-danger'}`}>
             {residence.status === 'ACTIVE' ? 'Mess aktif' : 'Mess nonaktif'}
           </span>
         )}
@@ -321,15 +321,15 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
               <CardTitle>Pengaturan Mess</CardTitle>
               <div className="grid sm:grid-cols-3 gap-3">
                 <div className="rounded-btn bg-slate-50 px-3 py-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Kamar</p>
+                  <p className="text-[12px] font-bold uppercase tracking-wide text-muted">Kamar</p>
                   <p className="text-[18px] font-bold text-ink">{rooms.length}</p>
                 </div>
                 <div className="rounded-btn bg-slate-50 px-3 py-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Kasur</p>
+                  <p className="text-[12px] font-bold uppercase tracking-wide text-muted">Kasur</p>
                   <p className="text-[18px] font-bold text-ink">{allBeds.length}</p>
                 </div>
                 <div className="rounded-btn bg-slate-50 px-3 py-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Penghuni</p>
+                  <p className="text-[12px] font-bold uppercase tracking-wide text-muted">Penghuni</p>
                   <p className="text-[18px] font-bold text-ink">{allBeds.filter((b: any) => b.occupant).length} / {allBeds.length}</p>
                 </div>
               </div>
@@ -378,7 +378,7 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
                     )}
                   </div>
                   <div className="mt-3 border-t border-line pt-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Kasur di kamar ini</p>
+                    <p className="text-[12px] font-bold uppercase tracking-wide text-muted">Kasur di kamar ini</p>
                     <ul className="mt-1.5 space-y-1">
                       {r.beds.map((b: any) => (
                         <li key={b.id} className="flex items-center justify-between gap-2 text-[13px]">
@@ -409,7 +409,7 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
                       <li key={b.id} className="flex items-center justify-between gap-2 py-2 text-[13px]">
                         <span className="inline-flex items-center gap-2 text-ink">
                           <BedDouble className="h-4 w-4 text-muted" /> {b.bedCode}
-                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.status === 'MAINTENANCE' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                          <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${b.status === 'MAINTENANCE' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
                             {b.status === 'MAINTENANCE' ? 'Maintenance' : 'Tersedia'}
                           </span>
                         </span>
@@ -530,10 +530,10 @@ export function ResidenceClient({ perms, canManage }: { perms: string[]; canMana
                         <Moon className="h-4 w-4 text-muted" />
                         <span className="font-semibold">{s.agent?.name ?? s.division?.name ?? '—'}</span>
                         <span className="text-muted">{s.agent ? 'Agent' : 'Divisi'}</span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold">{TYPE_LABEL[s.scheduleType] ?? s.scheduleType}</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold">{TYPE_LABEL[s.scheduleType] ?? s.scheduleType}</span>
                         <span className="text-muted">{s.startTime}–{s.endTime} WIB</span>
                         {!s.enabled && (
-                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-danger">Nonaktif</span>
+                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[12px] font-semibold text-danger">Nonaktif</span>
                         )}
                       </span>
                       {canManage && (

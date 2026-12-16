@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { Input } from '@/components/ui/input';
 import { KeyRound, X, Crown, Plus, Pencil } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
@@ -38,6 +39,7 @@ interface PlatformRole {
 const PAGE_SIZE = 20;
 
 export function PenggunaClient() {
+  const { confirm, confirmDialog } = useConfirm();
   const [items, setItems] = useState<PenggunaItem[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -144,11 +146,13 @@ export function PenggunaClient() {
 
   async function toggleSuperAdmin(u: PenggunaItem) {
     const makeSuper = !u.isSuperAdmin;
-    if (!confirm(
-      makeSuper
-        ? `Jadikan ${u.name} (${u.email}) sebagai Administrator Pusat? Ia akan mendapat akses penuh ke semua halaman /admin. Sesi aktifnya akan dicabut dan ia harus login ulang lewat pintu admin (/admin).`
-        : `Cabut status Administrator Pusat dari ${u.name} (${u.email})? Sesi aktifnya akan dicabut dan ia harus login ulang.`
-    )) return;
+    if (!(await confirm({
+      title: makeSuper ? 'Jadikan Administrator Pusat?' : 'Cabut Administrator Pusat?',
+      message: makeSuper
+        ? `${u.name} (${u.email}) akan mendapat akses penuh ke semua halaman /admin. Sesi aktifnya akan dicabut dan ia harus login ulang lewat pintu admin (/admin).`
+        : `Status Administrator Pusat ${u.name} (${u.email}) akan dicabut. Sesi aktifnya akan dicabut dan ia harus login ulang.`,
+      confirmLabel: makeSuper ? 'Ya, jadikan' : 'Ya, cabut',
+    }))) return;
     const key = `super-${u.userId}`;
     setBusyId(key);
     try {
@@ -174,7 +178,7 @@ export function PenggunaClient() {
 
   async function submitReset() {
     if (!resetTarget) return;
-    if (newPassword.length < 8) { toast.error('Password baru minimal 8 karakter.'); return; }
+    if (newPassword.length < 10) { toast.error('Password baru minimal 10 karakter.'); return; }
     setResetBusy(true);
     try {
       const r = await fetch(`/api/super/users/${resetTarget.userId}/reset-password`, {
@@ -209,8 +213,8 @@ export function PenggunaClient() {
     const phone = createPhone.replace(/\D/g, '');
     if (!name) { toast.error('Nama lengkap wajib diisi.'); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast.error('Format email tidak valid.'); return; }
-    if (phone && (phone.length < 8 || phone.length > 15)) { toast.error('Nomor HP harus 8–15 digit angka.'); return; }
-    if (createPassword.length < 8) { toast.error('Password awal minimal 8 karakter.'); return; }
+    if (phone && (phone.length < 10 || phone.length > 15)) { toast.error('Nomor HP harus 8–15 digit angka.'); return; }
+    if (createPassword.length < 10) { toast.error('Password awal minimal 10 karakter.'); return; }
     setCreateBusy(true);
     try {
       const r = await fetch('/api/super/users', {
@@ -247,7 +251,7 @@ export function PenggunaClient() {
     const phone = editPhone.replace(/\D/g, '');
     if (!name) { toast.error('Nama tidak boleh kosong.'); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast.error('Format email tidak valid.'); return; }
-    if (phone && (phone.length < 8 || phone.length > 15)) { toast.error('Nomor HP harus 8–15 digit angka.'); return; }
+    if (phone && (phone.length < 10 || phone.length > 15)) { toast.error('Nomor HP harus 8–15 digit angka.'); return; }
     setEditBusy(true);
     try {
       const r = await fetch(`/api/super/users/${editTarget.userId}`, {
@@ -330,6 +334,7 @@ export function PenggunaClient() {
 
   return (
     <div className="space-y-5">
+      {confirmDialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-ink">Pengguna</h1>
@@ -355,7 +360,7 @@ export function PenggunaClient() {
           <p className="text-[13px] text-muted mt-2">Tidak ada pengguna yang cocok dengan filter.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
+            <table className="w-full text-left text-[13px] table-cards">
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -368,25 +373,25 @@ export function PenggunaClient() {
               <tbody>
                 {items.map((u, idx) => (
                   <tr key={u.userId} className="border-b border-line last:border-0">
-                    <td className="py-2.5 pr-3 text-center text-muted">{rowStart + idx + 1}</td>
-                    <td className="py-2.5 pr-3">
+                    <td data-label="No" className="py-2.5 pr-3 text-center text-muted">{rowStart + idx + 1}</td>
+                    <td data-label="Pengguna" className="py-2.5 pr-3">
                       <p className="font-semibold text-ink inline-flex items-center gap-2 flex-wrap">
                         {u.name}
                         {u.isSuperAdmin && <Badge tone="amber">Administrator Pusat</Badge>}
                       </p>
                       <p className="text-[12.5px] text-muted">{u.email}</p>
                     </td>
-                    <td className="py-2.5 pr-3 text-ink">
+                    <td data-label="Peran Platform" className="py-2.5 pr-3 text-ink">
                       {u.platformRoles.length > 0 ? u.platformRoles.join(', ') : '—'}
                     </td>
-                    <td className="py-2.5 pr-3">
+                    <td data-label="Status" className="py-2.5 pr-3">
                       <span className="inline-flex flex-wrap gap-1">
                         <Badge tone={u.userStatus === 'ACTIVE' ? 'green' : 'gray'}>
                           {u.userStatus === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
                         </Badge>
                       </span>
                     </td>
-                    <td className="py-2.5 text-right whitespace-nowrap">
+                    <td data-label="Aksi" className="py-2.5 text-right whitespace-nowrap">
                       <ActionMenu
                         items={[
                           { label: 'Edit pengguna', icon: Pencil, onClick: () => openEdit(u) },

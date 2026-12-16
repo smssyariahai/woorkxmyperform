@@ -110,7 +110,7 @@ export const QuranTafsirModal: React.FC<QuranTafsirModalProps> = ({
                 <h3 className="font-bold text-slate-800 text-base sm:text-lg">
                   Tafsir QS. {surah.latin}: Ayat {ayah.ayah}
                 </h3>
-                <span className="bg-emerald-100 text-emerald-800 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                <span className="bg-emerald-100 text-emerald-800 text-[12px] font-semibold px-2.5 py-0.5 rounded-full">
                   Kemenag RI
                 </span>
               </div>
@@ -122,7 +122,7 @@ export const QuranTafsirModal: React.FC<QuranTafsirModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+            className="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
             title="Tutup"
           >
             <X size={20} />
@@ -164,7 +164,7 @@ export const QuranTafsirModal: React.FC<QuranTafsirModalProps> = ({
             </div>
 
             {isLoading ? (
-              <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
+              <div className="py-12 flex flex-col items-center justify-center text-slate-500 gap-2">
                 <Loader2 size={32} className="animate-spin text-emerald-600" />
                 <p className="text-sm">Memuat teks tafsir resmi Kemenag...</p>
               </div>

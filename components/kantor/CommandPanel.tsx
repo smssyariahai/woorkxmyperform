@@ -353,7 +353,7 @@ function ResultTable({ rows }: { rows: Record<string, unknown>[] }) {
         </tbody>
       </table>
       {rows.length > shown.length && (
-        <p className="mt-1 text-[11px] text-muted">… dan {rows.length - shown.length} baris lagi.</p>
+        <p className="mt-1 text-[12px] text-muted">… dan {rows.length - shown.length} baris lagi.</p>
       )}
     </div>
   );
@@ -1185,7 +1185,7 @@ export function CommandPanel({
                       <div className="flex justify-end">
                         <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-brand px-3.5 py-2 text-sm text-white">
                           <p className="whitespace-pre-wrap break-words">{userText}</p>
-                          <p className="mt-1 text-right text-[11px] opacity-70">{formatTime(t.createdAt)}</p>
+                          <p className="mt-1 text-right text-[12px] opacity-70">{formatTime(t.createdAt)}</p>
                         </div>
                       </div>
 
@@ -1388,7 +1388,7 @@ export function CommandPanel({
                                           type="button"
                                           onClick={() => void reviewSubtask(s.id, true)}
                                           disabled={reviewBusyId === s.id}
-                                          className="inline-flex items-center gap-1 rounded-md bg-brand px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-50"
+                                          className="inline-flex items-center gap-1 rounded-md bg-brand px-2.5 py-1 text-[12px] font-medium text-white disabled:opacity-50"
                                         >
                                           <Check className="h-3 w-3" />
                                           Terima
@@ -1400,11 +1400,11 @@ export function CommandPanel({
                                             setReviseNote('');
                                           }}
                                           disabled={reviewBusyId === s.id}
-                                          className="inline-flex items-center rounded-md border px-2.5 py-1 text-[11px] font-medium text-muted hover:text-ink disabled:opacity-50"
+                                          className="inline-flex items-center rounded-md border px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink disabled:opacity-50"
                                         >
                                           Minta revisi
                                         </button>
-                                        <p className="w-full text-[11px] text-muted">
+                                        <p className="w-full text-[12px] text-muted">
                                           Diterima otomatis setelah sesi antar selesai (±3 menit) bila tidak ada revisi.
                                         </p>
                                         {reviseForId === s.id && (
@@ -1421,21 +1421,21 @@ export function CommandPanel({
                                               }}
                                               placeholder="Catatan revisi untuk pelaksana…"
                                               aria-label="Catatan revisi"
-                                              className="w-full rounded-md border bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] text-ink outline-none focus:border-brand"
+                                              className="w-full rounded-md border bg-white dark:bg-slate-900 px-2 py-1.5 text-[12px] text-ink outline-none focus:border-brand"
                                             />
                                             <div className="flex gap-2">
                                               <button
                                                 type="button"
                                                 onClick={() => void reviewSubtask(s.id, false)}
                                                 disabled={!reviseNote.trim() || reviewBusyId === s.id}
-                                                className="inline-flex items-center rounded-md bg-brand px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-50"
+                                                className="inline-flex items-center rounded-md bg-brand px-2.5 py-1 text-[12px] font-medium text-white disabled:opacity-50"
                                               >
                                                 Kirim revisi
                                               </button>
                                               <button
                                                 type="button"
                                                 onClick={() => setReviseForId(null)}
-                                                className="inline-flex items-center rounded-md border px-2.5 py-1 text-[11px] font-medium text-muted hover:text-ink"
+                                                className="inline-flex items-center rounded-md border px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink"
                                               >
                                                 Batal
                                               </button>
@@ -1452,7 +1452,7 @@ export function CommandPanel({
                             {taskApprovals.map(approvalCard)}
                             {/* Aksi tugas */}
                             <div className="mt-2 flex items-center gap-2">
-                              <span className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                              <span className="text-[12px] font-medium uppercase tracking-wide text-muted">
                                 {STATUS_LABEL[t.status] ?? t.status}
                               </span>
                               {(isActive || t.status === 'FAILED' || t.status === 'CANCELLED' || detail?.reportFile) && (
@@ -1554,7 +1554,7 @@ export function CommandPanel({
                                       Batal
                                     </button>
                                   </div>
-                                  <p className="text-[11px] leading-snug text-muted">
+                                  <p className="text-[12px] leading-snug text-muted">
                                     Hanya bawahan langsung {t.agentName ?? 'agent'} yang bisa dipilih — delegasi
                                     selalu turun satu level.
                                   </p>
@@ -1587,7 +1587,7 @@ export function CommandPanel({
           {/* Pemilih @ + dropdown Tools (muncul di atas kolom ketik) */}
             {mention && mentionList.length > 0 && (
               <div className="absolute bottom-full left-0 z-20 mb-2 w-72 overflow-hidden rounded-xl border bg-white dark:bg-slate-900 shadow-lg">
-                <p className="border-b px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <p className="border-b px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted">
                   Pilih agent
                 </p>
                 {mentionList.map((a, i) => (
@@ -1617,7 +1617,7 @@ export function CommandPanel({
                   onClick={() => setShowToolsMenu(false)}
                 />
                 <div className="absolute bottom-full left-0 z-20 mb-2 w-[min(92vw,26rem)] overflow-hidden rounded-xl border bg-white dark:bg-slate-900 shadow-lg">
-                  <p className="border-b px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  <p className="border-b px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted">
                     Tools — klik untuk mengisi contoh perintah
                   </p>
                   <div className="max-h-72 overflow-y-auto">
@@ -1638,7 +1638,7 @@ export function CommandPanel({
                             <span className="block text-sm font-medium">{tool.name}</span>
                             <span className="block text-xs text-muted">{tool.description}</span>
                             {owner && (
-                              <span className="mt-0.5 block text-[11px] text-amber-700">
+                              <span className="mt-0.5 block text-[12px] text-amber-700">
                                 Bukan tool {selectedAgent?.name} — perintah akan dijalankan {owner}.
                               </span>
                             )}
@@ -1707,7 +1707,7 @@ export function CommandPanel({
                   </button>
                   {workspace && typeof workspace.creditBalance === 'number' && (
                     <span
-                      className="inline-flex items-center gap-1 rounded-full border bg-muted/50 px-2 py-0.5 text-[11px] font-medium"
+                      className="inline-flex items-center gap-1 rounded-full border bg-muted/50 px-2 py-0.5 text-[12px] font-medium"
                       title="Saldo kredit AI kantor"
                     >
                       <Coins className="h-3 w-3 text-brand" />
@@ -1730,7 +1730,7 @@ export function CommandPanel({
             </form>
 
           {/* Catatan kejujuran AI (Wave 4) — dipertahankan */}
-          <p className="mt-2 text-[11px] leading-snug text-muted">{HONESTY_NOTE}</p>
+          <p className="mt-2 text-[12px] leading-snug text-muted">{HONESTY_NOTE}</p>
 
           {/* Baris status (balasan perintah kontrol / error) */}
           {reply && (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, GripVertical, Minus, MoveVertical, Plus, RotateCcw, Star } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, GripVertical, Minus, MoveVertical, Plus, RotateCcw, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/modal';
@@ -65,6 +65,17 @@ export function SidebarFavoritesModal({
   function moveToFav(key: ModularKey) {
     setOther((prev) => prev.filter((k) => k !== key));
     setFav((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  }
+
+  /** Pindah urutan dengan ketukan (alternatif sentuh/keyboard untuk drag). */
+  function moveBy(index: number, delta: -1 | 1) {
+    setFav((prev) => {
+      const target = index + delta;
+      if (index < 0 || target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
   }
 
   function resetDefault() {
@@ -158,7 +169,7 @@ export function SidebarFavoritesModal({
         {inFav ? (
           <span
             className={cn(
-              'flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-bold',
+              'flex h-5 w-5 shrink-0 items-center justify-center rounded text-[12px] font-bold',
               reorderMode ? 'text-muted' : 'text-muted/50'
             )}
             title={reorderMode ? 'Seret untuk menggeser urutan' : 'Aktifkan "Geser urutan" untuk menggeser'}
@@ -171,19 +182,43 @@ export function SidebarFavoritesModal({
           </span>
         )}
         {inFav && (
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[11px] font-bold text-brand dark:bg-brand-900/40">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[12px] font-bold text-brand dark:bg-brand-900/40">
             {(index ?? 0) + 1}
           </span>
         )}
         {inFav && <Icon className="h-4 w-4 shrink-0 text-brand" />}
         <span className="flex-1 min-w-0 truncate text-[13px] font-medium text-ink">{label}</span>
+        {inFav && reorderMode && index !== null && (
+          <span className="flex shrink-0 items-center">
+            <button
+              type="button"
+              onClick={() => moveBy(index, -1)}
+              disabled={index === 0}
+              aria-label={`Naikkan ${label}`}
+              title="Naikkan urutan"
+              className="flex h-11 w-9 items-center justify-center rounded-md text-muted hover:bg-slate-100 hover:text-ink disabled:opacity-30 dark:hover:bg-slate-800"
+            >
+              <ArrowUp className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => moveBy(index, 1)}
+              disabled={index === fav.length - 1}
+              aria-label={`Turunkan ${label}`}
+              title="Turunkan urutan"
+              className="flex h-11 w-9 items-center justify-center rounded-md text-muted hover:bg-slate-100 hover:text-ink disabled:opacity-30 dark:hover:bg-slate-800"
+            >
+              <ArrowDown className="h-4 w-4" />
+            </button>
+          </span>
+        )}
         {inFav ? (
           <button
             type="button"
             onClick={() => moveToOther(key)}
             aria-label={`Hapus ${label} dari favorit`}
             title="Hapus dari favorit"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-900/50"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-900/50"
           >
             <Minus className="h-4 w-4" />
           </button>
@@ -193,7 +228,7 @@ export function SidebarFavoritesModal({
             onClick={() => moveToFav(key)}
             aria-label={`Tambah ${label} ke favorit`}
             title="Tambah ke favorit"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50"
           >
             <Plus className="h-4 w-4" />
           </button>
@@ -218,7 +253,7 @@ export function SidebarFavoritesModal({
               aria-pressed={reorderMode}
               title={reorderMode ? 'Matikan mode geser urutan' : 'Nyalakan mode geser urutan'}
               className={cn(
-                'flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                'flex min-h-11 items-center gap-1 rounded-full border px-3 py-2 text-[12px] font-semibold transition-colors',
                 reorderMode
                   ? 'border-brand/40 bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-100'
                   : 'border-line bg-white text-muted hover:text-ink dark:bg-slate-900'
@@ -242,9 +277,9 @@ export function SidebarFavoritesModal({
             {fav.map((key, i) => row(key, i, true))}
           </div>
           {fav.length > 0 && (
-            <p className="px-1 pt-2 text-[11.5px] text-muted">
+            <p className="px-1 pt-2 text-[12.5px] text-muted">
               {reorderMode
-                ? 'Seret baris dengan gagang ⋮⋮ untuk menggeser urutan.'
+                ? 'Seret baris dengan gagang ⋮⋮, atau ketuk tombol panah naik/turun pada tiap baris.'
                 : 'Mode geser urutan mati — nyalakan "Geser urutan" untuk menyusun ulang.'}
             </p>
           )}
@@ -256,7 +291,7 @@ export function SidebarFavoritesModal({
             <h3 className="text-[12px] font-bold uppercase tracking-wider text-ink">
               Modul Lainnya ({other.length})
             </h3>
-            <span className="text-[11px] text-muted">Klik (+) untuk menambah</span>
+            <span className="text-[12px] text-muted">Klik (+) untuk menambah</span>
           </div>
           <div className="space-y-1.5">
             {other.length === 0 && (
@@ -273,7 +308,7 @@ export function SidebarFavoritesModal({
         </section>
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-2">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={resetDefault} className="btn-ghost" disabled={saving}>
           <RotateCcw className="h-4 w-4" /> Reset Default
         </button>

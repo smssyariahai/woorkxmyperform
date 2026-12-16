@@ -79,7 +79,7 @@ export function OfficeDashboard() {
                 <Activity className="h-4 w-4 mt-0.5 text-muted shrink-0" />
                 <div className="min-w-0">
                   <p className="text-ink truncate">{a.description ?? a.action}</p>
-                  <p className="text-[11.5px] text-muted">{a.actor} · {formatDateTime(a.createdAt)}</p>
+                  <p className="text-[12.5px] text-muted">{a.actor} · {formatDateTime(a.createdAt)}</p>
                 </div>
               </div>
             ))}

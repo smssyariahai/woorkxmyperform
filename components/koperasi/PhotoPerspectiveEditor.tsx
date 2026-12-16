@@ -966,7 +966,7 @@ export const PhotoPerspectiveEditor: React.FC<PhotoPerspectiveEditorProps> = ({
           <button
             type="button"
             onClick={handleResetZoom}
-            className="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 font-mono text-[11px] font-bold text-emerald-400 cursor-pointer transition"
+            className="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 font-mono text-[12px] font-bold text-emerald-400 cursor-pointer transition"
             title="Klik untuk reset zoom (100%)"
           >
             {Math.round(zoom * 100)}%
@@ -986,7 +986,7 @@ export const PhotoPerspectiveEditor: React.FC<PhotoPerspectiveEditorProps> = ({
             <button
               type="button"
               onClick={handleResetZoom}
-              className="ml-0.5 px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white font-bold text-[10px] cursor-pointer transition shadow-xs"
+              className="ml-0.5 px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white font-bold text-[12px] cursor-pointer transition shadow-xs"
               title="Reset Posisi & Zoom"
             >
               Reset
@@ -996,7 +996,7 @@ export const PhotoPerspectiveEditor: React.FC<PhotoPerspectiveEditorProps> = ({
 
         {/* Floating Helper Tip */}
         <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
-          <div className="bg-slate-900/75 backdrop-blur-md px-2.5 py-1 rounded-full border border-slate-700/50 shadow-md text-[10px] text-slate-300 font-medium flex items-center gap-1.5 whitespace-nowrap">
+          <div className="bg-slate-900/75 backdrop-blur-md px-2.5 py-1 rounded-full border border-slate-700/50 shadow-md text-[12px] text-slate-300 font-medium flex items-center gap-1.5 whitespace-nowrap">
             <Move size={11} className="text-emerald-400 shrink-0" />
             <span>{zoom > 1 ? 'Geser gambar untuk navigasi sudut' : 'Scroll mouse / cubit 2 jari untuk zoom'}</span>
           </div>
@@ -1013,7 +1013,7 @@ export const PhotoPerspectiveEditor: React.FC<PhotoPerspectiveEditorProps> = ({
               ref={magnifierCanvasRef} 
               className="rounded-xl w-[90px] h-[90px] sm:w-[100px] sm:h-[100px] block" 
             />
-            <span className="text-[10px] font-bold text-emerald-300 mt-1 text-center px-1">
+            <span className="text-[12px] font-bold text-emerald-300 mt-1 text-center px-1">
               {magnifier?.cornerName || 'Perbesar Sudut'}
             </span>
           </div>

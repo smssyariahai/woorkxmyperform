@@ -7,6 +7,7 @@
 import Link from 'next/link';
 import { Logo, Badge, Card, CardTitle, Avatar } from '@/components/ui/primitives';
 import SiteHeader from '@/components/layout/SiteHeader';
+import { trialCopy, type TrialCopy } from '@/lib/marketing/trial-copy';
 import PricingCalculator, {
   type CatalogModule,
   type PricingCatalog,
@@ -164,7 +165,8 @@ const INCLUDED = [
   { icon: CalendarCheck, label: 'Kalender Kerja' },
 ];
 
-const FAQS = [
+function faqsFor(copy: TrialCopy) {
+  return [
   {
     q: 'Apakah WOORK menggunakan WhatsApp Business API resmi?',
     a: 'Ya. WOORK terhubung melalui WhatsApp Business Cloud API resmi dari Meta, sehingga nomor bisnis Anda aman, terverifikasi, dan mendukung template pesan broadcast resmi.',
@@ -179,13 +181,14 @@ const FAQS = [
   },
   {
     q: 'Bisakah saya mencoba sebelum berlangganan?',
-    a: 'Ya. Pendaftaran baru mendapatkan trial 30 hari gratis — cukup daftar, workspace Anda langsung aktif tanpa kartu kredit. Setelah trial berakhir, pilih paket yang sesuai dan lanjutkan berlangganan.',
+    a: copy.faqAnswer,
   },
   {
     q: 'Apakah WOORK cocok untuk tim besar?',
     a: 'Sangat cocok. Tier pengguna tersedia sampai 500 pengguna — lebih dari itu ada harga khusus — dengan role bertingkat (Owner, Admin, Supervisor, Agent, Viewer), assignment percakapan, dan laporan performa tim.',
   },
-];
+  ];
+}
 
 /* ------------------------------ small pieces ------------------------------ */
 
@@ -227,7 +230,7 @@ function ChatBubble({
         }`}
       >
         <p>{text}</p>
-        <p className={`mt-1 text-right text-[10px] ${isAgent ? 'text-white/70' : 'text-muted'}`}>{time}</p>
+        <p className={`mt-1 text-right text-[11px] ${isAgent ? 'text-white/70' : 'text-muted'}`}>{time}</p>
       </div>
     </div>
   );
@@ -263,7 +266,7 @@ function HeroMockup() {
                 { label: 'Konversi', value: '18,4%' },
               ].map((s) => (
                 <div key={s.label} className="min-w-0 rounded-card border border-line bg-white p-3 dark:bg-slate-900">
-                  <p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted">{s.label}</p>
+                  <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted">{s.label}</p>
                   <p className="mt-1 truncate text-lg font-extrabold text-ink">{s.value}</p>
                 </div>
               ))}
@@ -280,7 +283,7 @@ function HeroMockup() {
                       <Avatar name={c.n} size={22} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[11px] font-semibold text-ink">{c.n}</p>
-                        <p className="truncate text-[10px] text-muted">{c.p}</p>
+                        <p className="truncate text-[11px] text-muted">{c.p}</p>
                         {c.badge && (
                           <div className="mt-1">
                             <Badge tone={c.tone}>{c.badge}</Badge>
@@ -294,7 +297,7 @@ function HeroMockup() {
                   <ChatBubble from="customer" text="Halo, saya mau tanya paket Pro" time="09.42" />
                   <ChatBubble from="agent" text="Halo Bu Sari! Paket Pro cocok untuk usaha yang sedang berkembang." time="09.43" />
                   <div className="flex justify-center">
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-center text-[10px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-center text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
                       Lead tercatat: Bu Sari, tahap Terkualifikasi
                     </span>
                   </div>
@@ -318,7 +321,7 @@ function HeroMockup() {
   );
 }
 
-function Hero() {
+function Hero({ copy }: { copy: TrialCopy }) {
   return (
     <section className="relative overflow-hidden">
       {/* gradient mesh latar */}
@@ -342,14 +345,14 @@ function Hero() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href="/register" className="btn-primary px-6 py-3.5 text-[15px]">
-                Daftar Gratis 30 Hari <ArrowRight className="h-4 w-4" aria-hidden />
+                {copy.cta} <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
               <Link href="/login" className="btn-secondary px-6 py-3.5 text-[15px]">
                 <Play className="h-4 w-4" aria-hidden /> Masuk ke Workspace
               </Link>
             </div>
             <ul className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-muted">
-              {['Trial 30 hari gratis', 'Tanpa kartu kredit', 'Aktif dalam hitungan menit'].map((t) => (
+              {copy.trustPoints.map((t) => (
                 <li key={t} className="flex items-center gap-1.5">
                   <Check className="h-4 w-4 text-wa" aria-hidden /> {t}
                 </li>
@@ -496,7 +499,7 @@ function InboxVisual() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
                   <p className="text-[13px] font-semibold text-ink">{c.n}</p>
-                  <span className="text-[10.5px] text-muted">{c.t}</span>
+                  <span className="text-[11px] text-muted">{c.t}</span>
                 </div>
                 <p className="truncate text-[11.5px] text-muted">{c.p}</p>
                 <div className="mt-1">
@@ -634,7 +637,7 @@ function AutomationSection() {
                   <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-card bg-brand-500 text-white">
                     <n.icon className="h-5 w-5" aria-hidden />
                   </span>
-                  <p className="mt-2 text-[10.5px] font-bold uppercase tracking-widest text-brand-600">{n.label}</p>
+                  <p className="mt-2 text-[11px] font-bold uppercase tracking-widest text-brand-600">{n.label}</p>
                   <p className="mt-0.5 text-[14px] font-bold text-ink">{n.title}</p>
                   <p className="mt-0.5 text-[12px] text-muted">{n.desc}</p>
                 </div>
@@ -743,7 +746,7 @@ function PricingSection({ catalog }: { catalog: PricingCatalog }) {
 
 /* ----------------------------------- faq ---------------------------------- */
 
-function Faq() {
+function Faq({ copy }: { copy: TrialCopy }) {
   return (
     <section id="faq" className="scroll-mt-20 bg-white dark:bg-slate-900/40" aria-label="Pertanyaan umum">
       <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6 sm:py-24">
@@ -753,7 +756,7 @@ function Faq() {
           desc="Tidak menemukan jawaban? Hubungi tim kami, kami siap membantu."
         />
         <div className="mt-10 space-y-3">
-          {FAQS.map((f) => (
+          {faqsFor(copy).map((f) => (
             <details key={f.q} className="group rounded-card border border-line bg-white px-5 py-4 shadow-soft dark:bg-slate-900">
               <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
                 {f.q}
@@ -770,7 +773,7 @@ function Faq() {
 
 /* -------------------------------- final cta ------------------------------- */
 
-function FinalCta() {
+function FinalCta({ copy }: { copy: TrialCopy }) {
   return (
     <section className="scroll-mt-20">
       <div className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
@@ -779,17 +782,16 @@ function FinalCta() {
           <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-brand-500/10 blur-3xl" aria-hidden />
           <div className="relative">
             <h2 className="mx-auto max-w-2xl text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Mulai trial 30 hari gratis hari ini
+              {copy.closingTitle}
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-brand-100">
-              Daftar sekarang — tanpa kartu kredit. Workspace Anda aktif dalam hitungan menit, dan Anda
-              bisa memilih paket setelah mencoba.
+              {copy.closingBody}
             </p>
             <Link
               href="/register"
               className="btn mt-8 bg-white px-8 py-3.5 text-[15px] font-bold text-brand-900 shadow-pop transition-all hover:bg-brand-50 active:scale-[.98]"
             >
-              Daftar Gratis 30 Hari <ArrowRight className="h-4 w-4" aria-hidden />
+              {copy.cta} <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </div>
         </div>
@@ -870,11 +872,12 @@ function Footer() {
 /* ---------------------------------- page ---------------------------------- */
 
 export default function KlasikLanding({ catalog }: { catalog: PricingCatalog }) {
+  const copy = trialCopy(catalog.trialEnabled);
   return (
     <div className="min-h-screen overflow-x-clip bg-canvas text-ink">
       <SiteHeader />
       <main>
-        <Hero />
+        <Hero copy={copy} />
         <ValueStrip />
         <ModulSection modules={catalog.modules} />
         <Fitur />
@@ -883,8 +886,8 @@ export default function KlasikLanding({ catalog }: { catalog: PricingCatalog }) 
         <AutomationSection />
         <AnalyticsSection />
         <PricingSection catalog={catalog} />
-        <Faq />
-        <FinalCta />
+        <Faq copy={copy} />
+        <FinalCta copy={copy} />
       </main>
       <Footer />
     </div>

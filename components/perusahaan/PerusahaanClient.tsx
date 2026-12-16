@@ -372,7 +372,7 @@ export function PerusahaanClient({ canManage }: { canManage: boolean }) {
               className="h-16 w-16 shrink-0 rounded-card border border-line bg-white object-contain p-1"
             />
           ) : (
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-card border border-dashed border-line text-[11px] text-muted">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-card border border-dashed border-line text-[12px] text-muted">
               Belum ada logo
             </div>
           )}

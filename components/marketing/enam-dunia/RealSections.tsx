@@ -38,6 +38,7 @@ import PricingCalculator, {
   type PricingCatalog,
 } from '@/components/marketing/PricingCalculator';
 import { Reveal, SecHead } from './shared';
+import type { TrialCopy } from '@/lib/marketing/trial-copy';
 
 /* Konten nyata landing WOORK saat ini, direstyle gaya Enam Dunia. */
 
@@ -601,7 +602,8 @@ export function PricingSection({ catalog }: { catalog: PricingCatalog }) {
 
 /* ----------------------------------- faq ----------------------------------- */
 
-const FAQS = [
+function faqsFor(copy: TrialCopy) {
+  return [
   {
     q: 'Apakah WOORK menggunakan WhatsApp Business API resmi?',
     a: 'Ya. WOORK terhubung melalui WhatsApp Business Cloud API resmi dari Meta, sehingga nomor bisnis Anda aman, terverifikasi, dan mendukung template pesan broadcast resmi.',
@@ -616,15 +618,16 @@ const FAQS = [
   },
   {
     q: 'Bisakah saya mencoba sebelum berlangganan?',
-    a: 'Ya. Pendaftaran baru mendapatkan trial 30 hari gratis — cukup daftar, workspace Anda langsung aktif tanpa kartu kredit. Setelah trial berakhir, pilih paket yang sesuai dan lanjutkan berlangganan.',
+    a: copy.faqAnswer,
   },
   {
     q: 'Apakah WOORK cocok untuk tim besar?',
     a: 'Sangat cocok. Tier pengguna tersedia sampai 500 pengguna — lebih dari itu ada harga khusus — dengan role bertingkat (Owner, Admin, Supervisor, Agent, Viewer), assignment percakapan, dan laporan performa tim.',
   },
-];
+  ];
+}
 
-export function FaqSection() {
+export function FaqSection({ copy }: { copy: TrialCopy }) {
   return (
     <section id="faq" data-woo="Ada yang mau ditanyakan? Saya jawab." aria-label="Pertanyaan umum">
       <div className="wrap">
@@ -634,7 +637,7 @@ export function FaqSection() {
           desc="Tidak menemukan jawaban? Hubungi tim kami, kami siap membantu."
         />
         <Reveal className="faq">
-          {FAQS.map((f) => (
+          {faqsFor(copy).map((f) => (
             <details key={f.q}>
               <summary>{f.q}</summary>
               <div className="a"><p>{f.a}</p></div>
@@ -648,7 +651,7 @@ export function FaqSection() {
 
 /* -------------------------------- final cta -------------------------------- */
 
-export function FinalCta() {
+export function FinalCta({ copy }: { copy: TrialCopy }) {
   return (
     <section className="closing" data-woo="Sampai jumpa di kantor virtual!">
       <div className="wrap">
@@ -664,15 +667,17 @@ export function FinalCta() {
           />
           <h2>Ask WOO.<br /><em>Get Things Done.</em></h2>
           <p>
-            Enam ruang, satu kantor virtual, satu asisten yang tidak pernah tidur. Mulai trial 30
-            hari gratis dan rasakan hari kerja yang lebih ringan.
+            Enam ruang, satu kantor virtual, satu asisten yang tidak pernah tidur.{' '}
+            {copy.enabled
+              ? 'Mulai trial 30 hari gratis dan rasakan hari kerja yang lebih ringan.'
+              : 'Daftar sekarang dan rasakan hari kerja yang lebih ringan.'}
           </p>
           <Link
             href="/register"
             className="btn btn-primary"
             style={{ fontSize: '1.08rem', padding: '16px 32px', minHeight: 56 }}
           >
-            Mulai Trial 30 Hari Gratis →
+            {copy.enabled ? 'Mulai Trial 30 Hari Gratis →' : 'Daftar Sekarang →'}
           </Link>
           <p className="hero-note" style={{ marginTop: 18 }}>
             Tanpa kartu kredit · workspace aktif dalam hitungan menit

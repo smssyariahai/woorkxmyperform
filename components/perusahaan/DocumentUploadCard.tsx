@@ -259,7 +259,7 @@ export function DocumentUploadCard({
                 href={fileUrl(doc.id)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-line bg-white text-[11px] font-bold text-danger dark:bg-slate-900"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-line bg-white text-[12px] font-bold text-danger dark:bg-slate-900"
                 title="Lihat PDF"
               >
                 PDF

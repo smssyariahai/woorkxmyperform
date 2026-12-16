@@ -9,6 +9,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { Modal } from '@/components/ui/modal';
 import { CheckCircle2, XCircle, AlertTriangle, ArrowLeft, FileText, Eye, Download, Mail } from 'lucide-react';
 import { COMPANY_VERIFICATION_LABEL } from '@/lib/perusahaan/company-verification-constants';
@@ -93,6 +95,7 @@ export function CompanyVerificationDetailClient({
   tenantCode: string;
   canReview: boolean;
 }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -233,8 +236,8 @@ export function CompanyVerificationDetailClient({
     }
   }
 
-  function approveAll() {
-    if (!confirm('Setujui SELURUH dokumen yang diajukan? Perusahaan menjadi TERVERIFIKASI.')) return;
+  async function approveAll() {
+    if (!(await confirm({ title: 'Setujui semua dokumen?', message: 'Seluruh dokumen yang diajukan akan disetujui dan perusahaan menjadi TERVERIFIKASI.', confirmLabel: 'Ya, setujui semua', variant: 'primary' }))) return;
     void doReview('approve', null);
   }
 
@@ -246,10 +249,10 @@ export function CompanyVerificationDetailClient({
     void doReview('approve', null, [...selected]);
   }
 
-  function openNoteModal(action: 'reject' | 'request-revision') {
+  async function openNoteModal(action: 'reject' | 'request-revision') {
     if (selected.size === 0 && pendingDocs.length > 0) {
       // Tanpa pilihan = berlaku untuk semua dokumen DIAJUKAN (pola API).
-      if (!confirm(`Keputusan ini berlaku untuk SEMUA ${pendingDocs.length} dokumen yang diajukan. Lanjutkan?`)) return;
+      if (!(await confirm({ title: 'Berlaku untuk semua dokumen?', message: `Keputusan ini berlaku untuk SEMUA ${pendingDocs.length} dokumen yang diajukan.`, confirmLabel: 'Ya, lanjutkan' }))) return;
     }
     setNote('');
     setNoteError('');
@@ -266,7 +269,7 @@ export function CompanyVerificationDetailClient({
   }
 
   if (loading) {
-    return <Card><p className="text-sm text-muted text-center py-8">Memuat detail verifikasi…</p></Card>;
+    return <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat detail verifikasi…" /></Card>;
   }
   if (error || !detail) {
     return (
@@ -284,6 +287,7 @@ export function CompanyVerificationDetailClient({
 
   return (
     <div className="space-y-5">
+      {confirmDialog}
       <div>
         <Link href="/admin/verifikasi-perusahaan" className="text-[13px] text-brand hover:underline inline-flex items-center gap-1">
           <ArrowLeft className="h-4 w-4" /> Kembali ke antrean
@@ -380,7 +384,7 @@ export function CompanyVerificationDetailClient({
         {detail.documents.length === 0 ? (
           <p className="text-sm text-muted text-center py-8 px-4">Belum ada dokumen yang diunggah perusahaan ini.</p>
         ) : (
-          <table className="w-full min-w-[1000px] text-left text-[13px]">
+          <table className="w-full min-w-[1000px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-b border-line text-muted">
                 <th className="w-11 px-4 py-3 text-center font-semibold">No</th>
@@ -399,9 +403,9 @@ export function CompanyVerificationDetailClient({
                 const selectable = canAct && d.status === 'DIAJUKAN';
                 return (
                   <tr key={d.id} className={cn('border-b border-line last:border-0 align-top', selectable && selected.has(d.id) && 'bg-brand-50/50 dark:bg-brand-900/10')}>
-                    <td className="px-4 py-3 text-center text-muted">{idx + 1}</td>
+                    <td data-label="No" className="px-4 py-3 text-center text-muted">{idx + 1}</td>
                     {canAct && (
-                      <td className="px-4 py-3">
+                      <td data-label="Aksi" className="px-4 py-3">
                         <input
                           type="checkbox"
                           checked={selected.has(d.id)}
@@ -411,27 +415,27 @@ export function CompanyVerificationDetailClient({
                         />
                       </td>
                     )}
-                    <td className="px-4 py-3">
+                    <td data-label="Dokumen" className="px-4 py-3">
                       <span className="block font-medium text-ink">{d.label}</span>
                       <span className="block text-[12px] text-muted">{d.docType} · v{d.documentVersion}</span>
                       {d.checksum && <span className="block text-[12px] text-muted font-mono">sha256 {d.checksum.slice(0, 16)}…</span>}
                     </td>
-                    <td className="px-4 py-3 break-all">{d.originalName}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td data-label="File" className="px-4 py-3 break-all">{d.originalName}</td>
+                    <td data-label="Ukuran" className="px-4 py-3 whitespace-nowrap">
                       {formatBytes(d.originalSize)}
                       {d.compressedSize !== d.originalSize && (
                         <span className="block text-[12px] text-muted">→ {formatBytes(d.compressedSize)}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Status" className="px-4 py-3">
                       <Badge tone={docTone(d.status)}>{DOC_STATUS_LABEL[d.status] ?? d.status}</Badge>
                       {d.verifyNote && <span className="block text-[12px] text-muted mt-1">{d.verifyNote}</span>}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Diunggah" className="px-4 py-3">
                       <span className="block">{d.uploadedByName}</span>
                       <span className="block text-[12px] text-muted">{fmtDate(d.uploadedAt)}</span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Dinilai" className="px-4 py-3">
                       {d.verifiedByName ? (
                         <>
                           <span className="block">{d.verifiedByName}</span>
@@ -441,7 +445,7 @@ export function CompanyVerificationDetailClient({
                         <span className="text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td data-label="Aksi" className="px-4 py-3 whitespace-nowrap">
                       <button
                         onClick={() => setPreviewDoc(d)}
                         className="btn-ghost !py-1.5 text-[12.5px] inline-flex items-center gap-1"

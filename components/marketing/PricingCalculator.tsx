@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { trialCopy } from '@/lib/marketing/trial-copy';
 
 /* ------------------------------ tipe katalog ------------------------------ */
 
@@ -39,6 +40,9 @@ export interface PricingCatalog {
   storageTiers: CatalogStorageTier[];
   modules: CatalogModule[];
   ppnRateBps: number;
+  /** Status trial Master sebenarnya (dibaca server-side); teks klaim
+   *  trial landing mengikuti ini, bukan janji tetap. */
+  trialEnabled: boolean;
 }
 
 export type BillingCycle = 'MONTHLY' | 'YEARLY';
@@ -371,7 +375,7 @@ export default function PricingCalculator({ catalog }: { catalog: PricingCatalog
               Daftar dengan paket ini <ArrowRight className="h-4 w-4" />
             </Link>
             <p className="text-center text-[12.5px] leading-relaxed text-muted">
-              Trial 30 hari gratis untuk pendaftaran baru. PPN {ppnPercent}% sudah termasuk dalam total
+              {trialCopy(catalog.trialEnabled).pricingNote} PPN {ppnPercent}% sudah termasuk dalam total
               di atas.
             </p>
           </div>

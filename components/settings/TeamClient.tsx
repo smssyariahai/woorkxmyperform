@@ -180,8 +180,8 @@ export function TeamClient({ selfId }: { selfId: string }) {
       toast.error('Format email tidak valid.');
       return;
     }
-    if (cPassword.length < 8) {
-      toast.error('Password minimal 8 karakter.');
+    if (cPassword.length < 10) {
+      toast.error('Password minimal 10 karakter.');
       return;
     }
     setBusy(true);
@@ -209,8 +209,8 @@ export function TeamClient({ selfId }: { selfId: string }) {
 
   async function doResetPassword() {
     if (!resetTarget) return;
-    if (newPw.length < 8) {
-      toast.error('Password baru minimal 8 karakter.');
+    if (newPw.length < 10) {
+      toast.error('Password baru minimal 10 karakter.');
       return;
     }
     setBusy(true);
@@ -337,7 +337,7 @@ export function TeamClient({ selfId }: { selfId: string }) {
                 </Badge>
                 <p className="flex-1 min-w-[180px] text-[13.5px] leading-relaxed text-ink/80">
                   {r.description ?? ROLE_DESCRIPTIONS[r.name] ?? '—'}
-                  {r.isSystem && <span className="ml-2 text-[11.5px] text-muted">Sistem</span>}
+                  {r.isSystem && <span className="ml-2 text-[12.5px] text-muted">Sistem</span>}
                 </p>
                 {r.memberCount !== null && (
                   <span className="text-[12.5px] text-muted whitespace-nowrap">

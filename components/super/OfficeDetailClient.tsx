@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardTitle, Badge } from '@/components/ui/primitives';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { Field } from '@/components/ui/input';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, KeyRound, Crown } from 'lucide-react';
@@ -11,6 +12,7 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 
 export function OfficeDetailClient({ id }: { id: string }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [members, setMembers] = useState<any[]>([]);
   const [officeName, setOfficeName] = useState('');
   const [isActive, setIsActive] = useState(true);
@@ -66,7 +68,7 @@ export function OfficeDetailClient({ id }: { id: string }) {
   }
 
   async function doReset() {
-    if (newPw.length < 8) { toast.error('Password minimal 8 karakter.'); return; }
+    if (newPw.length < 10) { toast.error('Password minimal 10 karakter.'); return; }
     try {
       const r = await fetch(`/api/super/users/${resetFor.user.id}/reset-password`, {
         method: 'POST',
@@ -85,7 +87,7 @@ export function OfficeDetailClient({ id }: { id: string }) {
 
   async function toggleSuper(m: any) {
     const target = !m.user.isSuperAdmin;
-    if (!confirm(`${target ? 'Beri' : 'Cabut'} status Administrator Pusat untuk ${m.user.name}?`)) return;
+    if (!(await confirm({ title: target ? 'Beri status Administrator Pusat?' : 'Cabut status Administrator Pusat?', message: `${m.user.name} ${target ? 'akan mendapat akses penuh ke semua halaman /admin' : 'tidak lagi punya akses Administrator Pusat'}.`, confirmLabel: target ? 'Ya, beri status' : 'Ya, cabut status' }))) return;
     try {
       const r = await fetch(`/api/super/users/${m.user.id}/superadmin`, {
         method: 'POST',
@@ -103,6 +105,7 @@ export function OfficeDetailClient({ id }: { id: string }) {
 
   return (
     <div className="space-y-5">
+      {confirmDialog}
       <Link href="/admin/offices" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Kembali ke daftar kantor
       </Link>
@@ -162,31 +165,31 @@ export function OfficeDetailClient({ id }: { id: string }) {
       <Card>
         <CardTitle>Pengguna Kantor ({members.length})</CardTitle>
         <div className="mt-4 overflow-x-auto">
-          <table className="table">
+          <table className="table table-cards">
             <thead>
               <tr><th className="w-11 !text-center">No</th><th>Nama</th><th>Email</th><th>Role</th><th>Divisi</th><th>Status</th><th className="!text-right">Aksi</th></tr>
             </thead>
             <tbody>
               {members.map((m, idx) => (
                 <tr key={m.id}>
-                  <td className="text-center text-muted">{idx + 1}</td>
-                  <td className="font-medium">
+                  <td data-label="No" className="text-center text-muted">{idx + 1}</td>
+                  <td data-label="Nama" className="font-medium">
                     {m.user.name}
                     {m.user.isSuperAdmin && (
-                      <span className="ml-2 inline-flex items-center gap-1 badge badge-amber !text-[10px]">
+                      <span className="ml-2 inline-flex items-center gap-1 badge badge-amber !text-[12px]">
                         <Crown className="h-3 w-3" /> Pusat
                       </span>
                     )}
                   </td>
-                  <td className="text-muted">{m.user.email}</td>
-                  <td><Badge tone="blue">{m.role}</Badge></td>
-                  <td className="text-muted">{m.department ?? '—'}</td>
-                  <td>
+                  <td data-label="Email" className="text-muted">{m.user.email}</td>
+                  <td data-label="Role"><Badge tone="blue">{m.role}</Badge></td>
+                  <td data-label="Divisi" className="text-muted">{m.department ?? '—'}</td>
+                  <td data-label="Status">
                     <Badge tone={m.status === 'ACTIVE' ? 'green' : 'gray'}>
                       {m.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
                     </Badge>
                   </td>
-                  <td className="!text-right">
+                  <td data-label="Aksi" className="!text-right">
                     <ActionMenu
                       items={[
                         { label: 'Reset password', icon: KeyRound, onClick: () => setResetFor(m) },

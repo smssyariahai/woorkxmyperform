@@ -779,7 +779,7 @@ export function CustomFieldsSection({
                   <div key={def.id} className="flex items-center gap-2 text-[13px]">
                     <span className="font-medium text-ink">{def.label}</span>
                     <span className="text-muted">· {CUSTOM_FIELD_TYPES.find((t) => t.value === def.type)?.label ?? def.type}</span>
-                    {def.required && <span className="text-danger text-[11px]">wajib</span>}
+                    {def.required && <span className="text-danger text-[12px]">wajib</span>}
                     <button type="button" onClick={() => deleteDef(def.id, def.label)} className="ml-auto p-1 text-muted hover:text-danger rounded-btn hover:bg-red-50" title="Hapus field">
                       <X className="h-4 w-4" />
                     </button>

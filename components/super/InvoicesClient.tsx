@@ -96,7 +96,7 @@ export function InvoicesClient() {
 
       <Card className="!p-0 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-[13.5px]">
+          <table className="w-full text-[13.5px] table-cards">
             <thead>
               <tr className="border-b border-line bg-canvas text-left text-muted">
                 <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
@@ -111,24 +111,24 @@ export function InvoicesClient() {
             <tbody>
               {items.map((inv, idx) => (
                 <tr key={inv.id} className="border-b border-line last:border-0 hover:bg-canvas/60">
-                  <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
-                  <td className="px-4 py-3 font-medium text-ink whitespace-nowrap">
+                  <td data-label="No" className="px-3 py-3 text-center text-muted">{idx + 1}</td>
+                  <td data-label="Invoice" className="px-4 py-3 font-medium text-ink whitespace-nowrap">
                     <Link href={`/admin/invoices/${inv.id}`} className="hover:text-brand">{inv.number}</Link>
                     <span className="block text-[12px] text-muted font-normal">
                       {new Date(inv.createdAt).toLocaleDateString('id-ID')} · {inv.billingCycle === 'YEARLY' ? 'Tahunan' : 'Bulanan'}
                     </span>
                   </td>
-                  <td className="px-4 py-3">{inv.organizationName}</td>
-                  <td className="px-4 py-3 whitespace-nowrap text-muted">
+                  <td data-label="Kantor" className="px-4 py-3">{inv.organizationName}</td>
+                  <td data-label="Periode" className="px-4 py-3 whitespace-nowrap text-muted">
                     {new Date(inv.periodStart).toLocaleDateString('id-ID')} – {new Date(inv.periodEnd).toLocaleDateString('id-ID')}
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold text-ink whitespace-nowrap">{formatIDR(inv.total)}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="Total" className="px-4 py-3 text-right font-semibold text-ink whitespace-nowrap">{formatIDR(inv.total)}</td>
+                  <td data-label="Status" className="px-4 py-3">
                     <Badge tone={inv.isOverdue ? 'red' : STATUS_TONE[inv.status] ?? 'gray'}>
                       {inv.isOverdue ? 'Jatuh Tempo' : STATUS_LABEL[inv.status] ?? inv.status}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td data-label="Aksi" className="px-4 py-3 text-right">
                     <Link href={`/admin/invoices/${inv.id}`} className="btn-ghost !py-1.5 !px-3 text-[12px]">Detail</Link>
                   </td>
                 </tr>

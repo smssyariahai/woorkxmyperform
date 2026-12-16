@@ -169,8 +169,8 @@ export function ChangePasswordCard() {
       toast.error('Password saat ini wajib diisi.');
       return;
     }
-    if (newPassword.length < 8) {
-      toast.error('Password baru minimal 8 karakter.');
+    if (newPassword.length < 10) {
+      toast.error('Password baru minimal 10 karakter.');
       return;
     }
     if (newPassword !== confirmPassword) {

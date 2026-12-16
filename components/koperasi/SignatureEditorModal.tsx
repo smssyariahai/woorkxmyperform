@@ -486,7 +486,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   onClick={() => setOpenSliders((prev) => ({ ...prev, [key]: !prev[key] }))}
                 >
                   <span className="text-sm font-medium text-gray-700">{conf.n}</span>
-                  <span className={`bg-emerald-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full ml-1 ${val === 0 ? "hidden" : ""}`}>
+                  <span className={`bg-emerald-500 text-white text-[12px] font-bold px-1.5 py-0.5 rounded-full ml-1 ${val === 0 ? "hidden" : ""}`}>
                     {val > 0 ? `+${val}` : val}
                   </span>
                 </div>
@@ -515,7 +515,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   }}
                   className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-gray-400 mt-2">
+                <div className="flex justify-between text-[12px] text-gray-500 mt-2">
                   <span>{conf.min}</span>
                   <span>0</span>
                   <span>{conf.max}</span>
@@ -645,7 +645,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
             style={{ touchAction: "none", transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}
           />
           <div className="absolute bottom-4 left-4 z-20 flex flex-col items-center bg-white/90 p-2 rounded-lg shadow-md backdrop-blur-sm border border-gray-200">
-            <span className="text-[10px] font-bold text-gray-700 mb-2">{Math.round(scale * 100)}%</span>
+            <span className="text-[12px] font-bold text-gray-700 mb-2">{Math.round(scale * 100)}%</span>
             <input
               type="range"
               min={0.1}

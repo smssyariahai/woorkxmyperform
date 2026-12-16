@@ -306,28 +306,28 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               <button
                 type="button"
                 onClick={() => rotatePreview(-1)}
-                className="flex-1 flex flex-col items-center gap-1 text-white text-[11px] font-medium px-1 py-2"
+                className="flex-1 flex flex-col items-center gap-1 text-white text-[12px] font-medium px-1 py-2"
               >
                 <RotateCcw size={22} /> Putar Kiri
               </button>
               <button
                 type="button"
                 onClick={() => rotatePreview(1)}
-                className="flex-1 flex flex-col items-center gap-1 text-white text-[11px] font-medium px-1 py-2"
+                className="flex-1 flex flex-col items-center gap-1 text-white text-[12px] font-medium px-1 py-2"
               >
                 <RotateCw size={22} /> Putar Kanan
               </button>
               <button
                 type="button"
                 onClick={openCrop}
-                className="flex-1 flex flex-col items-center gap-1 text-white text-[11px] font-medium px-1 py-2"
+                className="flex-1 flex flex-col items-center gap-1 text-white text-[12px] font-medium px-1 py-2"
               >
                 <Crop size={22} /> Sesuaikan
               </button>
               <button
                 type="button"
                 onClick={retake}
-                className="flex-1 flex flex-col items-center gap-1 text-white text-[11px] font-medium px-1 py-2"
+                className="flex-1 flex flex-col items-center gap-1 text-white text-[12px] font-medium px-1 py-2"
               >
                 <RefreshCcw size={22} /> Ambil Ulang
               </button>
@@ -390,7 +390,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 className="shrink-0 w-16 h-16 rounded-lg bg-white/15 border border-white/25 flex flex-col items-center justify-center gap-1 text-white"
               >
                 <ImageIcon size={20} />
-                <span className="text-[10px] font-medium">Galeri</span>
+                <span className="text-[12px] font-medium">Galeri</span>
               </button>
               {shots.map((s, i) => (
                 <button key={i} type="button" onClick={() => openShotPreview(s)} className="shrink-0">

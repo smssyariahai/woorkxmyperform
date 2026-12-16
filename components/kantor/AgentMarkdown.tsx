@@ -5,6 +5,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { safeHref } from '@/lib/safe-href'; // K-23
 
 /** Inline: **tebal**, *miring*, `kode`, [teks](url). */
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
@@ -27,7 +28,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
     if (link) {
       return (
-        <a key={key} href={link[2]} target="_blank" rel="noreferrer" className="text-brand underline">
+        <a key={key} href={safeHref(link[2])} target="_blank" rel="noreferrer" className="text-brand underline">
           {link[1]}
         </a>
       );

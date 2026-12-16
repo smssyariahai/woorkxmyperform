@@ -204,11 +204,11 @@ export const QuranAudioPlayer: React.FC<QuranAudioPlayerProps> = ({
                   QS. {currentSurah.latin} : {currentAyahNumber}
                 </span>
                 {isCached ? (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full" title="Tersimpan di cache offline">
+                  <span className="inline-flex items-center gap-0.5 text-[12px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full" title="Tersimpan di cache offline">
                     <CheckCircle2 size={10} /> Cache
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-400">
+                  <span className="inline-flex items-center gap-0.5 text-[12px] text-slate-500">
                     <DownloadCloud size={10} /> Stream
                   </span>
                 )}
@@ -272,7 +272,7 @@ export const QuranAudioPlayer: React.FC<QuranAudioPlayerProps> = ({
             <button
               type="button"
               onClick={onClosePlayer}
-              className="p-1.5 sm:p-2 text-slate-400 hover:text-rose-600 rounded-lg transition cursor-pointer"
+              className="p-1.5 sm:p-2 text-slate-500 hover:text-rose-600 rounded-lg transition cursor-pointer"
               title="Tutup Pemutar"
             >
               <X size={18} />
@@ -308,7 +308,7 @@ export const QuranAudioPlayer: React.FC<QuranAudioPlayerProps> = ({
                     key={speed}
                     type="button"
                     onClick={() => onSpeedChange(speed)}
-                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold cursor-pointer transition ${
+                    className={`px-1.5 py-0.5 rounded text-[12px] font-bold cursor-pointer transition ${
                       playbackSpeed === speed
                         ? 'bg-emerald-600 text-white shadow-xs'
                         : 'text-slate-600 hover:bg-slate-200'

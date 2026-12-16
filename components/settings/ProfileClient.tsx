@@ -122,8 +122,8 @@ export function ProfileClient() {
       toast.error('Konfirmasi password baru tidak cocok.');
       return;
     }
-    if (newPw.length < 8) {
-      toast.error('Password baru minimal 8 karakter.');
+    if (newPw.length < 10) {
+      toast.error('Password baru minimal 10 karakter.');
       return;
     }
     setBusy(true);
@@ -135,10 +135,14 @@ export function ProfileClient() {
       });
       const j = await r.json();
       if (!j.success) throw new Error(j.message);
-      toast.success('Password berhasil diubah.');
+      // K-4: semua sesi lama dicabut sesudah ganti password.
+      toast.success('Password berhasil diubah. Silakan masuk lagi dengan password baru.');
       setCurPw('');
       setNewPw('');
       setNewPw2('');
+      if (j.data?.reloginRequired) {
+        setTimeout(() => { window.location.href = '/api/auth/logout'; }, 1200);
+      }
     } catch (e: any) {
       toast.error(e.message || 'Gagal mengubah password.');
     } finally {
@@ -221,13 +225,13 @@ export function ProfileClient() {
         </CardTitle>
         <div className="grid sm:grid-cols-2 gap-4 max-w-xl">
           <Field label="Nama lengkap">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama Anda" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama Anda" autoComplete="name" />
           </Field>
           <Field label="Nomor telepon" optional>
-            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08xx…" />
+            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08xx…" type="tel" inputMode="tel" autoComplete="tel" />
           </Field>
           <Field label="Email">
-            <Input value={user.email} disabled />
+            <Input value={user.email} disabled type="email" autoComplete="email" />
           </Field>
         </div>
         <div className="mt-5">
@@ -255,7 +259,7 @@ export function ProfileClient() {
             <PasswordInput
               value={newPw}
               onChange={(e) => setNewPw(e.target.value)}
-              placeholder="Min. 8 karakter"
+              placeholder="Min. 10 karakter"
               autoComplete="new-password"
             />
           </Field>

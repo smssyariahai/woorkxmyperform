@@ -196,8 +196,8 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
   }
 
   async function submitReset() {
-    if (!sel || form.password.length < 8) {
-      toast.error('Password minimal 8 karakter.');
+    if (!sel || form.password.length < 10) {
+      toast.error('Password minimal 10 karakter.');
       return;
     }
     setBusy(true);
@@ -234,31 +234,31 @@ export function UsersClient({ perms, isSuperAdmin, currentUserId }: { perms: str
       <ListFilter kinds={filterKinds} onApply={applyFilter} onRemove={removeFilter} onReset={resetFilters} />
 
       <Card className="!p-0 overflow-x-auto">
-        <table className="table">
+        <table className="table table-cards">
           <thead>
             <tr><th className="w-11 !px-3 !text-center !normal-case">No</th><th>Nama</th><th>Email</th><th>Role</th><th>Divisi</th><th>Jabatan</th><th>Status</th><th className="!text-right">Aksi</th></tr>
           </thead>
           <tbody>
             {items.map((m, idx) => (
               <tr key={m.id}>
-                <td className="!px-3 text-center text-muted">{rowStart + idx + 1}</td>
-                <td className="font-medium text-ink">
+                <td data-label="No" className="!px-3 text-center text-muted">{rowStart + idx + 1}</td>
+                <td data-label="Nama" className="font-medium text-ink">
                   <span className="inline-flex items-center gap-2.5">
                     <Avatar name={m.user.name} size={32} src={m.user.avatar} />
                     {m.user.name}
                   </span>
                 </td>
-                <td className="text-muted">{m.user.email}</td>
-                <td>
+                <td data-label="Email" className="text-muted">{m.user.email}</td>
+                <td data-label="Role">
                   {/* Hanya role kantor yang tampil di sini. Status platform
                       (Administrator Pusat) sengaja tidak ditampilkan di daftar
                       pengguna tenant — akun platform difokuskan ke /admin. */}
                   <Badge tone="blue">{m.role.name}</Badge>
                 </td>
-                <td className="text-muted">{m.department?.name ?? '—'}</td>
-                <td className="text-muted">{m.jobTitle ?? '—'}</td>
-                <td><Badge tone={m.status === 'ACTIVE' ? 'green' : 'gray'}>{m.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}</Badge></td>
-                <td className="!text-right">
+                <td data-label="Divisi" className="text-muted">{m.department?.name ?? '—'}</td>
+                <td data-label="Jabatan" className="text-muted">{m.jobTitle ?? '—'}</td>
+                <td data-label="Status"><Badge tone={m.status === 'ACTIVE' ? 'green' : 'gray'}>{m.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}</Badge></td>
+                <td data-label="Aksi" className="!text-right">
                   <ActionMenu
                     items={[
                       { label: 'Edit', icon: Pencil, hidden: !can('USERS_UPDATE'), onClick: () => router.push(`/admin-kantor/users/${m.id}`) },

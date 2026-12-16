@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, Menu, Play, X } from 'lucide-react';
 import type { PricingCatalog } from '@/components/marketing/PricingCalculator';
+import { trialCopy } from '@/lib/marketing/trial-copy';
 import { HERO_TASKS, WORLDS } from './data';
 import { CountUp } from './shared';
 import WorldStage from './WorldStage';
@@ -50,6 +51,7 @@ interface Petal {
 }
 
 export default function EnamDuniaLanding({ catalog }: { catalog: PricingCatalog }) {
+  const copy = trialCopy(catalog.trialEnabled);
   const reduced = useReducedMotion();
   const [current, setCurrent] = useState(0);
   const [slashKey, setSlashKey] = useState(0);
@@ -190,7 +192,7 @@ export default function EnamDuniaLanding({ catalog }: { catalog: PricingCatalog 
               Masuk
             </Link>
             <Link className="btn btn-primary" href="/register">
-              Mulai Trial
+              {copy.ctaShort}
             </Link>
             <button
               type="button"
@@ -214,7 +216,7 @@ export default function EnamDuniaLanding({ catalog }: { catalog: PricingCatalog 
               Masuk ke Workspace
             </Link>
             <Link href="/register" onClick={() => setMenuOpen(false)}>
-              Daftar Gratis 30 Hari
+              {copy.cta}
             </Link>
           </nav>
         )}
@@ -254,14 +256,14 @@ export default function EnamDuniaLanding({ catalog }: { catalog: PricingCatalog 
                 </p>
                 <div className="hero-cta">
                   <Link className="btn btn-primary" href="/register">
-                    Daftar Gratis 30 Hari <ArrowRight size={18} aria-hidden />
+                    {copy.cta} <ArrowRight size={18} aria-hidden />
                   </Link>
                   <Link className="btn btn-ghost" href="/login">
                     <Play size={17} aria-hidden /> Masuk ke Workspace
                   </Link>
                 </div>
                 <ul className="hero-points">
-                  {['Trial 30 hari gratis', 'Tanpa kartu kredit', 'Aktif dalam hitungan menit'].map((t) => (
+                  {copy.trustPoints.map((t) => (
                     <li key={t}>
                       <Check size={17} aria-hidden /> {t}
                     </li>
@@ -356,8 +358,8 @@ export default function EnamDuniaLanding({ catalog }: { catalog: PricingCatalog 
         <AutomationSection />
         <AnalyticsSection />
         <PricingSection catalog={catalog} />
-        <FaqSection />
-        <FinalCta />
+        <FaqSection copy={copy} />
+        <FinalCta copy={copy} />
       </main>
 
       <LandingFooter />

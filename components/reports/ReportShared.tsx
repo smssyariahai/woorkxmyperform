@@ -60,7 +60,7 @@ export function SummaryCards({ cards }: { cards: Array<{ label: string; value: s
         <Card key={c.label} className="!p-5">
           <p className="text-[24px] font-bold text-ink leading-none">{c.value}</p>
           <p className="mt-1.5 text-[13px] text-muted">{c.label}</p>
-          {c.hint ? <p className="mt-1 text-[11.5px] text-muted">{c.hint}</p> : null}
+          {c.hint ? <p className="mt-1 text-[12.5px] text-muted">{c.hint}</p> : null}
         </Card>
       ))}
     </div>

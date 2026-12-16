@@ -200,7 +200,7 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
     // Tinggi pasti dikurangi safe-area bawah (notch/home indicator iOS) — di
     // perangkat tanpa safe area, env(...) = 0 sehingga tidak berubah.
     <div className="flex h-[calc(100vh-7rem)] supports-[height:100dvh]:h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col gap-3 xl:gap-4">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-nowrap items-center gap-2 overflow-x-auto pb-0.5">
         <div className="inline-flex rounded-lg border bg-white dark:bg-slate-900 p-1" role="tablist" aria-label="Tampilan kantor">
           <button
             type="button"
@@ -208,7 +208,7 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
             aria-selected={view === '3d'}
             onClick={() => pick('3d')}
             className={cn(
-              'inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              'inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
               view === '3d' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
             )}
           >
@@ -221,7 +221,7 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
             aria-selected={view === '2d'}
             onClick={() => pick('2d')}
             className={cn(
-              'inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              'inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
               view === '2d' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
             )}
           >
@@ -237,7 +237,8 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
         {canManage && (
           <Link
             href="/kantor/agents"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
+            aria-label="Kelola Agent"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
           >
             <Settings2 className="h-4 w-4" />
             <span className="hidden sm:inline">Kelola Agent</span>
@@ -246,8 +247,9 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
         <button
           type="button"
           onClick={() => setActivityOpen(true)}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
           title="Jadwal salat, musala, dan Morning Briefing"
+          aria-label="Musala dan Briefing"
         >
           <MoonStar className="h-4 w-4" />
           <span className="hidden sm:inline">Musala &amp; Briefing</span>
@@ -257,7 +259,7 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
           type="button"
           onClick={togglePanel}
           aria-pressed={panelOpen}
-          className="ml-auto hidden min-h-10 items-center gap-1.5 rounded-lg border bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:text-ink xl:inline-flex"
+          className="ml-auto hidden min-h-11 items-center gap-1.5 rounded-lg border bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:text-ink xl:inline-flex"
         >
           {panelOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
           {panelOpen ? 'Sembunyikan panel AI' : 'Tampilkan panel AI'}
@@ -273,7 +275,7 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
           aria-selected={mobileTab === 'scene'}
           onClick={() => pickMobileTab('scene')}
           className={cn(
-            'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+            'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
             mobileTab === 'scene' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
           )}
         >
@@ -286,7 +288,7 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
           aria-selected={mobileTab === 'chat'}
           onClick={() => pickMobileTab('chat')}
           className={cn(
-            'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+            'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
             mobileTab === 'chat' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
           )}
         >
@@ -300,7 +302,7 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
             aria-selected={mobileTab === 'command'}
             onClick={() => pickMobileTab('command')}
             className={cn(
-              'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+              'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
               mobileTab === 'command' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
             )}
           >
@@ -314,7 +316,7 @@ export function KantorPageClient({ canManage = false, canViewCommandCenter = fal
           aria-selected={mobileTab === 'chain'}
           onClick={() => pickMobileTab('chain')}
           className={cn(
-            'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+            'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
             mobileTab === 'chain' ? 'bg-brand text-white' : 'text-muted hover:text-ink',
           )}
         >

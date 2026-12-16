@@ -53,7 +53,7 @@ export const ImagePicker: React.FC<ImagePickerProps> = ({
   return (
     <div>
       <span className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">{label}</span>
-      {hint && <p className="text-[11px] text-slate-500 mb-1.5">{hint}</p>}
+      {hint && <p className="text-[12px] text-slate-500 mb-1.5">{hint}</p>}
       {value ? (
         <div className="relative">
           <img src={value} alt={label} className="w-full max-h-56 object-contain rounded-xl border border-slate-200 bg-slate-50" />

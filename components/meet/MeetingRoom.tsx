@@ -152,15 +152,16 @@ function VideoTile(props: {
       )}
       {props.failed && (
         <div className="absolute inset-x-0 top-0 bg-red-600/90 px-2 py-1 text-center text-[11px] font-medium leading-snug text-white">
-          Tidak bisa terhubung langsung ke {props.name} — jaringan memblokir koneksi langsung (NAT/firewall).
-          Video butuh relay TURN; hubungi admin.
+          Video {props.name} belum bisa tersambung — jaringan salah satu pihak terlalu ketat untuk
+          koneksi langsung. Coba tombol Hubungkan ulang, ganti jaringan (mis. WiFi ke data seluler
+          atau sebaliknya), atau hubungi admin kantor.
           {props.onReconnect && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 props.onReconnect?.();
               }}
-              className="mx-auto mt-1 flex items-center gap-1 rounded-md bg-white/20 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-white/30"
+              className="mx-auto mt-1.5 flex min-h-11 items-center gap-1.5 rounded-md bg-white/20 px-3 py-2 text-[12px] font-medium text-white hover:bg-white/30"
             >
               <RefreshCw size={11} /> Hubungkan ulang
             </button>
@@ -184,12 +185,12 @@ function VideoTile(props: {
             {props.isLocal ? ' (Anda)' : ''}
             {props.screenLabel ? ` • ${props.screenLabel}` : ''}
           </span>
-          {props.isHost && <span className="shrink-0 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">HOST</span>}
-          {props.isCoHost && <span className="shrink-0 rounded bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white">CO-HOST</span>}
+          {props.isHost && <span className="shrink-0 rounded bg-amber-500 px-1.5 py-0.5 text-[11px] font-bold text-white">HOST</span>}
+          {props.isCoHost && <span className="shrink-0 rounded bg-sky-600 px-1.5 py-0.5 text-[11px] font-bold text-white">CO-HOST</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
           {props.connectionState && !props.isLocal && (
-            <span title={`${connLabel(props.connectionState)}${props.rttMs ? ` • RTT ${props.rttMs} ms` : ''}`} className="flex items-center gap-1 text-[10px] text-slate-300">
+            <span title={`Kualitas koneksi: ${connLabel(props.connectionState)}${props.rttMs ? ` • jeda ${props.rttMs} ms` : ''}`} className="flex items-center gap-1 text-[10px] text-slate-300">
               <span className={`h-2 w-2 rounded-full ${connColor(props.connectionState)}`} />
               {props.rttMs ? `${props.rttMs} ms` : ''}
             </span>
@@ -989,14 +990,14 @@ export default function MeetingRoom({
   // ============================ RENDER ============================
   if (loading) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-2rem)] items-center justify-center bg-slate-950 text-sm text-slate-400 sm:-m-6">
+      <div className="-m-4 flex min-h-[calc(100dvh-2rem)] items-center justify-center bg-slate-950 text-sm text-slate-400 sm:-m-6">
         Memuat ruang meeting…
       </div>
     );
   }
   if (loadError || !meeting) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
+      <div className="-m-4 flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
         <p className="text-sm text-slate-300">{loadError || 'Meeting tidak ditemukan.'}</p>
         <Link href="/meet" className="rounded-lg bg-white px-4 py-2 text-xs font-medium text-slate-900">
           Kembali ke Dashboard
@@ -1006,7 +1007,7 @@ export default function MeetingRoom({
   }
   if (ended) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
+      <div className="-m-4 flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
         <PhoneOff size={32} className="text-slate-400" />
         <h1 className="text-base font-bold text-white">Meeting telah diakhiri oleh host</h1>
         <p className="max-w-md text-sm text-slate-400">Terima kasih sudah bergabung. Anda dapat kembali ke dashboard WOORK MEET.</p>
@@ -1018,7 +1019,7 @@ export default function MeetingRoom({
   }
   if (removed) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
+      <div className="-m-4 flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
         <LogOut size={32} className="text-slate-400" />
         <h1 className="text-base font-bold text-white">Anda dikeluarkan dari meeting oleh host</h1>
         <Link href="/meet" className="rounded-lg bg-white px-4 py-2 text-xs font-medium text-slate-900">
@@ -1029,7 +1030,7 @@ export default function MeetingRoom({
   }
   if (waiting) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
+      <div className="-m-4 flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
         <Clock size={32} className="animate-pulse text-amber-400" />
         <h1 className="text-base font-bold text-white">Menunggu host mengizinkan Anda masuk</h1>
         <p className="max-w-md text-sm text-slate-400">
@@ -1047,7 +1048,7 @@ export default function MeetingRoom({
   }
   if (joinError) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
+      <div className="-m-4 flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center gap-3 bg-slate-950 p-6 text-center sm:-m-6">
         <p className="text-sm text-slate-300">{joinError}</p>
         <p className="max-w-md text-xs text-slate-500">
           Bila meeting ini ber-password, gabung lewat halaman Gabung Meeting dan masukkan password-nya.
@@ -1067,7 +1068,7 @@ export default function MeetingRoom({
   const rightPanel = participantsOpen ? 'participants' : chatOpen ? 'chat' : settingsOpen ? 'settings' : null;
 
   return (
-    <div className="-m-4 flex min-h-[calc(100vh-2rem)] flex-col bg-slate-950 text-slate-100 sm:-m-6">
+    <div className="-m-4 flex min-h-[calc(100dvh-2rem)] flex-col bg-slate-950 text-slate-100 sm:-m-6">
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -1085,7 +1086,7 @@ export default function MeetingRoom({
                 <Clock size={12} /> {elapsedLabel}
               </span>
               <span>•</span>
-              <span title="Koneksi signaling ke server">
+              <span title="Koneksi ke server meeting">
                 <span className={`mr-1 inline-block h-2 w-2 rounded-full ${sseStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
                 {sseStatus === 'connected' ? 'Terhubung' : 'Menghubungkan ulang…'}
               </span>
@@ -1100,14 +1101,18 @@ export default function MeetingRoom({
             <button
               onClick={() => setViewMode('grid')}
               title="Tampilan grid"
-              className={`rounded-md p-1.5 ${viewMode === 'grid' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
+              aria-label="Tampilan grid"
+              aria-pressed={viewMode === 'grid'}
+              className={`flex h-11 w-11 items-center justify-center rounded-md ${viewMode === 'grid' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
             >
               <LayoutGrid size={15} />
             </button>
             <button
               onClick={() => setViewMode('speaker')}
               title="Tampilan pembicara"
-              className={`rounded-md p-1.5 ${viewMode === 'speaker' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
+              aria-label="Tampilan pembicara"
+              aria-pressed={viewMode === 'speaker'}
+              className={`flex h-11 w-11 items-center justify-center rounded-md ${viewMode === 'speaker' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
             >
               <User size={15} />
             </button>
@@ -1115,7 +1120,7 @@ export default function MeetingRoom({
           <button
             onClick={() => void doLeave(false)}
             disabled={leaving}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
             <PhoneOff size={14} /> {leaving ? 'Keluar…' : 'Keluar'}
           </button>
@@ -1127,12 +1132,12 @@ export default function MeetingRoom({
         <div className="border-b border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs leading-relaxed text-amber-200">
           <p>{mesh.mediaError || 'Kamera tidak bisa dipakai.'}</p>
           <div className="mt-1.5 flex flex-wrap gap-2">
-            <button onClick={() => void meshRef.current.retryMedia()} className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-medium text-white">
+            <button onClick={() => void meshRef.current.retryMedia()} className="min-h-11 rounded-md bg-amber-500 px-3 py-2 text-[13px] font-semibold text-white">
               Coba lagi
             </button>
             <button
               onClick={() => meshRef.current.joinWithoutMedia()}
-              className="rounded-md border border-amber-500/50 px-2.5 py-1 text-[11px] font-medium text-amber-200"
+              className="min-h-11 rounded-md border border-amber-500/50 px-3 py-2 text-[13px] font-semibold text-amber-200"
             >
               Tetap gabung tanpa kamera/mik
             </button>
@@ -1156,11 +1161,12 @@ export default function MeetingRoom({
                 .join(', ')}
               .
             </span>{' '}
-            Jaringan mereka memblokir koneksi langsung (NAT/firewall) — video dan suara mereka tidak muncul di
-            sini.
+            Jaringan salah satu pihak terlalu ketat untuk koneksi video langsung, jadi video dan
+            suara mereka belum muncul di sini. Coba ganti jaringan (mis. WiFi ke data seluler atau
+            sebaliknya), lalu hubungkan ulang.
             {turnConfigured
-              ? ' Relay TURN sudah aktif; bila tetap gagal, coba jaringan lain atau hubungi admin.'
-              : ' Video lintas jaringan seperti ini butuh relay TURN yang belum diaktifkan; hubungi admin.'}{' '}
+              ? ' Jalur cadangan lewat server sudah aktif; bila tetap gagal, hubungi admin kantor.'
+              : ' Jalur cadangan lewat server belum diaktifkan admin kantor — sampaikan kendala ini ke admin agar bisa diaktifkan.'}{' '}
             Chat meeting tetap bisa dipakai.
           </p>
         </div>
@@ -1258,8 +1264,8 @@ export default function MeetingRoom({
                 peersList.length + 1 + screenTiles.length <= 1
                   ? 'grid-cols-1'
                   : peersList.length + 1 + screenTiles.length === 2
-                    ? 'grid-cols-1 sm:grid-cols-2'
-                    : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
+                    ? 'grid-cols-2'
+                    : 'grid-cols-2 xl:grid-cols-3'
               }`}
             >
               {screenTiles.map((t) => (
@@ -1309,18 +1315,22 @@ export default function MeetingRoom({
           )}
 
           {/* Control bar */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <div className="sticky bottom-0 z-20 -mx-3 mt-4 flex flex-wrap items-center justify-center gap-1.5 border-t border-slate-800 bg-slate-950/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur sm:-mx-4 sm:gap-2 sm:px-4" role="toolbar" aria-label="Kontrol meeting">
             <button
               onClick={handleToggleMic}
+              aria-pressed={mesh.micOn}
+              aria-label={mesh.micOn ? 'Matikan mic' : 'Nyalakan mic'}
               title={mesh.micOn ? 'Matikan mic' : 'Nyalakan mic'}
-              className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] ${mesh.micOn ? 'bg-slate-800 text-slate-100 hover:bg-slate-700' : 'bg-red-600 text-white'}`}
+              className={`flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs ${mesh.micOn ? 'bg-slate-800 text-slate-100 hover:bg-slate-700' : 'bg-red-600 text-white'}`}
             >
               {mesh.micOn ? <Mic size={18} /> : <MicOff size={18} />} Mic
             </button>
             <button
               onClick={handleToggleCamera}
+              aria-pressed={mesh.camOn}
+              aria-label={mesh.camOn ? 'Matikan kamera' : 'Nyalakan kamera'}
               title={mesh.camOn ? 'Matikan kamera' : 'Nyalakan kamera'}
-              className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] ${mesh.camOn ? 'bg-slate-800 text-slate-100 hover:bg-slate-700' : 'bg-red-600 text-white'}`}
+              className={`flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs ${mesh.camOn ? 'bg-slate-800 text-slate-100 hover:bg-slate-700' : 'bg-red-600 text-white'}`}
             >
               {mesh.camOn ? <Video size={18} /> : <VideoOff size={18} />} Kamera
             </button>
@@ -1328,7 +1338,9 @@ export default function MeetingRoom({
               onClick={() => void handleToggleScreen()}
               disabled={meeting.allowScreenShare === false && !identity.isHost}
               title="Bagikan layar"
-              className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] ${mesh.sharing ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'} disabled:opacity-40`}
+              aria-pressed={mesh.sharing}
+              aria-label="Bagikan layar"
+              className={`flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs ${mesh.sharing ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'} disabled:opacity-40`}
             >
               <MonitorUp size={18} /> {mesh.sharing ? 'Berhenti Berbagi' : 'Bagikan Layar'}
             </button>
@@ -1339,7 +1351,9 @@ export default function MeetingRoom({
                 setSettingsOpen(false);
               }}
               title="Daftar peserta"
-              className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] ${participantsOpen ? 'bg-slate-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
+              aria-pressed={participantsOpen}
+              aria-label="Daftar peserta"
+              className={`flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs ${participantsOpen ? 'bg-slate-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
             >
               <Users size={18} /> Peserta ({liveRows.filter((r) => r.live).length})
             </button>
@@ -1351,19 +1365,23 @@ export default function MeetingRoom({
                 if (!chatOpen) setUnreadChat(0);
               }}
               title="Chat meeting"
-              className={`relative flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] ${chatOpen ? 'bg-slate-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
+              aria-pressed={chatOpen}
+              aria-label="Chat meeting"
+              className={`relative flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs ${chatOpen ? 'bg-slate-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
             >
               <MessageSquare size={18} /> Chat
               {unreadChat > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] font-bold text-white">
                   {unreadChat}
                 </span>
               )}
             </button>
             <button
               onClick={handleToggleHand}
+              aria-pressed={handRaised}
+              aria-label={handRaised ? 'Turunkan tangan' : 'Angkat tangan'}
               title={handRaised ? 'Turunkan tangan' : 'Angkat tangan'}
-              className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] ${handRaised ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
+              className={`flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs ${handRaised ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
             >
               <Hand size={18} /> {handRaised ? 'Tangan Terangkat' : 'Angkat Tangan'}
             </button>
@@ -1371,6 +1389,8 @@ export default function MeetingRoom({
               <button
                 onClick={() => setReactionsOpen((v) => !v)}
                 title="Kirim reaksi"
+                aria-expanded={reactionsOpen}
+                aria-label="Kirim reaksi"
                 className="flex flex-col items-center gap-1 rounded-xl bg-slate-800 px-3 py-2 text-[11px] text-slate-100 hover:bg-slate-700"
               >
                 <Smile size={18} /> Reaksi
@@ -1392,7 +1412,9 @@ export default function MeetingRoom({
             <button
               onClick={() => void openSettings()}
               title="Pengaturan perangkat"
-              className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] ${settingsOpen ? 'bg-slate-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
+              aria-pressed={settingsOpen}
+              aria-label="Pengaturan perangkat"
+              className={`flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs ${settingsOpen ? 'bg-slate-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
             >
               <Settings size={18} /> Pengaturan
             </button>
@@ -1407,17 +1429,17 @@ export default function MeetingRoom({
                 }}
                 disabled={leaving}
                 title="Akhiri meeting untuk semua peserta"
-                className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] ${confirmEnd ? 'bg-red-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'} disabled:opacity-50`}
+                className={`flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs ${confirmEnd ? 'bg-red-600 text-white' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'} disabled:opacity-50`}
               >
                 <LogOut size={18} /> {confirmEnd ? 'Yakin Akhiri?' : 'Akhiri untuk Semua'}
               </button>
             )}
           </div>
-          <p className="mt-2 text-center text-[11px] text-slate-500">
-            Video tersambung langsung antar peserta (P2P, tanpa server media).
+          <p className="mt-2 text-center text-xs leading-relaxed text-slate-400">
+            Video tersambung langsung antar peserta.
             {turnConfigured
-              ? ' Bila koneksi langsung gagal, video diteruskan lewat relay TURN.'
-              : ' Tanpa server TURN, sebagian jaringan yang ketat (mis. data seluler/CGNAT) bisa gagal terhubung — hubungi admin untuk mengaktifkan relay TURN.'}
+              ? ' Bila koneksi langsung gagal, video diteruskan lewat jalur cadangan di server.'
+              : ' Sebagian jaringan yang ketat (mis. data seluler tertentu) bisa gagal terhubung langsung — admin kantor dapat mengaktifkan jalur cadangan lewat server.'}
           </p>
         </main>
 
@@ -1618,20 +1640,20 @@ export default function MeetingRoom({
                   <div className="rounded-xl border border-slate-800 bg-slate-800/60 p-3 text-xs leading-relaxed text-slate-400">
                     <p className="font-medium text-slate-200">Tentang koneksi video</p>
                     <p className="mt-1">
-                      Video tersambung langsung antar peserta (WebRTC mesh) lewat STUN publik Google — tanpa server
-                      media eksternal. Cocok untuk meeting kecil (2–4 orang).
+                      Video tersambung langsung antar peserta, cocok untuk meeting kecil (2–4 orang).
                       {turnConfigured
-                        ? ' Relay TURN sudah aktif, jadi video lintas jaringan yang ketat diteruskan lewat server TURN.'
-                        : ' Relay TURN belum diaktifkan, jadi sebagian jaringan ketat (mis. data seluler/CGNAT) bisa gagal terhubung. Admin dapat mengaktifkannya lewat variabel environment MEET_TURN_URLS, MEET_TURN_USERNAME, dan MEET_TURN_CREDENTIAL di server.'}
+                        ? ' Jalur cadangan lewat server sudah aktif, jadi peserta dari jaringan yang ketat tetap bisa tersambung.'
+                        : ' Jalur cadangan lewat server belum diaktifkan, jadi sebagian jaringan ketat (mis. data seluler tertentu) bisa gagal terhubung. Sampaikan ke admin kantor bila ini sering terjadi.'}
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-slate-800/60 p-3">
-                    <p className="font-medium text-slate-200">Diagnostik koneksi</p>
+                    <p className="font-medium text-slate-200">Detail teknis untuk admin</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-400">Bagian ini berisi istilah teknis. Bila koneksi bermasalah, salin dan kirim ke admin kantor.</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-400">
                       {turnConfigured
-                        ? `Relay TURN aktif (${iceServerCounts.turn} server).`
-                        : 'Relay TURN belum diaktifkan.'}{' '}
-                      Server ICE: {iceServerCounts.total} (STUN {iceServerCounts.stun}, TURN{' '}
+                        ? `Jalur cadangan (TURN) aktif (${iceServerCounts.turn} server).`
+                        : 'Jalur cadangan (TURN) belum diaktifkan.'}{' '}
+                      Server penghubung: {iceServerCounts.total} (STUN {iceServerCounts.stun}, TURN{' '}
                       {iceServerCounts.turn}).
                     </p>
                     <div className="mt-2 space-y-1.5">
@@ -1648,11 +1670,11 @@ export default function MeetingRoom({
                             <p>
                               Kandidat: host {p.candidates.host} • srflx {p.candidates.srflx} • relay{' '}
                               {p.candidates.relay}
-                              {p.rttMs !== null ? ` • RTT ${p.rttMs} ms` : ''}
+                              {p.rttMs !== null ? ` • jeda ${p.rttMs} ms` : ''}
                             </p>
                             {p.candidates.relay === 0 && p.iceGatheringState === 'complete' && (
                               <p className="text-amber-300">
-                                Tidak ada kandidat relay — browser ini tidak memakai TURN.
+                                Jalur cadangan tidak terpakai di browser ini.
                               </p>
                             )}
                           </div>
@@ -1665,9 +1687,9 @@ export default function MeetingRoom({
                     </p>
                     <button
                       onClick={() => void handleCopyDiagnostics()}
-                      className="mt-2 flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700"
+                      className="mt-2 flex min-h-11 items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-xs font-medium text-white hover:bg-sky-700"
                     >
-                      <Copy size={13} /> Salin diagnostik
+                      <Copy size={13} /> Salin detail teknis untuk admin
                     </button>
                     <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
                       Tempel teks ini ke admin bila video peserta lain tidak muncul. Tidak ada kredensial atau alamat

@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { Power, Globe2, Trash2, Settings } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 
 export function OfficesClient() {
+  const { confirm, confirmDialog } = useConfirm();
   const router = useRouter();
   const [items, setItems] = useState<any[]>([]);
   const [q, setQ] = useState('');
@@ -50,7 +52,7 @@ export function OfficesClient() {
   ];
 
   async function toggleActive(o: any) {
-    if (!confirm(`${o.isActive ? 'Nonaktifkan' : 'Aktifkan'} kantor "${o.name}"?`)) return;
+    if (!(await confirm({ title: o.isActive ? 'Nonaktifkan kantor?' : 'Aktifkan kantor?', message: `Kantor "${o.name}" akan ${o.isActive ? 'dinonaktifkan — penggunanya tidak bisa masuk sampai diaktifkan lagi' : 'diaktifkan kembali'}.`, confirmLabel: o.isActive ? 'Ya, nonaktifkan' : 'Ya, aktifkan', variant: o.isActive ? 'danger' : 'primary' }))) return;
     try {
       const r = await fetch(`/api/super/offices/${o.id}`, {
         method: 'PATCH',
@@ -67,7 +69,7 @@ export function OfficesClient() {
   }
 
   async function deleteOffice(o: any) {
-    if (!confirm(`HAPUS PERMANEN kantor "${o.name}"?\n\nSemua data (pengguna, pelanggan, percakapan, broadcast, dll) akan hilang dan tidak bisa dikembalikan.`)) return;
+    if (!(await confirm({ title: 'Hapus permanen kantor?', message: `Kantor "${o.name}" akan dihapus permanen.\n\nSemua data (pengguna, pelanggan, percakapan, broadcast, dll) akan hilang dan tidak bisa dikembalikan.`, confirmLabel: 'Ya, hapus permanen' }))) return;
     const sure = prompt(`Ketik HAPUS untuk mengonfirmasi penghapusan "${o.name}":`);
     if (sure !== 'HAPUS') { toast.info('Penghapusan dibatalkan.'); return; }
     try {
@@ -83,6 +85,7 @@ export function OfficesClient() {
 
   return (
     <div className="space-y-5">
+      {confirmDialog}
       <div>
         <h1 className="text-[22px] font-bold text-ink">Kantor</h1>
       </div>

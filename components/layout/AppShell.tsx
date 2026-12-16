@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -164,6 +165,16 @@ export function AppShell({
     if (orgOff || level === 'NONE') router.replace('/dashboard');
   }, [liveModuleLevels, liveActiveModules, pathname, isSuperAdmin, router]);
 
+  // Drawer menu HP: tombol Esc menutup (selain ketuk latar/tombol tutup).
+  useEffect(() => {
+    if (!drawer) return;
+    const fn = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawer(false);
+    };
+    document.addEventListener('keydown', fn);
+    return () => document.removeEventListener('keydown', fn);
+  }, [drawer]);
+
   function toggleCollapse() {
     setCollapsed((c) => {
       localStorage.setItem('woork-sidebar', c ? 'open' : 'collapsed');
@@ -172,7 +183,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-dvh overflow-hidden">
       {/* Desktop sidebar */}
       <div className={cn('hidden lg:block shrink-0')}>
         <Sidebar
@@ -196,9 +207,17 @@ export function AppShell({
 
       {/* Mobile drawer */}
       {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu navigasi">
           <div className="absolute inset-0 bg-brand-900/45 animate-fade-in" onClick={() => setDrawer(false)} />
-          <div className="absolute left-0 top-0 bottom-0 w-[280px] max-w-[85vw] shadow-pop animate-drawer-in">
+          <div className="absolute left-0 top-0 bottom-0 w-[248px] max-w-[88vw] shadow-pop animate-drawer-in">
+            <button
+              type="button"
+              onClick={() => setDrawer(false)}
+              aria-label="Tutup menu"
+              className="absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/25 text-white hover:bg-black/40"
+            >
+              <X className="h-5 w-5" />
+            </button>
             <Sidebar
               orgName={orgName}
               orgId={orgId}
@@ -229,7 +248,7 @@ export function AppShell({
           collapsed={collapsed}
           onToggleCollapse={toggleCollapse}
         />
-        <main className="flex-1 overflow-auto"><div className="w-full px-4 py-6">{children}</div></main>
+        <main className="flex-1 overflow-auto"><div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-4 sm:py-6">{children}</div></main>
       </div>
     </div>
   );

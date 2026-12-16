@@ -241,7 +241,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition cursor-pointer"
+            className="p-1.5 text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition cursor-pointer"
           >
             <X size={20} />
           </button>
@@ -265,19 +265,19 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Pilihan Variasi Teks Arab (Font)
                   </span>
-                  <span className="text-[11px] text-emerald-700 font-medium">
+                  <span className="text-[12px] text-emerald-700 font-medium">
                     {currentFont.name} ({currentFont.subname})
                   </span>
                 </div>
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-500">
                 {openAccordions.font ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
 
             {openAccordions.font && (
               <div className="p-3.5 bg-white border-t border-slate-100 space-y-3">
-                <p className="text-[11px] text-slate-500 leading-relaxed">
+                <p className="text-[12px] text-slate-500 leading-relaxed">
                   Pilih gaya kaligrafi teks Al-Qur'an. Model <strong>Amiri Quran</strong> dirancang khusus sesuai bentuk mushaf klasik berharakat rapi seperti rujukan foto.
                 </p>
 
@@ -300,16 +300,16 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                               <span className="text-xs font-bold text-slate-900">
                                 {f.name}
                               </span>
-                              <span className="text-[10px] text-slate-500">
+                              <span className="text-[12px] text-slate-500">
                                 • {f.subname}
                               </span>
                               {f.badge && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">
+                                <span className="text-[12px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">
                                   {f.badge}
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-500 mb-2">
+                            <p className="text-[12px] text-slate-500 mb-2">
                               {f.tagline}
                             </p>
 
@@ -345,7 +345,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                     <AyahOrnament number={1} size={26} />
                     <div>
                       <div className="text-xs font-bold text-slate-800">Bingkai Ornamen Nomor Ayat</div>
-                      <p className="text-[10px] text-slate-500">Lingkaran berukir khas mushaf di akhir setiap ayat</p>
+                      <p className="text-[12px] text-slate-500">Lingkaran berukir khas mushaf di akhir setiap ayat</p>
                     </div>
                   </div>
 
@@ -382,12 +382,12 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Ukuran Teks (Arab, Latin & Terjemahan)
                   </span>
-                  <span className="text-[11px] text-emerald-700 font-medium">
+                  <span className="text-[12px] text-emerald-700 font-medium">
                     Arab: {fontSizeLabels[settings.arabicFontSize] || 'Sedang'} • Latin: {fontSizeLabels[settings.latinFontSize || 'medium'] || 'Sedang'} • Terjemah: {fontSizeLabels[settings.translationFontSize || 'medium'] || 'Sedang'}
                   </span>
                 </div>
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-500">
                 {openAccordions.size ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
@@ -400,7 +400,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                     <span className="text-xs font-bold text-slate-800">
                       1. Ukuran Teks Arab
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                    <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       {fontSizeLabels[settings.arabicFontSize] || 'Sedang'}
                     </span>
                   </div>
@@ -425,7 +425,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                         }`}
                       >
                         <div className="text-sm leading-none font-serif mb-1">{f.preview}</div>
-                        <div className="text-[10px]">{f.label}</div>
+                        <div className="text-[12px]">{f.label}</div>
                       </button>
                     ))}
                   </div>
@@ -437,7 +437,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                     <span className="text-xs font-bold text-slate-800">
                       2. Ukuran Teks Transliterasi Latin
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                    <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       {fontSizeLabels[settings.latinFontSize || 'medium'] || 'Sedang'}
                     </span>
                   </div>
@@ -468,7 +468,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                           }`}>
                             {f.preview}
                           </div>
-                          <div className="text-[10px]">{f.label}</div>
+                          <div className="text-[12px]">{f.label}</div>
                         </button>
                       );
                     })}
@@ -478,7 +478,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/70 text-emerald-800 font-medium italic">
                     <span className={
                       (settings.latinFontSize || 'medium') === 'small'
-                        ? 'text-[11px]'
+                        ? 'text-[12px]'
                         : (settings.latinFontSize || 'medium') === 'large'
                         ? 'text-sm'
                         : (settings.latinFontSize || 'medium') === 'xlarge'
@@ -496,7 +496,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                     <span className="text-xs font-bold text-slate-800">
                       3. Ukuran Teks Terjemahan Indonesia
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                    <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       {fontSizeLabels[settings.translationFontSize || 'medium'] || 'Sedang'}
                     </span>
                   </div>
@@ -527,7 +527,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                           }`}>
                             {f.preview}
                           </div>
-                          <div className="text-[10px]">{f.label}</div>
+                          <div className="text-[12px]">{f.label}</div>
                         </button>
                       );
                     })}
@@ -537,7 +537,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/70 text-slate-600">
                     <span className={
                       (settings.translationFontSize || 'medium') === 'small'
-                        ? 'text-[11px]'
+                        ? 'text-[12px]'
                         : (settings.translationFontSize || 'medium') === 'large'
                         ? 'text-sm'
                         : (settings.translationFontSize || 'medium') === 'xlarge'
@@ -567,12 +567,12 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Tampilan Terjemahan & Latin
                   </span>
-                  <span className="text-[11px] text-emerald-700 font-medium">
+                  <span className="text-[12px] text-emerald-700 font-medium">
                     {settings.showLatin ? 'Latin Aktif' : 'Latin Nonaktif'} • {settings.showTranslation ? 'Terjemahan Aktif' : 'Terjemahan Nonaktif'}
                   </span>
                 </div>
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-500">
                 {openAccordions.display ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
@@ -583,7 +583,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-bold text-slate-800">Transliterasi Latin</div>
-                    <p className="text-[11px] text-slate-500">Membantu cara baca lafaz Arab</p>
+                    <p className="text-[12px] text-slate-500">Membantu cara baca lafaz Arab</p>
                   </div>
 
                   <button
@@ -605,7 +605,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-bold text-slate-800">Terjemahan Kemenag RI</div>
-                    <p className="text-[11px] text-slate-500">Arti ayat dalam Bahasa Indonesia resmi</p>
+                    <p className="text-[12px] text-slate-500">Arti ayat dalam Bahasa Indonesia resmi</p>
                   </div>
 
                   <button
@@ -641,12 +641,12 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Pilihan Qari Murottal
                   </span>
-                  <span className="text-[11px] text-emerald-700 font-medium">
+                  <span className="text-[12px] text-emerald-700 font-medium">
                     {currentReciter.name}
                   </span>
                 </div>
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-500">
                 {openAccordions.reciter ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
@@ -668,7 +668,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                     >
                       <div>
                         <div className="text-xs">{r.name}</div>
-                        <div className="text-[10px] text-slate-400">{r.arabicName}</div>
+                        <div className="text-[12px] text-slate-500">{r.arabicName}</div>
                       </div>
                       {isSelected && (
                         <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center">
@@ -699,7 +699,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
               </button>
             </div>
 
-            <p className="text-[11px] text-amber-800/90 leading-relaxed">
+            <p className="text-[12px] text-amber-800/90 leading-relaxed">
               Audio murottal hanya diunduh dan disimpan di memori browser saat Anda memutarnya agar hemat kuota dan bisa diputar offline.
             </p>
 
@@ -754,7 +754,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                     <span>Daftar File Audio di Cache</span>
-                    <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded-md">
+                    <span className="text-[12px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded-md">
                       {cachedItems.length} file
                     </span>
                   </div>
@@ -763,7 +763,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={handleSelectAll}
-                      className="text-[11px] text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer"
+                      className="text-[12px] text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer"
                     >
                       {selectedUrls.length === cachedItems.length ? 'Batal Pilih Semua' : 'Pilih Semua'}
                     </button>
@@ -771,7 +771,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                 </div>
 
                 {isLoadingCachedItems ? (
-                  <div className="py-6 text-center text-xs text-slate-400">
+                  <div className="py-6 text-center text-xs text-slate-500">
                     <div className="w-5 h-5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                     Memuat daftar file audio...
                   </div>
@@ -804,7 +804,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                                 {isSelected ? (
                                   <CheckSquare size={16} className="text-amber-600" />
                                 ) : (
-                                  <Square size={16} className="text-slate-400" />
+                                  <Square size={16} className="text-slate-500" />
                                 )}
                               </button>
 
@@ -812,7 +812,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                                 <div className="font-bold text-slate-800 truncate">
                                   {item.surahName} <span className="text-emerald-700">Ayat {item.ayahNumber}</span>
                                 </div>
-                                <div className="text-[10px] text-slate-500 truncate">
+                                <div className="text-[12px] text-slate-500 truncate">
                                   {item.reciterName} • {item.formattedSize}
                                 </div>
                               </div>
@@ -915,7 +915,7 @@ export const QuranSettingsModal: React.FC<QuranSettingsModalProps> = ({
                     'Memori cache saat ini belum menyimpan file audio. Apakah Anda tetap ingin me-reset dan membersihkan sisa cache?'
                   )}
                 </p>
-                <p className="text-[11px] text-amber-700 font-medium">
+                <p className="text-[12px] text-amber-700 font-medium">
                   File audio murottal dapat diunduh kembali secara otomatis saat diputar online.
                 </p>
               </div>

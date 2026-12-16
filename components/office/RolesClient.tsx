@@ -151,7 +151,7 @@ export function RolesClient({ perms }: { perms: string[] }) {
               >
                 <p className="text-[14px] font-bold text-ink">{t.name}</p>
                 <p className="text-[12px] text-muted mt-2 leading-relaxed line-clamp-2">{t.description}</p>
-                <p className="text-[11.5px] text-brand mt-3 font-medium">{t.permissions.length} permission</p>
+                <p className="text-[12.5px] text-brand mt-3 font-medium">{t.permissions.length} permission</p>
               </button>
             ))}
           </div>

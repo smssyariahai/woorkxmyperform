@@ -586,7 +586,7 @@ export default function AnggotaForm({ anggotaId }: { anggotaId?: string }) {
                 </div>
                 <div>
                   <label className={labelCls}>
-                    Nama Ibu Kandung <span className="text-xs text-gray-400 font-normal">(Opsional)</span>
+                    Nama Ibu Kandung <span className="text-xs text-gray-500 font-normal">(Opsional)</span>
                   </label>
                   <input type="text" value={form.namaIbuKandung} onChange={(e) => set('namaIbuKandung', e.target.value)} className={inputCls} />
                 </div>
@@ -752,7 +752,7 @@ export default function AnggotaForm({ anggotaId }: { anggotaId?: string }) {
                 type="button"
                 onClick={() => setConfirmOpen(false)}
                 aria-label="Tutup"
-                className="shrink-0 p-1.5 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="shrink-0 p-1.5 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-600"
               >
                 <X size={20} />
               </button>
@@ -776,11 +776,11 @@ export default function AnggotaForm({ anggotaId }: { anggotaId?: string }) {
                       {src ? (
                         <img src={src} alt={label} className="w-20 h-20 object-cover rounded-lg border border-slate-200 bg-slate-50" />
                       ) : (
-                        <div className="w-20 h-20 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 px-1">
+                        <div className="w-20 h-20 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[12px] text-slate-500 px-1">
                           Belum ada
                         </div>
                       )}
-                      <p className="text-[11px] text-slate-500 mt-1">{label}</p>
+                      <p className="text-[12px] text-slate-500 mt-1">{label}</p>
                     </div>
                   ))}
                 </div>

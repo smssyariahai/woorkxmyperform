@@ -112,7 +112,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition cursor-pointer"
+            className="p-1.5 text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition cursor-pointer"
           >
             <X size={20} />
           </button>
@@ -136,19 +136,19 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Pilihan Variasi Teks Arab (Font)
                   </span>
-                  <span className="text-[11px] text-emerald-700 font-medium">
+                  <span className="text-[12px] text-emerald-700 font-medium">
                     {currentFont.name} ({currentFont.subname})
                   </span>
                 </div>
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-500">
                 {openAccordions.font ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
 
             {openAccordions.font && (
               <div className="p-3.5 bg-white border-t border-slate-100 space-y-3">
-                <p className="text-[11px] text-slate-500 leading-relaxed">
+                <p className="text-[12px] text-slate-500 leading-relaxed">
                   Pilih gaya kaligrafi teks bait maulid. Setiap font memiliki keunikan visual untuk kenyamanan melantunkan shalawat.
                 </p>
 
@@ -171,16 +171,16 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                               <span className="text-xs font-bold text-slate-900">
                                 {f.name}
                               </span>
-                              <span className="text-[10px] text-slate-500">
+                              <span className="text-[12px] text-slate-500">
                                 • {f.subname}
                               </span>
                               {f.badge && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">
+                                <span className="text-[12px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">
                                   {f.badge}
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-500 mb-2">
+                            <p className="text-[12px] text-slate-500 mb-2">
                               {f.tagline}
                             </p>
 
@@ -227,12 +227,12 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Ukuran Teks (Arab, Latin & Terjemahan)
                   </span>
-                  <span className="text-[11px] text-emerald-700 font-medium">
+                  <span className="text-[12px] text-emerald-700 font-medium">
                     Arab: {fontSizeLabels[settings.arabicFontSize] || 'Sedang'} • Latin: {fontSizeLabels[settings.latinFontSize || 'medium'] || 'Sedang'} • Terjemah: {fontSizeLabels[settings.translationFontSize || 'medium'] || 'Sedang'}
                   </span>
                 </div>
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-500">
                 {openAccordions.size ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
@@ -245,7 +245,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                     <span className="text-xs font-bold text-slate-800">
                       1. Ukuran Teks Arab
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                    <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       {fontSizeLabels[settings.arabicFontSize] || 'Sedang'}
                     </span>
                   </div>
@@ -270,7 +270,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                         }`}
                       >
                         <div className="text-sm leading-none font-serif mb-1">{f.preview}</div>
-                        <div className="text-[10px]">{f.label}</div>
+                        <div className="text-[12px]">{f.label}</div>
                       </button>
                     ))}
                   </div>
@@ -282,7 +282,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                     <span className="text-xs font-bold text-slate-800">
                       2. Ukuran Teks Transliterasi Latin
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                    <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       {fontSizeLabels[settings.latinFontSize || 'medium'] || 'Sedang'}
                     </span>
                   </div>
@@ -312,7 +312,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                           }`}>
                             {f.preview}
                           </div>
-                          <div className="text-[10px]">{f.label}</div>
+                          <div className="text-[12px]">{f.label}</div>
                         </button>
                       );
                     })}
@@ -321,7 +321,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/70 text-emerald-800 font-medium italic">
                     <span className={
                       (settings.latinFontSize || 'medium') === 'small'
-                        ? 'text-[11px]'
+                        ? 'text-[12px]'
                         : (settings.latinFontSize || 'medium') === 'large'
                         ? 'text-sm'
                         : 'text-xs'
@@ -337,7 +337,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                     <span className="text-xs font-bold text-slate-800">
                       3. Ukuran Teks Terjemahan Indonesia
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                    <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       {fontSizeLabels[settings.translationFontSize || 'medium'] || 'Sedang'}
                     </span>
                   </div>
@@ -367,7 +367,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                           }`}>
                             {f.preview}
                           </div>
-                          <div className="text-[10px]">{f.label}</div>
+                          <div className="text-[12px]">{f.label}</div>
                         </button>
                       );
                     })}
@@ -376,7 +376,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/70 text-slate-600">
                     <span className={
                       (settings.translationFontSize || 'medium') === 'small'
-                        ? 'text-[11px]'
+                        ? 'text-[12px]'
                         : (settings.translationFontSize || 'medium') === 'large'
                         ? 'text-sm'
                         : 'text-xs'
@@ -404,12 +404,12 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Tampilan Terjemahan, Latin & Mahalul Qiyam
                   </span>
-                  <span className="text-[11px] text-emerald-700 font-medium">
+                  <span className="text-[12px] text-emerald-700 font-medium">
                     {settings.showLatin ? 'Latin Aktif' : 'Latin Nonaktif'} • {settings.showTranslation ? 'Terjemah Aktif' : 'Terjemah Nonaktif'}
                   </span>
                 </div>
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-500">
                 {openAccordions.display ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
@@ -420,7 +420,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-bold text-slate-800">Transliterasi Latin</div>
-                    <p className="text-[11px] text-slate-500">Membantu cara baca lafaz Arab</p>
+                    <p className="text-[12px] text-slate-500">Membantu cara baca lafaz Arab</p>
                   </div>
 
                   <button
@@ -442,7 +442,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-bold text-slate-800">Terjemahan Indonesia</div>
-                    <p className="text-[11px] text-slate-500">Memahami makna luhur pujian dan sirah Rasulullah ﷺ</p>
+                    <p className="text-[12px] text-slate-500">Memahami makna luhur pujian dan sirah Rasulullah ﷺ</p>
                   </div>
 
                   <button
@@ -466,7 +466,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                     <Flame className="w-4 h-4 text-amber-600 shrink-0" />
                     <div>
                       <div className="text-xs font-bold text-amber-900">Sorot Khusus Mahalul Qiyam</div>
-                      <p className="text-[11px] text-amber-700">Beri aksen emas pada fashal berdiri</p>
+                      <p className="text-[12px] text-amber-700">Beri aksen emas pada fashal berdiri</p>
                     </div>
                   </div>
 
@@ -503,12 +503,12 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">
                     Gulir Otomatis (Auto-Scroll)
                   </span>
-                  <span className="text-[11px] text-teal-700 font-medium">
+                  <span className="text-[12px] text-teal-700 font-medium">
                     {settings.autoScroll ? `Aktif (${settings.scrollSpeed}x)` : 'Nonaktif'}
                   </span>
                 </div>
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-500">
                 {openAccordions.scroll ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
@@ -518,7 +518,7 @@ export const MaulidSettingsModal: React.FC<MaulidSettingsModalProps> = ({
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-bold text-slate-800">Aktifkan Gulir Otomatis</div>
-                    <p className="text-[11px] text-slate-500">Layar bergulir perlahan otomatis saat membaca</p>
+                    <p className="text-[12px] text-slate-500">Layar bergulir perlahan otomatis saat membaca</p>
                   </div>
 
                   <button

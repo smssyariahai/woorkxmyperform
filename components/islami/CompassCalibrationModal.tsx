@@ -57,7 +57,7 @@ export const CompassCalibrationModal: React.FC<CompassCalibrationModalProps> = (
         </div>
 
         {/* Checkbox Don't show again */}
-        <label className="flex items-center gap-2 text-[11px] text-slate-500 hover:text-slate-700 cursor-pointer select-none my-1">
+        <label className="flex items-center gap-2 text-[12px] text-slate-500 hover:text-slate-700 cursor-pointer select-none my-1">
           <input
             type="checkbox"
             checked={dontShowAgain}

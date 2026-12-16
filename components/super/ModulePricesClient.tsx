@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
 import { Field, Input } from '@/components/ui/input';
 import { formatIDR } from '@/lib/modular';
 
@@ -105,7 +106,7 @@ export function ModulePricesClient() {
           );
         })}
         {rows.length === 0 && (
-          <Card><p className="text-sm text-muted text-center py-8">Memuat harga…</p></Card>
+          <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat harga…" /></Card>
         )}
       </div>
     </div>

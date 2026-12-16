@@ -200,12 +200,12 @@ export default function KirimJsonModal({ open, onClose, payload, anggotaId }: Pr
 
         <div className="flex-1 overflow-auto p-4">
           {anggotaId && (
-            <p className="mb-2 text-[11px] text-slate-500">
+            <p className="mb-2 text-[12px] text-slate-500">
               Catatan: foto anggota yang sudah tersimpan dikirim sebagai base64 oleh server — pratinjau di atas menampilkan kolom
               foto kosong karena foto tersimpan sebagai file, bukan data URL.
             </p>
           )}
-          <pre className="text-[11px] leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3 whitespace-pre-wrap break-all text-slate-800">
+          <pre className="text-[12px] leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3 whitespace-pre-wrap break-all text-slate-800">
             {jsonText}
           </pre>
         </div>

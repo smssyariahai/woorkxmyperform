@@ -372,7 +372,7 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
             <Card><p className="text-sm text-muted text-center py-8">Belum ada data — tambah {kindDef.labelSingular.toLowerCase()} baru.</p></Card>
           ) : (
             <Card className="!p-0 overflow-x-auto">
-              <table className="w-full min-w-[900px] text-left text-[13px]">
+              <table className="w-full min-w-[900px] text-left text-[13px] table-cards">
                 <thead>
                   <tr className="border-b border-line text-muted">
                     <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
@@ -386,7 +386,7 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
                 <tbody>
                   {items.map((row, idx) => (
                     <tr key={row.id} className="border-b border-line last:border-0 align-top">
-                      <td className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
+                      <td data-label="No" className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
                       {tableFields.map((f) => (
                         <td key={f.key} className="px-4 py-3">
                           <span className={cn(f.key === 'code' || f.key === 'key' || f.key === 'docType' ? 'font-mono text-[12px]' : '')}>
@@ -394,14 +394,14 @@ export function MasterDataClient({ canManage }: { canManage: boolean }) {
                           </span>
                         </td>
                       ))}
-                      <td className="px-4 py-3">
+                      <td data-label="Status" className="px-4 py-3">
                         <Badge tone={row.isActive ? 'green' : 'gray'}>{row.isActive ? 'Aktif' : 'Nonaktif'}</Badge>
                         {activeKind === 'verification-policies' && row.isDefault && (
                           <Badge tone="blue" className="ml-1">Default</Badge>
                         )}
                       </td>
                       {canManage && (
-                        <td className="px-4 py-3">
+                        <td data-label="Aksi" className="px-4 py-3">
                           <div className="flex justify-end gap-1.5">
                             <button onClick={() => openEdit(row)} className="btn-ghost !px-2 !py-1.5 text-[12.5px] inline-flex items-center gap-1" title="Ubah">
                               <Pencil className="h-3.5 w-3.5" /> Ubah

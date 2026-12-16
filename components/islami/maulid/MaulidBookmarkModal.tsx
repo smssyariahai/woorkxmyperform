@@ -44,12 +44,12 @@ export const MaulidBookmarkModal: React.FC<MaulidBookmarkModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">Simpan Tanda Baca / Favorit</h3>
-              <p className="text-[11px] text-slate-500">{kitabNama} • Bait #{baitNomor}</p>
+              <p className="text-[12px] text-slate-500">{kitabNama} • Bait #{baitNomor}</p>
             </div>
           </div>
           <button 
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition"
+            className="p-1.5 text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -77,7 +77,7 @@ export const MaulidBookmarkModal: React.FC<MaulidBookmarkModalProps> = ({
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Tuliskan catatan, fadhilah, atau pengingat terkait bait maulid ini..."
-              className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+              className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
             />
           </div>
         </div>

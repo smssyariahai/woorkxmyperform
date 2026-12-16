@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
 import { FileArchive, CheckCircle2, XCircle, Clock, TrendingDown, RefreshCw } from 'lucide-react';
 import { formatBytes } from '@/lib/perusahaan/constants';
 import { cn } from '@/lib/utils';
@@ -78,7 +79,7 @@ export function CompressionMonitoringClient() {
   }, []);
 
   if (loading) {
-    return <Card><p className="text-sm text-muted text-center py-8">Memuat statistik kompresi…</p></Card>;
+    return <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat statistik kompresi…" /></Card>;
   }
   if (error || !stats) {
     return (
@@ -156,7 +157,7 @@ export function CompressionMonitoringClient() {
               {stats.byEngine.length === 0 ? (
                 <p className="text-sm text-muted">Belum ada data per engine.</p>
               ) : (
-                <table className="w-full text-left text-[13px]">
+                <table className="w-full text-left text-[13px] table-cards">
                   <thead>
                     <tr className="border-b border-line text-muted">
                       <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -170,12 +171,12 @@ export function CompressionMonitoringClient() {
                   <tbody>
                     {stats.byEngine.map((b, idx) => (
                       <tr key={b.key} className="border-b border-line last:border-0">
-                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
-                        <td className="py-2 font-mono text-[12px]">{b.key}</td>
-                        <td className="py-2 text-right">{b.jobs}</td>
-                        <td className="py-2 text-right">{b.completed}</td>
-                        <td className="py-2 text-right">{b.failed}</td>
-                        <td className="py-2 text-right">{formatBytes(b.savedBytes)}</td>
+                        <td data-label="No" className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
+                        <td data-label="Engine" className="py-2 font-mono text-[12px]">{b.key}</td>
+                        <td data-label="Job" className="py-2 text-right">{b.jobs}</td>
+                        <td data-label="Selesai" className="py-2 text-right">{b.completed}</td>
+                        <td data-label="Gagal" className="py-2 text-right">{b.failed}</td>
+                        <td data-label="Hemat" className="py-2 text-right">{formatBytes(b.savedBytes)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -187,7 +188,7 @@ export function CompressionMonitoringClient() {
               {stats.byMethod.length === 0 ? (
                 <p className="text-sm text-muted">Belum ada data per metode.</p>
               ) : (
-                <table className="w-full text-left text-[13px]">
+                <table className="w-full text-left text-[13px] table-cards">
                   <thead>
                     <tr className="border-b border-line text-muted">
                       <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -201,12 +202,12 @@ export function CompressionMonitoringClient() {
                   <tbody>
                     {stats.byMethod.map((b, idx) => (
                       <tr key={b.key} className="border-b border-line last:border-0">
-                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
-                        <td className="py-2 font-mono text-[12px]">{b.key}</td>
-                        <td className="py-2 text-right">{b.jobs}</td>
-                        <td className="py-2 text-right">{b.completed}</td>
-                        <td className="py-2 text-right">{b.failed}</td>
-                        <td className="py-2 text-right">{formatBytes(b.savedBytes)}</td>
+                        <td data-label="No" className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
+                        <td data-label="Metode" className="py-2 font-mono text-[12px]">{b.key}</td>
+                        <td data-label="Job" className="py-2 text-right">{b.jobs}</td>
+                        <td data-label="Selesai" className="py-2 text-right">{b.completed}</td>
+                        <td data-label="Gagal" className="py-2 text-right">{b.failed}</td>
+                        <td data-label="Hemat" className="py-2 text-right">{formatBytes(b.savedBytes)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -221,7 +222,7 @@ export function CompressionMonitoringClient() {
             {stats.perTenant.filter((t) => t.jobs > 0).length === 0 ? (
               <p className="text-sm text-muted">Belum ada tenant dengan job kompresi.</p>
             ) : (
-              <table className="w-full text-left text-[13px]">
+              <table className="w-full text-left text-[13px] table-cards">
                 <thead>
                   <tr className="border-b border-line text-muted">
                     <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -236,16 +237,16 @@ export function CompressionMonitoringClient() {
                 <tbody>
                   {stats.perTenant.filter((t) => t.jobs > 0).map((t, idx) => (
                     <tr key={t.tenantCode} className="border-b border-line last:border-0">
-                      <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
-                      <td className="py-2">
+                      <td data-label="No" className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
+                      <td data-label="Perusahaan" className="py-2">
                         <span className="block font-medium text-ink">{t.companyName}</span>
                         <code className="text-[12px] text-muted">{t.tenantCode}</code>
                       </td>
-                      <td className="py-2 text-right">{t.jobs}</td>
-                      <td className="py-2 text-right">{t.completed}</td>
-                      <td className="py-2 text-right">{t.failed}</td>
-                      <td className="py-2 text-right">{formatBytes(t.savedBytes)}</td>
-                      <td className="py-2 text-right">{t.documentsCompressed}</td>
+                      <td data-label="Job" className="py-2 text-right">{t.jobs}</td>
+                      <td data-label="Selesai" className="py-2 text-right">{t.completed}</td>
+                      <td data-label="Gagal" className="py-2 text-right">{t.failed}</td>
+                      <td data-label="Hemat" className="py-2 text-right">{formatBytes(t.savedBytes)}</td>
+                      <td data-label="Dokumen Terkompresi" className="py-2 text-right">{t.documentsCompressed}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -260,7 +261,7 @@ export function CompressionMonitoringClient() {
               <p className="text-sm text-muted">Tidak ada job yang gagal.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[800px] text-left text-[13px]">
+                <table className="w-full min-w-[800px] text-left text-[13px] table-cards">
                   <thead>
                     <tr className="border-b border-line text-muted">
                       <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -274,12 +275,12 @@ export function CompressionMonitoringClient() {
                   <tbody>
                     {stats.failedJobs.map((j, i) => (
                       <tr key={`${j.tenantCode}-${j.createdAt}-${i}`} className="border-b border-line last:border-0 align-top">
-                        <td className="py-2 pr-3 text-center text-muted">{i + 1}</td>
-                        <td className="py-2 pr-3 break-all">{j.fileName}</td>
-                        <td className="py-2 pr-3">{j.companyName}<span className="block text-[12px] text-muted">{j.tenantCode}</span></td>
-                        <td className="py-2 pr-3 font-mono text-[12px]">{j.engine ?? '—'}</td>
-                        <td className="py-2 pr-3 text-danger">{j.errorMessage ?? '—'}</td>
-                        <td className="py-2 whitespace-nowrap text-muted">{fmtDate(j.createdAt)}</td>
+                        <td data-label="No" className="py-2 pr-3 text-center text-muted">{i + 1}</td>
+                        <td data-label="File" className="py-2 pr-3 break-all">{j.fileName}</td>
+                        <td data-label="Tenant" className="py-2 pr-3">{j.companyName}<span className="block text-[12px] text-muted">{j.tenantCode}</span></td>
+                        <td data-label="Engine" className="py-2 pr-3 font-mono text-[12px]">{j.engine ?? '—'}</td>
+                        <td data-label="Kesalahan" className="py-2 pr-3 text-danger">{j.errorMessage ?? '—'}</td>
+                        <td data-label="Waktu" className="py-2 whitespace-nowrap text-muted">{fmtDate(j.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -295,7 +296,7 @@ export function CompressionMonitoringClient() {
               <p className="text-sm text-muted">Belum ada job.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] text-left text-[13px]">
+                <table className="w-full min-w-[900px] text-left text-[13px] table-cards">
                   <thead>
                     <tr className="border-b border-line text-muted">
                       <th className="w-11 py-2 pr-3 text-center font-semibold">No</th>
@@ -311,16 +312,16 @@ export function CompressionMonitoringClient() {
                   <tbody>
                     {stats.recentJobs.map((j, i) => (
                       <tr key={`${j.tenantCode}-${j.createdAt}-${i}`} className="border-b border-line last:border-0 align-top">
-                        <td className="py-2 pr-3 text-center text-muted">{i + 1}</td>
-                        <td className="py-2 pr-3 break-all">{j.fileName}</td>
-                        <td className="py-2 pr-3">{j.companyName}<span className="block text-[12px] text-muted">{j.tenantCode}</span></td>
-                        <td className="py-2 pr-3"><Badge tone={statusTone(j.status)}>{STATUS_LABEL[j.status] ?? j.status}</Badge></td>
-                        <td className="py-2 pr-3 font-mono text-[12px]">{[j.engine, j.method].filter(Boolean).join(' / ') || '—'}</td>
-                        <td className="py-2 pr-3 text-right whitespace-nowrap">
+                        <td data-label="No" className="py-2 pr-3 text-center text-muted">{i + 1}</td>
+                        <td data-label="File" className="py-2 pr-3 break-all">{j.fileName}</td>
+                        <td data-label="Tenant" className="py-2 pr-3">{j.companyName}<span className="block text-[12px] text-muted">{j.tenantCode}</span></td>
+                        <td data-label="Status" className="py-2 pr-3"><Badge tone={statusTone(j.status)}>{STATUS_LABEL[j.status] ?? j.status}</Badge></td>
+                        <td data-label="Engine / Metode" className="py-2 pr-3 font-mono text-[12px]">{[j.engine, j.method].filter(Boolean).join(' / ') || '—'}</td>
+                        <td data-label="Awal → Akhir" className="py-2 pr-3 text-right whitespace-nowrap">
                           {formatBytes(j.originalSize)}{j.finalSize !== null ? ` → ${formatBytes(j.finalSize)}` : ''}
                         </td>
-                        <td className="py-2 pr-3 text-right">{j.savingsPct !== null ? `${j.savingsPct}%` : '—'}</td>
-                        <td className="py-2 whitespace-nowrap text-muted">{fmtDate(j.createdAt)}</td>
+                        <td data-label="Hemat" className="py-2 pr-3 text-right">{j.savingsPct !== null ? `${j.savingsPct}%` : '—'}</td>
+                        <td data-label="Waktu" className="py-2 whitespace-nowrap text-muted">{fmtDate(j.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>

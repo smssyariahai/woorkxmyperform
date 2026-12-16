@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
 import { Clock, AlertTriangle, CheckCircle2, FileText, XCircle, Eye } from 'lucide-react';
 import { ListFilter, type ListFilterKind, type ListFilterValue } from '@/components/ui/ListFilter';
 import { COMPANY_VERIFICATION_LABEL, COMPANY_VERIFICATION_STATUSES } from '@/lib/perusahaan/company-verification-constants';
@@ -207,7 +208,7 @@ function CompanyVerificationClientInner() {
       </Card>
 
       {loading ? (
-        <Card><p className="text-sm text-muted text-center py-8">Memuat antrean…</p></Card>
+        <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat antrean…" /></Card>
       ) : error ? (
         <Card>
           <p className="text-sm text-danger text-center py-4">{error}</p>
@@ -219,7 +220,7 @@ function CompanyVerificationClientInner() {
         <Card><p className="text-sm text-muted text-center py-8">Tidak ada perusahaan yang cocok dengan filter.</p></Card>
       ) : (
         <Card className="!p-0 overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-[13px]">
+          <table className="w-full min-w-[900px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-b border-line text-muted">
                 <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
@@ -234,18 +235,18 @@ function CompanyVerificationClientInner() {
             <tbody>
               {items.map((t, idx) => (
                 <tr key={t.tenantId} className="border-b border-line last:border-0 align-top">
-                  <td className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="No" className="px-3 py-3 text-center text-muted">{rowStart + idx + 1}</td>
+                  <td data-label="Perusahaan" className="px-4 py-3">
                     <Link href={`/admin/verifikasi-perusahaan/${t.tenantCode}`} className="block font-bold text-ink hover:text-brand">{t.companyName}</Link>
                     {t.error && <span className="block text-[12px] text-danger">{t.error}</span>}
                   </td>
-                  <td className="px-4 py-3"><code className="text-[12px] bg-canvas px-1.5 py-0.5 rounded">{t.tenantCode}</code></td>
-                  <td className="px-4 py-3">
+                  <td data-label="Tenant Code" className="px-4 py-3"><code className="text-[12px] bg-canvas px-1.5 py-0.5 rounded">{t.tenantCode}</code></td>
+                  <td data-label="Status Verifikasi" className="px-4 py-3">
                     <Badge tone={statusTone(t.verificationStatus)}>
                       {COMPANY_VERIFICATION_LABEL[t.verificationStatus] ?? t.verificationStatus}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Dokumen" className="px-4 py-3">
                     <span className="block">{t.documentsTotal} dokumen</span>
                     <span className="block text-[12px] text-muted">
                       {t.documentsPending} menunggu · {t.documentsVerified} terverifikasi
@@ -253,8 +254,8 @@ function CompanyVerificationClientInner() {
                       {t.documentsRejected > 0 ? ` · ${t.documentsRejected} ditolak` : ''}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted whitespace-nowrap">{fmtDate(t.createdAt)}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td data-label="Terdaftar" className="px-4 py-3 text-muted whitespace-nowrap">{fmtDate(t.createdAt)}</td>
+                  <td data-label="Aksi" className="px-4 py-3 text-right">
                     <Link href={`/admin/verifikasi-perusahaan/${t.tenantCode}`} className="btn-ghost !px-2 !py-1.5 text-[12.5px] inline-flex items-center gap-1">
                       <Eye className="h-3.5 w-3.5" /> Detail
                     </Link>
@@ -279,7 +280,7 @@ function CompanyVerificationClientInner() {
 
 export function CompanyVerificationClient() {
   return (
-    <Suspense fallback={<Card><p className="text-sm text-muted text-center py-8">Memuat antrean…</p></Card>}>
+    <Suspense fallback={<Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat antrean…" /></Card>}>
       <CompanyVerificationClientInner />
     </Suspense>
   );

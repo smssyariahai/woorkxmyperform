@@ -153,7 +153,7 @@ export function CommandCenterPanel({ className }: { className?: string }) {
                 unavailable={!data.estimatedCost.available}
               />
             </div>
-            <p className="text-[11px] leading-relaxed text-muted">
+            <p className="text-[12px] leading-relaxed text-muted">
               Periode tugas: hari ini (00:00 WIB). {data.scopeNote}
             </p>
 
@@ -256,7 +256,7 @@ function Metric({
         <span className="truncate">{label}</span>
       </div>
       <p className={cn('mt-1 text-lg font-semibold leading-none', unavailable ? 'text-sm text-muted' : 'text-ink')}>{value}</p>
-      <p className="mt-1 text-[11px] leading-snug text-muted">{hint}</p>
+      <p className="mt-1 text-[12px] leading-snug text-muted">{hint}</p>
     </div>
   );
 }

@@ -577,7 +577,7 @@ export function CompanyInfoTab({
                 className="h-16 w-16 rounded-card border border-line bg-white object-contain p-1"
               />
             ) : (
-              <div className="flex h-16 w-16 items-center justify-center rounded-card border border-dashed border-line text-[11px] text-muted">
+              <div className="flex h-16 w-16 items-center justify-center rounded-card border border-dashed border-line text-[12px] text-muted">
                 Belum ada logo
               </div>
             )}

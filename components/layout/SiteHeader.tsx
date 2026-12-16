@@ -25,7 +25,7 @@ export default function SiteHeader({ anchorBase = '' }: { anchorBase?: string })
         </Link>
         <div className="hidden items-center gap-7 text-sm font-medium text-muted md:flex">
           {NAV.map((item) => (
-            <a key={item.href} href={item.href} className="transition-colors hover:text-ink">
+            <a key={item.href} href={item.href} className="inline-flex min-h-11 items-center transition-colors hover:text-ink">
               {item.label}
             </a>
           ))}
@@ -40,7 +40,7 @@ export default function SiteHeader({ anchorBase = '' }: { anchorBase?: string })
         </div>
         <details className="relative md:hidden">
           <summary
-            className="flex cursor-pointer list-none items-center rounded-btn p-2 text-ink hover:bg-slate-100 [&::-webkit-details-marker]:hidden"
+            className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-btn text-ink hover:bg-slate-100 [&::-webkit-details-marker]:hidden"
             aria-label="Buka menu navigasi"
           >
             <Menu className="h-5 w-5" />
@@ -50,7 +50,7 @@ export default function SiteHeader({ anchorBase = '' }: { anchorBase?: string })
               <a
                 key={item.href}
                 href={item.href}
-                className="block rounded-btn px-3 py-2 text-sm font-medium text-ink hover:bg-slate-100"
+                className="flex min-h-11 items-center rounded-btn px-3 py-2 text-sm font-medium text-ink hover:bg-slate-100"
               >
                 {item.label}
               </a>

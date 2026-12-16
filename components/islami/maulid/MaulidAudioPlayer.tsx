@@ -71,7 +71,7 @@ export const MaulidAudioPlayer: React.FC<MaulidAudioPlayerProps> = ({
           </div>
           <div className="truncate">
             <div className="text-xs font-semibold truncate text-white">{kitab.nama}</div>
-            <div className="text-[11px] text-teal-300/80 truncate">{currentFashl.judul}</div>
+            <div className="text-[12px] text-teal-300/80 truncate">{currentFashl.judul}</div>
           </div>
         </div>
         <button 
@@ -92,7 +92,7 @@ export const MaulidAudioPlayer: React.FC<MaulidAudioPlayerProps> = ({
           onChange={(e) => setCurrentTime(Number(e.target.value))}
           className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-400"
         />
-        <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-1">
+        <div className="flex justify-between text-[12px] text-slate-500 font-mono mt-1">
           <span>{formatTime(currentTime)}</span>
           <span>{formatTime(duration)}</span>
         </div>
@@ -107,7 +107,7 @@ export const MaulidAudioPlayer: React.FC<MaulidAudioPlayerProps> = ({
             const nextIdx = (speeds.indexOf(playbackRate) + 1) % speeds.length;
             setPlaybackRate(speeds[nextIdx]);
           }}
-          className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-[11px] font-mono rounded text-slate-300 transition"
+          className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-[12px] font-mono rounded text-slate-300 transition"
         >
           {playbackRate}x
         </button>
@@ -121,7 +121,7 @@ export const MaulidAudioPlayer: React.FC<MaulidAudioPlayerProps> = ({
               setCurrentTime(0);
             }}
             disabled={currentFashl.nomor <= 1}
-            className="p-2 text-slate-400 hover:text-white disabled:opacity-30 transition"
+            className="p-2 text-slate-500 hover:text-white disabled:opacity-30 transition"
           >
             <SkipBack className="w-4 h-4" />
           </button>
@@ -140,7 +140,7 @@ export const MaulidAudioPlayer: React.FC<MaulidAudioPlayerProps> = ({
               setCurrentTime(0);
             }}
             disabled={currentFashl.nomor >= kitab.fashls.length}
-            className="p-2 text-slate-400 hover:text-white disabled:opacity-30 transition"
+            className="p-2 text-slate-500 hover:text-white disabled:opacity-30 transition"
           >
             <SkipForward className="w-4 h-4" />
           </button>
@@ -149,14 +149,14 @@ export const MaulidAudioPlayer: React.FC<MaulidAudioPlayerProps> = ({
         {/* Mute button */}
         <button
           onClick={() => setIsMuted(!isMuted)}
-          className="p-2 text-slate-400 hover:text-white transition"
+          className="p-2 text-slate-500 hover:text-white transition"
         >
           {isMuted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4" />}
         </button>
       </div>
 
       {/* Reciter attribution */}
-      <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+      <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[12px] text-slate-500">
         <span>Lantunan:</span>
         <span className="text-teal-300 font-medium">{kitab.audioReciter || 'Majelis Sholawat'}</span>
       </div>

@@ -85,7 +85,7 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium',
+        'inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[12px] font-medium',
         CHAIN_STATUS_TONE[status] ??
           'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300',
       )}
@@ -121,7 +121,7 @@ function ChainNode({
       <div className="rounded-lg border bg-white px-3 py-2.5 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-white"
             style={{ backgroundColor: '#007AFD' }}
             aria-hidden
           >
@@ -307,7 +307,7 @@ export function TaskChainPanel({ className, active = true }: { className?: strin
           </select>
         </label>
         {selectedDeptName && (
-          <p className="w-full text-[11px] leading-snug text-muted">
+          <p className="w-full text-[12px] leading-snug text-muted">
             Hanya rantai yang melibatkan {selectedDeptName} — sebagai penerima atau pemberi subtask.
           </p>
         )}
@@ -337,7 +337,7 @@ export function TaskChainPanel({ className, active = true }: { className?: strin
                 </p>
               )}
               <ChainNode tree={tree} roleByAgentId={roleByAgentId} isRoot />
-              <p className="mt-1.5 text-[11px] text-muted">
+              <p className="mt-1.5 text-[12px] text-muted">
                 {countTreeNodes(tree)} tugas · kedalaman {treeMaxDepth(tree)}
                 {treeMaxDepth(tree) >= 2 ? ' (berjenjang)' : ''}
               </p>

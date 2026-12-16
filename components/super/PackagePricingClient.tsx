@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
 import { Field, Input } from '@/components/ui/input';
 import { Info, Pause, Play, Trash2 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
@@ -609,7 +610,7 @@ export function PackagePricingClient() {
       )}
 
       {loading && (
-        <Card><p className="text-sm text-muted text-center py-8">Memuat katalog…</p></Card>
+        <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat katalog…" /></Card>
       )}
 
       {!loading && catalog && tab === 'user' && (
@@ -618,7 +619,7 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Tier Pengguna</h2>
             <button onClick={() => openAdd('user')} className="btn-primary !py-2 text-[13px]">+ Tambah Tier</button>
           </div>
-          <table className="w-full min-w-[820px] text-left text-[13px]">
+          <table className="w-full min-w-[820px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-t border-line text-muted">
                 <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
@@ -636,8 +637,8 @@ export function PackagePricingClient() {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
-                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
-                    <td className="px-3 py-3">
+                    <td data-label="No" className="px-3 py-3 text-center text-muted">{idx + 1}</td>
+                    <td data-label="Nama" className="px-3 py-3">
                       <CellInput
                         value={row.name}
                         disabled={deleted}
@@ -646,7 +647,7 @@ export function PackagePricingClient() {
                         onCommit={(t) => saveCell('user', row, 'name', t)}
                       />
                     </td>
-                    <td className="px-3 py-3">
+                    <td data-label="Maks Pengguna" className="px-3 py-3">
                       <div className="flex items-center gap-1.5">
                         <CellInput
                           type="number"
@@ -660,8 +661,8 @@ export function PackagePricingClient() {
                         <span className="shrink-0 text-[12px] text-muted">pengguna</span>
                       </div>
                     </td>
-                    <td className="px-3 py-3">{priceCell('user', row)}</td>
-                    <td className="px-3 py-3">
+                    <td data-label="Harga" className="px-3 py-3">{priceCell('user', row)}</td>
+                    <td data-label="Min. Storage" className="px-3 py-3">
                       <div className="flex items-center gap-1.5">
                         <CellInput
                           type="number"
@@ -674,7 +675,7 @@ export function PackagePricingClient() {
                         <span className="shrink-0 text-[12px] text-muted">GB</span>
                       </div>
                     </td>
-                    <td className="px-3 py-3">
+                    <td data-label="Urutan" className="px-3 py-3">
                       <CellInput
                         type="number"
                         value={String(row.sortOrder)}
@@ -684,8 +685,8 @@ export function PackagePricingClient() {
                         onCommit={(t) => saveCell('user', row, 'sortOrder', t)}
                       />
                     </td>
-                    <td className="px-3 py-3">{statusBadge(row.status)}</td>
-                    <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('user', row)}</td>
+                    <td data-label="Status" className="px-3 py-3">{statusBadge(row.status)}</td>
+                    <td data-label="Aksi" className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('user', row)}</td>
                   </tr>
                 );
               })}
@@ -703,7 +704,7 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Tier Storage</h2>
             <button onClick={() => openAdd('storage')} className="btn-primary !py-2 text-[13px]">+ Tambah Tier</button>
           </div>
-          <table className="w-full min-w-[780px] text-left text-[13px]">
+          <table className="w-full min-w-[780px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-t border-line text-muted">
                 <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
@@ -720,8 +721,8 @@ export function PackagePricingClient() {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
-                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
-                    <td className="px-3 py-3">
+                    <td data-label="No" className="px-3 py-3 text-center text-muted">{idx + 1}</td>
+                    <td data-label="Nama" className="px-3 py-3">
                       <CellInput
                         value={row.name}
                         disabled={deleted}
@@ -730,7 +731,7 @@ export function PackagePricingClient() {
                         onCommit={(t) => saveCell('storage', row, 'name', t)}
                       />
                     </td>
-                    <td className="px-3 py-3">
+                    <td data-label="Kapasitas" className="px-3 py-3">
                       <div className="flex items-center gap-1.5">
                         <CellInput
                           type="number"
@@ -744,8 +745,8 @@ export function PackagePricingClient() {
                         <span className="shrink-0 text-[12px] text-muted">GB</span>
                       </div>
                     </td>
-                    <td className="px-3 py-3">{priceCell('storage', row)}</td>
-                    <td className="px-3 py-3">
+                    <td data-label="Harga" className="px-3 py-3">{priceCell('storage', row)}</td>
+                    <td data-label="Urutan" className="px-3 py-3">
                       <CellInput
                         type="number"
                         value={String(row.sortOrder)}
@@ -755,8 +756,8 @@ export function PackagePricingClient() {
                         onCommit={(t) => saveCell('storage', row, 'sortOrder', t)}
                       />
                     </td>
-                    <td className="px-3 py-3">{statusBadge(row.status)}</td>
-                    <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('storage', row)}</td>
+                    <td data-label="Status" className="px-3 py-3">{statusBadge(row.status)}</td>
+                    <td data-label="Aksi" className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('storage', row)}</td>
                   </tr>
                 );
               })}
@@ -774,7 +775,7 @@ export function PackagePricingClient() {
             <h2 className="text-[15px] font-semibold text-ink">Modul Berbayar</h2>
             <button onClick={() => openAdd('module')} className="btn-primary !py-2 text-[13px]">+ Tambah Modul</button>
           </div>
-          <table className="w-full min-w-[780px] text-left text-[13px]">
+          <table className="w-full min-w-[780px] text-left text-[13px] table-cards">
             <thead>
               <tr className="border-t border-line text-muted">
                 <th className="w-11 px-3 py-3 text-center font-semibold">No</th>
@@ -791,8 +792,8 @@ export function PackagePricingClient() {
                 const deleted = row.status === 'DELETED';
                 return (
                   <tr key={row.id} className="border-t border-line align-top">
-                    <td className="px-3 py-3 text-center text-muted">{idx + 1}</td>
-                    <td className="px-3 py-3">
+                    <td data-label="No" className="px-3 py-3 text-center text-muted">{idx + 1}</td>
+                    <td data-label="Modul" className="px-3 py-3">
                       <CellInput
                         value={row.name}
                         disabled={deleted}
@@ -801,9 +802,9 @@ export function PackagePricingClient() {
                         onCommit={(t) => saveCell('module', row, 'name', t)}
                       />
                     </td>
-                    <td className="px-3 py-3 text-muted">{row.moduleKey}</td>
-                    <td className="px-3 py-3">{priceCell('module', row)}</td>
-                    <td className="px-3 py-3">
+                    <td data-label="Kunci" className="px-3 py-3 text-muted">{row.moduleKey}</td>
+                    <td data-label="Harga" className="px-3 py-3">{priceCell('module', row)}</td>
+                    <td data-label="Urutan" className="px-3 py-3">
                       <CellInput
                         type="number"
                         value={String(row.sortOrder)}
@@ -813,8 +814,8 @@ export function PackagePricingClient() {
                         onCommit={(t) => saveCell('module', row, 'sortOrder', t)}
                       />
                     </td>
-                    <td className="px-3 py-3">{statusBadge(row.status)}</td>
-                    <td className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('module', row)}</td>
+                    <td data-label="Status" className="px-3 py-3">{statusBadge(row.status)}</td>
+                    <td data-label="Aksi" className="px-3 py-3 sticky right-0 bg-white dark:bg-slate-900">{rowActions('module', row)}</td>
                   </tr>
                 );
               })}

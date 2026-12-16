@@ -66,9 +66,9 @@ export const Dropzone: React.FC<DropzoneProps> = ({
               : 'border-slate-200 hover:border-emerald-400 bg-slate-50/60'
         }`}
       >
-        <Upload size={20} className="mx-auto text-slate-400 mb-1" />
+        <Upload size={20} className="mx-auto text-slate-500 mb-1" />
         <p className="text-xs font-semibold text-slate-700">{mainText}</p>
-        <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">{subText}</p>
+        <p className="text-[12px] sm:text-[12px] text-slate-500 mt-0.5">{subText}</p>
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ export function Topbar({
   const [notifOpen, setNotifOpen] = useState(false);
   const [dark, setDark] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const isDark = document.documentElement.classList.contains('dark') ||
@@ -71,10 +72,8 @@ export function Topbar({
       .then((j) => j.success && setNotifs(j.data.items ?? j.data))
       .catch(() => {});
     const fn = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setNotifOpen(false);
-      }
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
     };
     document.addEventListener('mousedown', fn);
     return () => document.removeEventListener('mousedown', fn);
@@ -88,7 +87,7 @@ export function Topbar({
   }
 
   return (
-    <header className="flex h-16 items-center gap-3 border-b border-line bg-white dark:bg-slate-900 px-4 shrink-0">
+    <header className="flex h-16 items-center gap-1.5 border-b border-line bg-white dark:bg-slate-900 px-2 shrink-0 sm:gap-3 sm:px-4">
       <button className="btn-ghost !px-2 lg:hidden" onClick={onMenu} aria-label="Buka menu">
         <Menu className="h-5 w-5" />
       </button>
@@ -114,13 +113,13 @@ export function Topbar({
             )}
             {results.customers.length > 0 && (
               <>
-                <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Pelanggan</p>
+                <p className="px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted">Pelanggan</p>
                 {results.customers.map((c) => (
                   <Link
                     key={c.id}
                     href={`/crm/customers/${c.id}`}
                     onClick={() => setOpen(false)}
-                    className="flex items-center gap-2.5 rounded-md px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
                     <Users className="h-4 w-4 text-muted" />
                     <span className="text-[13px] font-medium text-ink">{c.name}</span>
@@ -131,7 +130,7 @@ export function Topbar({
             )}
             {results.conversations.length > 0 && (
               <>
-                <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Percakapan</p>
+                <p className="px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted">Percakapan</p>
                 {results.conversations.map((c) => (
                   <button
                     key={c.id}
@@ -139,7 +138,7 @@ export function Topbar({
                       setOpen(false);
                       router.push(`/inbox?c=${c.id}`);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
                     <MessageSquare className="h-4 w-4 text-muted shrink-0" />
                     <span className="min-w-0">
@@ -158,7 +157,7 @@ export function Topbar({
         {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
       </button>
 
-      <div className="relative" ref={boxRef}>
+      <div className="relative" ref={notifRef}>
         <button
           className="btn-ghost !px-2 relative"
           onClick={() => {
@@ -166,19 +165,20 @@ export function Topbar({
             setOpen(false);
           }}
           aria-label="Notifikasi"
+          aria-expanded={notifOpen}
         >
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[12px] font-bold text-white">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
         </button>
         {notifOpen && (
-          <div className="absolute right-0 top-full mt-2 w-[340px] card p-0 shadow-pop z-50 overflow-hidden">
+          <div className="absolute right-0 top-full mt-2 w-[min(340px,calc(100vw-1.5rem))] card p-0 shadow-pop z-50 overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-line">
               <span className="text-[14px] font-semibold text-ink">Notifikasi</span>
-              <button onClick={markAllRead} className="text-[12px] font-semibold text-brand hover:underline">
+              <button onClick={markAllRead} className="min-h-11 px-2 text-[13px] font-semibold text-brand hover:underline">
                 Tandai dibaca
               </button>
             </div>
@@ -196,7 +196,7 @@ export function Topbar({
                     <div className="min-w-0">
                       <p className="text-[13px] font-medium text-ink">{n.title}</p>
                       {n.body && <p className="text-[12px] text-muted line-clamp-2">{n.body}</p>}
-                      <p className="mt-1 text-[11px] text-muted">{timeAgo(n.createdAt)}</p>
+                      <p className="mt-1 text-[12px] text-muted">{timeAgo(n.createdAt)}</p>
                     </div>
                   </div>
                 </div>

@@ -4,10 +4,13 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
+import { useConfirm } from '@/components/ui/useConfirm';
 import { ArrowLeft, CheckCircle2, Receipt } from 'lucide-react';
 import { formatIDR } from '@/lib/modular';
 
 export function InvoiceDetailClient({ invoiceId }: { invoiceId: string }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [inv, setInv] = useState<any | null>(null);
   const [busy, setBusy] = useState(false);
   const [paidNote, setPaidNote] = useState('');
@@ -24,7 +27,7 @@ export function InvoiceDetailClient({ invoiceId }: { invoiceId: string }) {
   }, [load]);
 
   async function pay() {
-    if (!confirm(`Tandai invoice ${inv.number} sebagai LUNAS?\n\nLangganan kantor "${inv.organizationName}" akan diaktifkan untuk periode ${new Date(inv.periodStart).toLocaleDateString('id-ID')} – ${new Date(inv.periodEnd).toLocaleDateString('id-ID')}.`)) return;
+    if (!(await confirm({ title: 'Tandai invoice lunas?', message: `Invoice ${inv.number} akan ditandai LUNAS.\n\nLangganan kantor "${inv.organizationName}" akan diaktifkan untuk periode ${new Date(inv.periodStart).toLocaleDateString('id-ID')} – ${new Date(inv.periodEnd).toLocaleDateString('id-ID')}.`, confirmLabel: 'Ya, tandai lunas', variant: 'primary' }))) return;
     setBusy(true);
     try {
       const r = await fetch(`/api/super/invoices/${invoiceId}/pay`, {
@@ -46,7 +49,7 @@ export function InvoiceDetailClient({ invoiceId }: { invoiceId: string }) {
   if (!inv) {
     return (
       <div className="max-w-[720px] mx-auto">
-        <Card><p className="text-sm text-muted text-center py-8">Memuat invoice…</p></Card>
+        <Card className="!p-0 overflow-hidden"><TableSkeleton label="Memuat invoice…" /></Card>
       </div>
     );
   }
@@ -56,6 +59,7 @@ export function InvoiceDetailClient({ invoiceId }: { invoiceId: string }) {
 
   return (
     <div className="max-w-[720px] mx-auto space-y-5">
+      {confirmDialog}
       <Link href="/admin/invoices" className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-muted hover:text-brand">
         <ArrowLeft className="h-4 w-4" /> Kembali ke Daftar Invoice
       </Link>

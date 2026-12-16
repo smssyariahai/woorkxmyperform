@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, Badge } from '@/components/ui/primitives';
+import { TableSkeleton } from '@/components/ui/states';
 import { formatIDR } from '@/lib/modular';
 import { apiJson } from '@/lib/calendar/client';
 import { Pencil, CheckCircle2, RefreshCw, XCircle, Download, Eye, Settings2 } from 'lucide-react';
@@ -638,7 +639,7 @@ export default function BillingClient() {
   if (loading) {
     return (
       <Card>
-        <p className="text-sm text-muted py-4 text-center">Memuat billing…</p>
+        <TableSkeleton label="Memuat billing…" />
       </Card>
     );
   }
@@ -847,7 +848,7 @@ export default function BillingClient() {
               <p className="mt-2 text-[13.5px] text-muted">Belum ada statement yang diunggah.</p>
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[13px]">
+                <table className="w-full min-w-[640px] text-left text-[13px] table-cards">
                   <thead>
                     <tr className="border-b border-line text-muted">
                       <th className="w-11 py-2 pr-3 text-center font-medium">No</th>
@@ -863,14 +864,14 @@ export default function BillingClient() {
                   <tbody>
                     {statements.map((s: any, idx: number) => (
                       <tr key={s.id} className="border-b border-line">
-                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
-                        <td className="py-2 pr-3">{BANK_NAMES[s.bankCode] ?? s.bankCode}</td>
-                        <td className="py-2 pr-3 break-words">{s.fileName}</td>
-                        <td className="py-2 pr-3">{s.rowCount ?? '—'}</td>
-                        <td className="py-2 pr-3">{s.matchedCount ?? 0}</td>
-                        <td className="py-2 pr-3">{s.queuedCount ?? 0}</td>
-                        <td className="py-2 pr-3">{s.uploadMethod === 'MANUAL_PULL' ? 'Penarikan manual' : 'CSV'}</td>
-                        <td className="py-2">{fmtDateTime(s.createdAt)}</td>
+                        <td data-label="No" className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
+                        <td data-label="Bank" className="py-2 pr-3">{BANK_NAMES[s.bankCode] ?? s.bankCode}</td>
+                        <td data-label="Berkas" className="py-2 pr-3 break-words">{s.fileName}</td>
+                        <td data-label="Baris" className="py-2 pr-3">{s.rowCount ?? '—'}</td>
+                        <td data-label="Cocok" className="py-2 pr-3">{s.matchedCount ?? 0}</td>
+                        <td data-label="Antrean" className="py-2 pr-3">{s.queuedCount ?? 0}</td>
+                        <td data-label="Metode" className="py-2 pr-3">{s.uploadMethod === 'MANUAL_PULL' ? 'Penarikan manual' : 'CSV'}</td>
+                        <td data-label="Diunggah" className="py-2">{fmtDateTime(s.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -890,7 +891,7 @@ export default function BillingClient() {
               <p className="mt-3 text-[13.5px] text-muted">Antrean kosong — tidak ada mutasi bermasalah.</p>
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-[13px]">
+                <table className="w-full min-w-[720px] text-left text-[13px] table-cards">
                   <thead>
                     <tr className="border-b border-line text-muted">
                       <th className="w-11 py-2 pr-3 text-center font-medium">No</th>
@@ -906,19 +907,19 @@ export default function BillingClient() {
                   <tbody>
                     {queueMutations.map((m: any, idx: number) => (
                       <tr key={m.id} className="border-b border-line align-top">
-                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
-                        <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(m.valueDate)}</td>
-                        <td className="py-2 pr-3">{BANK_NAMES[m.bankCode] ?? m.bankCode}</td>
-                        <td className="py-2 pr-3 font-medium whitespace-nowrap">{formatIDR(m.amount ?? 0)}</td>
-                        <td className="py-2 pr-3">
+                        <td data-label="No" className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
+                        <td data-label="Tanggal nilai" className="py-2 pr-3 whitespace-nowrap">{fmtDate(m.valueDate)}</td>
+                        <td data-label="Bank" className="py-2 pr-3">{BANK_NAMES[m.bankCode] ?? m.bankCode}</td>
+                        <td data-label="Nominal" className="py-2 pr-3 font-medium whitespace-nowrap">{formatIDR(m.amount ?? 0)}</td>
+                        <td data-label="Status" className="py-2 pr-3">
                           <Badge tone={MUTATION_TONES[m.status] ?? 'gray'}>{MUTATION_LABELS[m.status] ?? m.status}</Badge>
                         </td>
-                        <td className="py-2 pr-3">{tenantName(m.tenantId)}</td>
-                        <td className="py-2 pr-3 break-words">
+                        <td data-label="Tenant" className="py-2 pr-3">{tenantName(m.tenantId)}</td>
+                        <td data-label="Keterangan" className="py-2 pr-3 break-words">
                           {m.description ?? m.reference ?? '—'}
                           {m.resolutionNote && <p className="text-muted mt-1">{m.resolutionNote}</p>}
                         </td>
-                        <td className="py-2">
+                        <td data-label="Aksi" className="py-2">
                           {m.status !== 'RESOLVED_MANUAL' && m.status !== 'MATCHED' && (
                             <ActionMenu
                               items={[{ label: 'Selesaikan', icon: CheckCircle2, onClick: () => openResolveMutation(m) }]}
@@ -1220,7 +1221,7 @@ export default function BillingClient() {
                 <p className="mt-2 text-[13.5px] text-muted">Tenant ini belum punya invoice.</p>
               ) : (
                 <div className="mt-3 overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-[13px]">
+                  <table className="w-full min-w-[720px] text-left text-[13px] table-cards">
                     <thead>
                       <tr className="border-b border-line text-muted">
                         <th className="w-11 py-2 pr-3 text-center font-medium">No</th>
@@ -1235,8 +1236,8 @@ export default function BillingClient() {
                     <tbody>
                       {tenantInvoices.map((inv: any, idx: number) => (
                         <tr key={inv.id} className="border-b border-line">
-                          <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
-                          <td className="py-2 pr-3 font-medium">
+                          <td data-label="No" className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
+                          <td data-label="Nomor" className="py-2 pr-3 font-medium">
                             {inv.number}
                             {inv.sayaBayarInvoiceId && (
                               <span className="block text-[12px] text-muted font-normal">
@@ -1258,16 +1259,16 @@ export default function BillingClient() {
                               </span>
                             )}
                           </td>
-                          <td className="py-2 pr-3">
+                          <td data-label="Tujuan" className="py-2 pr-3">
                             {purposeLabel(inv.purpose ?? 'RENEWAL')}
                             {inv.isManual ? ' (manual)' : ''}
                           </td>
-                          <td className="py-2 pr-3 whitespace-nowrap">{formatIDR(invoiceTotal(inv))}</td>
-                          <td className="py-2 pr-3">
+                          <td data-label="Total transfer" className="py-2 pr-3 whitespace-nowrap">{formatIDR(invoiceTotal(inv))}</td>
+                          <td data-label="Status" className="py-2 pr-3">
                             <Badge tone={INVOICE_TONES[inv.status] ?? 'gray'}>{inv.status}</Badge>
                           </td>
-                          <td className="py-2 pr-3 whitespace-nowrap">{fmtDateTime(inv.validUntil)}</td>
-                          <td className="py-2">
+                          <td data-label="Berlaku s.d." className="py-2 pr-3 whitespace-nowrap">{fmtDateTime(inv.validUntil)}</td>
+                          <td data-label="Aksi" className="py-2">
                             {(inv.status === 'Kedaluwarsa' || inv.status === 'Belum Dibayar') && (
                               <ActionMenu
                                 items={[
@@ -1301,7 +1302,7 @@ export default function BillingClient() {
               <p className="mt-3 text-[13.5px] text-muted">Belum ada laporan pembayaran tenant.</p>
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-[13px]">
+                <table className="w-full min-w-[720px] text-left text-[13px] table-cards">
                   <thead>
                     <tr className="border-b border-line text-muted">
                       <th className="w-11 py-2 pr-3 text-center font-medium">No</th>
@@ -1318,26 +1319,26 @@ export default function BillingClient() {
                   <tbody>
                     {queueReports.map((r: any, idx: number) => (
                       <tr key={r.id} className="border-b border-line align-top">
-                        <td className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
-                        <td className="py-2 pr-3">{tenantName(r.tenantId)}</td>
-                        <td className="py-2 pr-3">{BANK_NAMES[r.bankCode] ?? r.bankCode}</td>
-                        <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(r.transferDate)}</td>
-                        <td className="py-2 pr-3 font-medium whitespace-nowrap">{formatIDR(r.amount ?? 0)}</td>
-                        <td className="py-2 pr-3">{r.invoiceId ? r.invoiceId.slice(0, 12) + '…' : '—'}</td>
-                        <td className="py-2 pr-3">
+                        <td data-label="No" className="py-2 pr-3 text-center text-muted">{idx + 1}</td>
+                        <td data-label="Tenant" className="py-2 pr-3">{tenantName(r.tenantId)}</td>
+                        <td data-label="Bank" className="py-2 pr-3">{BANK_NAMES[r.bankCode] ?? r.bankCode}</td>
+                        <td data-label="Tanggal transfer" className="py-2 pr-3 whitespace-nowrap">{fmtDate(r.transferDate)}</td>
+                        <td data-label="Nominal" className="py-2 pr-3 font-medium whitespace-nowrap">{formatIDR(r.amount ?? 0)}</td>
+                        <td data-label="Invoice" className="py-2 pr-3">{r.invoiceId ? r.invoiceId.slice(0, 12) + '…' : '—'}</td>
+                        <td data-label="Bukti" className="py-2 pr-3">
                           {r.proofPath ? (
                             <span className="text-muted">Bukti tersedia</span>
                           ) : (
                             '—'
                           )}
                         </td>
-                        <td className="py-2 pr-3">
+                        <td data-label="Status" className="py-2 pr-3">
                           <Badge tone={r.status === 'PENDING' ? 'amber' : r.status === 'RESOLVED' ? 'green' : 'gray'}>
                             {r.status === 'PENDING' ? 'Menunggu' : r.status === 'RESOLVED' ? 'Selesai' : 'Ditolak'}
                           </Badge>
                           {r.resolveNote && <p className="text-muted mt-1">{r.resolveNote}</p>}
                         </td>
-                        <td className="py-2">
+                        <td data-label="Aksi" className="py-2">
                           {(r.proofPath || r.status === 'PENDING') && (
                             <ActionMenu
                               items={[

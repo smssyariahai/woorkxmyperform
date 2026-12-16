@@ -190,7 +190,7 @@ export interface MembershipInfo {
 
 /** Avatar kantor: foto logo bila ada, huruf awal bila belum. */
 function OrgAvatar({ name, logoUrl, size }: { name: string; logoUrl: string | null; size: 'md' | 'sm' }) {
-  const cls = size === 'md' ? 'h-8 w-8 rounded-btn text-[13px]' : 'h-7 w-7 rounded-md text-[11px]';
+  const cls = size === 'md' ? 'h-8 w-8 rounded-btn text-[13px]' : 'h-7 w-7 rounded-md text-[12px]';
   if (logoUrl) {
     return <img src={logoUrl} alt={name} className={`${cls} shrink-0 object-cover bg-white`} />;
   }
@@ -467,8 +467,10 @@ export function Sidebar({
         href={page.href}
         onClick={onNavigate}
         title={page.label}
+        aria-label={collapsed ? page.label : undefined}
+        aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex items-center gap-2.5 rounded-btn text-[12.5px] font-medium transition-colors',
+          'flex min-h-11 items-center gap-2.5 rounded-btn text-[13px] font-medium transition-colors',
           active
             ? isNavy
               ? 'bg-white/15 text-white'
@@ -518,7 +520,7 @@ export function Sidebar({
           onClick={onNavigate}
           title={p.label}
           className={cn(
-            'flex w-full items-center gap-2.5 rounded-btn text-[13px] font-semibold transition-colors',
+            'flex min-h-11 w-full items-center gap-2.5 rounded-btn text-[13px] font-semibold transition-colors',
             active
               ? isNavy
                 ? 'bg-white/15 text-white'
@@ -584,7 +586,7 @@ export function Sidebar({
                       aria-expanded={!isCollapsed}
                       aria-label={isCollapsed ? `Buka ${group.section}` : `Tutup ${group.section}`}
                       className={cn(
-                        'flex w-full items-center gap-2 rounded-btn px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest transition-colors',
+                        'flex min-h-11 w-full items-center gap-2 rounded-btn px-3 py-1.5 text-xs font-bold uppercase tracking-widest transition-colors',
                         groupActive
                           ? isNavy
                             ? 'text-white'
@@ -628,7 +630,7 @@ export function Sidebar({
           mainPage ? (
             <div
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[13px] font-semibold transition-colors',
+                'flex min-h-11 w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[13px] font-semibold transition-colors',
                 mainActive
                   ? isNavy
                     ? 'bg-white/15 text-white'
@@ -657,7 +659,7 @@ export function Sidebar({
                 aria-expanded={!isCollapsed}
                 aria-label={isCollapsed ? `Buka submenu ${title}` : `Tutup submenu ${title}`}
                 className={cn(
-                  'shrink-0 rounded-btn p-0.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-btn transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand',
                   isNavy ? 'text-white/60 hover:text-white' : 'text-muted hover:text-ink'
                 )}
               >
@@ -672,7 +674,7 @@ export function Sidebar({
               onClick={() => toggleSection(moduleKey)}
               aria-expanded={!isCollapsed}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[13px] font-semibold transition-colors',
+                'flex min-h-11 w-full items-center gap-2.5 rounded-btn px-3 py-2 text-[13px] font-semibold transition-colors',
                 // Seksi aktif HANYA diwarnai teksnya (tanpa background): kalau
                 // header ikut ber-background biru, bloknya menempel dengan
                 // item anak yang aktif dan terlihat seperti satu blok bug.
@@ -702,7 +704,7 @@ export function Sidebar({
             {groupedPages(listPages).map((group) => (
               <div key={group.section ?? ''}>
                 {group.section && !collapsed && (
-                  <p className={cn('px-3 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-widest', isNavy ? 'text-white/50' : 'text-muted/70')}>
+                  <p className={cn('px-3 pb-0.5 pt-2 text-[12px] font-bold uppercase tracking-widest', isNavy ? 'text-white/50' : 'text-muted/70')}>
                     {group.section}
                   </p>
                 )}
@@ -799,7 +801,7 @@ export function Sidebar({
             >
               <span className="flex-1 min-w-0">
                 <span className={cn('block truncate text-[13px] font-semibold', isNavy ? 'text-white' : 'text-ink')}>{orgName}</span>
-                <span className={cn('block text-[11px] capitalize', isNavy ? 'text-white/60' : 'text-muted')}>
+                <span className={cn('block text-[12px] capitalize', isNavy ? 'text-white/60' : 'text-muted')}>
                   {role.toLowerCase()}
                   {isSuperAdmin ? ' · pusat' : ''}
                 </span>
@@ -812,7 +814,7 @@ export function Sidebar({
           <>
             <div className="fixed inset-0 z-40" onClick={() => setOrgOpen(false)} />
             <div className="absolute left-3 right-3 top-full z-50 card p-1.5 shadow-pop mt-1 max-h-64 overflow-y-auto">
-              <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <p className="px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted">
                 Kantor saya
               </p>
               {memberships.map((m) => (
@@ -821,7 +823,7 @@ export function Sidebar({
                   disabled={switching || m.current}
                   onClick={() => switchOrg(m.organizationId)}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] transition-colors',
+                    'flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] transition-colors',
                     m.current
                       ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30'
                       : 'text-ink hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -830,7 +832,7 @@ export function Sidebar({
                   <OrgAvatar name={m.organizationName} logoUrl={m.logoUrl ?? null} size="sm" />
                   <span className="flex-1 min-w-0">
                     <span className="block truncate font-medium">{m.organizationName}</span>
-                    <span className="block text-[11px] text-muted capitalize">{m.role.toLowerCase()}</span>
+                    <span className="block text-[12px] text-muted capitalize">{m.role.toLowerCase()}</span>
                   </span>
                   {m.current && <Check className="h-4 w-4 shrink-0" />}
                 </button>
@@ -860,7 +862,7 @@ export function Sidebar({
               onClick={onNavigate}
               title="Dashboard"
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-btn text-[13px] font-semibold transition-colors',
+                'flex min-h-11 w-full items-center gap-2.5 rounded-btn text-[13px] font-semibold transition-colors',
                 dashboardActive
                   ? isNavy
                     ? 'bg-white/15 text-white'
@@ -879,7 +881,7 @@ export function Sidebar({
           {hasCustomFavorites && (
             <div>
               {!collapsed && (
-                <p className={cn('flex items-center gap-1.5 px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-widest', isNavy ? 'text-amber-300/90' : 'text-amber-600')}>
+                <p className={cn('flex items-center gap-1.5 px-3 pb-1 pt-1 text-[12px] font-bold uppercase tracking-widest', isNavy ? 'text-amber-300/90' : 'text-amber-600')}>
                   <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> Favorit
                 </p>
               )}
@@ -902,7 +904,7 @@ export function Sidebar({
             <div key={group.key} className={gi === 0 ? undefined : 'mt-2'}>
               {gi > 0 && !collapsed && <div className={cn('mx-2 mb-2 border-t', isNavy ? 'border-white/10' : 'border-line')} />}
               {!collapsed && (
-                <p className={cn('px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-widest', isNavy ? 'text-white/50' : 'text-muted/60')}>
+                <p className={cn('px-3 pb-1 pt-1 text-[12px] font-bold uppercase tracking-widest', isNavy ? 'text-white/50' : 'text-muted/60')}>
                   {group.label}
                 </p>
               )}
@@ -917,7 +919,7 @@ export function Sidebar({
               onClick={() => setFavoritesOpen(true)}
               title="Pengaturan Modul Favorit"
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-btn text-[12.5px] font-medium transition-colors',
+                'flex min-h-11 w-full items-center gap-2.5 rounded-btn text-[13px] font-medium transition-colors',
                 isNavy
                   ? 'text-white/60 hover:bg-white/10 hover:text-white'
                   : 'text-muted hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink',
@@ -936,7 +938,7 @@ export function Sidebar({
         <button
           onClick={() => setMenuOpen((v) => !v)}
           className={cn(
-            'w-full flex items-center gap-2.5 rounded-btn px-2 py-2 transition-colors text-left',
+            'flex min-h-11 w-full items-center gap-2.5 rounded-btn px-2 py-2 transition-colors text-left',
             isNavy ? 'hover:bg-white/10' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
           )}
         >
@@ -944,7 +946,7 @@ export function Sidebar({
           {!collapsed && (
             <span className="flex-1 min-w-0">
               <span className={cn('block truncate text-[13px] font-semibold', isNavy ? 'text-white' : 'text-ink')}>{userName}</span>
-              <span className={cn('block truncate text-[11px]', isNavy ? 'text-white/60' : 'text-muted')}>{userEmail}</span>
+              <span className={cn('block truncate text-[12px]', isNavy ? 'text-white/60' : 'text-muted')}>{userEmail}</span>
             </span>
           )}
         </button>
@@ -954,7 +956,7 @@ export function Sidebar({
             <div className="absolute bottom-full left-3 right-3 z-50 card p-1.5 shadow-pop mb-2">
               <Link
                 href="/settings/profile"
-                className="flex items-center gap-2 rounded-md px-3 py-2 text-[13px] text-ink hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-[13px] text-ink hover:bg-slate-100 dark:hover:bg-slate-800"
                 onClick={() => setMenuOpen(false)}
               >
                 <Settings className="h-4 w-4" /> Profil saya
@@ -971,7 +973,7 @@ export function Sidebar({
                   // PENUH ke pintu login — sesi tidak bisa "nyangkut".
                   window.location.href = `/api/auth/logout?door=${pathname.startsWith('/admin') ? 'admin' : 'office'}`;
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] text-danger hover:bg-red-50 dark:hover:bg-red-900/20"
+                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] text-danger hover:bg-red-50 dark:hover:bg-red-900/20"
               >
                 <LogOut className="h-4 w-4" /> Keluar
               </button>
