@@ -3,7 +3,7 @@
 // Guard GET: auth + modul 'kantor' (tidak ada permission KANTOR_* di v1).
 // Guard POST: + hanya OWNER / ADMIN kantor atau Super Admin.
 import { prisma } from '@/lib/db';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import {
@@ -53,7 +53,7 @@ function toListItem(a: {
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     const agents = await tprisma.agent.findMany({
       where: { organizationId: ctx.organizationId },
       orderBy: { name: 'asc' },
@@ -81,7 +81,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh mengelola agent.', 403);
     }

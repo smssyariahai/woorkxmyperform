@@ -442,7 +442,7 @@ export default function TalPreferencesPage() {
                   <button
                     type="button"
                     onClick={playTalChime}
-                    className="px-2 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700 hover:bg-blue-200 rounded transition cursor-pointer"
+                    className="px-2 py-0.5 text-[12px] font-bold bg-blue-100 text-blue-700 hover:bg-blue-200 rounded transition cursor-pointer"
                   >
                     🔊 Uji Bunyi
                   </button>,
@@ -455,7 +455,7 @@ export default function TalPreferencesPage() {
                   <button
                     type="button"
                     onClick={handleRequestPush}
-                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-lg transition"
+                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-bold rounded-lg transition"
                   >
                     Minta Izin ({pushPermission === 'unsupported' ? 'tidak didukung' : pushPermission})
                   </button>,
@@ -466,7 +466,7 @@ export default function TalPreferencesPage() {
               <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold text-indigo-900 block">Uji Coba Pengingat</span>
-                  <span className="text-[11px] text-indigo-700 block">Kirim satu contoh pengingat ke lonceng dan uji bunyi notifikasi.</span>
+                  <span className="text-[12px] text-indigo-700 block">Kirim satu contoh pengingat ke lonceng dan uji bunyi notifikasi.</span>
                 </div>
                 <button
                   type="button"
@@ -488,7 +488,7 @@ export default function TalPreferencesPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">Pengingat Rencana Mingguan (Weekly Plan)</span>
-                    <span className="text-[11px] text-slate-500 block">Pemberitahuan otomatis untuk menyusun dan mengunci rencana mingguan.</span>
+                    <span className="text-[12px] text-slate-500 block">Pemberitahuan otomatis untuk menyusun dan mengunci rencana mingguan.</span>
                   </div>
                   <input type="checkbox" checked={settings.enableWeeklyPlanReminder} onChange={(e) => update('enableWeeklyPlanReminder', e.target.checked)} className={toggleCls} aria-label="Pengingat rencana mingguan" />
                 </div>
@@ -496,7 +496,7 @@ export default function TalPreferencesPage() {
                 {settings.enableWeeklyPlanReminder && (
                   <div className="space-y-2 pt-2 border-t border-slate-200">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[11px] font-bold text-slate-700">Daftar Jadwal Pemicu Mingguan:</span>
+                      <span className="text-[12px] font-bold text-slate-700">Daftar Jadwal Pemicu Mingguan:</span>
                     </div>
                     {weeklyTriggerEditor(settings.weeklyPlanTriggers, (next) => update('weeklyPlanTriggers', next as any), 'wp')}
                   </div>
@@ -507,7 +507,7 @@ export default function TalPreferencesPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">Pengingat Rencana Bulanan (Monthly Plan)</span>
-                    <span className="text-[11px] text-slate-500 block">Pemicu sebelum tanggal batas penguncian rencana bulan baru (H+3).</span>
+                    <span className="text-[12px] text-slate-500 block">Pemicu sebelum tanggal batas penguncian rencana bulan baru (H+3).</span>
                   </div>
                   <input type="checkbox" checked={settings.enableMonthlyPlanReminder} onChange={(e) => update('enableMonthlyPlanReminder', e.target.checked)} className={toggleCls} aria-label="Pengingat rencana bulanan" />
                 </div>
@@ -522,7 +522,7 @@ export default function TalPreferencesPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">Pengingat Batas Kunci Plan Mingguan</span>
-                    <span className="text-[11px] text-slate-500 block">Ingatkan sebelum batas kunci rencana mingguan.</span>
+                    <span className="text-[12px] text-slate-500 block">Ingatkan sebelum batas kunci rencana mingguan.</span>
                   </div>
                   <input type="checkbox" checked={settings.enableWeeklyPlanLockReminder} onChange={(e) => update('enableWeeklyPlanLockReminder', e.target.checked)} className={toggleCls} aria-label="Pengingat kunci plan mingguan" />
                 </div>
@@ -537,7 +537,7 @@ export default function TalPreferencesPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">Pengingat Batas Kunci Plan Bulanan</span>
-                    <span className="text-[11px] text-slate-500 block">Ingatkan sebelum batas kunci target bulanan.</span>
+                    <span className="text-[12px] text-slate-500 block">Ingatkan sebelum batas kunci target bulanan.</span>
                   </div>
                   <input type="checkbox" checked={settings.enableMonthlyPlanLockReminder} onChange={(e) => update('enableMonthlyPlanLockReminder', e.target.checked)} className={toggleCls} aria-label="Pengingat kunci plan bulanan" />
                 </div>
@@ -557,14 +557,14 @@ export default function TalPreferencesPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">Pengingat Laporan Harian (Daily Report)</span>
-                    <span className="text-[11px] text-slate-500 block">Mengingatkan pelaporan hasil kerja sebelum batas malam hari.</span>
+                    <span className="text-[12px] text-slate-500 block">Mengingatkan pelaporan hasil kerja sebelum batas malam hari.</span>
                   </div>
                   <input type="checkbox" checked={settings.enableDailyReportReminder} onChange={(e) => update('enableDailyReportReminder', e.target.checked)} className={toggleCls} aria-label="Pengingat laporan harian" />
                 </div>
                 {settings.enableDailyReportReminder && (
                   <div className="space-y-2 pt-2 border-t border-slate-200">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[11px] font-bold text-slate-700">Waktu Pemicu Laporan Harian:</span>
+                      <span className="text-[12px] font-bold text-slate-700">Waktu Pemicu Laporan Harian:</span>
                     </div>
                     {reportTriggerEditor(settings.dailyReportTriggers, (next) => update('dailyReportTriggers', next as any), 'dr')}
                   </div>
@@ -575,7 +575,7 @@ export default function TalPreferencesPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">Pengingat Laporan Mingguan (Weekly Report)</span>
-                    <span className="text-[11px] text-slate-500 block">Pengingat rekonsiliasi dan submission nilai capaian mingguan.</span>
+                    <span className="text-[12px] text-slate-500 block">Pengingat rekonsiliasi dan submission nilai capaian mingguan.</span>
                   </div>
                   <input type="checkbox" checked={settings.enableWeeklyReportReminder} onChange={(e) => update('enableWeeklyReportReminder', e.target.checked)} className={toggleCls} aria-label="Pengingat laporan mingguan" />
                 </div>
@@ -590,7 +590,7 @@ export default function TalPreferencesPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">Pengingat Laporan Bulanan (Monthly Report)</span>
-                    <span className="text-[11px] text-slate-500 block">Pengingat batas pelaporan bulanan (akhir bulan).</span>
+                    <span className="text-[12px] text-slate-500 block">Pengingat batas pelaporan bulanan (akhir bulan).</span>
                   </div>
                   <input type="checkbox" checked={settings.enableMonthlyReportReminder} onChange={(e) => update('enableMonthlyReportReminder', e.target.checked)} className={toggleCls} aria-label="Pengingat laporan bulanan" />
                 </div>

@@ -1075,11 +1075,11 @@ function TalTasksInner() {
                 <span className="font-bold text-rose-950 text-sm">
                   TAL Bulan {INDONESIAN_MONTHS[currentActiveMonth - 1]} {currentActiveYear} Locked
                 </span>
-                <span className="text-[10px] uppercase font-extrabold px-2.5 py-0.5 bg-rose-200 text-rose-800 rounded-full border border-rose-300">
+                <span className="text-[12px] uppercase font-extrabold px-2.5 py-0.5 bg-rose-200 text-rose-800 rounded-full border border-rose-300">
                   {currentMonthLockStatus.isManualOverride ? 'Manual Lock Admin' : 'Sistem Terkunci'}
                 </span>
               </div>
-              <p className="text-[11px] text-rose-700 mt-0.5">
+              <p className="text-[12px] text-rose-700 mt-0.5">
                 Bulan ini telah dikunci oleh sistem ({currentMonthLockStatus.isManualOverride ? 'Oleh Administrator' : `Batas H+${deadlineSettings?.systemLockMonthlyDays ?? 5} Hari Kerja Akhir Bulan: ${currentMonthLockStatus.deadlineDateStr} ${currentMonthLockStatus.deadlineTimeStr} WIB`}). Seluruh data TAL (Plan, Task, Progress, Report) bersifat read-only.
               </p>
             </div>
@@ -1199,7 +1199,7 @@ function TalTasksInner() {
 
           {/* Cuti Indicator (daily only, for planning, realization, and reported stages) */}
           {isCurrentDateCuti && activeTab === 'daily' && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full shadow-2xs">
+            <span className="inline-flex items-center gap-1 text-[12px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full shadow-2xs">
               <Palmtree size={11} className="text-amber-600" />
               <span>Cuti: {currentDateCutiReason || 'Hari Cuti'}</span>
             </span>
@@ -1207,7 +1207,7 @@ function TalTasksInner() {
 
           {/* Holiday / Sunday Indicator (daily only) */}
           {isCurrentDateHoliday && activeTab === 'daily' && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-full">
+            <span className="inline-flex items-center gap-1 text-[12px] font-bold bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-full">
               <CalendarOff size={11} className="text-rose-600" />
               <span>{currentHolidayTitle} (Bukan Hari Kerja)</span>
             </span>
@@ -1790,9 +1790,9 @@ function ApplyTemplatePicker({ onPick, onClose }: { onPick: (t: TalRoutineTempla
               onClick={() => onPick(t)}
               className="w-full rounded-xl border border-slate-200 p-3 text-left hover:border-blue-400 hover:bg-blue-50"
             >
-              <p className="text-sm font-bold text-slate-900">{t.name} {t.isPreset && <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">PRESET</span>}</p>
+              <p className="text-sm font-bold text-slate-900">{t.name} {t.isPreset && <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[12px] font-bold text-slate-500">PRESET</span>}</p>
               {t.description && <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{t.description}</p>}
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-[12px] text-slate-500">
                 {(t.monthlyTasks?.length ?? 0)} bulanan • {(t.weeklyTasks?.length ?? 0)} mingguan • {(t.dailyTasks?.length ?? 0)} harian
               </p>
             </button>

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requirePermission } from '@/lib/auth-helpers';
 import { apiErr } from '@/lib/utils';
 import { metaConfigured, metaAuthUrl, type MetaProvider } from '@/lib/meta';
 import { signState } from '@/lib/oauth-state';
@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: Request) {
   try {
-    const ctx = await requireAuth();
+    // K-9: menghubungkan channel kantor = SETTINGS_MANAGE (pola WA).
+    const ctx = await requirePermission('SETTINGS_MANAGE', req);
     if (!metaConfigured()) {
       return apiErr('Integrasi Meta belum dikonfigurasi (META_APP_ID/SECRET).', 500);
     }

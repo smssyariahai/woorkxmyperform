@@ -18,7 +18,7 @@
 // terkonfirmasi — JANGAN hardcode di sini).
 import { prisma } from '@/lib/db';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { canManageAgents } from '@/lib/agents/manage';
@@ -52,7 +52,7 @@ function isBool(value: unknown): value is boolean {
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh melihat pengaturan rutinitas.', 403);
     }
@@ -67,7 +67,7 @@ export async function GET() {
 export async function PUT(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh mengubah pengaturan rutinitas.', 403);
     }

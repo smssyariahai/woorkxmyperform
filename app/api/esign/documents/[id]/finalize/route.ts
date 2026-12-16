@@ -3,6 +3,7 @@ import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { finalizeDocument } from '@/lib/esign/pdf';
 import { publishEsignEvent } from '@/lib/esign/realtime';
+import { assertEsignDocumentOwner } from '@/lib/esign/ownership';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       where: { id: params.id, organizationId: ctx.organizationId },
     });
     if (!doc) return apiErr('Dokumen tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, doc); // K-30
     if (doc.status !== 'SIGNED' && doc.status !== 'COMPLETED') {
       return apiErr(
         `Dokumen belum selesai ditandatangani (status: ${doc.status}). Finalisasi hanya untuk dokumen berstatus SIGNED/COMPLETED.`,
@@ -36,6 +38,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     return apiOk({ alreadyCompleted: false, regenerated: wasCompleted, ...result });
   } catch (e: any) {
     if (e instanceof Response) return e;
-    return apiErr(`Gagal membuat PDF final: ${e?.message ?? 'Terjadi kesalahan.'}`, 500);
+    console.error('[esign-finalize]', e);
+    return apiErr('Gagal membuat PDF final. Coba lagi nanti.', 500); // K-28
   }
 }

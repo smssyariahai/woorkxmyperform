@@ -1,4 +1,4 @@
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { queryHaditsList } from '@/lib/islami/hadits';
 
@@ -7,7 +7,9 @@ export const dynamic = 'force-dynamic';
 /** GET /api/hadits/list?kitabId&grup&search&q&nomor&page&limit */
 export async function GET(req: Request) {
   try {
-    await requireAuth();
+    const ctx = await requireAuth();
+    // K-29: hadits mengikuti gerbang modul Islami (paket + level pengguna).
+    await requireModularAccess(ctx, 'islami', 'READ');
     const { searchParams } = new URL(req.url);
     const result = queryHaditsList({
       kitabId: searchParams.get('kitabId') ?? undefined,

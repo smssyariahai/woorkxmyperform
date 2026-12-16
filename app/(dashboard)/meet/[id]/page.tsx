@@ -273,20 +273,20 @@ export default function MeetDetailPage({ params }: { params: { id: string } }) {
       <Card>
         <div className="grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
           <p className="flex items-center gap-2">
-            <CalendarDays size={15} className="shrink-0 text-slate-400" />
+            <CalendarDays size={15} className="shrink-0 text-slate-500" />
             {formatTanggalJam(meeting.startsAt)}
           </p>
           <p className="flex items-center gap-2">
-            <Clock size={15} className="shrink-0 text-slate-400" />
+            <Clock size={15} className="shrink-0 text-slate-500" />
             Durasi: {formatDurasi(meeting.startsAt, meeting.endsAt)}
             {meeting.timezone ? ` • ${meeting.timezone}` : ''}
           </p>
           <p className="flex items-center gap-2">
-            <Users size={15} className="shrink-0 text-slate-400" />
+            <Users size={15} className="shrink-0 text-slate-500" />
             {participants.length} peserta
           </p>
           <p className="flex items-center gap-2">
-            <ShieldCheck size={15} className="shrink-0 text-slate-400" />
+            <ShieldCheck size={15} className="shrink-0 text-slate-500" />
             {[
               meeting.waitingRoom ? 'Waiting room aktif' : 'Tanpa waiting room',
               meeting.hasPassword || meeting.passwordProtected ? 'Ber-password' : 'Tanpa password',
@@ -483,7 +483,7 @@ export default function MeetDetailPage({ params }: { params: { id: string } }) {
         </Card>
       </div>
 
-      <p className="flex items-center gap-1.5 text-xs text-slate-400">
+      <p className="flex items-center gap-1.5 text-xs text-slate-500">
         <Link2 size={13} /> Tautan undangan: {meetingInviteLink(meeting.id)}
       </p>
     </div>

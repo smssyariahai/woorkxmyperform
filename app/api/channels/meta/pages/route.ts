@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { prisma } from '@/lib/db';
 import { getUserPages } from '@/lib/meta';
@@ -21,11 +21,13 @@ function readOAuth(): { token: string; provider: string; orgId: string; userId: 
 }
 
 /** GET /api/channels/meta/pages — daftar Halaman dari token OAuth sementara. */
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const ctx = await requireAuth();
+    // K-9: SETTINGS_MANAGE + sesi OAuth harus milik user yang sama
+    // dengan yang memulai login (bukan sekadar org yang sama).
+    const ctx = await requirePermission('SETTINGS_MANAGE', req);
     const sess = readOAuth();
-    if (!sess || sess.orgId !== ctx.organizationId) {
+    if (!sess || sess.orgId !== ctx.organizationId || sess.userId !== ctx.userId) {
       return apiErr('Sesi login Meta kedaluwarsa. Silakan login ulang.', 401);
     }
     const pages = await getUserPages(sess.token);
@@ -43,9 +45,9 @@ export async function GET() {
  */
 export async function POST(req: Request) {
   try {
-    const ctx = await requireAuth();
+    const ctx = await requirePermission('SETTINGS_MANAGE', req);
     const sess = readOAuth();
-    if (!sess || sess.orgId !== ctx.organizationId) {
+    if (!sess || sess.orgId !== ctx.organizationId || sess.userId !== ctx.userId) {
       return apiErr('Sesi login Meta kedaluwarsa. Silakan login ulang.', 401);
     }
     const body = await req.json();

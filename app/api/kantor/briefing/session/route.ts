@@ -6,7 +6,7 @@
 // ADMIN kantor atau Super Admin (pola Kelola Agent). Start/stop dicatat
 // di AuditLog (BRIEFING_START / BRIEFING_END).
 import { prisma } from '@/lib/db';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { canManageAgents } from '@/lib/agents/manage';
 import {
@@ -56,7 +56,7 @@ function serializeSession(
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     const settings = await getBriefingSettings(ctx.organizationId);
     const now = new Date();
     const today = getBriefingWindow(settings, now);
@@ -125,7 +125,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh mengendalikan briefing.', 403);
     }

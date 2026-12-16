@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, requirePermission, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   attachAuthor,
@@ -14,6 +14,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   try {
     const ctx = await requireAuth();
+    // K-8: gerbang modul Pengumuman (paket + level pengguna).
+    await requireModularAccess(ctx, 'pengumuman', 'READ');
     const url = new URL(req.url);
     const status = url.searchParams.get('status') || undefined;
     const q = (url.searchParams.get('q') || '').trim();
@@ -49,7 +51,9 @@ export async function GET(req: Request) {
 /** POST /api/pengumuman — buat draft / jadwal baru (tidak langsung mengirim) */
 export async function POST(req: Request) {
   try {
-    const ctx = await requireAuth();
+    // K-8: membuat pengumuman butuh PENGUMUMAN_MANAGE (VIEWER/AGENT 403)
+    // + gerbang modul & langganan lewat assertPermission.
+    const ctx = await requirePermission('PENGUMUMAN_MANAGE', req);
     const body = (await req.json().catch(() => ({}))) as Record<
       string,
       unknown

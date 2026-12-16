@@ -11,7 +11,7 @@
 // pola yang sama dengan /api/kantor/agents) supaya route ini — yang
 // memakai prisma legacy-typed — tidak perlu mengubah query tugasnya.
 import { prisma } from '@/lib/db';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { KANTOR_KANBAN_MAP, type KantorTaskStatus } from '@/lib/kantor/types';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
@@ -26,7 +26,7 @@ const tprisma = prisma as unknown as TenantPrismaClient;
 export async function GET(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     // Wave 16 — riwayat chat per-user: `mine=1` hanya mengembalikan tugas
     // yang dibuat user yang sedang login (createdById dari sesi). Tanpa
     // `mine`, perilaku lama dipertahankan (daftar org, mis. kanban KantorClient).

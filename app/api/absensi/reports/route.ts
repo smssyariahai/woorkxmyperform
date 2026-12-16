@@ -7,15 +7,11 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { parseDateKey, getManageScope } from '@/lib/attendance/http';
 import { computeRangeStats, loadScopeMembers } from '@/lib/attendance/stats';
 import { selfiePhotoUrl } from '@/lib/attendance/photo';
+import { toCsv } from '@/lib/csv'; // K-40
 
 export const dynamic = 'force-dynamic';
 
 const MAX_RANGE_DAYS = 62;
-
-function csvCell(v: string | number | null | undefined): string {
-  const s = v === null || v === undefined ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 export async function GET(req: Request) {
   try {
@@ -100,14 +96,14 @@ export async function GET(req: Request) {
         'Total Menit Pulang Awal', 'Belum Check Out', 'Lembur (menit)',
         'Jam Kerja (menit)', 'Alpha', 'Cuti (hari)',
       ];
-      const lines = [header.map(csvCell).join(',')];
+      const lines: (string | number | null | undefined)[][] = [header];
       for (const r of rows) {
         lines.push(
           [
             r.name, r.email, r.position, r.department, r.workDays, r.present,
             r.late, r.lateMinutes, r.earlyLeave, r.earlyMinutes, r.incomplete,
             r.overtimeMinutes, r.workMinutes, r.absent, r.leaveDays,
-          ].map(csvCell).join(',')
+          ]
         );
       }
       const t = stats.totals;
@@ -116,9 +112,9 @@ export async function GET(req: Request) {
           'TOTAL', '', '', '', t.workDays, t.present, t.late, t.lateMinutes,
           t.earlyLeave, t.earlyMinutes, t.incomplete, t.overtimeMinutes,
           t.workMinutes, t.absent, t.leaveDays,
-        ].map(csvCell).join(',')
+        ]
       );
-      const csv = '\uFEFF' + lines.join('\n');
+      const csv = '\uFEFF' + toCsv(lines); // K-40 anti formula-injection
       return new Response(csv, {
         status: 200,
         headers: {

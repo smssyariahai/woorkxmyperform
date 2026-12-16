@@ -8,12 +8,17 @@ import { writeFile, mkdir, unlink } from 'fs/promises';
 import { join, extname } from 'path';
 import { randomUUID } from 'crypto';
 import { existsSync } from 'fs';
+import { sniffRasterImageExt } from '@/lib/file-serve';
 
 export const dynamic = 'force-dynamic';
 
 const MAX_BYTES = 2 * 1024 * 1024; // 2MB
-const ALLOWED_MIME = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
-const ALLOWED_EXT = ['.png', '.jpg', '.jpeg', '.webp', '.svg'];
+// K-2: SVG DITOLAK (stored XSS) — logo/cover hanya gambar raster, dan
+// ekstensi tersimpan ditentukan dari magic bytes isi file, bukan nama
+// kiriman client. Logo SVG lama yang sudah tersimpan tetap disajikan
+// aman lewat CSP sandbox (lib/file-serve.ts).
+const ALLOWED_MIME = ['image/png', 'image/jpeg', 'image/webp'];
+const ALLOWED_EXT = ['.png', '.jpg', '.jpeg', '.webp'];
 
 /**
  * Client pemilik Organization: sesi tenant → client DB tenant itu
@@ -53,19 +58,23 @@ async function auditBranding(
 
 async function saveImage(file: File, orgId: string, kind: 'logo' | 'cover'): Promise<string> {
   if (!ALLOWED_MIME.includes(file.type)) {
-    throw new Error('Format gambar harus PNG, JPG, WEBP, atau SVG.');
+    throw new Error('Format gambar harus PNG, JPG, atau WEBP. SVG tidak diterima.');
   }
   if (file.size > MAX_BYTES) {
     throw new Error('Ukuran gambar maksimal 2MB.');
   }
-  const ext = extname(file.name).toLowerCase();
-  if (!ALLOWED_EXT.includes(ext)) {
-    throw new Error('Ekstensi gambar tidak didukung.');
+  const nameExt = extname(file.name).toLowerCase();
+  if (!ALLOWED_EXT.includes(nameExt)) {
+    throw new Error('Ekstensi gambar tidak didukung. SVG tidak diterima.');
+  }
+  const buf = Buffer.from(await file.arrayBuffer());
+  const ext = sniffRasterImageExt(buf);
+  if (!ext) {
+    throw new Error('Isi file bukan gambar PNG, JPG, atau WEBP yang valid.');
   }
   const dir = join(process.cwd(), 'uploads', 'offices');
   await mkdir(dir, { recursive: true });
   const stored = `${orgId}-${kind}-${randomUUID().slice(0, 8)}${ext}`;
-  const buf = Buffer.from(await file.arrayBuffer());
   await writeFile(join(dir, stored), buf);
   return stored;
 }

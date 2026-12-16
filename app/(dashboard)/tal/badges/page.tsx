@@ -118,7 +118,7 @@ export default function TalBadgesPage() {
               <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
                 Galeri &amp; Progres Lencana
               </h1>
-              <span className="text-[10px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-full">
+              <span className="text-[12px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-full">
                 Musim {selectedYear}
               </span>
             </div>
@@ -175,7 +175,7 @@ export default function TalBadgesPage() {
           >
             <Settings2 size={14} />
             <span>Kelola Badge</span>
-            <span className="text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
+            <span className="text-[12px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
               Admin
             </span>
           </button>

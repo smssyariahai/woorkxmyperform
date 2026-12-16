@@ -1,3 +1,4 @@
+import { uploadImageHeaders } from '@/lib/file-serve';
 import { prisma } from '@/lib/db';
 import { getAuthContext } from '@/lib/auth-helpers';
 import { customerPhotoFile } from '@/lib/wa/profile-photo';
@@ -59,6 +60,7 @@ export async function GET(req: Request) {
     headers: {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'public, max-age=3600',
+      ...uploadImageHeaders(ext),
     },
   });
 }

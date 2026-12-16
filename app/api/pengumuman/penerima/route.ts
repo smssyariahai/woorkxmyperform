@@ -1,4 +1,4 @@
-import { requireAuth } from '@/lib/auth-helpers';
+import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { getActiveMembers } from '@/lib/pengumuman/server';
 
@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: Request) {
   try {
-    const ctx = await requireAuth();
+    // K-8: pratinjau penerima mengekspos email anggota — khusus pengelola.
+    const ctx = await requirePermission('PENGUMUMAN_MANAGE', req);
     const url = new URL(req.url);
     const mode = url.searchParams.get('mode') || 'all';
     const members = await getActiveMembers(ctx.organizationId);

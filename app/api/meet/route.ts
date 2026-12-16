@@ -6,6 +6,7 @@ import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit } from '@/lib/audit';
+import { endOfTodayJakarta, startOfTodayJakarta } from '@/lib/date-jakarta';
 import {
   MEETING_TYPES,
   attachMeetingUsers,
@@ -76,10 +77,9 @@ export async function GET(req: Request) {
 
     const where: Record<string, unknown> = meetVisibilityWhere(ctx, canManage);
     const now = new Date();
-    const startOfDay = new Date(now);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(now);
-    endOfDay.setHours(23, 59, 59, 999);
+    // B-14: "hari ini" = hari Asia/Jakarta, bukan zona server.
+    const startOfDay = startOfTodayJakarta(now);
+    const endOfDay = endOfTodayJakarta(now);
 
     let orderBy: Record<string, string> = { startsAt: 'asc' };
     if (filter === 'today') {

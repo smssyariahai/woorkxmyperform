@@ -108,7 +108,7 @@ export default function TalTimSayaPage() {
                 <span className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-slate-900 truncate">{m.nama}</span>
                   <span
-                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                    className={`text-[12px] font-semibold px-2 py-0.5 rounded-full ${
                       m.isSelf ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
@@ -123,8 +123,8 @@ export default function TalTimSayaPage() {
                 <span>
                   Hari ini: {m.todayFinish}/{m.todayTotal}
                 </span>
-                <Eye size={14} className="text-slate-400" />
-                <ChevronRight size={16} className="text-slate-400" />
+                <Eye size={14} className="text-slate-500" />
+                <ChevronRight size={16} className="text-slate-500" />
               </span>
             </Link>
           ))}
@@ -140,7 +140,7 @@ export default function TalTimSayaPage() {
         {teamReport ? (
           <TalTimReport report={teamReport} />
         ) : (
-          <div className="text-sm text-slate-400">Belum ada laporan tim.</div>
+          <div className="text-sm text-slate-500">Belum ada laporan tim.</div>
         )}
       </div>
     </div>

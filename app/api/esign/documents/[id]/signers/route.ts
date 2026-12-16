@@ -1,3 +1,4 @@
+import { hashToken } from '@/lib/token-hash';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
@@ -5,6 +6,7 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { esignAudit } from '@/lib/esign/audit';
 import { esignSignerSchema } from '@/lib/validation';
 import { createAccessToken } from '@/lib/esign/tokens';
+import { assertEsignDocumentOwner } from '@/lib/esign/ownership';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,9 +23,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const ctx = await requirePermission('ESIGN_CREATE');
     const doc = await prisma.esignDocument.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
-      select: { id: true, title: true, documentNumber: true, status: true },
+      select: { id: true, title: true, documentNumber: true, status: true, createdById: true },
     });
     if (!doc) return apiErr('Dokumen tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, doc); // K-30
     if (doc.status !== 'DRAFT') {
       return apiErr('Penandatangan hanya dapat ditambah saat dokumen masih DRAFT.', 409);
     }
@@ -92,7 +95,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         placementY: d.placementY ?? null,
         placementWidth: d.placementWidth ?? null,
         placementHeight: d.placementHeight ?? null,
-        accessToken: token,
+        accessToken: hashToken(token), // K-12: hash tersimpan
         tokenExpiresAt: expiresAt,
       },
     });
@@ -149,9 +152,10 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     const ctx = await requirePermission('ESIGN_CREATE');
     const doc = await prisma.esignDocument.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
-      select: { id: true, title: true, documentNumber: true, status: true },
+      select: { id: true, title: true, documentNumber: true, status: true, createdById: true },
     });
     if (!doc) return apiErr('Dokumen tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, doc); // K-30
     if (doc.status !== 'DRAFT') {
       return apiErr('Urutan penandatangan hanya dapat diubah saat dokumen masih DRAFT.', 409);
     }

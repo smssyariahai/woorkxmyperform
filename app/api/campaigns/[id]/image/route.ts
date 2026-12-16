@@ -1,3 +1,4 @@
+import { uploadImageHeaders, sniffRasterImageExt } from '@/lib/file-serve';
 import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
@@ -40,6 +41,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     headers: {
       'Content-Type': MIME[extname(safe).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'private, max-age=3600',
+      ...uploadImageHeaders(extname(safe).toLowerCase()),
     },
   });
 }
@@ -66,11 +68,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
   const ext = extname(file.name).toLowerCase();
   if (!ALLOWED_EXT.includes(ext)) return apiErr('Ekstensi tidak didukung.', 422);
+  const buf = Buffer.from(await file.arrayBuffer());
+  // K-22: magic bytes isi file; ekstensi tersimpan kanonis dari isi.
+  const sniffed = sniffRasterImageExt(buf);
+  if (!sniffed) return apiErr('Isi file bukan gambar PNG, JPG, atau WEBP yang valid.', 422);
 
   const dir = join(process.cwd(), 'uploads', 'campaigns');
   await mkdir(dir, { recursive: true });
-  const stored = `${c.id}-${randomUUID().slice(0, 8)}${ext}`;
-  await writeFile(join(dir, stored), Buffer.from(await file.arrayBuffer()));
+  const stored = `${c.id}-${randomUUID().slice(0, 8)}${sniffed}`;
+  await writeFile(join(dir, stored), buf);
 
   // hapus file lama
   if (c.imagePath) {

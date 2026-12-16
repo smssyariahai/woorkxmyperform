@@ -4,6 +4,7 @@
 //
 // Event dari modul sumber TIDAK bisa diedit/dihapus dari kalender
 // (403 + pesan jelas) — ubah lewat modul sumbernya.
+import { isSafeMeetingLink } from '@/lib/safe-href'; // K-23
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { requirePermission, getUserPermissions, hasPermission, type AuthContext } from '@/lib/auth-helpers';
@@ -106,7 +107,7 @@ const updateSchema = z
     isAllDay: z.boolean().optional(),
     timezone: z.string().trim().max(64).optional(),
     location: z.string().trim().max(300).nullable().optional(),
-    meetingLink: z.string().trim().max(500).nullable().optional(),
+    meetingLink: z.string().trim().max(500).refine(isSafeMeetingLink, 'Tautan meeting harus URL http(s) yang valid.').nullable().optional(),
     visibility: z
       .string()
       .refine((v) => (EVENT_VISIBILITIES as readonly string[]).includes(v), 'Visibility tidak valid.')

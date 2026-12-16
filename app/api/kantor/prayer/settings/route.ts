@@ -13,7 +13,7 @@
 // defaultImamAgentId harus agent aktif di org ini bila diisi.
 import { prisma } from '@/lib/db';
 import type { Prisma } from '@prisma/client';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { canManageAgents } from '@/lib/agents/manage';
@@ -48,7 +48,7 @@ function serialize(s: Awaited<ReturnType<typeof getPrayerSettings>>) {
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh melihat pengaturan salat.', 403);
     }
@@ -63,7 +63,7 @@ export async function GET() {
 export async function PUT(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh mengubah pengaturan salat.', 403);
     }

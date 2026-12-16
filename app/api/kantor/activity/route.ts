@@ -12,7 +12,7 @@
 // Read-only. Guard: auth + modul 'kantor' (tidak ada permission KANTOR_* di v1).
 import { prisma } from '@/lib/db';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { getRestingAgents } from '@/lib/kantor/rest';
 import { getPrayerState } from '@/lib/kantor/prayer-session';
@@ -38,7 +38,7 @@ interface KantorActivityItem {
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     const now = new Date();
     const [activities, events, agents, activeTasks, prayerState, briefingState, resting, routineSettings, persisted] = await Promise.all([
       prisma.agentActivity.findMany({

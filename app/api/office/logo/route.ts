@@ -1,3 +1,4 @@
+import { uploadImageHeaders } from '@/lib/file-serve';
 import { legacyPrisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
 import { getTenantClientForCode } from '@/lib/tenant/resolver';
@@ -90,6 +91,8 @@ export async function GET(req: Request) {
     headers: {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'public, max-age=3600',
+      // K-2: SVG lama/media disajikan CSP sandbox + nosniff.
+      ...uploadImageHeaders(ext),
     },
   });
 }

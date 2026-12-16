@@ -6,7 +6,7 @@
 // Kemenag, lalu di-cache ke DailyPrayerSchedule. Koreksi waktu
 // (adjustmentMinutes) diterapkan saat dibaca. Guard: auth + modul
 // 'kantor' (sama seperti GET /api/kantor/office).
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   getNextPrayer,
@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
 
     const [schedule, next, settings] = await Promise.all([
       getTodaySchedule(ctx.organizationId),

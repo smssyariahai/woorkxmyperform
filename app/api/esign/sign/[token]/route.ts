@@ -1,3 +1,4 @@
+import { hashToken } from '@/lib/token-hash';
 import { prisma } from '@/lib/db';
 import { apiOk, apiErr } from '@/lib/utils';
 import { isTokenValid } from '@/lib/esign/tokens';
@@ -33,7 +34,7 @@ export async function GET(req: Request, { params }: { params: { token: string } 
       return apiErr('Terlalu banyak percobaan. Coba lagi dalam satu menit.', 429);
     }
     const signer = await prisma.esignSigner.findFirst({
-      where: { accessToken: params.token },
+      where: { accessToken: hashToken(params.token) },
       include: {
         document: {
           select: {

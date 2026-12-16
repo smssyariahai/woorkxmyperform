@@ -108,7 +108,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             // — digabung belakangan via `attachParticipantUsers`.
             include: {
               guestToken: {
-                select: { accessToken: true, tokenExpiresAt: true, revokedAt: true, scope: true },
+                select: { tokenExpiresAt: true, revokedAt: true, scope: true },
               },
             },
           })
@@ -126,7 +126,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             },
             include: {
               guestToken: {
-                select: { accessToken: true, tokenExpiresAt: true, revokedAt: true, scope: true },
+                select: { tokenExpiresAt: true, revokedAt: true, scope: true },
               },
             },
           })
@@ -241,7 +241,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       data: { role: parsed.data.role },
       include: {
         guestToken: {
-          select: { accessToken: true, tokenExpiresAt: true, revokedAt: true, scope: true },
+          select: { tokenExpiresAt: true, revokedAt: true, scope: true },
         },
       },
     });

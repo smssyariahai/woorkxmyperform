@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { igExchangeCode, igExchangeLongLived, getIgMe } from '@/lib/meta-instagram';
 import { verifyState } from '@/lib/oauth-state';
 import { audit, getClientIp } from '@/lib/audit';
+import { requirePermission } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,18 @@ export async function GET(req: Request) {
   if (err) return fail('Login Instagram dibatalkan.');
   const state = stateRaw ? verifyState(stateRaw) : null;
   if (!state?.orgId || !state?.userId || !code) return fail('State OAuth tidak valid.');
+
+  // K-9 (audit 2026-12-16): callback harus datang dari sesi login yang SAMA
+  // dengan yang memulai OAuth (state.userId/orgId) dan pemegang
+  // SETTINGS_MANAGE — sebelum code ditukar & ChannelAccount ditulis.
+  try {
+    const ctx = await requirePermission('SETTINGS_MANAGE', req);
+    if (ctx.userId !== state.userId || ctx.organizationId !== state.orgId) {
+      return fail('Sesi login tidak cocok dengan permintaan hubungkan Instagram. Silakan ulangi dari halaman Saluran.');
+    }
+  } catch {
+    return fail('Anda tidak memiliki akses mengelola channel kantor.');
+  }
 
   try {
     const short = await igExchangeCode(code);

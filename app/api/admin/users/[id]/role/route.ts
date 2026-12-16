@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requirePermission, getUserPermissions, assertCanGrant } from '@/lib/auth-helpers';
+import { requirePermission, getUserPermissions, assertCanGrant, getFreshMemberRoleName } from '@/lib/auth-helpers';
 import { syncMemberRoleStores } from '@/lib/tenant/member-identity';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -34,6 +34,19 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     // Anti-eskalasi: hanya boleh memberi role dengan permission yang dimiliki
     const granterKeys = await getUserPermissions(ctx);
     assertCanGrant(granterKeys, role.permissions.map((rp) => rp.permission.key));
+
+    // K-31: proteksi OWNER sama seperti jalur team — role kustom
+    // berpermission lengkap pun tidak boleh memberi/mengutak-atik
+    // OWNER bila pemberi bukan OWNER (role segar dari DB).
+    const freshRole = (await getFreshMemberRoleName(ctx)) ?? ctx.role;
+    if (!ctx.isSuperAdmin && freshRole !== 'OWNER') {
+      if (role.name === 'OWNER') {
+        return apiErr('Hanya owner yang dapat memberikan role owner.', 403);
+      }
+      if (membership.role.name === 'OWNER') {
+        return apiErr('Hanya owner yang dapat mengubah akun owner lain.', 403);
+      }
+    }
 
     // Tidak boleh mengubah role sendiri (cegah lockout / eskalasi mandiri)
     if (membership.userId === ctx.userId) {

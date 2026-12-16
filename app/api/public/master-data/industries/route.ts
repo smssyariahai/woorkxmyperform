@@ -1,3 +1,4 @@
+import { cachedPublic, publicReadRateLimit, PUBLIC_CACHE_TTL_MS } from '@/lib/public-cache';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
 import { MASTER_INDUSTRIES } from '@/lib/perusahaan/master-data-seed';
@@ -46,14 +47,18 @@ function toRow(r: {
  * form tetap jalan (sumber kebenaran yang sama dengan seed).
  */
 export async function GET(req: Request) {
+  const limited = await publicReadRateLimit(req);
+  if (limited) return limited;
   try {
     const q = new URL(req.url).searchParams.get('q')?.trim().toLowerCase() || '';
     let rows: IndustryRow[];
     try {
-      const data = await masterPrisma.masterIndustry.findMany({
-        where: { isActive: true },
-        orderBy: { sortOrder: 'asc' },
-      });
+      const data = await cachedPublic('master-data:industries', PUBLIC_CACHE_TTL_MS, () =>
+        masterPrisma.masterIndustry.findMany({
+          where: { isActive: true },
+          orderBy: { sortOrder: 'asc' },
+        }),
+      );
       rows = data.map(toRow);
     } catch (e) {
       console.warn('[master-data/industries] DB belum termigrasi, pakai data seed:', e);

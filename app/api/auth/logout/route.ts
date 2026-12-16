@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { legacyPrisma as prisma } from '@/lib/db';
+import { revokeAllSessions } from '@/lib/session-revocation';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,8 +20,10 @@ export const dynamic = 'force-dynamic';
 //   3. redirect PENUH (303) ke pintu login yang benar, dengan
 //      Cache-Control no-store supaya browser tidak menampilkan halaman
 //      lama dari cache saat tombol Back ditekan.
-// JWT bersifat stateless: begitu cookie terhapus, sesi hilang — tidak ada
-// lagi yang bisa "nyangkut".
+// K-4 (Fase 2 audit): logout juga menaikkan tokenVersion pengguna,
+// sehingga salinan cookie lama (perangkat lain / tercuri) ditolak
+// requireAuth walau JWT-nya belum kedaluwarsa. Artinya logout di satu
+// perangkat mengeluarkan akun ini dari semua perangkat.
 const SESSION_COOKIE_NAMES = [
   '__Secure-authjs.session-token',
   'authjs.session-token',
@@ -36,8 +39,10 @@ export async function GET(req: Request) {
   try {
     const session = await auth();
     const userId = (session?.user as any)?.id as string | undefined;
+    const email = (session?.user as any)?.email as string | undefined;
     if (userId) {
       await prisma.session.deleteMany({ where: { userId } });
+      await revokeAllSessions({ userId, email });
     }
   } catch {
     /* abaikan — penghapusan cookie di bawah tetap jalan */

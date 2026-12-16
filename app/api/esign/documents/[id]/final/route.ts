@@ -1,3 +1,4 @@
+import { hashToken } from '@/lib/token-hash';
 import { prisma } from '@/lib/db';
 import { requirePermission, getAuthContext } from '@/lib/auth-helpers';
 import { apiErr } from '@/lib/utils';
@@ -37,7 +38,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     // Jalur 2: token signer yang valid.
     if (!doc && token) {
       const signer = await prisma.esignSigner.findFirst({
-        where: { documentId: params.id, accessToken: token },
+        where: { documentId: params.id, accessToken: hashToken(token) },
         select: { documentId: true, tokenExpiresAt: true },
       });
       if (signer && isTokenValid(signer.tokenExpiresAt)) {

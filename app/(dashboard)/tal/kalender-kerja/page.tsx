@@ -363,7 +363,7 @@ export default function KalenderKerjaPage() {
 
           {viewMode === 'calendar' ? (
             <div>
-              <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500 mb-1">
+              <div className="grid grid-cols-7 gap-1 text-center text-[12px] font-bold text-slate-500 mb-1">
                 {DAYS_SHORT.map((d) => (<div key={d} className="py-1">{d}</div>))}
               </div>
               <div className="grid grid-cols-7 gap-1">
@@ -384,14 +384,14 @@ export default function KalenderKerjaPage() {
                       } ${hol ? 'bg-red-50/60' : ''}`}
                     >
                       <div className={`text-xs font-bold ${isToday ? 'text-blue-700' : 'text-slate-800'}`}>{Number(ds.slice(8))}</div>
-                      {hol && <div className="text-[10px] leading-tight text-red-700 font-semibold truncate" title={hol.title}>{hol.title}</div>}
+                      {hol && <div className="text-[12px] leading-tight text-red-700 font-semibold truncate" title={hol.title}>{hol.title}</div>}
                       {dayCuti.length > 0 && (
-                        <div className="text-[10px] leading-tight text-amber-700 font-semibold flex items-center gap-0.5">
+                        <div className="text-[12px] leading-tight text-amber-700 font-semibold flex items-center gap-0.5">
                           <Palmtree size={10} /> Cuti{dayCuti.length > 1 ? ` (${dayCuti.length})` : ''}
                         </div>
                       )}
                       {dayTasks.length > 0 && (
-                        <div className="text-[10px] leading-tight text-slate-500">
+                        <div className="text-[12px] leading-tight text-slate-500">
                           {done}/{dayTasks.length} task
                         </div>
                       )}
@@ -399,7 +399,7 @@ export default function KalenderKerjaPage() {
                   );
                 })}
               </div>
-              <p className="text-xs text-slate-400 mt-2">
+              <p className="text-xs text-slate-500 mt-2">
                 Keterangan: merah = hari libur · <Palmtree size={11} className="inline" /> = cuti · angka task = tugas harian Anda pada tanggal itu (bila route task tersedia).
               </p>
             </div>
@@ -407,7 +407,7 @@ export default function KalenderKerjaPage() {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
-                  <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input value={listSearch} onChange={(e) => setListSearch(e.target.value)} placeholder="Cari libur..." className="text-sm border border-slate-200 rounded-lg pl-7 pr-2 py-1.5" />
                 </div>
                 <select value={listCategory} onChange={(e) => setListCategory(e.target.value as any)} className="text-sm border border-slate-200 rounded-lg px-2 py-1.5 bg-white">
@@ -424,7 +424,7 @@ export default function KalenderKerjaPage() {
                 )}
               </div>
               <div className="divide-y divide-slate-100">
-                {holidaysInYear.length === 0 && <div className="text-sm text-slate-400 py-3">Belum ada hari libur pada tahun ini.</div>}
+                {holidaysInYear.length === 0 && <div className="text-sm text-slate-500 py-3">Belum ada hari libur pada tahun ini.</div>}
                 {holidaysInYear.map((h) => (
                   <div key={h.id} className="py-2 flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -545,7 +545,7 @@ export default function KalenderKerjaPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Simulasi Kalkulator Hari Kerja</h3>
-                <p className="text-[11px] text-slate-500">Uji coba perhitungan H+X dengan libur aktif</p>
+                <p className="text-[12px] text-slate-500">Uji coba perhitungan H+X dengan libur aktif</p>
               </div>
             </div>
             <div className="space-y-3">
@@ -579,19 +579,19 @@ export default function KalenderKerjaPage() {
               </div>
               {simResult && (
                 <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Hasil Perhitungan Deadline</span>
+                  <span className="text-[12px] font-bold uppercase tracking-wider text-amber-800">Hasil Perhitungan Deadline</span>
                   <div className="text-lg font-black text-amber-950">{simResult.deadlineDateStr}</div>
                   {simResult.skippedHolidays.length > 0 ? (
-                    <div className="text-[11px] text-amber-800 pt-1 border-t border-amber-200/80">
+                    <div className="text-[12px] text-amber-800 pt-1 border-t border-amber-200/80">
                       <p className="font-semibold mb-1">Hari Libur yang Dilewati (Dikecualikan):</p>
-                      <ul className="list-disc list-inside space-y-0.5 text-[10px] text-amber-900">
+                      <ul className="list-disc list-inside space-y-0.5 text-[12px] text-amber-900">
                         {simResult.skippedHolidays.map((h, i) => (
                           <li key={i}>{h}</li>
                         ))}
                       </ul>
                     </div>
                   ) : (
-                    <p className="text-[11px] text-amber-700 pt-1">Tidak melewati hari libur nasional tambahan.</p>
+                    <p className="text-[12px] text-amber-700 pt-1">Tidak melewati hari libur nasional tambahan.</p>
                   )}
                 </div>
               )}
@@ -618,7 +618,7 @@ export default function KalenderKerjaPage() {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900">{holModal.id ? 'Ubah Hari Libur' : 'Tambah Hari Libur'}</h3>
-              <button onClick={() => setHolModal(null)} className="p-1 text-slate-400 hover:text-slate-700"><X size={18} /></button>
+              <button onClick={() => setHolModal(null)} className="p-1 text-slate-500 hover:text-slate-700"><X size={18} /></button>
             </div>
             <div className="p-5 space-y-3">
               <div>
@@ -679,10 +679,10 @@ export default function KalenderKerjaPage() {
                 <div className="p-2 bg-amber-100 text-amber-700 rounded-xl"><Palmtree size={20} /></div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">{cutiModal.existing ? 'Kelola Status Cuti' : 'Tandai Sebagai Hari Cuti'}</h3>
-                  <p className="text-[11px] text-amber-800 font-semibold">Tanggal: {cutiModal.date}</p>
+                  <p className="text-[12px] text-amber-800 font-semibold">Tanggal: {cutiModal.date}</p>
                 </div>
               </div>
-              <button onClick={() => setCutiModal(null)} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"><X size={18} /></button>
+              <button onClick={() => setCutiModal(null)} className="p-1 text-slate-500 hover:text-slate-700 rounded-lg"><X size={18} /></button>
             </div>
             <div className="p-5 space-y-3.5">
               {(tasksByDate.get(cutiModal.date) || []).length > 0 && !cutiModal.existing && (

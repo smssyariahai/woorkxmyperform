@@ -1,3 +1,4 @@
+import { hashToken } from '@/lib/token-hash';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
@@ -34,7 +35,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     //    tidak bergantung pada organisasi aktif sesi login. 404 generik
     //    HANYA bila token memang tidak dikenal.
     const signer = await prisma.esignSigner.findFirst({
-      where: { documentId: params.id, accessToken: token },
+      where: { documentId: params.id, accessToken: hashToken(token) },
       include: {
         document: {
           select: {

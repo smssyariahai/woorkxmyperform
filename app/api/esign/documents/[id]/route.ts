@@ -5,7 +5,8 @@ import { audit } from '@/lib/audit';
 import { esignAudit } from '@/lib/esign/audit';
 import { esignDocumentSchema } from '@/lib/validation';
 import { isSignerTurn } from '@/lib/esign/workflow';
-import { isTokenValid } from '@/lib/esign/tokens';
+import { assertEsignDocumentOwner } from '@/lib/esign/ownership';
+import { isTokenValid, rotateSignerToken } from '@/lib/esign/tokens';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     // tidak beredar di respons saat tidak bisa dipakai.
     const mySigner = await prisma.esignSigner.findFirst({
       where: { documentId: item.id, userId: ctx.userId },
-      select: { accessToken: true, tokenExpiresAt: true, signingStatus: true, signingOrder: true, signingGroup: true },
+      select: { id: true, accessToken: true, tokenExpiresAt: true, signingStatus: true, signingOrder: true, signingGroup: true },
     });
     const signing = ['PENDING_SIGNATURE', 'PARTIALLY_SIGNED'].includes(item.status);
     const mySigningStatus = mySigner?.signingStatus ?? null;
@@ -67,10 +68,16 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       isSignerTurn(item.workflowType, mySigner, item.signers);
     const myWaiting =
       signing && mySigner?.signingStatus === 'PENDING' && !isSignerTurn(item.workflowType, mySigner, item.signers);
+    // K-12: token tersimpan sebagai hash; untuk giliran viewer sendiri
+    // terbitkan token segar (rotasi) — tautan WA lama berhenti berlaku,
+    // tanda tangan dari halaman ini memakai token baru ini.
+    const mySignToken = myTurn
+      ? await rotateSignerToken(prisma as any, mySigner!.id).catch(() => null)
+      : null;
     return apiOk({
       item,
       viewerUserId: ctx.userId,
-      mySignToken: myTurn ? mySigner!.accessToken : null,
+      mySignToken,
       mySigningStatus,
       myTurn,
       myWaiting,
@@ -90,6 +97,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const ctx = await requirePermission('ESIGN_MANAGE');
     const cur = await findOne(ctx, params.id);
     if (!cur) return apiErr('Dokumen tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, cur); // K-30
     const parsed = esignDocumentSchema.partial().safeParse(await req.json());
     if (!parsed.success) return apiErr('Data tidak valid.', 422, parsed.error.flatten().fieldErrors);
     const d = parsed.data;
@@ -164,6 +172,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     const ctx = await requirePermission('ESIGN_MANAGE');
     const cur = await findOne(ctx, params.id);
     if (!cur) return apiErr('Dokumen tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, cur); // K-30
     if (cur.status !== 'DRAFT') {
       return apiErr('Dokumen hanya dapat dihapus saat masih DRAFT.', 409);
     }

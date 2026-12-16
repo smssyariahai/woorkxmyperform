@@ -7,7 +7,7 @@
 // Guard: auth + modul 'kantor' (tidak ada permission KANTOR_* di v1).
 import { prisma } from '@/lib/db';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   KANTOR_KANBAN_MAP,
@@ -57,7 +57,7 @@ function kanbanStatus(status: string) {
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
 
     const [agents, activeTasks, activities, runningTasks, pendingApprovals, prayerState, briefingState, resting, briefingSettings, prayerSettings, workstationAssignments, routineSettings, activityStates] = await Promise.all([
       tprisma.agent.findMany({

@@ -9,7 +9,7 @@
 // Guard: auth + modul 'kantor'.
 import { prisma } from '@/lib/db';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess, getFreshMemberRoleName } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { createLayout, type LayoutAgent } from '@/components/kantor/scene/office3d-layout';
 
@@ -64,7 +64,7 @@ async function knownWorkstationIds(organizationId: string): Promise<Set<string>>
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     const assignments = await tprisma.agentWorkstationAssignment.findMany({
       where: { organizationId: ctx.organizationId },
       include: {
@@ -99,7 +99,12 @@ export async function GET() {
 export async function PUT(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
+    // K-46: memindahkan workstation agent = tindakan pengelola.
+    const freshRole = await getFreshMemberRoleName(ctx);
+    if (!ctx.isSuperAdmin && freshRole !== 'OWNER' && freshRole !== 'ADMIN') {
+      return apiErr('Hanya OWNER/ADMIN yang dapat mengubah assignment workstation.', 403);
+    }
     const body = (await req.json().catch(() => null)) as { agentId?: unknown; workstationId?: unknown } | null;
     const agentId = typeof body?.agentId === 'string' ? body.agentId : '';
     const workstationId = typeof body?.workstationId === 'string' ? body.workstationId : '';

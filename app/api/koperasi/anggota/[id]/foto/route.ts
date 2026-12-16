@@ -59,6 +59,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     headers: {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'private, max-age=3600',
+      'X-Content-Type-Options': 'nosniff', // K-41
+      'Content-Security-Policy': 'sandbox',
     },
   });
 }

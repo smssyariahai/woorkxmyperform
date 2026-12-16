@@ -5,6 +5,7 @@ import { audit, getClientIp } from '@/lib/audit';
 import { esignAudit } from '@/lib/esign/audit';
 import { sha256 } from '@/lib/esign/hash';
 import { extractAndStoreDocumentText } from '@/lib/esign/extract-text';
+import { assertEsignDocumentOwner } from '@/lib/esign/ownership';
 import { writeFile, mkdir, unlink } from 'fs/promises';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
@@ -19,9 +20,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const ctx = await requirePermission('ESIGN_CREATE');
     const doc = await prisma.esignDocument.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
-      select: { id: true, title: true, documentNumber: true, status: true, originalFilePath: true },
+      select: { id: true, title: true, documentNumber: true, status: true, originalFilePath: true, createdById: true },
     });
     if (!doc) return apiErr('Dokumen tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, doc); // K-30
     if (doc.status !== 'DRAFT') {
       return apiErr('File hanya dapat diunggah saat dokumen masih DRAFT.', 409);
     }

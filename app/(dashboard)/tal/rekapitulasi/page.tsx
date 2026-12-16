@@ -19,6 +19,9 @@
 //   disembunyikan bila API gagal, agar halaman tidak ikut rusak.
 'use client';
 
+import { escapeHtml } from '@/lib/html-escape'; // K-20
+import { toCsv } from '@/lib/csv'; // K-40
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import {
@@ -545,7 +548,7 @@ export default function TalRekapitulasiPage() {
       if (periodType === 'weekly') {
         const dataToExport = weeklyRecapRows.map((r, idx) => ({
           No: idx + 1,
-          Bulan: `${r.monthName} ${r.weekYear}`,
+          Bulan: `${escapeHtml(r.monthName)} ${r.weekYear}`,
           Week: r.label,
           'Nilai Planning Mingguan': r.weeklyPlanScore,
           'Nilai Realisasi Mingguan (%)': r.weeklyRealisasiScore,
@@ -631,8 +634,8 @@ export default function TalRekapitulasiPage() {
 
         rows = weeklyRecapRows.map((r, idx) => [
           idx + 1,
-          `"${r.monthName} ${r.weekYear}"`,
-          `"${r.label}"`,
+          `"${escapeHtml(r.monthName)} ${r.weekYear}"`,
+          `"${escapeHtml(r.label)}"`,
           r.weeklyPlanScore,
           r.weeklyRealisasiScore,
           r.weeklyReportScore,
@@ -668,15 +671,15 @@ export default function TalRekapitulasiPage() {
 
           return [
             idx + 1,
-            `"${t.type}"`,
-            `"${periode}"`,
-            `"${(t.title || '').replace(/"/g, '""')}"`,
-            `"${t.category === 'result' ? 'Result' : 'Non Result'}"`,
-            `"${targetStr}"`,
-            `"${realisasiStr}"`,
-            `"${t.priority}"`,
-            `"${t.status}"`,
-            `"${(t.notes || '').replace(/"/g, '""')}"`,
+            t.type,
+            periode,
+            t.title || '',
+            t.category === 'result' ? 'Result' : 'Non Result',
+            targetStr,
+            realisasiStr,
+            t.priority,
+            t.status,
+            t.notes || '',
           ];
         });
 
@@ -686,7 +689,7 @@ export default function TalRekapitulasiPage() {
             : `TAL_Rekapitulasi_${periodType}_${currentYear}.csv`;
       }
 
-      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((row) => row.join(','))].join('\r\n');
+      const csvContent = '\uFEFF' + toCsv([headers, ...rows]); // K-40 anti formula-injection
 
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -728,8 +731,8 @@ export default function TalRekapitulasiPage() {
           tableRowsHtml += `
             <tr style="border-bottom: 1px solid #cbd5e1; font-size: 11px;">
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1;">${idx + 1}</td>
-              <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1; font-weight: bold;">${r.monthName} ${r.weekYear}</td>
-              <td style="padding: 6px 8px; text-align: center; border-right: 2px solid #64748b; font-weight: bold;">${r.label}</td>
+              <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1; font-weight: bold;">${escapeHtml(r.monthName)} ${r.weekYear}</td>
+              <td style="padding: 6px 8px; text-align: center; border-right: 2px solid #64748b; font-weight: bold;">${escapeHtml(r.label)}</td>
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1;">${r.weeklyPlanScore}</td>
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1; font-weight: bold;">${r.weeklyRealisasiScore}%</td>
               <td style="padding: 6px 8px; text-align: center; border-right: 1px solid #cbd5e1;">${r.weeklyReportScore}</td>
@@ -758,7 +761,7 @@ export default function TalRekapitulasiPage() {
             </head>
             <body>
               <h1>TAL: Rekapitulasi Matriks Nilai Task Mingguan & Harian</h1>
-              <p class="meta">Karyawan: <strong>${currentUserName || currentUserEmail}</strong> | Rentang Periode: <strong>${startLabel} s/d ${endLabel}</strong> (${weeklyRecapRows.length} Pekan) | Dicetak: ${printDate}</p>
+              <p class="meta">Karyawan: <strong>${escapeHtml(currentUserName || currentUserEmail)}</strong> | Rentang Periode: <strong>${startLabel} s/d ${endLabel}</strong> (${weeklyRecapRows.length} Pekan) | Dicetak: ${printDate}</p>
               <table>
                 <thead>
                   <tr>
@@ -816,12 +819,12 @@ export default function TalRekapitulasiPage() {
           tableRowsHtml += `
             <tr style="border-bottom: 1px solid #cbd5e1; font-size: 11px;">
               <td style="padding: 6px 8px; text-align: center;">${idx + 1}</td>
-              <td style="padding: 6px 8px; font-weight: bold;">[${t.type}] ${periode}</td>
-              <td style="padding: 6px 8px;">${t.title}</td>
+              <td style="padding: 6px 8px; font-weight: bold;">[${escapeHtml(t.type)}] ${escapeHtml(periode)}</td>
+              <td style="padding: 6px 8px;">${escapeHtml(t.title)}</td>
               <td style="padding: 6px 8px; text-align: center;">${t.category === 'result' ? 'Result' : 'Non Result'}</td>
-              <td style="padding: 6px 8px; text-align: center;">${targetStr} &rarr; <strong>${realisasiStr}</strong></td>
-              <td style="padding: 6px 8px; text-align: center;">${t.priority}</td>
-              <td style="padding: 6px 8px; text-align: center;">${t.status}</td>
+              <td style="padding: 6px 8px; text-align: center;">${escapeHtml(targetStr)} &rarr; <strong>${escapeHtml(realisasiStr)}</strong></td>
+              <td style="padding: 6px 8px; text-align: center;">${escapeHtml(t.priority)}</td>
+              <td style="padding: 6px 8px; text-align: center;">${escapeHtml(t.status)}</td>
             </tr>
           `;
         });
@@ -842,7 +845,7 @@ export default function TalRekapitulasiPage() {
             </head>
             <body>
               <h1>TAL: Daftar Rincian Tugas & Evaluasi</h1>
-              <p class="meta">Karyawan: <strong>${currentUserName || currentUserEmail}</strong> | Tipe: <strong>${periodType.toUpperCase()}</strong> | Dicetak: ${printDate}</p>
+              <p class="meta">Karyawan: <strong>${escapeHtml(currentUserName || currentUserEmail)}</strong> | Tipe: <strong>${periodType.toUpperCase()}</strong> | Dicetak: ${printDate}</p>
               <table>
                 <thead>
                   <tr>
@@ -887,7 +890,7 @@ export default function TalRekapitulasiPage() {
       >
         <Download size={14} className="text-slate-600" />
         <span>Export</span>
-        <ChevronDown size={13} className={`text-slate-400 transition-transform duration-200 ${isExportOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown size={13} className={`text-slate-500 transition-transform duration-200 ${isExportOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isExportOpen && (
@@ -979,21 +982,21 @@ export default function TalRekapitulasiPage() {
             /* TAB HARIAN: Filter Tanggal Awal dan Akhir (1 Baris penuh di HP) */
             <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap bg-slate-50 border border-slate-200/90 p-1.5 rounded-2xl w-full sm:w-auto">
               <TalDatePicker label="Awal" value={dailyStartDate} onChange={setDailyStartDate} className="flex-1 sm:flex-initial" />
-              <span className="hidden sm:inline text-slate-400 font-bold text-xs self-end mb-2">s/d</span>
+              <span className="hidden sm:inline text-slate-500 font-bold text-xs self-end mb-2">s/d</span>
               <TalDatePicker label="Akhir" value={dailyEndDate} onChange={setDailyEndDate} className="flex-1 sm:flex-initial" />
             </div>
           ) : periodType === 'weekly' || periodType === 'monthly' ? (
             /* TAB MINGGUAN & BULANAN: Filter Bulan & Tahun Awal dan Akhir (1 Baris penuh di HP) */
             <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap bg-slate-50 border border-slate-200/90 p-1.5 rounded-2xl w-full sm:w-auto">
               <MonthYearPicker label="Awal" value={startFilter} onChange={setStartFilter} className="flex-1 sm:flex-initial" />
-              <span className="hidden sm:inline text-slate-400 font-bold text-xs self-end mb-2">s/d</span>
+              <span className="hidden sm:inline text-slate-500 font-bold text-xs self-end mb-2">s/d</span>
               <MonthYearPicker label="Akhir" value={endFilter} onChange={setEndFilter} className="flex-1 sm:flex-initial" />
             </div>
           ) : periodType === 'yearly' ? (
             /* TAB TAHUNAN: Filter Tahun Awal dan Akhir */
             <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap bg-slate-50 border border-slate-200/90 p-1.5 rounded-2xl w-full sm:w-auto">
               <YearPicker label="Awal" value={startYearFilter} onChange={setStartYearFilter} className="flex-1 sm:flex-initial" />
-              <span className="hidden sm:inline text-slate-400 font-bold text-xs self-end mb-2">s/d</span>
+              <span className="hidden sm:inline text-slate-500 font-bold text-xs self-end mb-2">s/d</span>
               <YearPicker label="Akhir" value={endYearFilter} onChange={setEndYearFilter} className="flex-1 sm:flex-initial" />
             </div>
           ) : null}
@@ -1003,51 +1006,51 @@ export default function TalRekapitulasiPage() {
       {/* KPI Cards Row (Compact Grid) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-2xs">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">
+          <span className="text-[12px] font-bold text-slate-500 uppercase tracking-tight">
             {periodType === 'weekly' ? 'Total Pekan' : 'Total Tugas'}
           </span>
           <p className="text-xl font-extrabold text-slate-900 mt-1">
             {periodType === 'weekly' ? weeklyRecapRows.length : stats.total}
           </p>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[12px] text-slate-500">
             {periodType === 'weekly' ? `${stats.total} tugas terdaftar` : 'Semua tugas terdaftar'}
           </span>
         </div>
 
         <div className="bg-white rounded-xl border border-emerald-200/80 p-3 shadow-2xs bg-emerald-50/20">
-          <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-tight">
+          <span className="text-[12px] font-bold text-emerald-700 uppercase tracking-tight">
             {periodType === 'weekly' ? 'Rata-Rata TAL' : 'Selesai (Done)'}
           </span>
           <p className="text-xl font-extrabold text-emerald-700 mt-1">
             {periodType === 'weekly' ? `${stats.avgNilaiTal}%` : stats.done}
           </p>
-          <span className="text-[10px] text-emerald-600 font-semibold">
+          <span className="text-[12px] text-emerald-600 font-semibold">
             {periodType === 'weekly' ? 'Rata-rata Nilai TAL' : `${stats.completionRate}% Tingkat Selesai`}
           </span>
         </div>
 
         <div className="bg-white rounded-xl border border-amber-200/80 p-3 shadow-2xs bg-amber-50/20">
-          <span className="text-[10px] font-bold text-amber-700 uppercase tracking-tight">On Progress</span>
+          <span className="text-[12px] font-bold text-amber-700 uppercase tracking-tight">On Progress</span>
           <p className="text-xl font-extrabold text-amber-700 mt-1">{stats.onProgress}</p>
-          <span className="text-[10px] text-amber-600 font-semibold">Sedang dikerjakan</span>
+          <span className="text-[12px] text-amber-600 font-semibold">Sedang dikerjakan</span>
         </div>
 
         <div className="bg-white rounded-xl border border-orange-200/80 p-3 shadow-2xs bg-orange-50/20">
-          <span className="text-[10px] font-bold text-orange-700 uppercase tracking-tight">Pending</span>
+          <span className="text-[12px] font-bold text-orange-700 uppercase tracking-tight">Pending</span>
           <p className="text-xl font-extrabold text-orange-700 mt-1">{stats.pending}</p>
-          <span className="text-[10px] text-orange-600 font-semibold">Tertunda / kendala</span>
+          <span className="text-[12px] text-orange-600 font-semibold">Tertunda / kendala</span>
         </div>
 
         <div className="bg-white rounded-xl border border-blue-200/80 p-3 shadow-2xs bg-blue-50/20">
-          <span className="text-[10px] font-bold text-blue-700 uppercase tracking-tight">To Do</span>
+          <span className="text-[12px] font-bold text-blue-700 uppercase tracking-tight">To Do</span>
           <p className="text-xl font-extrabold text-blue-700 mt-1">{stats.todo}</p>
-          <span className="text-[10px] text-blue-600 font-semibold">Belum dimulai</span>
+          <span className="text-[12px] text-blue-600 font-semibold">Belum dimulai</span>
         </div>
 
         <div className="bg-white rounded-xl border border-indigo-200/80 p-3 shadow-2xs bg-indigo-50/20">
-          <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-tight">Target Result</span>
+          <span className="text-[12px] font-bold text-indigo-700 uppercase tracking-tight">Target Result</span>
           <p className="text-xl font-extrabold text-indigo-700 mt-1">{stats.resultCount}</p>
-          <span className="text-[10px] text-indigo-600 font-semibold">{stats.nonResultCount} Non-Result</span>
+          <span className="text-[12px] text-indigo-600 font-semibold">{stats.nonResultCount} Non-Result</span>
         </div>
       </div>
 
@@ -1157,7 +1160,7 @@ export default function TalRekapitulasiPage() {
       )}
 
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs py-12 text-center text-xs text-slate-400">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs py-12 text-center text-xs text-slate-500">
           Memuat data rekapitulasi...
         </div>
       ) : (
@@ -1180,7 +1183,7 @@ export default function TalRekapitulasiPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] text-slate-700 uppercase tracking-tight">
+                      <tr className="bg-slate-100/90 border-b border-slate-200 text-[12px] text-slate-700 uppercase tracking-tight">
                         {/* Kolom 1: Bulan (Sebelah Kiri Week) */}
                         <th
                           rowSpan={2}
@@ -1221,7 +1224,7 @@ export default function TalRekapitulasiPage() {
                           Nilai TAL Mingguan
                         </th>
                       </tr>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] text-slate-600 uppercase tracking-tight">
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[12px] text-slate-600 uppercase tracking-tight">
                         <th className="py-2 px-2.5 text-center border-r border-slate-200 whitespace-nowrap">Plan</th>
                         <th className="py-2 px-2.5 text-center border-r border-slate-200 whitespace-nowrap">Realisasi</th>
                         <th className="py-2 px-2.5 text-center border-r border-slate-200 whitespace-nowrap">Report</th>
@@ -1238,7 +1241,7 @@ export default function TalRekapitulasiPage() {
                     <tbody className="divide-y divide-slate-100">
                       {weeklyRecapRows.length === 0 ? (
                         <tr>
-                          <td colSpan={10} className="py-10 text-center text-slate-400 text-xs">
+                          <td colSpan={10} className="py-10 text-center text-slate-500 text-xs">
                             Tidak ada data pekan untuk rentang filter yang dipilih.
                           </td>
                         </tr>
@@ -1332,19 +1335,19 @@ export default function TalRekapitulasiPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
                   <div className="bg-white p-3 rounded-xl border border-slate-200/80 space-y-1">
                     <span className="font-bold text-blue-900">Nilai Task Mingguan</span>
-                    <p className="text-slate-600 text-[11px]">
+                    <p className="text-slate-600 text-[12px]">
                       = (Planning × 40%) + (Realisasi × 40%) + (Reporting × 20%)
                     </p>
                   </div>
 
                   <div className="bg-white p-3 rounded-xl border border-slate-200/80 space-y-1">
                     <span className="font-bold text-amber-900">Nilai Task Harian</span>
-                    <p className="text-slate-600 text-[11px]">= (Avg Realisasi × 66,67%) + (Avg Report × 33,33%)</p>
+                    <p className="text-slate-600 text-[12px]">= (Avg Realisasi × 66,67%) + (Avg Report × 33,33%)</p>
                   </div>
 
                   <div className="bg-white p-3 rounded-xl border border-emerald-200/80 bg-emerald-50/20 space-y-1">
                     <span className="font-bold text-emerald-900">Nilai TAL Mingguan</span>
-                    <p className="text-emerald-800 text-[11px] font-medium">
+                    <p className="text-emerald-800 text-[12px] font-medium">
                       = (Nilai Task Mingguan × 40%) + (Nilai Task Harian × 60%)
                     </p>
                   </div>
@@ -1399,7 +1402,7 @@ export default function TalRekapitulasiPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[12px] font-bold text-slate-600 uppercase tracking-wider">
                       <th className="py-2.5 px-3 w-10 text-center">No</th>
                       <th className="py-2.5 px-3">Tipe &amp; Tanggal/Pekan</th>
                       <th className="py-2.5 px-3">Judul Tugas</th>
@@ -1412,14 +1415,14 @@ export default function TalRekapitulasiPage() {
                   <tbody>
                     {tasks.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-slate-400 text-xs">
+                        <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
                           Tidak ada data tugas untuk periode yang dipilih.
                         </td>
                       </tr>
                     ) : (
                       tasks.map((task, idx) => (
                         <tr key={task.id} className="border-b border-slate-100 hover:bg-slate-50 transition">
-                          <td className="py-2.5 px-3 text-center text-slate-400 font-medium">{idx + 1}</td>
+                          <td className="py-2.5 px-3 text-center text-slate-500 font-medium">{idx + 1}</td>
                           <td className="py-2.5 px-3 whitespace-nowrap font-medium text-slate-700">
                             <span className="capitalize font-bold text-blue-600">[{task.type}]</span>{' '}
                             {task.date ||
@@ -1430,16 +1433,16 @@ export default function TalRekapitulasiPage() {
                           <td className="py-2.5 px-3 font-semibold text-slate-800">
                             {task.title}
                             {task.notes && (
-                              <p className="text-[11px] text-slate-400 font-normal truncate max-w-sm">{task.notes}</p>
+                              <p className="text-[12px] text-slate-500 font-normal truncate max-w-sm">{task.notes}</p>
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             {task.category === 'result' ? (
-                              <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded font-bold">
+                              <span className="text-[12px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded font-bold">
                                 Result
                               </span>
                             ) : (
-                              <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">
+                              <span className="text-[12px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">
                                 Non Result
                               </span>
                             )}

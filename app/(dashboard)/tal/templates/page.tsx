@@ -366,10 +366,10 @@ export default function TalTemplatesPage() {
           </Link>
           <div className="min-w-0 flex items-center gap-2">
             <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">Template Rutinitas Kerja</h1>
-            <span className="hidden sm:inline-flex text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200 shrink-0">
+            <span className="hidden sm:inline-flex text-[12px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200 shrink-0">
               Sub TAL
             </span>
-            <span className="hidden md:inline-flex text-[10px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
+            <span className="hidden md:inline-flex text-[12px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
               {templates.length} Template
             </span>
           </div>
@@ -428,7 +428,7 @@ export default function TalTemplatesPage() {
           {/* Search & Category Filter */}
           <div className="p-2.5 sm:p-3 border-b border-slate-200 bg-white space-y-2">
             <div className="relative">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 type="text"
                 value={searchKeyword}
@@ -440,7 +440,7 @@ export default function TalTemplatesPage() {
                 <button
                   type="button"
                   onClick={() => setSearchKeyword('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
                 >
                   <X size={12} />
                 </button>
@@ -453,7 +453,7 @@ export default function TalTemplatesPage() {
                   key={tag}
                   type="button"
                   onClick={() => setSelectedTag(tag)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer shrink-0 ${
+                  className={`px-2.5 py-1 rounded-md text-[12px] font-semibold transition cursor-pointer shrink-0 ${
                     selectedTag === tag ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
@@ -466,9 +466,9 @@ export default function TalTemplatesPage() {
           {/* Template Cards List */}
           <div className="p-2 sm:p-2.5 space-y-1.5 max-h-[60vh] lg:max-h-[calc(100vh-260px)] overflow-y-auto bg-white">
             {loading ? (
-              <div className="py-8 text-center text-xs text-slate-400">Memuat template...</div>
+              <div className="py-8 text-center text-xs text-slate-500">Memuat template...</div>
             ) : filteredTemplates.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">Tidak ada template ditemukan.</div>
+              <div className="py-8 text-center text-xs text-slate-500">Tidak ada template ditemukan.</div>
             ) : (
               filteredTemplates.map((tmpl) => {
                 const isSelected = selectedTemplateId === tmpl.id;
@@ -494,14 +494,14 @@ export default function TalTemplatesPage() {
                         />
                         <h2 className="text-xs font-bold text-slate-800 truncate">{tmpl.name}</h2>
                       </div>
-                      <span className="text-[10px] font-semibold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
+                      <span className="text-[12px] font-semibold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
                         {tmpl.categoryTag || 'Operasional'}
                       </span>
                     </div>
 
-                    {tmpl.description && <p className="text-[11px] text-slate-500 line-clamp-1 mt-1">{tmpl.description}</p>}
+                    {tmpl.description && <p className="text-[12px] text-slate-500 line-clamp-1 mt-1">{tmpl.description}</p>}
 
-                    <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-200/60 text-[10px] text-slate-500">
+                    <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-200/60 text-[12px] text-slate-500">
                       <div className="flex items-center gap-1.5 font-medium">
                         <span className="bg-white px-1 py-0.5 rounded border border-slate-200">M: {mCount}</span>
                         <span className="bg-white px-1 py-0.5 rounded border border-slate-200">W: {wCount}</span>
@@ -543,7 +543,7 @@ export default function TalTemplatesPage() {
           </div>
 
           {/* Bottom Sidebar Status */}
-          <div className="p-2.5 px-3 border-t border-slate-200 shrink-0 bg-white flex items-center justify-between text-[11px] text-slate-500">
+          <div className="p-2.5 px-3 border-t border-slate-200 shrink-0 bg-white flex items-center justify-between text-[12px] text-slate-500">
             <span>
               Total: <strong>{filteredTemplates.length}</strong> Template
             </span>
@@ -562,11 +562,11 @@ export default function TalTemplatesPage() {
               <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                 {isEditing ? (formId?.startsWith('temp_') || !formId ? 'Buat Template Baru' : 'Edit Template') : formName}
               </h2>
-              <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded shrink-0">
+              <span className="text-[12px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded shrink-0">
                 {formCategory}
               </span>
               {selectedTemplate?.isPreset && !isEditing && (
-                <span className="text-[10px] font-bold bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-200 shrink-0">
+                <span className="text-[12px] font-bold bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-200 shrink-0">
                   Preset
                 </span>
               )}
@@ -625,7 +625,7 @@ export default function TalTemplatesPage() {
           {isEditing && (
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 bg-slate-50/80 rounded-lg border border-slate-200 text-xs">
               <div className="sm:col-span-5 space-y-1">
-                <label className="font-semibold text-slate-700 text-[11px]">Nama Template</label>
+                <label className="font-semibold text-slate-700 text-[12px]">Nama Template</label>
                 <input
                   type="text"
                   value={formName}
@@ -636,7 +636,7 @@ export default function TalTemplatesPage() {
               </div>
 
               <div className="sm:col-span-3 space-y-1">
-                <label className="font-semibold text-slate-700 text-[11px]">Kategori</label>
+                <label className="font-semibold text-slate-700 text-[12px]">Kategori</label>
                 <select
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value)}
@@ -651,7 +651,7 @@ export default function TalTemplatesPage() {
               </div>
 
               <div className="sm:col-span-4 space-y-1">
-                <label className="font-semibold text-slate-700 text-[11px]">Warna Tag</label>
+                <label className="font-semibold text-slate-700 text-[12px]">Warna Tag</label>
                 <div className="flex items-center gap-1.5 pt-0.5">
                   {COLOR_PRESETS.map((c) => (
                     <button
@@ -668,7 +668,7 @@ export default function TalTemplatesPage() {
               </div>
 
               <div className="sm:col-span-12 space-y-1">
-                <label className="font-semibold text-slate-700 text-[11px]">Deskripsi Singkat</label>
+                <label className="font-semibold text-slate-700 text-[12px]">Deskripsi Singkat</label>
                 <input
                   type="text"
                   value={formDescription}
@@ -766,7 +766,7 @@ export default function TalTemplatesPage() {
           {editTab === 'monthly' && (
             <div className="space-y-2">
               {formMonthlyTasks.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">
+                <div className="py-6 text-center text-xs text-slate-500">
                   Belum ada paket target bulanan dalam template ini.
                 </div>
               ) : (
@@ -796,10 +796,10 @@ export default function TalTemplatesPage() {
                               value={task.description || ''}
                               onChange={(e) => updateMonthlyTask(task.id, { description: e.target.value })}
                               placeholder="Deskripsi target bulanan (opsional)..."
-                              className="w-full px-2.5 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              className="w-full px-2.5 py-1 text-[12px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
                             />
                           ) : (
-                            task.description && <p className="text-[11px] text-slate-500">{task.description}</p>
+                            task.description && <p className="text-[12px] text-slate-500">{task.description}</p>
                           )}
                         </div>
 
@@ -814,7 +814,7 @@ export default function TalTemplatesPage() {
                       </div>
 
                       {/* Meta Controls (Category, Priority, Target) */}
-                      <div className="flex items-center gap-2 flex-wrap text-[11px] pt-1 border-t border-slate-200/60">
+                      <div className="flex items-center gap-2 flex-wrap text-[12px] pt-1 border-t border-slate-200/60">
                         {isEditing ? (
                           <>
                             <div className="flex items-center gap-1">
@@ -909,7 +909,7 @@ export default function TalTemplatesPage() {
           {editTab === 'weekly' && (
             <div className="space-y-2">
               {formWeeklyTasks.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">
+                <div className="py-6 text-center text-xs text-slate-500">
                   Belum ada paket target mingguan dalam template ini.
                 </div>
               ) : (
@@ -939,10 +939,10 @@ export default function TalTemplatesPage() {
                               value={task.description || ''}
                               onChange={(e) => updateWeeklyTask(task.id, { description: e.target.value })}
                               placeholder="Deskripsi target mingguan (opsional)..."
-                              className="w-full px-2.5 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              className="w-full px-2.5 py-1 text-[12px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
                             />
                           ) : (
-                            task.description && <p className="text-[11px] text-slate-500">{task.description}</p>
+                            task.description && <p className="text-[12px] text-slate-500">{task.description}</p>
                           )}
                         </div>
 
@@ -957,7 +957,7 @@ export default function TalTemplatesPage() {
                       </div>
 
                       {/* Meta Controls & Parent Linking */}
-                      <div className="flex items-center gap-2 flex-wrap text-[11px] pt-1 border-t border-slate-200/60">
+                      <div className="flex items-center gap-2 flex-wrap text-[12px] pt-1 border-t border-slate-200/60">
                         {isEditing ? (
                           <>
                             <div className="flex items-center gap-1">
@@ -1076,7 +1076,7 @@ export default function TalTemplatesPage() {
           {editTab === 'daily' && (
             <div className="space-y-2">
               {formDailyTasks.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">
+                <div className="py-6 text-center text-xs text-slate-500">
                   Belum ada tugas rutinitas harian dalam template ini.
                 </div>
               ) : (
@@ -1124,7 +1124,7 @@ export default function TalTemplatesPage() {
                               </div>
                             ) : (
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                <span className="px-1.5 py-0.5 rounded text-[12px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                                   {dayName} • {task.time || '08:00'}
                                 </span>
                                 <span className="font-bold text-slate-800">{task.title}</span>
@@ -1137,10 +1137,10 @@ export default function TalTemplatesPage() {
                                 value={task.description || ''}
                                 onChange={(e) => updateDailyTask(task.id, { description: e.target.value })}
                                 placeholder="Deskripsi tugas harian (opsional)..."
-                                className="w-full px-2.5 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                className="w-full px-2.5 py-1 text-[12px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
                               />
                             ) : (
-                              task.description && <p className="text-[11px] text-slate-500 pl-1">{task.description}</p>
+                              task.description && <p className="text-[12px] text-slate-500 pl-1">{task.description}</p>
                             )}
                           </div>
 
@@ -1155,7 +1155,7 @@ export default function TalTemplatesPage() {
                         </div>
 
                         {/* Meta Controls & Parent Weekly Linking */}
-                        <div className="flex items-center gap-2 flex-wrap text-[11px] pt-1 border-t border-slate-200/60">
+                        <div className="flex items-center gap-2 flex-wrap text-[12px] pt-1 border-t border-slate-200/60">
                           {isEditing ? (
                             <>
                               <div className="flex items-center gap-1">
@@ -1208,7 +1208,7 @@ export default function TalTemplatesPage() {
                                   onChange={(e) => updateDailyTask(task.id, { enableReminder: e.target.checked })}
                                   className="rounded text-blue-600 focus:ring-0"
                                 />
-                                <Bell size={11} className={task.enableReminder ? 'text-amber-500' : 'text-slate-400'} />
+                                <Bell size={11} className={task.enableReminder ? 'text-amber-500' : 'text-slate-500'} />
                                 <span>Pengingat</span>
                               </label>
                             </>
@@ -1256,7 +1256,7 @@ export default function TalTemplatesPage() {
           )}
 
           {!selectedTemplate && !isEditing && (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-10 text-center text-xs text-slate-500">
               Pilih template di daftar, atau buat template baru.
             </div>
           )}

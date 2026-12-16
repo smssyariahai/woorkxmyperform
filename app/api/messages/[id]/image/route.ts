@@ -1,3 +1,4 @@
+import { uploadImageHeaders } from '@/lib/file-serve';
 import { prisma } from '@/lib/db';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiErr } from '@/lib/utils';
@@ -47,6 +48,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       headers: {
         'Content-Type': MIME[extname(found)] ?? 'image/png',
         'Cache-Control': 'public, max-age=86400',
+        ...uploadImageHeaders(extname(found)),
       },
     });
   } catch (e: any) {

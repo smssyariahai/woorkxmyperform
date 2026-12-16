@@ -258,7 +258,7 @@ export default function TalRekapitulasiHrPage() {
             )}
 
             <div className="flex flex-wrap items-center gap-2">
-              <Filter size={14} className="text-slate-400" />
+              <Filter size={14} className="text-slate-500" />
               {(
                 [
                   ['Cabang', cabang, setCabang, filterOptions.cabang],
@@ -294,7 +294,7 @@ export default function TalRekapitulasiHrPage() {
                 ))}
               </select>
               <div className="relative w-full max-w-sm">
-                <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -316,7 +316,7 @@ export default function TalRekapitulasiHrPage() {
           {loading ? (
             <div className="p-6 text-sm text-slate-500">Memuat rekap...</div>
           ) : groups.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-400 text-center">
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500 text-center">
               Belum ada data pada rentang periode ini.
             </div>
           ) : (
@@ -387,14 +387,14 @@ export default function TalRekapitulasiHrPage() {
                               const score = mainScore(r);
                               return (
                                 <tr key={r.userId} className="border-b border-slate-50 last:border-0">
-                                  <td className="px-2 py-2 text-center text-slate-400">{idx + 1}</td>
+                                  <td className="px-2 py-2 text-center text-slate-500">{idx + 1}</td>
                                   <td className="px-4 py-2">
                                     <div className="font-medium text-slate-900">{u.nama}</div>
                                     <div className="text-xs text-slate-500">{u.email}</div>
                                   </td>
                                   <td className="px-2 py-2 text-xs text-slate-600">
                                     {u.divisi || '—'}
-                                    <span className="block text-slate-400">{u.posisi || ''}</span>
+                                    <span className="block text-slate-500">{u.posisi || ''}</span>
                                   </td>
                                   <td className="px-2 py-2 text-center">
                                     {period === 'daily'
@@ -409,11 +409,11 @@ export default function TalRekapitulasiHrPage() {
                                       <td className="px-2 py-2 text-center">{r.reportScore}</td>
                                       <td className="px-2 py-2 text-center">
                                         {r.isReported ? (
-                                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Dilaporkan</span>
+                                          <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Dilaporkan</span>
                                         ) : r.totalTasks > 0 ? (
-                                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Belum lapor</span>
+                                          <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Belum lapor</span>
                                         ) : (
-                                          <span className="text-[11px] text-slate-400">—</span>
+                                          <span className="text-[12px] text-slate-500">—</span>
                                         )}
                                       </td>
                                     </>

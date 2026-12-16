@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   announcementLink,
@@ -28,11 +28,12 @@ export const dynamic = 'force-dynamic';
  * Email best-effort: gagal / SMTP belum ada TIDAK menggagalkan publish.
  */
 export async function POST(
-  _req: Request,
+  req: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    const ctx = await requireAuth();
+    // K-8: publish (+email ke seluruh kantor) butuh PENGUMUMAN_MANAGE.
+    const ctx = await requirePermission('PENGUMUMAN_MANAGE', req);
     const row = await prisma.announcement.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
     });

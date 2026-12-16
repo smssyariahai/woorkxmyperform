@@ -17,7 +17,7 @@
 // keadaan tampilan bersama (bukan data bisnis / bukan perintah agent).
 import { prisma } from '@/lib/db';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { publishAgentEvent } from '@/lib/agents/events';
 import { setManualRest } from '@/lib/kantor/rest';
@@ -31,7 +31,7 @@ const tprisma = prisma as unknown as TenantPrismaClient;
 export async function POST(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
 
     let wanted: boolean | undefined;
     try {

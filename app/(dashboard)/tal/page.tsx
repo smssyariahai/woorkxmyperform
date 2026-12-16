@@ -554,7 +554,7 @@ export default function TalHubPage() {
             onChange={(e) => setSeasonYear(Number(e.target.value))}
             title="Pilih tahun musim gamifikasi"
             aria-label="Pilih Tahun"
-            className="hidden sm:inline-flex text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30 px-2.5 py-1 rounded-full appearance-none cursor-pointer outline-none"
+            className="hidden sm:inline-flex text-[12px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30 px-2.5 py-1 rounded-full appearance-none cursor-pointer outline-none"
           >
             {yearOptions.map((y) => (
               <option key={y} value={y} className="text-slate-900">Tahun {y}</option>
@@ -622,10 +622,10 @@ export default function TalHubPage() {
           {/* Consistency Heatmap & Streak (Module 2) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
                 Konsistensi & Matriks 365 Hari
               </span>
-              <span className="text-[11px] font-extrabold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+              <span className="text-[12px] font-extrabold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                 🔥 {summary?.currentStreak ?? 0} Hari Streak Aktif
               </span>
             </div>
@@ -646,7 +646,7 @@ export default function TalHubPage() {
           {/* Terapkan Template Rutinitas */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900">Terapkan Template Rutinitas</h2>
-            <p className="mt-0.5 text-[11px] text-slate-500">Buat paket tugas bulanan/mingguan/harian sekaligus dari template.</p>
+            <p className="mt-0.5 text-[12px] text-slate-500">Buat paket tugas bulanan/mingguan/harian sekaligus dari template.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {templates.slice(0, 3).map((t) => (
                 <button
@@ -697,7 +697,7 @@ export default function TalHubPage() {
                   <span className="text-xs font-extrabold text-slate-900 block truncate">
                     Lencana & Prestasi Musim {seasonYear}
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[12px] text-slate-500">
                     Data lencana belum tersedia — coba muat ulang halaman.
                   </span>
                 </div>

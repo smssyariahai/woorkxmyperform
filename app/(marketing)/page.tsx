@@ -3,7 +3,11 @@ import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import KlasikLanding from '@/components/marketing/klasik/KlasikLanding';
 import { getAuthContext } from '@/lib/auth-helpers';
-import { getActiveLandingTemplate } from '@/lib/marketing/landing-template-server';
+import {
+  getActiveLandingTemplate,
+  getLandingTrialEnabled,
+} from '@/lib/marketing/landing-template-server';
+import { metaDescriptionWithTrial } from '@/lib/marketing/trial-copy';
 import {
   getLandingTemplate,
   isLandingTemplateKey,
@@ -53,10 +57,14 @@ export async function generateMetadata({
 }: {
   searchParams?: LandingSearchParams;
 }): Promise<Metadata> {
-  const template = getLandingTemplate(
-    await resolveLandingTemplate(previewTemplateOf(searchParams))
-  );
-  return { ...template.metadata };
+  const [template, trialEnabled] = await Promise.all([
+    resolveLandingTemplate(previewTemplateOf(searchParams)).then(getLandingTemplate),
+    getLandingTrialEnabled(),
+  ]);
+  return {
+    ...template.metadata,
+    description: metaDescriptionWithTrial(template.metadata.description, trialEnabled),
+  };
 }
 
 /* --------------------------- katalog: live + fallback --------------------------- */
@@ -92,6 +100,7 @@ const FALLBACK_CATALOG: PricingCatalog = {
     { id: 'fallback-m5', moduleKey: 'kantor', name: 'AI Workspace', monthlyPrice: 150000, yearlyPrice: 1500000 },
   ],
   ppnRateBps: 1100,
+  trialEnabled: false,
 };
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -170,7 +179,9 @@ function parseCatalog(json: unknown): PricingCatalog | null {
   const settings = isRecord(data.settings) ? data.settings : {};
   const ppnRateBps = toNum(settings.ppnRateBps) ?? 1100;
   if (userTiers.length === 0 || storageTiers.length === 0) return null;
-  return { userTiers, storageTiers, modules, ppnRateBps };
+  // trialEnabled diisi server-side dari BillingSettings di LandingPage
+  // (bukan dari respons katalog) agar klaim landing selalu jujur.
+  return { userTiers, storageTiers, modules, ppnRateBps, trialEnabled: false };
 }
 
 async function loadCatalog(): Promise<PricingCatalog> {
@@ -192,10 +203,12 @@ export default async function LandingPage({
 }: {
   searchParams?: LandingSearchParams;
 }) {
-  const [catalog, template] = await Promise.all([
+  const [loadedCatalog, template, trialEnabled] = await Promise.all([
     loadCatalog(),
     resolveLandingTemplate(previewTemplateOf(searchParams)),
+    getLandingTrialEnabled(),
   ]);
+  const catalog: PricingCatalog = { ...loadedCatalog, trialEnabled };
 
   if (template === 'klasik') {
     return <KlasikLanding catalog={catalog} />;

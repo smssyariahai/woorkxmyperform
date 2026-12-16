@@ -3,6 +3,7 @@ import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { esignAudit } from '@/lib/esign/audit';
 import { esignSignerSchema } from '@/lib/validation';
+import { assertEsignDocumentOwner } from '@/lib/esign/ownership';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ const patchSignerSchema = esignSignerSchema.partial().omit({ userId: true });
 async function findSigner(ctx: { organizationId: string }, docId: string, signerId: string) {
   const doc = await prisma.esignDocument.findFirst({
     where: { id: docId, organizationId: ctx.organizationId },
-    select: { id: true, title: true, documentNumber: true, status: true },
+    select: { id: true, title: true, documentNumber: true, status: true, createdById: true },
   });
   if (!doc) return { doc: null, signer: null };
   const signer = await prisma.esignSigner.findFirst({
@@ -29,6 +30,7 @@ export async function PATCH(
     const ctx = await requirePermission('ESIGN_CREATE');
     const { doc, signer } = await findSigner(ctx, params.id, params.signerId);
     if (!doc || !signer) return apiErr('Penandatangan tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, doc); // K-30
     if (doc.status !== 'DRAFT') {
       return apiErr('Penandatangan hanya dapat diubah saat dokumen masih DRAFT.', 409);
     }
@@ -84,6 +86,7 @@ export async function DELETE(
     const ctx = await requirePermission('ESIGN_CREATE');
     const { doc, signer } = await findSigner(ctx, params.id, params.signerId);
     if (!doc || !signer) return apiErr('Penandatangan tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, doc); // K-30
     if (doc.status !== 'DRAFT') {
       return apiErr('Penandatangan hanya dapat dihapus saat dokumen masih DRAFT.', 409);
     }

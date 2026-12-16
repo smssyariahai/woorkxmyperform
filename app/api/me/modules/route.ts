@@ -17,7 +17,7 @@ export async function GET() {
   try {
     const [moduleLevels, subscription] = await Promise.all([
       getUserModuleLevels(ctx.userId, ctx.organizationId),
-      getSubscription(ctx.organizationId),
+      getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode }),
     ]);
     return apiOk({ activeModules: activeModulesOf(subscription), moduleLevels });
   } catch {

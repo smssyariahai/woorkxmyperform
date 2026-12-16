@@ -10,7 +10,7 @@
 // Batasan hapus: agent bawaan tidak bisa dihapus; agent yang sudah punya
 // riwayat tugas/persetujuan tidak bisa dihapus — nonaktifkan saja.
 import { prisma } from '@/lib/db';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import type { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import {
@@ -44,7 +44,7 @@ async function loadAgent(organizationId: string, id: string) {
 export async function GET(_req: Request, { params }: Params) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh mengelola agent.', 403);
     }
@@ -69,7 +69,7 @@ export async function GET(_req: Request, { params }: Params) {
 export async function PATCH(req: Request, { params }: Params) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh mengelola agent.', 403);
     }
@@ -184,7 +184,7 @@ export async function PATCH(req: Request, { params }: Params) {
 export async function DELETE(_req: Request, { params }: Params) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh mengelola agent.', 403);
     }

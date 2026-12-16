@@ -17,6 +17,8 @@ import {
   mapAnggota,
   photoFileToDataUrl,
 } from '@/lib/koperasi/server';
+import { pinnedHttpsTransport } from '@/lib/crm/webhooks';
+import { validateWebhookUrl } from '@/lib/crm/public-api-meta';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,29 +70,34 @@ export async function POST(req: Request) {
       createdAt: row.createdAt.toISOString(),
     });
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15_000);
+    // K-11: kirim lewat transport pinned anti-SSRF webhook CRM —
+    // HTTPS 443, semua IP DNS publik, koneksi di-pin ke IP
+    // tervalidasi, redirect tidak diikuti, body respons dibuang
+    // (tidak diteruskan ke client). URL lama yang tidak lolos
+    // validator ditolak sebelum data anggota apa pun dikirim.
+    const checked = validateWebhookUrl(entry.url);
+    if (!checked.ok) {
+      return apiErr(
+        'URL tujuan lama tidak memenuhi syarat keamanan (wajib HTTPS publik port 443). Minta admin kantor memperbarui URL di Pengaturan Kirim JSON.',
+        422,
+      );
+    }
     try {
-      const upstream = await fetch(entry.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': 'WOORK/1.0' },
+      const upstream = await pinnedHttpsTransport({
+        url: checked.url,
         body: JSON.stringify(payload),
-        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'WOORK/1.0' },
+        timeoutMs: 15_000,
       });
-      const text = await upstream.text().catch(() => '');
       return apiOk({
-        ok: upstream.ok,
-        status: upstream.status,
-        response: text ? text.slice(0, 500) : '',
+        ok: upstream.statusCode >= 200 && upstream.statusCode < 300,
+        status: upstream.statusCode,
+        response: '',
         tujuan: entry.judul,
       });
     } catch (e: any) {
-      if (e?.name === 'AbortError') {
-        return apiErr('URL tujuan tidak merespons dalam 15 detik (timeout).', 502);
-      }
-      return apiErr(`Gagal menghubungi server tujuan: ${e?.message || 'koneksi gagal'}`, 502);
-    } finally {
-      clearTimeout(timer);
+      // Pesan transport sudah aman (tanpa detail jaringan internal).
+      return apiErr(e?.message || 'Gagal menghubungi server tujuan.', 502);
     }
   } catch (e: any) {
     if (e instanceof Response) return e;

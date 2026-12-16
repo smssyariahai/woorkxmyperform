@@ -39,6 +39,8 @@ export async function GET() {
       headers: {
         'Content-Type': 'image/png',
         'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff', // K-41
+        'Content-Security-Policy': 'sandbox',
       },
     });
   } catch (e: any) {

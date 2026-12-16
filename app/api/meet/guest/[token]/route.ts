@@ -3,6 +3,7 @@
 // 410 bila kedaluwarsa/dicabut. Respons hanya field aman: info meeting +
 // nama tamu + scope. TIDAK mengembalikan daftar peserta lain atau email karyawan.
 
+import { hashToken } from '@/lib/token-hash';
 import { prisma } from '@/lib/db';
 import { apiOk, apiErr } from '@/lib/utils';
 import { checkRateLimit } from '@/lib/esign/rate-limit';
@@ -24,7 +25,7 @@ export async function GET(req: Request, { params }: { params: { token: string } 
       return apiErr('Terlalu banyak percobaan. Coba lagi dalam satu menit.', 429);
     }
     const row = await prisma.meetingGuestToken.findUnique({
-      where: { accessToken: params.token },
+      where: { accessToken: hashToken(params.token) }, // K-12
       include: {
         participant: { select: { guestName: true } },
         meeting: {

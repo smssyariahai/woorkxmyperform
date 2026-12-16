@@ -1,4 +1,4 @@
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { getSingleHadits } from '@/lib/islami/hadits';
 
@@ -10,7 +10,9 @@ export async function GET(
   { params }: { params: { kitabId: string; nomor: string } }
 ) {
   try {
-    await requireAuth();
+    const ctx = await requireAuth();
+    // K-29: hadits mengikuti gerbang modul Islami (paket + level pengguna).
+    await requireModularAccess(ctx, 'islami', 'READ');
     const item = getSingleHadits(params.kitabId, Number(params.nomor));
     if (!item) return apiErr('Hadits tidak ditemukan.', 404);
     return apiOk(item);

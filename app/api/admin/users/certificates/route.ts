@@ -2,6 +2,7 @@ import { requireAuth, getUserPermissions } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
+import { sniffDocumentExt } from '@/lib/file-serve';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,12 +31,15 @@ export async function POST(req: Request) {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
     if (!ALLOWED_EXT.has(ext)) return apiErr('File harus PDF, JPG, atau PNG.', 422);
     if (f.size > MAX_BYTES) return apiErr('Ukuran file maksimal 5 MB.', 422);
+    const buf = Buffer.from(await f.arrayBuffer());
+    // K-22: isi file wajib cocok magic bytes; ekstensi tersimpan dari isi.
+    const sniffed = sniffDocumentExt(buf, ext);
+    if (!sniffed) return apiErr('Isi file tidak cocok dengan format PDF, JPG, atau PNG.', 422);
     const scope = String(form.get('scope') || 'new').replace(/[^a-zA-Z0-9_-]/g, '') || 'new';
-    const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60);
-    const fileName = `${scope}-${Date.now()}-${safeName}`;
+    const safeBase = f.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(-50) || 'file';
+    const fileName = `${scope}-${Date.now()}-${safeBase}${sniffed}`;
     const dir = join(process.cwd(), 'uploads', 'users', 'certificates');
     await mkdir(dir, { recursive: true });
-    const buf = Buffer.from(await f.arrayBuffer());
     await writeFile(join(dir, fileName), buf);
     return apiOk({ path: `uploads/users/certificates/${fileName}`, name: f.name, size: f.size });
   } catch (e: any) {

@@ -111,21 +111,36 @@ export async function GET(req: Request) {
     ]);
     const records = await serializeRecords(ctx.organizationId, rows);
 
-    // Ringkasan untuk scope yang difilter (tanpa paginasi).
-    const all = await prisma.attendanceRecord.findMany({
-      where,
-      select: { status: true, lateMinutes: true, earlyMinutes: true, overtimeMinutes: true, workMinutes: true, date: true },
-    });
+    // B-12: ringkasan dihitung DB (groupBy + aggregate), bukan memuat
+    // seluruh record scope ke memori.
+    const [byStatus, sums] = await Promise.all([
+      prisma.attendanceRecord.groupBy({
+        by: ['status'],
+        where,
+        _count: { _all: true },
+      }),
+      prisma.attendanceRecord.aggregate({
+        where,
+        _sum: {
+          lateMinutes: true,
+          earlyMinutes: true,
+          overtimeMinutes: true,
+          workMinutes: true,
+        },
+      }),
+    ]);
+    const countOf = (st: string) =>
+      byStatus.find((g) => g.status === st)?._count._all ?? 0;
     const summary = {
-      total: all.length,
-      present: all.filter((r) => r.status === 'PRESENT').length,
-      late: all.filter((r) => r.status === 'LATE').length,
-      earlyLeave: all.filter((r) => r.status === 'EARLY_LEAVE').length,
-      incomplete: all.filter((r) => r.status === 'INCOMPLETE').length,
-      totalLateMinutes: all.reduce((a, r) => a + r.lateMinutes, 0),
-      totalEarlyMinutes: all.reduce((a, r) => a + r.earlyMinutes, 0),
-      totalOvertimeMinutes: all.reduce((a, r) => a + r.overtimeMinutes, 0),
-      totalWorkMinutes: all.reduce((a, r) => a + r.workMinutes, 0),
+      total,
+      present: countOf('PRESENT'),
+      late: countOf('LATE'),
+      earlyLeave: countOf('EARLY_LEAVE'),
+      incomplete: countOf('INCOMPLETE'),
+      totalLateMinutes: sums._sum.lateMinutes ?? 0,
+      totalEarlyMinutes: sums._sum.earlyMinutes ?? 0,
+      totalOvertimeMinutes: sums._sum.overtimeMinutes ?? 0,
+      totalWorkMinutes: sums._sum.workMinutes ?? 0,
       alpha: null as number | null,
       leaveDays: 0,
       holidayDays: 0,
@@ -133,7 +148,12 @@ export async function GET(req: Request) {
     if (userId && fromKey && toKey) {
       const workdays = await getWorkdaysInRange(ctx.organizationId, userId, fromKey, toKey);
       const workdayKeys = new Set(workdays.filter((w) => w.isWorkDay).map((w) => w.dateKey));
-      const presentKeys = new Set(all.map((r) => r.date.toISOString().slice(0, 10)));
+      const presentRows = await prisma.attendanceRecord.findMany({
+        where,
+        select: { date: true },
+        distinct: ['date'],
+      });
+      const presentKeys = new Set(presentRows.map((r) => r.date.toISOString().slice(0, 10)));
       let alpha = 0;
       for (const k of workdayKeys) if (!presentKeys.has(k)) alpha += 1;
       summary.alpha = alpha;

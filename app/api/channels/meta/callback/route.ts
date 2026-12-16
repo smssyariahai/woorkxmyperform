@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { exchangeCode, extendToken } from '@/lib/meta';
 import { verifyState, sealToken } from '@/lib/oauth-state';
+import { requirePermission } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,19 @@ export async function GET(req: Request) {
   if (err) return fail('Login Meta dibatalkan.');
   const state = stateRaw ? verifyState(stateRaw) : null;
   if (!state?.orgId || !state?.userId || !code) return fail('State OAuth tidak valid.');
+
+  // K-9: callback harus datang dari sesi login yang SAMA dengan yang
+  // memulai OAuth (state.userId/orgId) dan pemegang SETTINGS_MANAGE —
+  // state bertanda tangan saja tidak cukup (tautan callback bisa
+  // diteruskan ke browser orang lain).
+  try {
+    const ctx = await requirePermission('SETTINGS_MANAGE', req);
+    if (ctx.userId !== state.userId || ctx.organizationId !== state.orgId) {
+      return fail('Sesi login tidak cocok dengan permintaan hubungkan Meta. Silakan ulangi dari halaman Saluran.');
+    }
+  } catch {
+    return fail('Anda tidak memiliki akses mengelola channel kantor.');
+  }
 
   try {
     const short = await exchangeCode(code);

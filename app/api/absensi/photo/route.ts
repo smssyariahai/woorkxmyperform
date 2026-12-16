@@ -6,6 +6,7 @@
 // GET /api/absensi/photo?path=absensi/<file> — sajikan foto dengan otorisasi:
 // pemilik record atau pemegang ATTENDANCE_MANAGE di organisasi yang sama.
 // Bukan URL file mentah: file di uploads/ tidak disajikan statis.
+import { uploadImageHeaders } from '@/lib/file-serve';
 import { NextRequest } from 'next/server';
 import { getAuthContext, getUserPermissions, requirePermission } from '@/lib/auth-helpers';
 import { prisma } from '@/lib/db';
@@ -104,6 +105,7 @@ export async function GET(req: NextRequest) {
     headers: {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'private, max-age=3600',
+      ...uploadImageHeaders(ext),
     },
   });
 }

@@ -3,6 +3,7 @@
 // GET /api/o/[subdomain]/media/[file] — publik, tanpa auth. File harus
 // tercatat di WebsiteMedia milik org yang dipetakan dari subdomain;
 // nama file hanya basename (cegah traversal).
+import { uploadImageHeaders } from '@/lib/file-serve';
 import { readFile } from 'fs/promises';
 import { extname } from 'path';
 import { existsSync } from 'fs';
@@ -40,6 +41,8 @@ export async function GET(
     headers: {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'public, max-age=3600',
+      // K-2: SVG lama/media disajikan CSP sandbox + nosniff.
+      ...uploadImageHeaders(ext),
     },
   });
 }

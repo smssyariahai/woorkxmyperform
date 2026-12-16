@@ -59,12 +59,12 @@ export default function TalTimSayaLaporanPage() {
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg font-bold text-slate-900">Laporan TAL — {data.member.nama}</h1>
               {data.readOnly && (
-                <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                <span className="flex items-center gap-1 text-[12px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                   <Eye size={12} /> HANYA LIHAT
                 </span>
               )}
               {data.isSelf && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
                   Saya
                 </span>
               )}

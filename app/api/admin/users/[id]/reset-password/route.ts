@@ -1,9 +1,11 @@
+import { passwordPolicyError } from '@/lib/password-policy'; // K-33
 import { prisma, legacyPrisma } from '@/lib/db';
 import { masterPrisma } from '@/lib/tenant/master';
 import { requirePermission } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
 import { hashPassword } from '@/lib/password';
+import { revokeAllSessions } from '@/lib/session-revocation';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +28,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     const body = await req.json();
     const password = String(body?.password || '');
-    if (password.length < 8) return apiErr('Password baru minimal 8 karakter.', 422);
+    const pwErr = passwordPolicyError(password); if (pwErr) return apiErr(pwErr, 422);
 
     const hashed = await hashPassword(password);
     // Password TIDAK ada di User cermin tenant — tulis ke penyimpan
@@ -53,6 +55,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return apiErr('Akun identitas pengguna tidak ditemukan.', 500);
     }
 
+    // K-4: reset password admin mencabut semua sesi anggota ini.
+    await revokeAllSessions({ email: membership.user.email });
     await audit({
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -3,6 +3,7 @@
 //
 // Otorisasi: orgId selalu dari sesi (requirePermission), bukan dari request.
 // Visibilitas diterapkan di backend (canSeeEvent) sebelum response dikirim.
+import { isSafeMeetingLink } from '@/lib/safe-href'; // K-23
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import type { Prisma } from '@prisma/client';
@@ -182,7 +183,7 @@ const createSchema = z
     isAllDay: z.boolean().optional().default(false),
     timezone: z.string().trim().max(64).optional().default('Asia/Jakarta'),
     location: z.string().trim().max(300).nullable().optional(),
-    meetingLink: z.string().trim().max(500).nullable().optional(),
+    meetingLink: z.string().trim().max(500).refine(isSafeMeetingLink, 'Tautan meeting harus URL http(s) yang valid.').nullable().optional(),
     visibility: z
       .string()
       .refine((v) => (EVENT_VISIBILITIES as readonly string[]).includes(v), 'Visibility tidak valid.')

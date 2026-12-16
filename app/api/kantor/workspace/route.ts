@@ -3,7 +3,7 @@
 // Saldo dari BotConfig.creditBalance milik organisasi; model dari konfigurasi
 // publik 9Router (tanpa apiKey — getNineRouterPublicConfig sudah aman).
 import { prisma } from '@/lib/db';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { getNineRouterPublicConfig } from '@/lib/bot/ninerouter';
 import { apiOk, apiErr } from '@/lib/utils';
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
     const botConfig = await prisma.botConfig.findFirst({
       where: { organizationId: ctx.organizationId },
       select: { creditBalance: true },

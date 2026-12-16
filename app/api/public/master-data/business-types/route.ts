@@ -1,3 +1,4 @@
+import { cachedPublic, publicReadRateLimit, PUBLIC_CACHE_TTL_MS } from '@/lib/public-cache';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
 import { MASTER_BUSINESS_TYPES } from '@/lib/perusahaan/master-data-seed';
@@ -10,14 +11,16 @@ export const dynamic = 'force-dynamic';
  * Tanpa auth (seperti /api/public/pricing). Fallback ke data seed bila
  * tabel belum termigrasi.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const limited = await publicReadRateLimit(req);
+  if (limited) return limited;
   try {
     try {
-      const data = await masterPrisma.masterBusinessType.findMany({
+      const data = await cachedPublic('master-data:business-types', PUBLIC_CACHE_TTL_MS, () => masterPrisma.masterBusinessType.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
         select: { code: true, name: true, description: true, sortOrder: true },
-      });
+      }));
       return apiOk(data);
     } catch (e) {
       console.warn('[master-data/business-types] DB belum termigrasi, pakai data seed:', e);

@@ -1,3 +1,4 @@
+import { uploadImageHeaders } from '@/lib/file-serve';
 import { readFile } from 'fs/promises';
 import { join, extname } from 'path';
 import { existsSync } from 'fs';
@@ -37,6 +38,8 @@ export async function GET(_: Request, { params }: { params: { subdomain: string 
     headers: {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'public, max-age=3600',
+      // K-2: SVG lama/media disajikan CSP sandbox + nosniff.
+      ...uploadImageHeaders(ext),
     },
   });
 }

@@ -296,11 +296,11 @@ export default function TalTimSayaPengaturanPage() {
               </button>
             </div>
             <div className="divide-y divide-slate-100">
-              {grants.length === 0 && <div className="text-sm text-slate-400 py-1.5">Belum ada akses kustom.</div>}
+              {grants.length === 0 && <div className="text-sm text-slate-500 py-1.5">Belum ada akses kustom.</div>}
               {grants.map((g) => (
                 <div key={g.id} className="py-1.5 flex items-center justify-between gap-3">
                   <span className="text-sm text-slate-700">
-                    <b>{g.viewerNama}</b> <span className="text-slate-400">boleh melihat TAL</span>{' '}
+                    <b>{g.viewerNama}</b> <span className="text-slate-500">boleh melihat TAL</span>{' '}
                     <b>{g.targetNama}</b>
                   </span>
                   <ActionMenu

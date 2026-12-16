@@ -4,6 +4,7 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { esignAudit } from '@/lib/esign/audit';
 import { publishEsignEvent } from '@/lib/esign/realtime';
 import { notifyEsignEvent } from '@/lib/esign/notify';
+import { assertEsignDocumentOwner } from '@/lib/esign/ownership';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       include: { signers: { orderBy: { signingOrder: 'asc' } } },
     });
     if (!doc) return apiErr('Dokumen tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, doc); // K-30
     if (doc.status !== 'DRAFT') {
       return apiErr('Dokumen hanya dapat dikirim saat masih DRAFT.', 409);
     }

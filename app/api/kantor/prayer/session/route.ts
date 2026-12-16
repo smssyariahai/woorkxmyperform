@@ -12,7 +12,7 @@
 //   { action: 'stop' }     — "Stop Prayer Simulation" (status STOPPED,
 //                            agent kembali ke aktivitas sebelumnya).
 import { prisma } from '@/lib/db';
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { canManageAgents } from '@/lib/agents/manage';
 import {
@@ -38,7 +38,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'READ'); // K-29 level per-pengguna
 
     const settings = await getPrayerSettings(ctx.organizationId);
     const offset = tzOffsetHours(settings.timezone);
@@ -85,7 +85,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
     if (!canManageAgents(ctx)) {
       return apiErr('Hanya OWNER / ADMIN kantor yang boleh mengendalikan sesi salat.', 403);
     }

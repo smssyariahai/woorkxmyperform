@@ -15,7 +15,7 @@
 // Siang/Malam sudah bisa dipakai semua yang melihat kantor, dan ini hanya
 // mengubah keadaan tampilan bersama (bukan data bisnis / bukan perintah
 // agent). Pola yang sama dengan POST /api/kantor/sleep (Wave 11).
-import { requireAuth, requireModule } from '@/lib/auth-helpers';
+import { requireAuth, requireModularAccess } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { publishAgentEvent } from '@/lib/agents/events';
 import { setSceneTheme, toggleSceneTheme, type KantorSceneTheme } from '@/lib/kantor/theme';
@@ -25,7 +25,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   try {
     const ctx = await requireAuth();
-    await requireModule(ctx, 'kantor');
+    await requireModularAccess(ctx, 'kantor', 'WRITE'); // K-29 level per-pengguna
 
     let theme: KantorSceneTheme;
     try {

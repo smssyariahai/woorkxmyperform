@@ -4,6 +4,7 @@ import { apiOk, apiErr } from '@/lib/utils';
 import { esignAudit } from '@/lib/esign/audit';
 import { publishEsignEvent } from '@/lib/esign/realtime';
 import { notifyEsignEvent } from '@/lib/esign/notify';
+import { assertEsignDocumentOwner } from '@/lib/esign/ownership';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +18,10 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     const ctx = await requirePermission('ESIGN_MANAGE');
     const doc = await prisma.esignDocument.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
-      select: { id: true, title: true, documentNumber: true, status: true },
+      select: { id: true, title: true, documentNumber: true, status: true, createdById: true },
     });
     if (!doc) return apiErr('Dokumen tidak ditemukan.', 404);
+    await assertEsignDocumentOwner(ctx, doc); // K-30
     if (doc.status === 'COMPLETED' || doc.status === 'CANCELLED') {
       return apiErr(`Dokumen dengan status ${doc.status} tidak dapat dibatalkan.`, 409);
     }

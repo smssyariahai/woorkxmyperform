@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { requirePermission, getUserPermissions, assertCanGrant } from '@/lib/auth-helpers';
+import { requirePermission, getUserPermissions, assertCanGrant, getFreshMemberRoleName } from '@/lib/auth-helpers';
 import { syncMemberRoleStores } from '@/lib/tenant/member-identity';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit, getClientIp } from '@/lib/audit';
@@ -119,6 +119,18 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       const granterKeys = await getUserPermissions(ctx);
       assertCanGrant(granterKeys, role.permissions.map((rp) => rp.permission.key));
       newRoleName = role.name;
+      // K-31: proteksi OWNER di jalur PATCH juga (role segar DB).
+      const freshRole = (await getFreshMemberRoleName(ctx)) ?? ctx.role;
+      if (!ctx.isSuperAdmin && freshRole !== 'OWNER' &&
+          (role.name === 'OWNER' || membership.role.name === 'OWNER')) {
+        return apiErr('Hanya owner yang dapat memberikan/mengubah role owner.', 403);
+      }
+      if (membership.role.name === 'OWNER' && role.name !== 'OWNER') {
+        const otherOwners = await prisma.membership.count({
+          where: { organizationId: ctx.organizationId, status: 'ACTIVE', role: { name: 'OWNER' }, NOT: { id: membership.id } },
+        });
+        if (otherOwners === 0) return apiErr('Tidak dapat menurunkan OWNER terakhir di kantor ini.', 409);
+      }
     }
 
     const userData: any = {};

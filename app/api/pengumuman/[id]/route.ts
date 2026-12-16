@@ -1,5 +1,11 @@
 import { prisma } from '@/lib/db';
-import { requireAuth } from '@/lib/auth-helpers';
+import {
+  requireAuth,
+  requirePermission,
+  requireModularAccess,
+  getFreshMemberRoleName,
+  type AuthContext,
+} from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   attachAuthor,
@@ -9,6 +15,19 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * K-8: ubah/hapus hanya penulisnya sendiri atau OWNER/ADMIN kantor
+ * (role segar dari DB, bukan role beku di JWT). Pemegang
+ * PENGUMUMAN_MANAGE lain (mis. SUPERVISOR) tidak bisa mengutak-atik
+ * draft orang lain.
+ */
+async function assertAuthorOrAdmin(ctx: AuthContext, authorId: string): Promise<void> {
+  if (ctx.isSuperAdmin || ctx.userId === authorId) return;
+  const role = (await getFreshMemberRoleName(ctx)) ?? ctx.role;
+  if (role === 'OWNER' || role === 'ADMIN') return;
+  throw apiErr('Hanya penulis pengumuman atau admin kantor yang dapat mengubah/menghapusnya.', 403);
+}
+
 /** GET /api/pengumuman/[id] — satu pengumuman */
 export async function GET(
   _req: Request,
@@ -16,6 +35,7 @@ export async function GET(
 ) {
   try {
     const ctx = await requireAuth();
+    await requireModularAccess(ctx, 'pengumuman', 'READ');
     const row = await prisma.announcement.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
     });
@@ -33,11 +53,12 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
-    const ctx = await requireAuth();
+    const ctx = await requirePermission('PENGUMUMAN_MANAGE', req);
     const row = await prisma.announcement.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
     });
     if (!row) return apiErr('Pengumuman tidak ditemukan.', 404);
+    await assertAuthorOrAdmin(ctx, row.authorId);
     if (row.status === 'published') {
       return apiErr('Pengumuman yang sudah terkirim tidak bisa diubah.', 400);
     }
@@ -103,15 +124,16 @@ export async function PATCH(
 
 /** DELETE /api/pengumuman/[id] — hapus draft / jadwal (published tidak bisa dihapus) */
 export async function DELETE(
-  _req: Request,
+  req: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    const ctx = await requireAuth();
+    const ctx = await requirePermission('PENGUMUMAN_MANAGE', req);
     const row = await prisma.announcement.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
     });
     if (!row) return apiErr('Pengumuman tidak ditemukan.', 404);
+    await assertAuthorOrAdmin(ctx, row.authorId);
     if (row.status === 'published') {
       return apiErr('Pengumuman yang sudah terkirim tidak bisa dihapus.', 400);
     }

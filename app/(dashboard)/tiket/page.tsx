@@ -254,7 +254,7 @@ export default function TiketPage() {
       <Card>
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-[200px] flex-1">
-            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <Input
               className="pl-9"
               value={q}
