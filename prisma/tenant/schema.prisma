@@ -864,9 +864,14 @@ model ConversationMessage {
   attachmentMime String?
   attachmentSize Int?
   attachmentPath String?
+  // Fase 3 audit B-7: ID pesan eksternal (mid Meta / key.id WA) untuk
+  // dedupe retry webhook/upsert. NULL = pesan internal/keluar lama.
+  externalMessageId String?
   createdAt      DateTime     @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
+  @@unique([conversationId, externalMessageId])
+  @@index([externalMessageId])
   @@index([conversationId])
   @@index([createdAt])
   // Pesan terakhir per percakapan + urutan thread (pencarian isi pesan
@@ -1295,6 +1300,11 @@ model CampaignRecipient {
   sentAt      DateTime?
   waMessageId String?
   readAt      DateTime?
+  // Fase 3 audit B-3: klaim pengiriman — hanya worker pemegang
+  // claimToken yang boleh mengirim; SENDING basi (>15 mnt) boleh
+  // diklaim ulang, SENDING segar tidak.
+  claimedAt   DateTime?
+  claimToken  String?
   campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
@@ -1751,7 +1761,8 @@ model EsignSigner {
 model EsignSignature {
   id                    String        @id @default(cuid())
   documentId            String
-  signerId              String
+  // Fase 3 audit B-10: satu tanda tangan per signer (double-sign ditolak DB).
+  signerId              String   @unique
   signatureAsset        String
   signatureMethod       String
   signatureHash         String
@@ -1763,7 +1774,6 @@ model EsignSignature {
   signer                EsignSigner   @relation(fields: [signerId], references: [id], onDelete: Cascade)
 
   @@index([documentId])
-  @@index([signerId])
 }
 
 // Sesi percakapan tanda tangan via WhatsApp AI-Agent.
@@ -3234,6 +3244,10 @@ model User {
   phone         String?
   status        String    @default("ACTIVE")
   emailVerified DateTime?
+  // Fase 2 audit 2026-12-16 (K-4): cermin tokenVersion master. Otoritas
+  // pencabutan sesi tenant adalah PlatformUser di master (dicek
+  // requireAuth); kolom cermin ini menjaga skema tenant sejajar legacy.
+  tokenVersion  Int       @default(0)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   isSuperAdmin  Boolean   @default(false)

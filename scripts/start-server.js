@@ -14,7 +14,10 @@ const port = process.env.PORT || '6753';
 // Windows cmd maupun Linux, tanpa bergantung npx/PATH.
 const nextBin = require.resolve('next/dist/bin/next');
 
-const child = spawn(process.execPath, [nextBin, 'start', '-p', String(port)], {
+// K-45: bind loopback saja (tunnel Cloudflare menunjuk localhost);
+// port tidak terjangkau dari LAN. HOST env bisa menimpa bila perlu.
+const host = process.env.HOST || '127.0.0.1';
+const child = spawn(process.execPath, [nextBin, 'start', '-p', String(port), '-H', host], {
   stdio: 'inherit',
   env: { ...process.env, PORT: String(port) },
 });

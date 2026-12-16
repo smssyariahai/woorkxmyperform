@@ -19,8 +19,8 @@ export default {
         line: 'rgb(var(--line-rgb) / <alpha-value>)',
         canvas: 'rgb(var(--canvas-rgb) / <alpha-value>)',
         wa: '#22C55E',
-        warn: '#F59E0B',
-        danger: '#EF4444',
+        warn: '#B45309',
+        danger: '#DC2626',
       },
       borderRadius: {
         card: '14px',
