@@ -96,13 +96,34 @@ export async function isTurnstileEnabled(): Promise<boolean> {
   return !!(siteKey && secretKey);
 }
 
+let turnstileWarnedAt = 0;
+
 /**
  * Verifikasi token Cloudflare Turnstile ke siteverify API.
- * Mengembalikan true bila valid (atau bila Turnstile tidak dikonfigurasi → nonaktif).
+ *
+ * K-3: bila secret TERISI, fail-closed penuh — token hilang, token
+ * tidak valid, maupun siteverify tidak terjangkau semuanya menolak.
+ * Bila secret KOSONG, Turnstile memang nonaktif (login tidak boleh
+ * mati total sebelum admin mengisinya), TAPI tidak lagi diam-diam:
+ * peringatan keras di log server (maks 1×/10 menit) + banner di
+ * /admin/pengaturan. Rate-limit auth (lib/auth-rate-limit.ts) tetap
+ * berjalan sebagai lapis pertama selama Turnstile belum diaktifkan.
  */
 export async function verifyTurnstile(token: string | null | undefined): Promise<boolean> {
-  const { secretKey } = await getTurnstileKeys();
-  if (!secretKey) return true; // Turnstile tidak dipakai
+  const { siteKey, secretKey } = await getTurnstileKeys();
+  if (!secretKey) {
+    const now = Date.now();
+    if (now - turnstileWarnedAt > 10 * 60_000) {
+      turnstileWarnedAt = now;
+      console.warn(
+        '[turnstile] PERINGATAN: Secret Key kosong — verifikasi Turnstile NONAKTIF ' +
+          'untuk login/register/forgot/reset. Isi Site Key + Secret Key di ' +
+          '/admin/pengaturan (Pengaturan Sistem) untuk mengaktifkannya.' +
+          (siteKey ? ' (Site Key terisi tapi Secret Key kosong — pasangan tidak lengkap!)' : ''),
+      );
+    }
+    return true;
+  }
   if (!token) return false;
   try {
     const body = new URLSearchParams({ secret: secretKey, response: token });
@@ -110,6 +131,7 @@ export async function verifyTurnstile(token: string | null | undefined): Promise
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
+      signal: AbortSignal.timeout(5_000),
     });
     const j = (await r.json()) as { success?: boolean };
     return j.success === true;

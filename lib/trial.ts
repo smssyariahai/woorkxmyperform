@@ -1,4 +1,5 @@
 import { prisma } from './db';
+import { startOfTodayJakarta } from './date-jakarta';
 
 /**
  * Batasan trial 14 hari untuk pendaftar baru (manual / Google).
@@ -54,8 +55,8 @@ export function trialEndsAtFromNow(): Date {
 
 /** Jumlah campaign yang dikirim hari ini (untuk batas trial). */
 export async function countCampaignsSentToday(organizationId: string): Promise<number> {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
+  // B-14: batas hari Asia/Jakarta, bukan zona server.
+  const start = startOfTodayJakarta();
   return prisma.campaign.count({
     where: {
       organizationId,

@@ -25,6 +25,7 @@ import {
 } from '@/lib/subscription';
 import { audit, getClientIp } from '@/lib/audit';
 import { isWritePermission } from '@/lib/trial';
+import { sessionTokenVersion } from '@/lib/session-revocation';
 
 export interface AuthContext {
   userId: string;
@@ -91,22 +92,41 @@ export async function requireAuth(opts?: AuthOptions): Promise<AuthContext> {
   }
   const dbUser = await legacyPrisma.user.findUnique({
     where: { id: u.id as string },
-    select: { status: true, isSuperAdmin: true },
+    select: { status: true, isSuperAdmin: true, tokenVersion: true },
   });
-  if (!dbUser) {
+  // K-4: sesi tenant yang memanggil rute platform (tenantContext:false)
+  // identitasnya di master, bukan legacy — versi sesinya dicek di sana.
+  let platformIdentity: { isSuperAdmin: boolean } | null = null;
+  if (!dbUser && tenantCode && opts?.tenantContext === false) {
+    const pu = await masterPrisma.platformUser.findUnique({
+      where: { id: u.id as string },
+      select: { status: true, isSuperAdmin: true, tokenVersion: true },
+    });
+    if (!pu || pu.status !== 'ACTIVE' || pu.tokenVersion !== sessionTokenVersion(u)) {
+      throw apiErr('Sesi Anda telah berakhir. Silakan masuk kembali.', 401);
+    }
+    platformIdentity = { isSuperAdmin: pu.isSuperAdmin };
+  }
+  if (!dbUser && !platformIdentity) {
     // Bukan "dinonaktifkan": pengguna tenant tidak ada di User legacy
     // (identitasnya di master) — ini yang terjadi bila sesi tenant memanggil
     // rute platform. Pesan lama ("Akun Anda dinonaktifkan") menyesatkan.
     throw apiErr('Akun tidak ditemukan. Silakan masuk kembali.', 401);
   }
-  if (dbUser.status !== 'ACTIVE') {
+  if (dbUser && dbUser.status !== 'ACTIVE') {
     throw apiErr('Akun Anda dinonaktifkan. Hubungi administrator.', 401);
+  }
+  // K-4: JWT lama (sebelum logout/ganti/reset password) ditolak di
+  // sini pada setiap panggilan, bukan menunggu refresh token.
+  if (dbUser && dbUser.tokenVersion !== sessionTokenVersion(u)) {
+    throw apiErr('Sesi Anda telah berakhir. Silakan masuk kembali.', 401);
   }
   // Sesi ikut pintu (Opsi B): sesi office-door adalah sesi karyawan murni.
   // Tanpa pintu tercatat, perlakukan sebagai office (fail-closed); sesi JWT
   // normal selalu membawa pintu (ditentukan sekali oleh jwt() untuk sesi lama).
   const loginDoor = (u as any).loginDoor === 'admin' ? 'admin' : 'office';
-  const effectiveSuperAdmin = dbUser.isSuperAdmin && loginDoor !== 'office';
+  const effectiveSuperAdmin =
+    (dbUser?.isSuperAdmin ?? platformIdentity?.isSuperAdmin ?? false) && loginDoor !== 'office';
   const membership = await legacyPrisma.membership.findFirst({
     where: { userId: u.id as string, organizationId: targetOrgId },
     include: {
@@ -224,6 +244,15 @@ async function requireAuthTenant(
   if (dbUser.status !== 'ACTIVE') {
     throw apiErr('Akun Anda dinonaktifkan. Hubungi administrator.', 401);
   }
+  // K-4: otoritas pencabutan sesi tenant adalah PlatformUser di
+  // master (cermin tenant tidak ikut berubah saat password diganti).
+  const pu = await masterPrisma.platformUser.findUnique({
+    where: { id: u.id as string },
+    select: { status: true, tokenVersion: true },
+  });
+  if (!pu || pu.status !== 'ACTIVE' || pu.tokenVersion !== sessionTokenVersion(u)) {
+    throw apiErr('Sesi Anda telah berakhir. Silakan masuk kembali.', 401);
+  }
   const loginDoor = (u as any).loginDoor === 'admin' ? 'admin' : 'office';
   const effectiveSuperAdmin = dbUser.isSuperAdmin && loginDoor !== 'office';
   const membership = await tenantClient.membership.findFirst({
@@ -317,7 +346,7 @@ export async function requireModule(ctx: AuthContext, moduleKey: ModuleKey): Pro
   const { LEGACY_TO_MODULAR } = await import('@/lib/modular');
   const modularKey = LEGACY_TO_MODULAR[moduleKey] as ModularKey | undefined;
   if (!modularKey) return;
-  const sub = await getSubscription(ctx.organizationId);
+  const sub = await getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode });
   if (!isModuleSubscribed(sub, modularKey)) {
     const label = AVAILABLE_MODULES.find((m) => m.key === moduleKey)?.label ?? moduleKey;
     throw apiErr(`Modul ${label} tidak aktif dalam langganan kantor ini.`, 403);
@@ -327,7 +356,7 @@ export async function requireModule(ctx: AuthContext, moduleKey: ModuleKey): Pro
 /** Pastikan modul baru aktif untuk kantor pemanggil. */
 export async function requireModularModule(ctx: AuthContext, moduleKey: ModularKey): Promise<void> {
   if (ctx.isSuperAdmin) return;
-  const sub = await getSubscription(ctx.organizationId);
+  const sub = await getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode });
   if (!isModuleSubscribed(sub, moduleKey)) {
     const label = (await import('@/lib/modular')).MODULAR_MODULE_MAP.get(moduleKey)?.label ?? moduleKey;
     throw apiErr(`Modul ${label} tidak aktif dalam langganan kantor ini.`, 403);
@@ -353,7 +382,7 @@ export async function requireModularAccess(
 ): Promise<void> {
   if (ctx.isSuperAdmin) return;
   const label = (await import('@/lib/modular')).MODULAR_MODULE_MAP.get(moduleKey)?.label ?? moduleKey;
-  const sub = await getSubscription(ctx.organizationId);
+  const sub = await getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode });
   if (!isModuleSubscribed(sub, moduleKey)) {
     audit({
       organizationId: ctx.organizationId,
@@ -426,7 +455,7 @@ async function assertPermission(
   //    Tanpa baris = ikut aturan kantor (WRITE bila modul aktif).
   const permModule = PERMISSION_MODULE_LEVEL.get(permission);
   if (permModule) {
-    const sub = await getSubscription(ctx.organizationId);
+    const sub = await getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode });
     if (!isModuleSubscribed(sub, permModule.module)) {
       const label =
         (await import('@/lib/modular')).MODULAR_MODULE_MAP.get(permModule.module)?.label ??
@@ -512,7 +541,7 @@ export async function hasPermission(
     if (!keys.has(permission)) return false;
     const permModule = PERMISSION_MODULE_LEVEL.get(permission);
     if (permModule) {
-      const sub = await getSubscription(ctx.organizationId);
+      const sub = await getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode });
       if (!isModuleSubscribed(sub, permModule.module)) return false;
       const levels = await getUserModuleLevels(ctx.userId, ctx.organizationId);
       const level = effectiveModuleLevel(levels, permModule.module, legacyKeyOfPermission(permission));

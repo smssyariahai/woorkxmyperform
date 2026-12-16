@@ -264,18 +264,10 @@ export async function createWidgetSession(
   }
   if (customer) {
     matchedExistingCustomer = true;
-    // Lengkapi kontak yang masih kosong saja; jangan timpa data lama
-    // dengan klaim pengunjung yang belum terverifikasi.
-    const existing = await client.customer.findUnique({
-      where: { id: customer.id },
-      select: { phone: true, email: true },
-    });
-    const fill: Record<string, string> = {};
-    if (!existing?.phone && p.phone) fill.phone = p.phone;
-    if (!existing?.email && p.email) fill.email = p.email;
-    if (Object.keys(fill).length) {
-      await client.customer.update({ where: { id: customer.id }, data: fill }).catch(() => {});
-    }
+    // K-25: klaim nomor/email pre-chat TIDAK terverifikasi — jangan
+    // menulis apa pun ke data pelanggan lama (termasuk melengkapi
+    // field kosong) berdasarkan klaim itu. Penanda untuk agen dibuat
+    // sebagai pesan sistem internal di percakapan (di bawah).
   }
   if (!customer) {
     customer = (await client.customer.create({
@@ -320,6 +312,17 @@ export async function createWidgetSession(
     },
     select: { id: true },
   });
+  // K-25: tandai identitas belum terverifikasi agar agen tidak
+  // memperlakukan pengunjung sebagai pelanggan lama yang cocok.
+  await client.conversationMessage.create({
+    data: {
+      conversationId: conversation.id,
+      senderType: 'SYSTEM',
+      body: matchedExistingCustomer
+        ? '⚠️ Identitas pengunjung BELUM TERVERIFIKASI: nomor/email pre-chat cocok dengan pelanggan lama, tetapi belum dibuktikan milik pengunjung ini. Verifikasi dulu sebelum membagikan data pelanggan.'
+        : 'ℹ️ Pengunjung website baru — identitas dari formulir pre-chat belum terverifikasi.',
+    },
+  }).catch(() => {});
   publishConversation(orgId, conversation.id);
 
   const token = generateWidgetToken();

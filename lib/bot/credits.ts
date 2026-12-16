@@ -39,6 +39,9 @@ export async function reserveCredit(opts: {
 }): Promise<{ usageId: string; balanceAfter: number }> {
   const { organizationId, messageId, conversationId, amount, model } = opts;
   await getOrCreateBotConfig(organizationId);
+  // B-11: sapu reservasi basi org ini (proses mati setelah reservasi)
+  // supaya kredit tidak terkunci selamanya. Best-effort.
+  await sweepStaleReservations(organizationId).catch(() => {});
 
   // Idempotency: pesan yang sama tidak boleh ditagih 2x
   const existing = await prisma.botUsage.findUnique({ where: { messageId } });
@@ -88,34 +91,47 @@ export async function reserveCredit(opts: {
       });
     }
     return { usageId: usage.id, balanceAfter: cfg.creditBalance };
+  }).catch((e) => {
+    // Balapan pesan yang sama: unique messageId menang, decrement
+    // transaksi yang kalah ikut rollback — laporkan sebagai duplikat.
+    if ((e as { code?: string })?.code === 'P2002') {
+      throw new Error('DUPLICATE_MESSAGE');
+    }
+    throw e;
   });
 }
 
-/** Tagihan final: reservasi → CHARGED. */
+/** Tagihan final: reservasi → CHARGED (klaim atomik). */
 export async function finalizeCharge(usageId: string): Promise<void> {
-  await prisma.botUsage.update({
+  await prisma.botUsage.updateMany({
     where: { id: usageId, status: 'RESERVED' },
     data: { status: 'CHARGED' },
-  }).catch(() => {});
+  });
 }
 
 /** Gagal: kembalikan kredit (sekali saja). */
 export async function refundCredit(usageId: string, reason?: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    const usage = await tx.botUsage.findUnique({ where: { id: usageId } });
-    if (!usage || usage.status !== 'RESERVED') return; // sudah final/refund
+    // B-11: klaim atomik RESERVED -> REFUNDED sebagai langkah pertama.
+    // Refund bersamaan/berulang: hanya pemegang klaim yang mengembalikan
+    // saldo; yang lain count=0 dan berhenti (tidak dobel).
+    const claimed = await tx.botUsage.updateMany({
+      where: { id: usageId, status: 'RESERVED' },
+      data: { status: 'REFUNDED', error: reason ?? null },
+    });
+    if (claimed.count !== 1) return;
+    const usage = await tx.botUsage.findUniqueOrThrow({ where: { id: usageId } });
     const cfg = await tx.botConfig.update({
       where: { organizationId: usage.organizationId },
       data: { creditBalance: { increment: usage.amount } },
     });
-    await tx.botUsage.update({ where: { id: usageId }, data: { status: 'REFUNDED', error: reason ?? null } });
     await tx.creditLedger.create({
       data: {
         organizationId: usage.organizationId,
         type: 'REFUND',
         amount: usage.amount,
         balanceAfter: cfg.creditBalance,
-        reference: ref('rfd'),
+        reference: `rfd_${usageId}`,
         description: `Refund reservasi gagal (usage ${usageId.slice(0, 8)}): ${reason ?? 'gagal'}`,
       },
     });
@@ -132,13 +148,55 @@ export async function refundCredit(usageId: string, reason?: string): Promise<vo
   });
 }
 
-/** Tandai gagal tanpa refund (untuk kasus yang tidak pernah reservasi). */
+/** Tandai gagal tanpa refund (untuk kasus yang tidak pernah reservasi).
+ *  B-11: JANGAN menimpa reservasi yang masih hidup (RESERVED/CHARGED)
+ *  — pesan duplikat yang gagal reservasi tidak boleh membatalkan
+ *  reservasi asli (kreditnya hilang tanpa refund). */
 export async function markFailed(messageId: string, organizationId: string, error: string): Promise<void> {
-  await prisma.botUsage.upsert({
-    where: { messageId },
-    update: { status: 'FAILED', error },
-    create: { organizationId, messageId, status: 'FAILED', amount: 0, error },
+  const updated = await prisma.botUsage.updateMany({
+    where: { messageId, status: { notIn: ['RESERVED', 'CHARGED'] } },
+    data: { status: 'FAILED', error },
   });
+  if (updated.count > 0) return;
+  const existing = await prisma.botUsage.findUnique({
+    where: { messageId },
+    select: { id: true },
+  });
+  if (existing) return; // RESERVED/CHARGED — biarkan
+  await prisma.botUsage
+    .create({
+      data: { organizationId, messageId, status: 'FAILED', amount: 0, error },
+    })
+    .catch((e) => {
+      if ((e as { code?: string })?.code !== 'P2002') throw e;
+    });
+}
+
+/**
+ * B-11: refund reservasi yang basi (RESERVED >15 menit = proses mati
+ * di tengah balasan AI). Dipanggil oportunistik dari reserveCredit;
+ * klaim atomik refundCredit membuat sweep bersamaan aman.
+ */
+export async function sweepStaleReservations(
+  organizationId: string,
+  staleMinutes = 15,
+): Promise<number> {
+  const staleBefore = new Date(Date.now() - staleMinutes * 60_000);
+  const stale = await prisma.botUsage.findMany({
+    where: {
+      organizationId,
+      status: 'RESERVED',
+      createdAt: { lt: staleBefore },
+    },
+    select: { id: true },
+    take: 20,
+  });
+  let refunded = 0;
+  for (const u of stale) {
+    await refundCredit(u.id, 'Reservasi basi — proses terputus, kredit dikembalikan otomatis.');
+    refunded++;
+  }
+  return refunded;
 }
 
 /**
@@ -164,7 +222,9 @@ export async function addCredit(opts: {
   const dup = await prisma.creditLedger.findUnique({ where: { reference: r } });
   if (dup) return dup.balanceAfter;
 
-  const cfg = await prisma.$transaction(async (tx) => {
+  let cfg;
+  try {
+    cfg = await prisma.$transaction(async (tx) => {
     if (fromMaster && type === 'TOPUP') {
       await debitMasterTx(tx, {
         amount,
@@ -183,7 +243,17 @@ export async function addCredit(opts: {
       data: { organizationId, type, amount, balanceAfter: c.creditBalance, reference: r, description, createdById },
     });
     return c;
-  });
+    });
+  } catch (e) {
+    // Balapan reference yang sama: ledger unik menang, saldo tidak dobel.
+    if ((e as { code?: string })?.code === 'P2002') {
+      const dup2 = await prisma.creditLedger.findUnique({
+        where: { reference: r },
+      });
+      if (dup2) return dup2.balanceAfter;
+    }
+    throw e;
+  }
   return cfg.creditBalance;
 }
 

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { normalizePhone } from '@/lib/wa/phone';
 import { esignSignLink } from './links';
+import { rotateSignerToken } from './tokens';
 
 /**
  * Q&A E-Sign deterministik untuk WhatsApp AI-Agent (Fase 7).
@@ -135,10 +136,19 @@ export async function getEsignQaReply(
     take: 3,
   });
 
+  // K-12: token tersimpan sebagai hash — rotasi untuk tautan yang
+  // dikirim ke pemiliknya lewat chat ini (tautan lama berhenti berlaku).
+  const pendingTokens = new Map<string, string | null>();
+  for (const s of pending) {
+    pendingTokens.set(
+      s.id,
+      s.accessToken ? await rotateSignerToken(prisma as any, s.id).catch(() => null) : null,
+    );
+  }
   const formatPending = (): string =>
     pending
       .map((s, i) => {
-        const link = esignSignLink(s.accessToken);
+        const link = esignSignLink(pendingTokens.get(s.id));
         return (
           `${i + 1}. ${s.document.title} (${s.document.documentNumber})` +
           (link ? `\n   ${link}` : '\n   (tautan tidak tersedia — hubungi HRD)')

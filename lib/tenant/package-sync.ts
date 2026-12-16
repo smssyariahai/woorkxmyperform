@@ -4,7 +4,8 @@
 // Penegakan paket dibaca dari DB tenant oleh isModuleSubscribed
 // (lib/subscription.ts): modul berbayar Bab 9 AKTIF hanya bila barisnya
 // ACTIVE. Baris ditulis di sini dari master Subscription.moduleKeys:
-//   - moduleKeys kosong (tenant lama / grandfathered) -> kelima modul ACTIVE.
+//   - moduleKeys kosong + grandfathered eksplisit (K-29) -> kelima modul ACTIVE;
+//     kosong tanpa flag = INACTIVE (fail-closed).
 //   - moduleKeys berisi -> ACTIVE bila termasuk, INACTIVE bila tidak.
 //   - opts.moduleKeys (pilihan EKSPLISIT dari approve/change-package)
 //     -> tanpa grandfathering: kosong berarti TIDAK ADA modul aktif.
@@ -53,22 +54,22 @@ export async function syncPackageModulesToTenant(
   if (!tenant) throw new Error(`Tenant ${tenantId} tidak ditemukan di master.`);
   const subscription = await masterPrisma.subscription.findUnique({
     where: { tenantId },
-    select: { moduleKeys: true },
+    select: { moduleKeys: true, grandfathered: true },
   });
   if (!subscription) {
     throw new Error(`Subscription tenant ${tenant.tenantCode} tidak ditemukan di master.`);
   }
   // Pilihan eksplisit (approve / change-package / Jalur A): tanpa
   // grandfathering — kosong berarti tidak ada modul berbayar yang aktif.
-  // Tanpa opts.moduleKeys (skrip one-time untuk tenant lama): moduleKeys
-  // kosong di master berarti grandfathered -> semua ACTIVE.
+  // Tanpa opts.moduleKeys: moduleKeys kosong hanya berarti semua
+  // ACTIVE bila flag grandfathered eksplisit (K-29).
   const explicit = opts?.moduleKeys !== undefined;
   const moduleKeys = opts?.moduleKeys ?? subscription.moduleKeys ?? [];
   const desired = new Map<string, 'ACTIVE' | 'INACTIVE'>();
   for (const key of PAID_MODULE_KEYS) {
     const active = explicit
       ? moduleKeys.includes(key)
-      : moduleKeys.length === 0 || moduleKeys.includes(key);
+      : (moduleKeys.length === 0 && subscription.grandfathered) || moduleKeys.includes(key);
     desired.set(key, active ? 'ACTIVE' : 'INACTIVE');
   }
 

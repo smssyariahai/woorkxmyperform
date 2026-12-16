@@ -21,6 +21,7 @@ import {
   getTenantClient,
   onTenantClientEvicted,
   tenantConnectionString,
+  touchTenantClient,
 } from './tenant-db';
 import { validateTenantCode } from './tenant-code';
 
@@ -72,7 +73,10 @@ onTenantClientEvicted((code) => {
 
 /** Client tenant yang sudah ter-resolve untuk `code` (sync, tanpa I/O). */
 export function getCachedTenantClient(code: string): TenantPrismaClient | undefined {
-  return resolvedClients.get(code)?.client;
+  const client = resolvedClients.get(code)?.client;
+  // B-6: jalur cache = pemakaian nyata — perbarui lastUsed eviksi.
+  if (client) touchTenantClient(code);
+  return client;
 }
 
 /** Info tenant (id + status master) yang sudah ter-resolve (sync, tanpa I/O). */
@@ -93,7 +97,10 @@ export async function getTenantClientForCode(code: string): Promise<TenantPrisma
     throw new Error(`Kode tenant tidak valid: ${code}`);
   }
   const cached = resolvedClients.get(code);
-  if (cached) return cached.client;
+  if (cached) {
+    touchTenantClient(code);
+    return cached.client;
+  }
   const pending = inflightResolutions.get(code);
   if (pending) return pending;
 

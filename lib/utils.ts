@@ -46,6 +46,37 @@ export function apiOk<T>(data: T, status = 200) {
   return Response.json({ success: true, data }, { status });
 }
 
+/**
+ * K-28 (Fase 4 audit): pesan error internal tidak boleh sampai ke
+ * client. Banyak route meneruskan `e.message` apa adanya (115 route
+ * saat audit) — pesan Prisma/SQL/jaringan/path server bocor lewat
+ * sana. Sanitasi terpusat di sini: pesan yang mengandung penanda
+ * internal diganti generik (detail dicatat di log server), pesan
+ * domain berbahasa manusia yang sudah ditulis untuk pengguna
+ * diteruskan apa adanya.
+ */
+const INTERNAL_ERROR_MARKERS =
+  /prisma|invocation|unique constraint|foreign key|relation .* does not exist|column .* does not exist|table .* does not exist|database .* does not exist|authentication failed against database|can'?t reach database|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EACCES|ENOENT|EPIPE|fetch failed|socket hang up|certificate|self[- ]signed|TypeError|ReferenceError|RangeError|SyntaxError|Cannot read propert|Cannot destructure|is not a function|is not defined|undefined is not|null is not|Unexpected token|Unexpected end of JSON|node_modules|\/home\/|\/usr\/|C:\\|postgresql:\/\/|postgres:\/\/|password authentication|permission denied for|deadlock|serialization failure|P\d{4}\b|at [\w$.]+ \(|\bSQL\b|queryRaw|executeRaw/i;
+
+export function sanitizeApiErrorMessage(message: string, status: number): string {
+  const msg = String(message ?? '').trim();
+  const generic =
+    status >= 500
+      ? 'Terjadi kesalahan di server. Coba lagi nanti.'
+      : 'Permintaan tidak dapat diproses.';
+  if (!msg) return generic;
+  if (msg.length > 400 || INTERNAL_ERROR_MARKERS.test(msg)) {
+    if (typeof window === 'undefined') {
+      console.error(`[apiErr ${status}] pesan internal disanitasi:`, msg.slice(0, 500));
+    }
+    return generic;
+  }
+  return msg;
+}
+
 export function apiErr(message: string, status = 400, errors: unknown = []) {
-  return Response.json({ success: false, message, errors }, { status });
+  return Response.json(
+    { success: false, message: sanitizeApiErrorMessage(message, status), errors },
+    { status },
+  );
 }

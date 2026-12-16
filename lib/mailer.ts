@@ -605,3 +605,44 @@ export async function sendPasswordResetEmail(to: string, link: string): Promise<
     return { ok: false, reason: 'send_failed', error: message };
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Fase 2 audit (K-5/K-13/K-16): verifikasi email + pemberitahuan      */
+/* ------------------------------------------------------------------ */
+
+/** Tautan verifikasi email pendaftaran Jalur A (berlaku 24 jam). */
+export async function sendEmailVerificationEmail(opts: {
+  to: string;
+  name: string;
+  companyName: string;
+  link: string;
+}): Promise<MailSendResult> {
+  const safeLink = escapeHtml(opts.link);
+  const name = escapeHtml(opts.name);
+  const company = escapeHtml(opts.companyName);
+  return sendSimpleEmail(
+    opts.to,
+    '[WOORK] Verifikasi email untuk membuat kantor Anda',
+    `<p>Halo ${name},</p><p>Anda mendaftarkan perusahaan <strong>${company}</strong> di WOORK. Klik tautan berikut untuk memverifikasi email ini dan membuat kantor Anda (berlaku 24 jam):</p><p><a href="${safeLink}">${safeLink}</a></p><p>Jika Anda tidak merasa mendaftar, abaikan email ini — kantor tidak akan dibuat.</p><p>— WOORK</p>`,
+    `Halo ${opts.name},\n\nAnda mendaftarkan perusahaan ${opts.companyName} di WOORK. Buka tautan berikut untuk memverifikasi email ini dan membuat kantor Anda (berlaku 24 jam):\n${opts.link}\n\nJika Anda tidak merasa mendaftar, abaikan email ini — kantor tidak akan dibuat.\n\n— WOORK`,
+  );
+}
+
+/**
+ * Pemberitahuan generik ke pemilik email (K-13/K-16): ada percobaan
+ * pendaftaran memakai email ini / pendaftaran sudah ada. Sengaja TANPA
+ * token/tautan status agar tidak bisa dipakai membatalkan tautan
+ * pemilik yang sah.
+ */
+export async function sendRegistrationNoticeEmail(opts: {
+  to: string;
+  companyName: string;
+}): Promise<MailSendResult> {
+  const company = escapeHtml(opts.companyName);
+  return sendSimpleEmail(
+    opts.to,
+    '[WOORK] Pendaftaran perusahaan dengan email Anda',
+    `<p>Halo,</p><p>Kami menerima pendaftaran perusahaan <strong>${company}</strong> yang memakai alamat email Anda, atau pendaftaran yang sama sudah tercatat sebelumnya.</p><p>Jika itu Anda, masuk ke WOORK untuk melihat status pendaftaran Anda. Jika bukan Anda, abaikan email ini — tidak ada kantor baru yang dibuat atas nama Anda tanpa verifikasi.</p><p>— WOORK</p>`,
+    `Halo,\n\nKami menerima pendaftaran perusahaan ${opts.companyName} yang memakai alamat email Anda, atau pendaftaran yang sama sudah tercatat sebelumnya.\n\nJika itu Anda, masuk ke WOORK untuk melihat status pendaftaran Anda. Jika bukan Anda, abaikan email ini.\n\n— WOORK`,
+  );
+}

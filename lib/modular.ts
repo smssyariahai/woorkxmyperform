@@ -469,6 +469,10 @@ const CATALOG_MODULE_TO_MODULAR: Record<string, ModularKey> = {
   Kalender: 'kalender',
   'Daily Workspace': 'daily',
   Attendance: 'absensi',
+  Pengumuman: 'pengumuman',
+  // CATATAN: 'Website' sengaja belum dipetakan (jatuh ke fallback
+  // 'setting') — mengubahnya mengubah gerbang paket Website Builder
+  // untuk tenant berjalan, di luar scope Fase 1.
 };
 
 /**

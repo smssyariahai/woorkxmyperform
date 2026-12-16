@@ -2,6 +2,7 @@
  * Integrasi Meta (Facebook & Instagram) via OAuth Login.
  * Butuh META_APP_ID & META_APP_SECRET di environment.
  */
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const GRAPH_VERSION = 'v21.0';
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
@@ -174,9 +175,43 @@ export async function sendFbMessage(
   }
 }
 
+/**
+ * Verifikasi signature webhook Meta (POST) — K-1.
+ *
+ * Meta menandatangani raw body dengan HMAC-SHA256 memakai App Secret
+ * dan mengirimnya di header `X-Hub-Signature-256: sha256=<hex>`.
+ * Perbandingan timing-safe. `secret` dapat disuntik untuk verifikasi
+ * headless; default dari env META_APP_SECRET (sumber yang sama dengan
+ * OAuth di atas — tidak ada secret kedua yang perlu dikelola).
+ *
+ * Mengembalikan:
+ * - 'ok'           signature cocok
+ * - 'invalid'      header hilang/format salah/tidak cocok
+ * - 'unconfigured' META_APP_SECRET kosong — pemanggil WAJIB fail-closed
+ *                  (tolak + log keras), jangan diam-diam menerima.
+ */
+export function verifyMetaWebhookSignature(
+  rawBody: string | Buffer,
+  signatureHeader: string | null | undefined,
+  secret: string | undefined = process.env.META_APP_SECRET,
+): 'ok' | 'invalid' | 'unconfigured' {
+  if (!secret) return 'unconfigured';
+  if (!signatureHeader || !signatureHeader.startsWith('sha256=')) return 'invalid';
+  const given = signatureHeader.slice('sha256='.length).trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(given)) return 'invalid';
+  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
+  const a = Buffer.from(given, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b) ? 'ok' : 'invalid';
+}
+
 /** Verifikasi webhook Meta (GET). */
 export function verifyWebhook(mode: string | null, token: string | null, challenge: string | null): string | null {
-  const verifyToken = process.env.META_VERIFY_TOKEN || 'woork-meta-webhook';
-  if (mode === 'subscribe' && token === verifyToken && challenge) return challenge;
-  return null;
+  // K-45: tanpa fallback hardcoded — META_VERIFY_TOKEN wajib diisi
+  // di .env; kosong = verifikasi gagal (fail-closed).
+  const verifyToken = process.env.META_VERIFY_TOKEN || '';
+  if (!verifyToken || !token || !challenge || mode !== 'subscribe') return null;
+  const a = Buffer.from(token);
+  const b = Buffer.from(verifyToken);
+  return a.length === b.length && timingSafeEqual(a, b) ? challenge : null;
 }

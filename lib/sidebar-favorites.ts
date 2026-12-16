@@ -57,7 +57,7 @@ export async function getSidebarFavorites(ctx: AuthContext): Promise<string[] | 
 async function loadPageAccess(ctx: AuthContext) {
   const [levels, subscription, perms, platformPerms] = await Promise.all([
     getUserModuleLevels(ctx.userId, ctx.organizationId),
-    getSubscription(ctx.organizationId),
+    getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode }),
     getUserPermissions(ctx),
     getUserPlatformPermissions(ctx),
   ]);

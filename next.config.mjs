@@ -1,6 +1,40 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  // K-26 (Fase 2 audit 2026-12-16): header keamanan dasar untuk semua
+  // respons. CSP penuh (script-src) bertahap — yang dipasang sekarang
+  // hanya direktif yang tidak memutus aplikasi: anti-clickjacking
+  // (frame-ancestors 'self'; widget website adalah script, bukan
+  // iframe, jadi tidak terdampak), object-src, base-uri, form-action.
+  // Kamera/mikrofon/geolokasi tetap boleh untuk origin sendiri
+  // (MEET + absensi selfie/GPS).
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+          },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()',
+          },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000; includeSubDomains',
+          },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+          { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+        ],
+      },
+    ];
+  },
   experimental: {
     serverActions: { bodySizeLimit: '2mb' },
     instrumentationHook: true,

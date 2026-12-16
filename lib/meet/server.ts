@@ -14,6 +14,7 @@ import type { AuthContext } from '@/lib/auth-helpers';
 import { getUserPermissions } from '@/lib/auth-helpers';
 import { apiErr } from '@/lib/utils';
 import { hashPassword, verifyPassword } from '@/lib/password';
+import { hashToken } from '@/lib/token-hash';
 
 export const MEETING_TYPES = [
   'INTERNAL',
@@ -112,7 +113,9 @@ export function meetVisibilityWhere(
 export const meetingInclude = {
   participants: {
     include: {
-      guestToken: { select: { accessToken: true, tokenExpiresAt: true, revokedAt: true, scope: true } },
+      // K-12: accessToken tersimpan sebagai hash — jangan pernah dipilih
+      // ke respons (inviteLink hanya dari plaintext yang baru diterbitkan).
+      guestToken: { select: { tokenExpiresAt: true, revokedAt: true, scope: true } },
     },
   },
   _count: { select: { agendaItems: true, notes: true, chatMessages: true, recordings: true } },
@@ -226,7 +229,7 @@ export type MeetingParticipantRow = {
   joinedAt: Date | null;
   leftAt: Date | null;
   user?: { id: string; name: string; email: string; avatar: string | null } | null;
-  guestToken?: { accessToken: string; tokenExpiresAt: Date | null; revokedAt: Date | null; scope: string } | null;
+  guestToken?: { accessToken?: string; tokenExpiresAt: Date | null; revokedAt: Date | null; scope: string } | null;
 };
 
 export function participantDisplayName(p: MeetingParticipantRow): string {
@@ -420,35 +423,29 @@ export async function createGuestToken(participantId: string, meetingId?: string
   const expiresAt = new Date(Date.now() + MEET_GUEST_TOKEN_TTL_MS);
   const created = await prisma.meetingGuestToken.upsert({
     where: { participantId },
-    update: { accessToken: token, tokenExpiresAt: expiresAt, revokedAt: null, scope: 'JOIN' },
+    // K-12: yang disimpan hash; plaintext hanya dikembalikan sekali ini.
+    update: { accessToken: hashToken(token), tokenExpiresAt: expiresAt, revokedAt: null, scope: 'JOIN' },
     create: {
       meetingId: meetingId ?? '',
       participantId,
-      accessToken: token,
+      accessToken: hashToken(token),
       tokenExpiresAt: expiresAt,
       scope: 'JOIN',
     },
   });
-  return created;
+  return { ...created, accessToken: token };
 }
 
-/** Pastikan peserta tamu punya token yang masih berlaku; buat baru bila tidak ada/kedaluwarsa/dicabut. */
+/**
+ * Terbitkan token tamu segar untuk peserta (rotasi). K-12: plaintext
+ * lama tidak bisa dibaca ulang dari DB, jadi "pastikan punya token
+ * valid" kini berarti menerbitkan yang baru — tautan undangan lama
+ * berhenti berlaku, yang dikirim sekarang yang sah.
+ */
 export async function ensureGuestToken(
   participantId: string,
   meetingId: string
 ): Promise<{ accessToken: string; tokenExpiresAt: Date | null }> {
-  const existing = await prisma.meetingGuestToken.findUnique({
-    where: { participantId },
-  });
-  const now = new Date();
-  if (
-    existing &&
-    !existing.revokedAt &&
-    existing.tokenExpiresAt &&
-    existing.tokenExpiresAt.getTime() > now.getTime()
-  ) {
-    return { accessToken: existing.accessToken, tokenExpiresAt: existing.tokenExpiresAt };
-  }
   const created = await createGuestToken(participantId, meetingId);
   return { accessToken: created.accessToken, tokenExpiresAt: created.tokenExpiresAt };
 }
@@ -477,7 +474,7 @@ export async function verifyGuestToken(
   meetingId?: string
 ): Promise<VerifiedGuestToken> {
   const row = await prisma.meetingGuestToken.findUnique({
-    where: { accessToken: token },
+    where: { accessToken: hashToken(token) }, // K-12 lookup by hash
     include: {
       // MeetingParticipant TIDAK punya relasi `user` di tenant client —
       // digabung belakangan via `attachParticipantUsers`.
@@ -505,7 +502,7 @@ export async function verifyGuestToken(
       id: row.id,
       meetingId: row.meetingId,
       participantId: row.participantId,
-      accessToken: row.accessToken,
+      accessToken: token, // plaintext dari pemanggil, bukan hash DB
       tokenExpiresAt: row.tokenExpiresAt,
       scope: row.scope,
       revokedAt: row.revokedAt,

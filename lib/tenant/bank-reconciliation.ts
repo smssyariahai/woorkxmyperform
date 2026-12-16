@@ -109,7 +109,8 @@ export interface InvoiceItem {
   amount: number;
 }
 
-function isBankCode(v: unknown): v is BankCode {
+/** K-21: diekspor agar route upload statement memvalidasi sebelum tulis file. */
+export function isBankCode(v: unknown): v is BankCode {
   return typeof v === 'string' && (BANK_CODES as readonly string[]).includes(v);
 }
 
@@ -492,6 +493,11 @@ export async function saveStatementFile(
   bankCode: string,
   file: File,
 ): Promise<{ storedPath: string; fileName: string; text: string }> {
+  // K-21: bankCode masuk path direktori — wajib kode bank dikenal,
+  // bukan string bebas (path traversal tulis).
+  if (!isBankCode(bankCode)) {
+    throw new LifecycleError('Kode bank tidak dikenal.', 400);
+  }
   if (!file.name.toLowerCase().endsWith('.csv')) {
     throw new LifecycleError('Berkas harus CSV (.csv).', 400);
   }
@@ -534,10 +540,25 @@ export async function addCredit(
     source: string;
     actorType?: 'SYSTEM' | 'MASTER';
     actorUserId?: string | null;
+    /** B-1: kunci idempotensi — kredit dengan dedupeKey yang sudah
+     *  tercatat di log CREDIT_ADDED tidak ditambahkan lagi (resume
+     *  pelunasan yang terputus di tengah jalan). */
+    dedupeKey?: string;
   },
 ): Promise<number> {
   if (!Number.isInteger(amount) || amount <= 0) {
     throw new LifecycleError('Jumlah kredit harus bilangan bulat > 0.', 400);
+  }
+  if (opts.dedupeKey) {
+    const already = await masterPrisma.subscriptionAutoActionLog.findFirst({
+      where: {
+        tenantId,
+        action: 'CREDIT_ADDED',
+        metadataJson: { contains: `"dedupeKey":${JSON.stringify(opts.dedupeKey)}` },
+      },
+      select: { id: true },
+    });
+    if (already) return getCreditBalance(tenantId);
   }
   const row = await masterPrisma.subscriptionCredit.upsert({
     where: { tenantId },
@@ -557,7 +578,7 @@ export async function addCredit(
       detail: `Kredit +Rp${amount.toLocaleString('id-ID')}, saldo kini Rp${row.balance.toLocaleString('id-ID')}`,
       actorType: opts.actorType ?? 'SYSTEM',
       actorUserId: opts.actorUserId ?? null,
-      metadata: { amount, source: opts.source, balance: row.balance },
+      metadata: { amount, source: opts.source, balance: row.balance, ...(opts.dedupeKey ? { dedupeKey: opts.dedupeKey } : {}) },
     });
   }
   return row.balance;
@@ -577,17 +598,29 @@ export async function applyCreditToInvoice(
   baseAmount: number,
 ): Promise<{ creditApplied: number; newBase: number }> {
   if (baseAmount <= 0) return { creditApplied: 0, newBase: baseAmount };
-  const row = await tx.subscriptionCredit.findUnique({
-    where: { tenantId },
-  });
-  const balance = row?.balance ?? 0;
-  if (balance <= 0) return { creditApplied: 0, newBase: baseAmount };
-  const creditApplied = Math.min(balance, baseAmount);
-  await tx.subscriptionCredit.update({
-    where: { tenantId },
-    data: { balance: { decrement: creditApplied } },
-  });
-  return { creditApplied, newBase: baseAmount - creditApplied };
+  // B-8: decrement kondisional saldo>=yang dipakai. Dua invoice
+  // bersamaan tidak bisa memotong kredit yang sama / membuat saldo
+  // negatif: yang kalah updateMany count=0 lalu menghitung ulang dari
+  // saldo segar (updateMany menunggu lock baris transaksi lain).
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await tx.subscriptionCredit.findUnique({
+      where: { tenantId },
+    });
+    const balance = row?.balance ?? 0;
+    if (balance <= 0) return { creditApplied: 0, newBase: baseAmount };
+    const creditApplied = Math.min(balance, baseAmount);
+    const claimed = await tx.subscriptionCredit.updateMany({
+      where: { tenantId, balance: { gte: creditApplied } },
+      data: { balance: { decrement: creditApplied } },
+    });
+    if (claimed.count === 1) {
+      return { creditApplied, newBase: baseAmount - creditApplied };
+    }
+  }
+  throw new LifecycleError(
+    'Saldo kredit berubah bersamaan — penerbitan invoice dibatalkan, coba lagi.',
+    409,
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -688,20 +721,35 @@ async function matchOneMutationFallback(
     }
     if (amount > total) {
       // Lebih bayar: lunaskan + selisih jadi kredit.
-      await applyPayment(candidate.subscriptionId, {
-        invoiceId: candidate.id,
-        amount,
-        paidAt: valueDate,
-        actorId: 'SYSTEM',
-        reason: `Pembayaran lebih dari total invoice dicocokkan otomatis dari mutasi ${mutation.bankCode} tanggal nilai ${valueDate.toISOString().slice(0, 10)} sebesar Rp${amount.toLocaleString('id-ID')}.`,
-        actorType: 'SYSTEM',
-        paidBank: mutation.bankCode,
-        paidMutationId: mutation.id,
-      });
+      try {
+        await applyPayment(candidate.subscriptionId, {
+          invoiceId: candidate.id,
+          amount,
+          paidAt: valueDate,
+          actorId: 'SYSTEM',
+          reason: `Pembayaran lebih dari total invoice dicocokkan otomatis dari mutasi ${mutation.bankCode} tanggal nilai ${valueDate.toISOString().slice(0, 10)} sebesar Rp${amount.toLocaleString('id-ID')}.`,
+          actorType: 'SYSTEM',
+          paidBank: mutation.bankCode,
+          paidMutationId: mutation.id,
+        });
+      } catch (e) {
+        // B-1: invoice keburu lunas jalur lain — mutasi masuk antrean
+        // manual (Master memutuskan kredit/tidak), bukan kredit dobel
+        // otomatis dan bukan menggagalkan seluruh unggahan CSV.
+        if (e instanceof LifecycleError && e.status === 409) {
+          await masterPrisma.bankMutation.updateMany({
+            where: { id: mutation.id, status: 'UNKNOWN' },
+            data: { status: 'UNKNOWN', matchedInvoiceId: candidate.id, tenantId: candidate.tenantId },
+          });
+          return 'unknown';
+        }
+        throw e;
+      }
       await addCredit(candidate.tenantId, amount - total, {
         source: 'OVERPAID',
         actorType: 'SYSTEM',
         actorUserId: 'SYSTEM',
+        dedupeKey: `mutation:${mutation.id}`,
       });
       await masterPrisma.bankMutation.update({
         where: { id: mutation.id },
@@ -739,6 +787,7 @@ async function matchOneMutationFallback(
       source: 'DUPLICATE',
       actorType: 'SYSTEM',
       actorUserId: 'SYSTEM',
+      dedupeKey: `mutation:${mutation.id}`,
     });
     await masterPrisma.bankMutation.update({
       where: { id: mutation.id },
@@ -912,6 +961,20 @@ export async function createManualInvoice(input: {
 
   const now = new Date();
   const created = await masterPrisma.$transaction(async (tx) => {
+    if (replaces) {
+      // B-1: klaim invoice lama — penggantian bersamaan hanya satu
+      // yang menang; kredit tidak terpotong dua kali.
+      const claimed = await tx.subscriptionInvoice.updateMany({
+        where: { id: replaces.id, status: 'Belum Dibayar' },
+        data: { status: 'Dibatalkan/Diganti' },
+      });
+      if (claimed.count !== 1) {
+        throw new LifecycleError(
+          'Invoice yang diganti sudah tidak berstatus Belum Dibayar.',
+          409,
+        );
+      }
+    }
     const { creditApplied, newBase } = await applyCreditToInvoice(
       tx,
       input.tenantId,
@@ -953,10 +1016,7 @@ export async function createManualInvoice(input: {
     if (replaces) {
       await tx.subscriptionInvoice.update({
         where: { id: replaces.id },
-        data: {
-          status: 'Dibatalkan/Diganti',
-          replacedByInvoiceId: invoice.id,
-        },
+        data: { replacedByInvoiceId: invoice.id },
       });
     }
     return invoice;
@@ -1030,12 +1090,25 @@ export async function reissueInvoice(input: {
   const settings = await getBillingSettings();
   const now = new Date();
   const created = await masterPrisma.$transaction(async (tx) => {
+    // B-8: klaim penerbitan ulang — satu invoice Kedaluwarsa hanya
+    // diterbitkan ulang sekali (reissue bersamaan/berulang tidak
+    // membuat tagihan ganda untuk periode yang sama).
+    const claimed = await tx.subscriptionInvoice.updateMany({
+      where: { id: old.id, status: 'Kedaluwarsa', replacedByInvoiceId: null },
+      data: { replacedByInvoiceId: `PENDING:${randomUUID()}` },
+    });
+    if (claimed.count !== 1) {
+      throw new LifecycleError(
+        'Invoice ini sudah diterbitkan ulang — pakai invoice penggantinya.',
+        409,
+      );
+    }
     const uniqueCode = await generateUniqueCode(tx);
     const number = await nextInvoiceNumber(tx);
     const validUntil = new Date(
       now.getTime() + settings.invoiceValidityHours * 60 * 60 * 1000,
     );
-    return tx.subscriptionInvoice.create({
+    const invoice = await tx.subscriptionInvoice.create({
       data: {
         tenantId: old.tenantId,
         subscriptionId: old.subscriptionId,
@@ -1058,6 +1131,11 @@ export async function reissueInvoice(input: {
         creditApplied: old.creditApplied,
       },
     });
+    await tx.subscriptionInvoice.update({
+      where: { id: old.id },
+      data: { replacedByInvoiceId: invoice.id },
+    });
+    return invoice;
   });
   await logAutoAction(masterPrisma, {
     tenantId: old.tenantId,
@@ -1130,7 +1208,18 @@ export async function settleManually(input: {
   if (!invoice) {
     throw new LifecycleError('Invoice tidak ditemukan.', 404);
   }
-  if (invoice.status !== 'Belum Dibayar') {
+  // B-1 resume: pelunasan yang terputus SETELAH invoice lunas (mis.
+  // server mati sebelum kredit kelebihan bayar tercatat) boleh
+  // dilanjutkan dengan nominal yang sama — settlement yang sudah ada
+  // adalah buktinya. Selain itu status bukan Belum Dibayar = 409.
+  const priorSettlement = await masterPrisma.manualSettlement.findUnique({
+    where: { invoiceId: invoice.id },
+  });
+  const resumable =
+    !!priorSettlement &&
+    priorSettlement.amountReceived === amountReceived &&
+    (invoice.status === 'Belum Dibayar' || invoice.status === 'Lunas');
+  if (invoice.status !== 'Belum Dibayar' && !resumable) {
     throw new LifecycleError(
       `Invoice sudah berstatus ${invoice.status}.`,
       409,
@@ -1180,71 +1269,171 @@ export async function settleManually(input: {
     handling = 'CREDIT';
   }
 
-  // Invoice susulan dibuat DULU (bila gagal, pembayaran belum diterapkan —
-  // Master bisa mencoba lagi; invoice susulan yang terlanjur terbit bisa
-  // dibatalkan manual bila pembayaran ternyata gagal).
-  let followUpInvoice: SubscriptionInvoice | null = null;
-  if (handling === 'FOLLOW_UP_INVOICE') {
-    const followUpBase =
-      input.followUpBase !== undefined && input.followUpBase !== null
-        ? Math.floor(Number(input.followUpBase))
-        : -difference;
-    if (!Number.isInteger(followUpBase) || followUpBase <= 0) {
+  // B-1: ManualSettlement adalah KLAIM pelunasan (unique invoiceId).
+  // Dibuat PERTAMA: double-submit bersamaan — satu menang, yang lain
+  // P2002 -> 409, sehingga kredit kelebihan bayar + invoice susulan +
+  // perpanjangan tidak pernah dobel. Settlement lama (>2 menit) dengan
+  // invoice belum lunas = pelunasan terputus -> dilanjutkan (resume),
+  // bukan ditolak selamanya.
+  let settlement = priorSettlement;
+  let resumed = false;
+  if (!settlement) {
+    try {
+      settlement = await masterPrisma.manualSettlement.create({
+        data: {
+          invoiceId: invoice.id,
+          tenantId: invoice.tenantId,
+          actorUserId: input.actorId,
+          amountReceived,
+          invoiceTotal: total,
+          difference,
+          handling,
+          followUpInvoiceId: null,
+          proofMutationId: input.proofMutationId ?? null,
+          proofNote: input.proofNote ?? null,
+          reason,
+        },
+      });
+    } catch (e) {
+      if ((e as { code?: string })?.code !== 'P2002') throw e;
+      const existing = await masterPrisma.manualSettlement.findUnique({
+        where: { invoiceId: invoice.id },
+      });
+      const freshInv = await masterPrisma.subscriptionInvoice.findUnique({
+        where: { id: invoice.id },
+        select: { status: true },
+      });
+      if (freshInv?.status === 'Lunas') {
+        throw new LifecycleError(
+          'Invoice sudah dilunaskan oleh proses lain.',
+          409,
+        );
+      }
+      if (
+        existing &&
+        existing.amountReceived === amountReceived &&
+        existing.createdAt.getTime() < Date.now() - 2 * 60_000
+      ) {
+        settlement = existing;
+        resumed = true;
+      } else {
+        throw new LifecycleError(
+          'Pelunasan invoice ini sedang diproses — tunggu sebentar lalu periksa kembali.',
+          409,
+        );
+      }
+    }
+  } else {
+    resumed = true;
+    if (settlement.amountReceived !== amountReceived) {
       throw new LifecycleError(
-        'Nominal invoice susulan harus bilangan bulat > 0.',
-        400,
+        'Invoice ini sudah punya catatan pelunasan dengan nominal berbeda — periksa di monitoring sebelum melanjutkan.',
+        409,
       );
     }
-    followUpInvoice = await createManualInvoice({
-      tenantId: invoice.tenantId,
-      purpose: 'OTHER',
-      items: [
-        {
-          label: `Sisa tagihan ${invoice.number}`,
-          amount: followUpBase,
-        },
-      ],
-      periodStart: invoice.periodStart,
-      periodEnd: invoice.periodEnd,
-      billingCycle: invoice.billingCycle,
-      reason: `Invoice susulan selisih pelunasan ${invoice.number}. ${reason}`,
-      actorId: input.actorId,
-    });
   }
 
-  const result = await applyPayment(invoice.subscriptionId, {
-    invoiceId: invoice.id,
-    amount: amountReceived,
-    actorId: input.actorId,
-    reason,
-    actorType: 'MASTER',
-    paidMutationId: input.proofMutationId ?? null,
+  // Invoice susulan (bila FOLLOW_UP_INVOICE) diklaim lewat penanda di
+  // settlement supaya resume/double-submit tidak membuat susulan kedua.
+  let followUpInvoice: SubscriptionInvoice | null = null;
+  if (handling === 'FOLLOW_UP_INVOICE') {
+    if (
+      settlement.followUpInvoiceId &&
+      !settlement.followUpInvoiceId.startsWith('PENDING:')
+    ) {
+      followUpInvoice = await masterPrisma.subscriptionInvoice.findUnique({
+        where: { id: settlement.followUpInvoiceId },
+      });
+    }
+    if (!followUpInvoice) {
+      const marker = `PENDING:${randomUUID()}`;
+      const claimed = await masterPrisma.manualSettlement.updateMany({
+        where: {
+          id: settlement.id,
+          followUpInvoiceId: settlement.followUpInvoiceId,
+        },
+        data: { followUpInvoiceId: marker },
+      });
+      if (claimed.count !== 1) {
+        throw new LifecycleError(
+          'Invoice susulan sedang dibuat oleh proses lain — coba lagi sebentar.',
+          409,
+        );
+      }
+      const followUpBase =
+        input.followUpBase !== undefined && input.followUpBase !== null
+          ? Math.floor(Number(input.followUpBase))
+          : -difference;
+      if (!Number.isInteger(followUpBase) || followUpBase <= 0) {
+        throw new LifecycleError(
+          'Nominal invoice susulan harus bilangan bulat > 0.',
+          400,
+        );
+      }
+      followUpInvoice = await createManualInvoice({
+        tenantId: invoice.tenantId,
+        purpose: 'OTHER',
+        items: [
+          {
+            label: `Sisa tagihan ${invoice.number}`,
+            amount: followUpBase,
+          },
+        ],
+        periodStart: invoice.periodStart,
+        periodEnd: invoice.periodEnd,
+        billingCycle: invoice.billingCycle,
+        reason: `Invoice susulan selisih pelunasan ${invoice.number}. ${reason}`,
+        actorId: input.actorId,
+      });
+      await masterPrisma.manualSettlement.update({
+        where: { id: settlement.id },
+        data: { followUpInvoiceId: followUpInvoice.id },
+      });
+      settlement = { ...settlement, followUpInvoiceId: followUpInvoice.id };
+    }
+  }
+
+  // Terapkan pembayaran (klaim atomik di applyPayment). Resume setelah
+  // invoice sudah Lunas: lewati — perpanjangan tidak boleh dobel.
+  const freshBeforePay = await masterPrisma.subscriptionInvoice.findUnique({
+    where: { id: invoice.id },
+    select: { status: true },
   });
+  let resultInvoice: SubscriptionInvoice | null = null;
+  if (freshBeforePay?.status === 'Lunas' && resumed) {
+    resultInvoice = invoice;
+  } else {
+    const result = await applyPayment(invoice.subscriptionId, {
+      invoiceId: invoice.id,
+      amount: amountReceived,
+      actorId: input.actorId,
+      reason,
+      actorType: 'MASTER',
+      paidMutationId: input.proofMutationId ?? null,
+    });
+    resultInvoice = result.invoice;
+  }
 
   if (difference > 0) {
     await addCredit(invoice.tenantId, difference, {
       source: 'OVERPAID_MANUAL',
       actorType: 'MASTER',
       actorUserId: input.actorId,
+      dedupeKey: `settlement:${settlement.id}`,
     });
   }
 
-  const settlement = await masterPrisma.manualSettlement.create({
-    data: {
-      invoiceId: invoice.id,
-      tenantId: invoice.tenantId,
-      actorUserId: input.actorId,
-      amountReceived,
-      invoiceTotal: total,
-      difference,
-      handling,
-      followUpInvoiceId: followUpInvoice?.id ?? null,
-      proofMutationId: input.proofMutationId ?? null,
-      proofNote: input.proofNote ?? null,
-      reason,
-    },
-  });
-  await masterPrisma.platformAuditLog.create({
+  const alreadyLogged = resumed
+    ? await masterPrisma.subscriptionAutoActionLog.findFirst({
+        where: {
+          tenantId: invoice.tenantId,
+          action: 'MANUAL_PAYMENT_CONFIRMED',
+          metadataJson: { contains: `"settlementId":"${settlement.id}"` },
+        },
+        select: { id: true },
+      })
+    : null;
+  if (!alreadyLogged) await masterPrisma.platformAuditLog.create({
     data: {
       actorUserId: input.actorId,
       action: 'MANUAL_SETTLEMENT',
@@ -1262,7 +1451,7 @@ export async function settleManually(input: {
       }),
     },
   });
-  await logAutoAction(masterPrisma, {
+  if (!alreadyLogged) await logAutoAction(masterPrisma, {
     tenantId: invoice.tenantId,
     subscriptionId: invoice.subscriptionId,
     action: 'MANUAL_PAYMENT_CONFIRMED',
@@ -1282,8 +1471,11 @@ export async function settleManually(input: {
   });
   if (input.proofMutationId) {
     await masterPrisma.bankMutation
-      .update({
-        where: { id: input.proofMutationId },
+      .updateMany({
+        where: {
+          id: input.proofMutationId,
+          status: { notIn: ['MATCHED', 'RESOLVED_MANUAL'] },
+        },
         data: {
           status: 'RESOLVED_MANUAL',
           matchedInvoiceId: invoice.id,
@@ -1302,7 +1494,7 @@ export async function settleManually(input: {
   const fresh = await masterPrisma.subscriptionInvoice.findUnique({
     where: { id: invoice.id },
   });
-  const finalInvoice = fresh ?? result.invoice;
+  const finalInvoice = fresh ?? resultInvoice;
   if (!finalInvoice) {
     throw new LifecycleError('Invoice tidak ditemukan setelah pelunasan.', 500);
   }
@@ -1432,6 +1624,18 @@ export async function resolveTenantReport(input: {
       409,
     );
   }
+  // B-1: klaim laporan — penyelesaian bersamaan hanya satu yang jalan.
+  const claimedReport = await masterPrisma.tenantPaymentReport.updateMany({
+    where: { id: report.id, status: 'PENDING' },
+    data: { status: 'PROCESSING' },
+  });
+  if (claimedReport.count !== 1) {
+    throw new LifecycleError(
+      'Laporan ini sedang diselesaikan oleh proses lain.',
+      409,
+    );
+  }
+  try {
   if (input.decision === 'reject') {
     const note = assertReason(input.note);
     const updated = await masterPrisma.tenantPaymentReport.update({
@@ -1479,6 +1683,16 @@ export async function resolveTenantReport(input: {
     report: updated,
     settlement: { id: settled.settlement.id, handling: settled.settlement.handling },
   };
+  } catch (e) {
+    // Gagal di tengah: kembalikan laporan ke antrean PENDING.
+    await masterPrisma.tenantPaymentReport
+      .updateMany({
+        where: { id: report.id, status: 'PROCESSING' },
+        data: { status: 'PENDING' },
+      })
+      .catch(() => {});
+    throw e;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1547,13 +1761,13 @@ export async function resolveMutation(input: {
         400,
       );
     }
-    await addCredit(mutation.tenantId, mutation.amount, {
-      source: 'MANUAL_CREDIT',
-      actorType: 'MASTER',
-      actorUserId: input.actorId,
-    });
-    const updated = await masterPrisma.bankMutation.update({
-      where: { id: mutation.id },
+    // B-1: klaim mutasi DULU — penyelesaian bersamaan tidak bisa
+    // menambahkan kredit dua kali.
+    const claimed = await masterPrisma.bankMutation.updateMany({
+      where: {
+        id: mutation.id,
+        status: { notIn: ['MATCHED', 'RESOLVED_MANUAL'] },
+      },
       data: {
         status: 'RESOLVED_MANUAL',
         resolutionNote:
@@ -1563,18 +1777,45 @@ export async function resolveMutation(input: {
         resolvedAt: new Date(),
       },
     });
+    if (claimed.count !== 1) {
+      throw new LifecycleError(
+        'Mutasi ini sudah diselesaikan oleh proses lain.',
+        409,
+      );
+    }
+    await addCredit(mutation.tenantId, mutation.amount, {
+      source: 'MANUAL_CREDIT',
+      actorType: 'MASTER',
+      actorUserId: input.actorId,
+      dedupeKey: `mutation:${mutation.id}`,
+    });
+    const updated = await masterPrisma.bankMutation.findUniqueOrThrow({
+      where: { id: mutation.id },
+    });
     return { mutation: updated, settlement: null };
   }
   // dismiss
   const note = assertReason(input.note);
-  const updated = await masterPrisma.bankMutation.update({
-    where: { id: mutation.id },
+  const claimed = await masterPrisma.bankMutation.updateMany({
+    where: {
+      id: mutation.id,
+      status: { notIn: ['MATCHED', 'RESOLVED_MANUAL'] },
+    },
     data: {
       status: 'RESOLVED_MANUAL',
       resolutionNote: note,
       resolvedByUserId: input.actorId,
       resolvedAt: new Date(),
     },
+  });
+  if (claimed.count !== 1) {
+    throw new LifecycleError(
+      'Mutasi ini sudah diselesaikan oleh proses lain.',
+      409,
+    );
+  }
+  const updated = await masterPrisma.bankMutation.findUniqueOrThrow({
+    where: { id: mutation.id },
   });
   return { mutation: updated, settlement: null };
 }

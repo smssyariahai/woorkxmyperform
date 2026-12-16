@@ -369,6 +369,12 @@ export async function runProvisioningSteps(
       adminConnectionStringForDb(code),
       `GRANT USAGE, CREATE ON SCHEMA public TO "${code}"`,
     );
+    // B-13: extension pg_trgm hanya bisa dibuat pemilik DB (admin);
+    // migrasi tenant memakainya untuk index pencarian inbox.
+    await runPsql(
+      adminConnectionStringForDb(code),
+      'CREATE EXTENSION IF NOT EXISTS pg_trgm',
+    );
     await masterPrisma.tenantDatabaseRegistry.upsert({
       where: { tenantId: tenant.id },
       update: {

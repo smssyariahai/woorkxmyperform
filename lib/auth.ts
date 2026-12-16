@@ -14,13 +14,22 @@ import { legacyPrisma as prisma } from './db';
 // tenant belum ter-resolve) dan/atau membaca model yang tidak ada di
 // skema tenant (SystemSetting, password User, Session legacy).
 // Cabang tenant memakai masterPrisma / tenant client langsung.
-import { verifyPassword } from './password';
+import { verifyPassword, verifyPasswordDummy } from './password';
+import { revokeAllSessions } from './session-revocation';
 import { loginSchema } from './validation';
 import { audit } from './audit';
 import { getSystemSettings, verifyTurnstile } from './system-settings';
 import { getSubscription } from './subscription';
 import { masterPrisma } from './tenant/master';
+import { safeAuthRedirect } from './safe-redirect';
+import { hitRateLimits, clearRateLimit } from './auth-rate-limit';
+import { getClientIpFromRequest } from './client-ip';
 import { registerCompany } from './tenant/registration';
+import {
+  isSessionLifetimeExpired,
+  parseRememberMe,
+  sessionMaxAgeSec,
+} from './session-lifetime';
 
 /**
  * Langganan kantor yang statusnya PENDING_PAYMENT / CANCELLED memblokir
@@ -74,15 +83,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
         turnstileToken: { label: 'Turnstile', type: 'text' },
         // Pintu asal login: 'admin' (halaman /admin) atau 'office' (halaman /login).
         loginType: { label: 'Pintu login', type: 'text' },
+        // "Ingat saya": dicentang = sesi 30 hari, tidak = 12 jam.
+        rememberMe: { label: 'Ingat saya', type: 'text' },
       },
-      async authorize(credentials) {
-        // Cloudflare Turnstile: wajib lolos bila dikonfigurasi
-        const tOk = await verifyTurnstile((credentials as any)?.turnstileToken);
-        if (!tOk) return null;
+      async authorize(credentials, request) {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
         const email = parsed.data.email.toLowerCase().trim();
+        // K-3: rate-limit DB-backed per email + IP (CF-Connecting-IP,
+        // K-14) SEBELUM cek password/Turnstile. Bucket email dibersihkan
+        // saat login sukses (events.signIn), jadi pengguna sah yang
+        // sesekali salah ketik tidak menumpuk hitungan; penyerang
+        // dibatasi 10 percobaan/15 menit per email.
+        const ip = request ? getClientIpFromRequest(request) : 'unknown';
+        const rl = await hitRateLimits([
+          ['login-email', email],
+          ['login-ip', ip],
+        ]);
+        if (!rl.allowed) {
+          console.warn(
+            `[auth] login dibatasi rate-limit (coba lagi ~${rl.retryAfterSec} dtk)`,
+          );
+          return null;
+        }
+        // Cloudflare Turnstile: wajib lolos bila dikonfigurasi
+        const tOk = await verifyTurnstile((credentials as any)?.turnstileToken);
+        if (!tOk) return null;
         const loginType = (credentials as any)?.loginType === 'admin' ? 'admin' : 'office';
+        const rememberMaxAgeSec = sessionMaxAgeSec(
+          parseRememberMe((credentials as any)?.rememberMe),
+        );
         // LAPISAN D (database-per-tenant): cek PlatformUser di master DULU.
         // - Cocok (status ACTIVE + passwordHash terverifikasi) -> sesi tenant:
         //   id = PlatformUser.id, tenant dari TenantMembership ACTIVE.
@@ -130,6 +160,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
                   tenantCode: null,
                   tenantId: null,
                   tenantStatus: null,
+                  tokenVersion: platformUser.tokenVersion,
+                  sessionMaxAgeSec: rememberMaxAgeSec,
                 };
               }
               // Login-lihat-status (2026-12-03): pendaftar yang akunnya
@@ -162,6 +194,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
                     tenantStatus: null,
                     pendingRegistrationId: pending.id,
                     pendingRegistrationStatus: pending.status,
+                    tokenVersion: platformUser.tokenVersion,
+                  sessionMaxAgeSec: rememberMaxAgeSec,
                   };
                 }
               }
@@ -184,13 +218,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
               tenantCode: tenantMembership.tenant.tenantCode,
               tenantId: tenantMembership.tenant.id,
               tenantStatus: tenantMembership.tenant.tenantStatus,
+              tokenVersion: platformUser.tokenVersion,
+                  sessionMaxAgeSec: rememberMaxAgeSec,
             };
           }
           // Password tidak cocok di master -> jatuh ke legacy di bawah.
         }
         // --- Jalur legacy (woork_saas), perilaku LAMA, tidak diubah. ---
         const user = await prisma.user.findUnique({ where: { email } });
-        if (!user || !user.password || user.status !== 'ACTIVE') return null;
+        if (!user || !user.password || user.status !== 'ACTIVE') {
+          // K-16: samakan waktu respons dengan jalur password salah
+          // (bcrypt dummy) agar email terdaftar tidak bisa ditebak
+          // dari timing. Bila master tadi sudah menjalankan bcrypt
+          // (password tidak cocok), dummy ini membuat totalnya tetap
+          // sebanding untuk semua cabang gagal.
+          await verifyPasswordDummy(parsed.data.password);
+          return null;
+        }
         const ok = await verifyPassword(parsed.data.password, user.password);
         if (!ok) return null;
         // Pintu login (Opsi B — sesi ikut pintu): /admin hanya untuk
@@ -227,6 +271,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
           role: membership.role.name,
           isSuperAdmin: user.isSuperAdmin,
           loginDoor: loginType,
+          tokenVersion: user.tokenVersion,
+          sessionMaxAgeSec: rememberMaxAgeSec,
         };
       },
     }),
@@ -246,7 +292,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
     pages: { signIn: '/login', error: '/login' },
     providers,
     callbacks: {
-      async signIn({ user, account }) {
+      // K-10: callbackUrl pasca-login (termasuk jalur Google) hanya
+      // boleh path internal / se-origin; selain itu ke baseUrl.
+      async redirect({ url, baseUrl }) {
+        return safeAuthRedirect(url, baseUrl);
+      },
+      async signIn({ user, account, profile }) {
         // Google OAuth — LAPISAN B (database-per-tenant). Tiga cabang:
         // (a) email sudah ada di PlatformUser (master) -> lanjut normal,
         //     JANGAN buat tenant baru; tenantCode/tenantId ditempel di user
@@ -259,20 +310,37 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
         // Callback jwt/session TIDAK diubah di sini — itu tugas lapisan D.
         if (account?.provider === 'google' && user.email) {
           const email = user.email.toLowerCase();
+          // K-5: email Google hanya dipercaya bila Google sendiri
+          // menyatakan email itu terverifikasi. Tanpa klaim ini,
+          // akun Google bisa memakai email perusahaan orang lain
+          // untuk membuat tenant / masuk sebagai pemiliknya.
+          if ((profile as any)?.email_verified !== true) return false;
           const platformUser = await masterPrisma.platformUser.findUnique({ where: { email } });
           if (platformUser) {
-            // (a) Akun platform sudah ada: pakai membership OWNER-nya.
+            // K-6: akun platform nonaktif ditolak (pola authorize
+            // kredensial), dan role diambil dari membership DB yang
+            // sebenarnya — BUKAN dipaksa OWNER. Sebelumnya karyawan
+            // biasa yang login Google jadi OWNER efektif ±5 menit
+            // sampai refresh token berikutnya.
+            if (platformUser.status !== 'ACTIVE') return false;
             const membership = await masterPrisma.tenantMembership.findFirst({
               where: { userId: platformUser.id, membershipStatus: 'ACTIVE' },
-              include: { tenant: { select: { id: true, tenantCode: true, companyName: true } } },
+              include: { tenant: { select: { id: true, tenantCode: true, companyName: true, tenantStatus: true } } },
               orderBy: { createdAt: 'asc' },
             });
             (user as any).tenantId = membership?.tenant.id ?? null;
             (user as any).tenantCode = membership?.tenant.tenantCode ?? null;
+            (user as any).tenantStatus = membership?.tenant.tenantStatus ?? null;
             (user as any).organizationName = membership?.tenant.companyName ?? platformUser.name;
-            (user as any).role = 'OWNER';
-            (user as any).isSuperAdmin = false;
+            (user as any).role = membership?.roleReference ?? null;
+            (user as any).isSuperAdmin = platformUser.isSuperAdmin;
             (user as any).loginDoor = 'office';
+            (user as any).tokenVersion = platformUser.tokenVersion;
+            if (!platformUser.emailVerifiedAt) {
+              await masterPrisma.platformUser
+                .update({ where: { id: platformUser.id }, data: { emailVerifiedAt: new Date() } })
+                .catch(() => {});
+            }
             user.id = platformUser.id;
             user.name = platformUser.name;
             // Login-lihat-status: akun platform TANPA membership bisa jadi
@@ -293,6 +361,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
               if (pending) {
                 (user as any).pendingRegistrationId = pending.id;
                 (user as any).pendingRegistrationStatus = pending.status;
+              } else {
+                // K-6: tanpa membership ACTIVE dan tanpa pendaftaran
+                // pending = tidak ada tenant untuk dimasuki (pola
+                // authorize kredensial pintu office). Dulu cabang ini
+                // tetap lolos dengan role OWNER tanpa tenant.
+                return false;
               }
             }
             return true;
@@ -305,6 +379,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
             // pakai bagian sebelum '@' dari email.
             const adminName = user.name || email.split('@')[0];
             const companyName = user.name || email.split('@')[0];
+            // K-5: email sudah terverifikasi Google (di atas), tapi
+            // pembuatan tenant tetap dibatasi kuota global + per email
+            // agar skrip massal tidak menghabiskan disk/koneksi PC.
+            const quota = await hitRateLimits([
+              ['provisioning-global', 'global'],
+              ['google-register-email', email],
+            ]);
+            if (!quota.allowed) return false;
             const created = await registerCompany({
               companyName,
               adminName,
@@ -317,6 +399,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
             (user as any).role = 'OWNER';
             (user as any).isSuperAdmin = false;
             (user as any).loginDoor = 'office';
+            (user as any).tokenVersion = 0;
+            await masterPrisma.platformUser
+              .update({ where: { id: created.platformUserId }, data: { emailVerifiedAt: new Date() } })
+              .catch(() => {});
             // Samakan id sesi dengan id PlatformUser di master DB.
             // Tanpa ini, token JWT memakai id OAuth (Google sub) yang tidak
             // ada di tabel mana pun -> sesi tidak konsisten.
@@ -341,6 +427,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
             (user as any).role = membership.role.name;
             (user as any).isSuperAdmin = dbUser.isSuperAdmin;
             (user as any).loginDoor = 'office';
+            (user as any).tokenVersion = dbUser.tokenVersion;
             user.id = dbUser.id;
             user.name = dbUser.name;
           }
@@ -386,6 +473,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
           token.isSuperAdmin = (user as any).isSuperAdmin === true;
           // Sesi ikut pintu: catat pintu login di token.
           token.loginDoor = (user as any).loginDoor === 'admin' ? 'admin' : 'office';
+          // K-4: versi sesi saat login; dibandingkan dengan DB oleh
+          // requireAuth (tiap panggilan) + refresh di bawah.
+          (token as any).tokenVersion =
+            typeof (user as any).tokenVersion === 'number' ? (user as any).tokenVersion : 0;
+          // "Ingat saya": batas umur absolut sesi (30 hari dicentang,
+          // 12 jam tidak; Google tanpa checkbox = 30 hari). Ditegakkan
+          // di bawah pada setiap pemanggilan jwt callback.
+          (token as any).sessionExpiresAt =
+            Date.now() +
+            (typeof (user as any).sessionMaxAgeSec === 'number'
+              ? (user as any).sessionMaxAgeSec
+              : sessionMaxAgeSec(true)) *
+              1000;
+          delete (token as any)._expired;
           // LAPISAN D: persist field tenant ke token. Hanya ditulis bila ada
           // (user legacy / Google legacy tidak membawa tenantCode, jadi token
           // mereka tetap tanpa field tenant — tidak ditulis undefined).
@@ -407,6 +508,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
           (token as any).pendingRegistrationStatus =
             (user as any).pendingRegistrationStatus ?? null;
         }
+        // "Ingat saya": sesi melewati batas umurnya dicabut (jalur yang
+        // sama dengan tokenVersion K-4: _expired -> session tanpa user
+        // -> requireAuth menolak). Sesi lama tanpa klaim tidak dibatasi.
+        if (isSessionLifetimeExpired((token as any).sessionExpiresAt)) {
+          return { ...token, _expired: true } as any;
+        }
         // Login-lihat-status (2026-12-03): sesi pendaftar pending dicek
         // ulang di SETIAP pemanggilan jwt callback — SENGAJA DI LUAR
         // gerbang umur 5 menit di bawah. Sebelumnya pengecekan ini ada
@@ -422,6 +529,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
             where: { id: (token as any).pendingRegistrationId },
             select: { id: true, status: true, platformUserId: true },
           });
+          // K-4: sesi pending juga bisa dicabut (logout/reset).
+          const puPending = await masterPrisma.platformUser.findUnique({
+            where: { id: token.sub as string },
+            select: { tokenVersion: true, status: true },
+          });
+          if (
+            !puPending ||
+            puPending.status !== 'ACTIVE' ||
+            puPending.tokenVersion !== ((token as any).tokenVersion ?? 0)
+          ) {
+            return { ...token, _expired: true } as any;
+          }
           const stillPending =
             reg &&
             reg.platformUserId === token.sub &&
@@ -470,9 +589,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
             if ((token as any).tenantCode) {
               const pu = await masterPrisma.platformUser.findUnique({
                 where: { id: token.sub as string },
-                select: { status: true, isSuperAdmin: true },
+                select: { status: true, isSuperAdmin: true, tokenVersion: true },
               });
               if (!pu || pu.status !== 'ACTIVE') return { ...token, _expired: true } as any;
+              // K-4: versi sesi berubah (logout/ganti/reset password)
+              // -> JWT ini dicabut.
+              if (pu.tokenVersion !== ((token as any).tokenVersion ?? 0)) {
+                return { ...token, _expired: true } as any;
+              }
               (token as any).isSuperAdmin = pu.isSuperAdmin;
               // Membership ACTIVE pertama (createdAt paling awal) — sama
               // seperti authorize. Bila membership hilang: user biasa
@@ -500,9 +624,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
             } else {
               const u = await prisma.user.findUnique({
                 where: { id: token.sub as string },
-                select: { status: true, isSuperAdmin: true },
+                select: { status: true, isSuperAdmin: true, tokenVersion: true },
               });
               if (!u || u.status !== 'ACTIVE') return { ...token, _expired: true } as any;
+              if (u.tokenVersion !== ((token as any).tokenVersion ?? 0)) {
+                return { ...token, _expired: true } as any;
+              }
               (token as any).isSuperAdmin = u.isSuperAdmin;
               // Phase 6 — AUTO-CONVERT: bila user legacy ini sudah punya
               // membership ACTIVE di master (org-nya sudah bermigrasi),
@@ -519,6 +646,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
                 orderBy: { createdAt: 'asc' },
               });
               if (tm && tm.tenant.tenantStatus === 'ACTIVE') {
+                // K-4: sesudah konversi otoritas versi sesi pindah ke
+                // master — adopsi nilainya agar requireAuth tenant
+                // tidak menolak sesi yang sah ini.
+                const puConv = await masterPrisma.platformUser.findUnique({
+                  where: { id: token.sub as string },
+                  select: { tokenVersion: true },
+                });
+                if (puConv) (token as any).tokenVersion = puConv.tokenVersion;
                 (token as any).tenantCode = tm.tenant.tenantCode;
                 (token as any).tenantId = tm.tenant.id;
                 (token as any).tenantStatus = tm.tenant.tenantStatus;
@@ -552,7 +687,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
         return token;
       },
       async session({ session, token }) {
+        // K-17: token yang ditandai _expired (akun nonaktif, membership
+        // hilang, atau tokenVersion berubah K-4) tidak boleh lagi
+        // menghasilkan sesi berisi user — dulu flag ini tidak pernah
+        // dibaca sehingga halaman tetap menganggap pengguna login.
+        if ((token as any)._expired) {
+          return { ...session, user: undefined } as any;
+        }
         if (session.user) {
+          (session.user as any).tokenVersion = (token as any).tokenVersion ?? 0;
           (session.user as any).id = token.sub!;
           (session.user as any).organizationId = token.organizationId;
           (session.user as any).organizationName = token.organizationName;
@@ -579,6 +722,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
     },
     events: {
       async signIn({ user }) {
+        // K-3: login sukses membersihkan bucket rate-limit email.
+        if (user.email) {
+          await clearRateLimit('login-email', user.email.toLowerCase().trim());
+        }
         // LAPISAN D: sesi tenant tidak punya Organization legacy — jangan
         // tulis prisma.session / audit legacy di sini (organizationId-nya
         // adalah tenantId master, bukan id Organization woork_saas).
@@ -608,6 +755,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
         }
       },
       async signOut(message: any) {
+        // K-4: logout mencabut semua sesi pengguna ini (tokenVersion
+        // naik) — cookie lama di perangkat lain / yang tercuri mati.
+        await revokeAllSessions({
+          userId: message?.token?.sub as string | undefined,
+          email: message?.token?.email as string | undefined,
+        }).catch(() => {});
         try {
           const userId = message?.token?.sub as string | undefined;
           if (userId) {

@@ -186,6 +186,27 @@ export async function executeSign(input: ExecuteSignInput): Promise<ExecuteSignR
     const signatureHash = sha256(buf);
 
     const result = await prisma.$transaction(async (tx) => {
+      // B-10: klaim signer atomik DULU (PENDING -> SIGNED) — double-sign
+      // bersamaan hanya satu yang lolos; unique signerId di
+      // EsignSignature adalah backstop DB. Status dokumen juga
+      // diverifikasi ulang di dalam transaksi.
+      const claimed = await tx.esignSigner.updateMany({
+        where: { id: signer.id, signingStatus: 'PENDING' },
+        data: { signingStatus: 'SIGNED', signedAt: new Date() },
+      });
+      if (claimed.count !== 1) {
+        throw new SignError('Anda sudah menandatangani dokumen ini.', 409);
+      }
+      const freshDoc = await tx.esignDocument.findUnique({
+        where: { id: doc.id },
+        select: { status: true },
+      });
+      if (!freshDoc || !SIGNABLE.includes(freshDoc.status)) {
+        throw new SignError(
+          `Dokumen tidak dalam tahap penandatanganan (status: ${freshDoc?.status ?? 'tidak ditemukan'}).`,
+          409,
+        );
+      }
       await tx.esignSignature.create({
         data: {
           documentId: doc.id,
@@ -198,19 +219,24 @@ export async function executeSign(input: ExecuteSignInput): Promise<ExecuteSignR
           deviceInfo: input.deviceInfo,
         },
       });
-      await tx.esignSigner.update({
-        where: { id: signer.id },
-        data: { signingStatus: 'SIGNED', signedAt: new Date() },
-      });
       const fresh = await tx.esignSigner.findMany({
         where: { documentId: doc.id },
         select: { signingStatus: true },
       });
       const remaining = fresh.filter((s) => s.signingStatus === 'PENDING').length;
       const nextStatus = statusAfterSign(remaining);
-      const updated = await tx.esignDocument.update({
-        where: { id: doc.id },
+      const docClaimed = await tx.esignDocument.updateMany({
+        where: { id: doc.id, status: { in: SIGNABLE } },
         data: { status: nextStatus, currentStep: signer.signingGroup },
+      });
+      if (docClaimed.count !== 1) {
+        throw new SignError(
+          'Status dokumen baru saja berubah — tanda tangan dibatalkan.',
+          409,
+        );
+      }
+      const updated = await tx.esignDocument.findUniqueOrThrow({
+        where: { id: doc.id },
       });
       return { updated, remaining };
     });
@@ -312,8 +338,10 @@ export async function executeSign(input: ExecuteSignInput): Promise<ExecuteSignR
       ...(finalizeError ? { finalizeError } : {}),
     };
   } catch (e: any) {
-    // Bila transaksi gagal setelah file disalin, hapus salinan yatim.
-    if (storedPath) {
+    // Bila transaksi gagal setelah file disalin, hapus salinan yatim —
+    // KECUALI kalah klaim double-sign (409): path file deterministik
+    // sama dengan milik pemenang, menghapusnya merusak tanda tangan sah.
+    if (storedPath && !(e instanceof SignError && e.status === 409)) {
       await unlink(join(process.cwd(), 'uploads', 'esign', 'signatures', storedPath)).catch(() => {});
     }
     throw e;

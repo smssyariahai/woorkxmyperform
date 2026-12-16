@@ -19,6 +19,8 @@ import { prisma } from '@/lib/db';
 import { mkdir, readFile, rm, writeFile } from 'fs/promises';
 import { basename, extname, join } from 'path';
 import { existsSync } from 'fs';
+import { validateWebhookUrl } from '@/lib/crm/public-api-meta';
+import { sniffRasterImageExt } from '@/lib/file-serve';
 
 // ---------------------------------------------------------------------------
 // RBAC dasar: admin Koperasi = super admin, OWNER, atau ADMIN.
@@ -174,13 +176,14 @@ export function validUrlEntry(body: unknown): KirimUrlEntry | string {
   const deskripsi = typeof b.deskripsi === 'string' ? b.deskripsi.trim() : '';
   if (!judul) return 'Judul URL tidak boleh kosong.';
   if (!url) return 'URL tidak boleh kosong.';
-  if (!/^https?:\/\//i.test(url)) return 'URL harus diawali http:// atau https://.';
-  try {
-    new URL(url);
-  } catch {
-    return 'URL tidak valid.';
+  // K-11: payload memuat NIK + foto KTP — tujuan wajib HTTPS port 443
+  // domain publik (validator webhook CRM yang sama). URL internal/
+  // http lama ditolak; admin menggantinya dengan endpoint HTTPS publik.
+  const checked = validateWebhookUrl(url);
+  if (!checked.ok) {
+    return 'URL tujuan harus HTTPS publik (port 443, bukan alamat internal/localhost).';
   }
-  return { id: '', judul, url, deskripsi };
+  return { id: '', judul, url: checked.url, deskripsi };
 }
 
 // ---------------------------------------------------------------------------
@@ -209,6 +212,11 @@ export function parsePhotoDataUrl(dataUrl: string): { buffer: Buffer; mime: stri
   const mime = m[1];
   const buffer = Buffer.from(m[2], 'base64');
   if (buffer.length === 0) throw new Error('Foto kosong.');
+  // K-22: isi file wajib cocok magic bytes JPEG/PNG yang diklaim.
+  const sniffed = sniffRasterImageExt(buffer);
+  if ((mime === 'image/png' && sniffed !== '.png') || (mime === 'image/jpeg' && sniffed !== '.jpg')) {
+    throw new Error('Isi foto tidak cocok dengan format JPEG/PNG yang diklaim.');
+  }
   if (buffer.length > MAX_PHOTO_BYTES) {
     throw new Error('Ukuran foto maksimal 2 MB per foto.');
   }

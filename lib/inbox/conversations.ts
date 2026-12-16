@@ -94,11 +94,16 @@ export function buildConversationListWhere(opts: ConversationListOptions): Recor
   }
 
   if (q) {
+    // B-13: pencarian isi pesan memakai index trigram pg_trgm
+    // (migrasi 20261216110100) dan hanya untuk kata >=3 karakter —
+    // 1-2 karakter tidak bisa memakai trigram dan memaksa full scan.
     and.push({
       OR: [
         { customer: { name: { contains: q, mode: 'insensitive' } } },
         { customer: { phone: { contains: q } } },
-        { messages: { some: { body: { contains: q, mode: 'insensitive' } } } },
+        ...(q.length >= 3
+          ? [{ messages: { some: { body: { contains: q, mode: 'insensitive' } } } }]
+          : []),
       ],
     });
   }

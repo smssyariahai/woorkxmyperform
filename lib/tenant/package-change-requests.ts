@@ -137,13 +137,20 @@ export async function resolvePackageChangeRequest(
     throw new Error('Permintaan ini sudah diputuskan.');
   }
   const reason = (input.reason ?? '').trim().slice(0, 500) || null;
-  const updated = await masterPrisma.packageChangeRequest.update({
-    where: { id },
+  // Klaim atomik PENDING -> keputusan (keputusan bersamaan satu pemenang).
+  const claimed = await masterPrisma.packageChangeRequest.updateMany({
+    where: { id, status: 'PENDING' },
     data: {
       status: input.status,
       decidedByUserId: input.decidedByUserId,
       decisionReason: reason,
     },
+  });
+  if (claimed.count !== 1) {
+    throw new Error('Permintaan ini sudah diputuskan.');
+  }
+  const updated = await masterPrisma.packageChangeRequest.findUniqueOrThrow({
+    where: { id },
   });
   // Upgrade bayar-dulu (2026-12-04): permintaan upgrade yang DITOLAK
   // membatalkan invoice UPGRADE-nya yang masih Belum Dibayar, supaya

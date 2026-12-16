@@ -8,7 +8,8 @@
 // Email konfirmasi TIDAK dikirim di Fase 2: lib/mailer.ts hanya punya
 // pengirim khusus pengumuman (sendAnnouncementEmail), bukan pengirim generik
 // yang bisa dipakai ulang — tautan status + token ditampilkan di layar sukses.
-import { randomUUID, timingSafeEqual } from 'crypto';
+import { passwordPolicyError } from '@/lib/password-policy'; // K-33
+import { randomUUID } from 'crypto';
 import { mkdir, rm, writeFile } from 'fs/promises';
 import { basename, join } from 'path';
 import { masterPrisma } from '@/lib/tenant/master';
@@ -23,6 +24,8 @@ import {
 } from '@/lib/pricing-catalog';
 import { verifyTurnstile } from '@/lib/system-settings';
 import { hashPassword } from '@/lib/password';
+import { hashToken, tokenMatchesHash } from '@/lib/token-hash';
+import { sendRegistrationNoticeEmail } from '@/lib/mailer';
 import {
   deriveRegistrationIdempotencyKey,
   normalizeIdempotencyKey,
@@ -642,20 +645,20 @@ export async function validateRegistrationFields(
   });
 
   // Fase 6 (Q9) — kata sandi Akun Master. WAJIB pada pembuatan baru
-  // (minimal 8 karakter); pada kirim ulang, kosong = pakai kata sandi
-  // yang sudah tersimpan, bila diisi minimal 8 karakter. Hash DI SINI
+  // (kebijakan K-33); pada kirim ulang, kosong = pakai kata sandi
+  // yang sudah tersimpan, bila diisi mengikuti kebijakan yang sama. Hash DI SINI
   // (bcrypt) agar create + resubmit memakai hash yang sama tanpa
   // duplikasi logika; plaintext TIDAK PERNAH disimpan.
   let adminPasswordHash: string | undefined;
   const pw = input.adminPassword;
   if (opts?.requirePassword) {
-    if (typeof pw !== 'string' || pw.length < 8) {
-      throw new RegistrationError('Kata sandi Akun Master wajib diisi (minimal 8 karakter).');
+    if (typeof pw !== 'string' || passwordPolicyError(pw)) {
+      throw new RegistrationError(passwordPolicyError(typeof pw === 'string' ? pw : '') ?? 'Kata sandi Akun Master wajib diisi.');
     }
     adminPasswordHash = await hashPassword(pw);
   } else if (pw !== undefined && pw !== null && pw !== '') {
-    if (typeof pw !== 'string' || pw.length < 8) {
-      throw new RegistrationError('Kata sandi Akun Master minimal 8 karakter.');
+    if (typeof pw !== 'string' || passwordPolicyError(pw)) {
+      throw new RegistrationError(passwordPolicyError(typeof pw === 'string' ? pw : '') ?? 'Kata sandi Akun Master tidak valid.');
     }
     adminPasswordHash = await hashPassword(pw);
   }
@@ -929,14 +932,29 @@ export async function saveValidatedDocs(
 
 /** Bandingkan statusToken secara aman (timing-safe); false bila beda. */
 export function verifyRegistrationToken(
-  storedToken: string,
+  storedTokenHash: string,
   suppliedToken: string | null | undefined,
 ): boolean {
-  if (!storedToken || !suppliedToken) return false;
-  const a = Buffer.from(storedToken);
-  const b = Buffer.from(suppliedToken);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  // K-12: yang tersimpan hash SHA-256, bukan token plaintext.
+  return tokenMatchesHash(storedTokenHash, suppliedToken);
+}
+
+/**
+ * Rotasi token status pendaftaran: buat token baru, simpan hash-nya,
+ * kembalikan plaintext untuk tautan yang akan dikirim/ditampilkan
+ * SEKARANG. Token lama langsung tidak berlaku. Dipakai email
+ * keputusan Master + halaman status pendaftar yang login (K-12:
+ * plaintext lama tidak bisa dibaca ulang dari DB).
+ */
+export async function rotateRegistrationStatusToken(
+  registrationId: string,
+): Promise<string> {
+  const token = randomUUID();
+  await masterPrisma.tenantRegistration.update({
+    where: { id: registrationId },
+    data: { statusToken: hashToken(token) },
+  });
+  return token;
 }
 
 /**
@@ -1000,7 +1018,7 @@ async function ensurePendingPlatformUser(
 export async function createTenantRegistration(
   input: CreateRegistrationInput,
   files: RegistrationFiles,
-): Promise<{ id: string; statusToken: string; status: string; deduped: boolean }> {
+): Promise<{ id: string; statusToken: string | null; status: string; deduped: boolean }> {
   // --- 1+2. Field + self assessment — validator bersama (dipakai juga
   // kirim ulang Fase 3). Kata sandi WAJIB di pembuatan baru. ---
   const fields = await validateRegistrationFields(input, { requirePassword: true });
@@ -1051,13 +1069,24 @@ export async function createTenantRegistration(
   }
   const existingRegistration = await masterPrisma.tenantRegistration.findUnique({
     where: { idempotencyKey },
-    select: { id: true, status: true, statusToken: true },
+    select: { id: true, status: true },
   });
   if (existingRegistration) {
     if (existingRegistration.status !== 'REJECTED') {
+      // K-13: dedup TIDAK mengembalikan statusToken. Kunci idempotency
+      // turunan bisa ditebak dari nama+email+NIB+paket, jadi
+      // mengembalikan token di sini = menyerahkan tautan status ke
+      // siapa pun yang tahu data itu, sebelum Turnstile. Pemilik email
+      // diberi tahu lewat email TANPA token (tidak me-rotasi token,
+      // agar tautan sah pemilik tidak dibatalkan penyerang); pendaftar
+      // sah memakai tautan dari submit pertama / login melihat status.
+      void sendRegistrationNoticeEmail({
+        to: fields.picEmail,
+        companyName: fields.companyName,
+      }).catch(() => {});
       return {
         id: existingRegistration.id,
-        statusToken: existingRegistration.statusToken,
+        statusToken: null,
         status: existingRegistration.status,
         deduped: true,
       };
@@ -1141,7 +1170,8 @@ export async function createTenantRegistration(
         npwpStatus: input.npwpStatus,
         npwpStatement,
         status: 'PENDING_VERIFICATION',
-        statusToken,
+        // K-12: simpan hash; plaintext hanya dikembalikan sekali ini.
+        statusToken: hashToken(statusToken),
         // Fase 6: hash kata sandi + persetujuan terpisah (tidak pernah plaintext).
         adminPasswordHash: adminPasswordHash ?? null,
         consentJson,
@@ -1190,10 +1220,11 @@ export async function createTenantRegistration(
     if ((e as any)?.code === 'P2002') {
       const raced = await masterPrisma.tenantRegistration.findUnique({
         where: { idempotencyKey },
-        select: { id: true, status: true, statusToken: true },
+        select: { id: true, status: true },
       });
       if (raced) {
-        return { id: raced.id, statusToken: raced.statusToken, status: raced.status, deduped: true };
+        // K-13: sama seperti dedup di atas — tanpa statusToken.
+        return { id: raced.id, statusToken: null, status: raced.status, deduped: true };
       }
     }
     // Gagal di tengah jalan: hapus file yang sudah tersimpan + row
@@ -1252,10 +1283,7 @@ export async function getRegistrationStatusByToken(
     },
   });
   if (!reg) return null;
-  const a = Buffer.from(reg.statusToken);
-  const b = Buffer.from(token);
-  if (a.length !== b.length) return null;
-  if (!timingSafeEqual(a, b)) return null;
+  if (!verifyRegistrationToken(reg.statusToken, token)) return null;
   return {
     id: reg.id,
     companyName: reg.companyName,

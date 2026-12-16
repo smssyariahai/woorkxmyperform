@@ -82,11 +82,22 @@ export function validateWebsiteMediaFile(
   }
   const ext = `.${parts[parts.length - 1]}`;
   if (ext === '.svg') {
-    const head = buffer.subarray(0, 4096).toString('utf8').trim().toLowerCase();
+    // K-2: periksa SELURUH isi (bukan 4.096 byte pertama — script bisa
+    // ditaruh sesudah padding komentar panjang). SVG tetap diizinkan
+    // di media website karena logo/ilustrasi vektor memang kebutuhan
+    // situs, TAPI penyajiannya memakai CSP sandbox + nosniff
+    // (lib/file-serve.ts) sehingga kalaupun ada konten aktif yang
+    // lolos pola di bawah, ia tidak jalan saat dibuka langsung.
+    const whole = buffer.toString('utf8');
+    const head = whole.trimStart().toLowerCase();
     if (!head.startsWith('<svg') && !head.startsWith('<?xml')) {
       return { error: 'Isi file tidak cocok dengan tipe yang diklaim.' };
     }
-    if (/<script|javascript:|on\w+\s*=|<foreignobject/i.test(head)) {
+    if (
+      /<script|javascript:|on\w+\s*=|<foreignobject|<iframe|<object|<embed|<form|data:text\/html|<!entity/i.test(
+        whole,
+      )
+    ) {
       return { error: 'SVG mengandung konten aktif yang tidak diizinkan.' };
     }
     return { ext, mime: 'image/svg+xml' };

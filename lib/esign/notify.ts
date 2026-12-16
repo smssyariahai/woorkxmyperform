@@ -4,6 +4,7 @@ import { existsSync } from 'fs';
 import { prisma } from '@/lib/db';
 import { isSignerTurn } from './workflow';
 import { esignSignLink } from './links';
+import { rotateSignerToken } from './tokens';
 // lib/wa/manager dimuat MALAS (dynamic import di fungsi yang mengirim)
 // agar modul E-Sign bisa diuji/diimpor tanpa memuat Baileys:
 // whatsapp-rust-bridge hanya mengekspor kondisi "import", sehingga
@@ -76,7 +77,9 @@ function toRecipient(s: DocWithRelations['signers'][number]): Recipient {
     signerId: s.id,
     phone: s.signerPhone ?? s.user.phone ?? null,
     name: s.signerName,
-    token: s.accessToken,
+    // K-12: accessToken tersimpan sebagai hash; plaintext diterbitkan
+    // lewat rotasi di loop pengiriman (event sent/reminder).
+    token: null,
   };
 }
 
@@ -462,6 +465,17 @@ export async function notifyEsignEvent(input: NotifyInput): Promise<NotifyResult
         );
       }
 
+      // K-12: tautan tanda tangan diterbitkan segar untuk pesan ini
+      // (rotasi token signer; tautan lama berhenti berlaku).
+      if (
+        rec.signerId &&
+        ['sent', 'reminder', 'reminder_1', 'reminder_2'].includes(input.eventType)
+      ) {
+        const signerRow = doc.signers.find((x) => x.id === rec.signerId);
+        if (signerRow && signerRow.signingStatus === 'PENDING' && signerRow.userId === rec.userId) {
+          rec.token = await rotateSignerToken(prisma as any, rec.signerId).catch(() => null);
+        }
+      }
       const text = buildMessage(input.eventType, doc, rec, input);
       if (!rec.phone) {
         await prisma.esignNotification

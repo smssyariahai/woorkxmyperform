@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { TiptapField } from './tiptap-field';
 import { renderTiptapJson, emptyTiptapDoc } from './tiptap-render';
+import { safeHref } from '@/lib/safe-href'; // K-23
 
 const ICONS: Record<string, typeof Building2> = {
   building: Building2,
@@ -92,9 +93,9 @@ export const websiteConfig: Config = {
             </a>
             <nav className="hidden md:flex items-center gap-7 text-[14px] font-medium text-muted">
               {(navLinks as { label: string; href: string }[]).map((n, i) => (
-                <a key={i} href={n.href} className="hover:text-ink transition-colors">{n.label}</a>
+                <a key={i} href={safeHref(n.href)} className="hover:text-ink transition-colors">{n.label}</a>
               ))}
-              {ctaLabel && <a href={ctaHref || '#lowongan'} className="btn-primary !py-2 !px-4 !text-[13px]">{ctaLabel}</a>}
+              {ctaLabel && <a href={safeHref(ctaHref, '#lowongan')} className="btn-primary !py-2 !px-4 !text-[13px]">{ctaLabel}</a>}
             </nav>
             <details className="md:hidden relative">
               <summary className="list-none cursor-pointer p-2 -mr-2 text-ink" aria-label="Menu">
@@ -102,9 +103,9 @@ export const websiteConfig: Config = {
               </summary>
               <nav className="absolute right-0 top-12 w-52 card !p-2 shadow-pop flex flex-col">
                 {(navLinks as { label: string; href: string }[]).map((n, i) => (
-                  <a key={i} href={n.href} className="px-4 py-2.5 rounded-lg text-[14px] font-medium text-ink hover:bg-slate-100 dark:hover:bg-slate-800">{n.label}</a>
+                  <a key={i} href={safeHref(n.href)} className="px-4 py-2.5 rounded-lg text-[14px] font-medium text-ink hover:bg-slate-100 dark:hover:bg-slate-800">{n.label}</a>
                 ))}
-                {ctaLabel && <a href={ctaHref || '#lowongan'} className="btn-primary !py-2.5 !text-[13.5px] mt-1 mx-1">{ctaLabel}</a>}
+                {ctaLabel && <a href={safeHref(ctaHref, '#lowongan')} className="btn-primary !py-2.5 !text-[13.5px] mt-1 mx-1">{ctaLabel}</a>}
               </nav>
             </details>
           </div>
@@ -161,12 +162,12 @@ export const websiteConfig: Config = {
               {subtitle && <p className="mt-5 text-[15px] sm:text-lg text-white/85 leading-relaxed">{subtitle}</p>}
               <div className="mt-8 flex flex-col sm:flex-row gap-3">
                 {ctaPrimaryLabel && (
-                  <a href={ctaPrimaryHref || '#lowongan'} className="btn-primary !bg-white !text-brand-900 hover:!bg-white/90 !border-0 !py-3 !px-7 text-[14.5px] inline-flex justify-center">
+                  <a href={safeHref(ctaPrimaryHref, '#lowongan')} className="btn-primary !bg-white !text-brand-900 hover:!bg-white/90 !border-0 !py-3 !px-7 text-[14.5px] inline-flex justify-center">
                     {ctaPrimaryLabel} <ArrowRight className="h-4 w-4" />
                   </a>
                 )}
                 {ctaSecondaryLabel && (
-                  <a href={ctaSecondaryHref || '#kontak'} className="!py-3 !px-7 text-[14.5px] rounded-btn border border-white/40 text-white font-semibold hover:bg-white/10 transition-colors inline-flex justify-center">
+                  <a href={safeHref(ctaSecondaryHref, '#kontak')} className="!py-3 !px-7 text-[14.5px] rounded-btn border border-white/40 text-white font-semibold hover:bg-white/10 transition-colors inline-flex justify-center">
                     {ctaSecondaryLabel}
                   </a>
                 )}
@@ -291,7 +292,7 @@ export const websiteConfig: Config = {
       render: ({ label, href, variant, align }) => (
         <div className={ALIGN[align as string] ?? 'text-left'}>
           <a
-            href={href || '#'}
+            href={safeHref(href)}
             className={
               variant === 'outline'
                 ? 'inline-flex items-center gap-2 rounded-btn border border-line px-5 py-2.5 text-[14px] font-semibold text-ink hover:bg-slate-50'
@@ -441,12 +442,12 @@ export const websiteConfig: Config = {
               {text && <p className="mt-3 text-[14.5px] sm:text-[16px] text-white/80 max-w-xl mx-auto">{text}</p>}
               <div className="mt-7 flex flex-col sm:flex-row justify-center gap-3">
                 {primaryLabel && (
-                  <a href={primaryHref || '#lowongan'} className="btn-primary !bg-white !text-brand-900 hover:!bg-white/90 !border-0 !py-3 !px-7 text-[14.5px] inline-flex justify-center">
+                  <a href={safeHref(primaryHref, '#lowongan')} className="btn-primary !bg-white !text-brand-900 hover:!bg-white/90 !border-0 !py-3 !px-7 text-[14.5px] inline-flex justify-center">
                     {primaryLabel} <ArrowRight className="h-4 w-4" />
                   </a>
                 )}
                 {secondaryLabel && (
-                  <a href={secondaryHref || '#kontak'} className="!py-3 !px-7 text-[14.5px] rounded-btn border border-white/40 text-white font-semibold hover:bg-white/10 transition-colors inline-flex justify-center items-center gap-2">
+                  <a href={safeHref(secondaryHref, '#kontak')} className="!py-3 !px-7 text-[14.5px] rounded-btn border border-white/40 text-white font-semibold hover:bg-white/10 transition-colors inline-flex justify-center items-center gap-2">
                     {secondaryLabel}
                   </a>
                 )}
@@ -485,13 +486,13 @@ export const websiteConfig: Config = {
             {email && (
               <div className="flex gap-3">
                 <Mail className="h-5 w-5 shrink-0 text-brand mt-0.5" />
-                <div><dt className="text-muted text-[12px]">Email</dt><dd><a href={`mailto:${email}`} className="text-ink font-medium hover:text-brand break-all">{email}</a></dd></div>
+                <div><dt className="text-muted text-[12px]">Email</dt><dd><a href={safeHref(`mailto:${email.replace(/[^\w.@+-]/g, '')}`)} className="text-ink font-medium hover:text-brand break-all">{email}</a></dd></div>
               </div>
             )}
             {website && (
               <div className="flex gap-3">
                 <Globe className="h-5 w-5 shrink-0 text-brand mt-0.5" />
-                <div><dt className="text-muted text-[12px]">Website</dt><dd><a href={website.startsWith('http') ? website : `https://${website}`} target="_blank" rel="noreferrer" className="text-ink font-medium hover:text-brand break-all">{website}</a></dd></div>
+                <div><dt className="text-muted text-[12px]">Website</dt><dd><a href={safeHref(/^https?:\/\//i.test(website) ? website : `https://${website.replace(/^[^\w.-]+/, '')}`)} target="_blank" rel="noreferrer" className="text-ink font-medium hover:text-brand break-all">{website}</a></dd></div>
               </div>
             )}
             {!address && !phone && !email && !website && (

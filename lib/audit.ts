@@ -1,4 +1,5 @@
 import { legacyPrisma } from './db';
+import { getClientIpFromRequest } from './client-ip';
 import { masterPrisma } from './tenant/master';
 import { getTenantClientForCode } from './tenant/resolver';
 
@@ -66,10 +67,8 @@ export async function audit(input: AuditInput): Promise<void> {
 }
 
 export function getClientIp(req: Request): string {
-  const h = (n: string) => req.headers.get(n);
-  return (
-    h('x-forwarded-for')?.split(',')[0]?.trim() ||
-    h('x-real-ip') ||
-    'unknown'
-  );
+  // K-14: di belakang Cloudflare Tunnel, CF-Connecting-IP adalah IP
+  // client yang ditulis Cloudflare sendiri; X-Forwarded-For entri
+  // pertama bisa dipalsukan client. Lihat lib/client-ip.ts.
+  return getClientIpFromRequest(req);
 }

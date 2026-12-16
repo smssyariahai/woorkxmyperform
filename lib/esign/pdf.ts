@@ -245,7 +245,31 @@ export async function finalizeDocument(
   const completedAt = new Date();
   const fallbackNames = placed.filter((p) => p.usedFallback).map((p) => p.signerName);
 
+  // B-10: finalisasi pertama diklaim atomik SIGNED -> COMPLETED —
+  // finalisasi bersamaan kedua tidak menimpa hash/audit; ia menerima
+  // hasil pemenang. Regenerasi (sudah COMPLETED) tetap diizinkan.
   const updated = await prisma.$transaction(async (tx) => {
+    if (!isRegen) {
+      const claimed = await tx.esignDocument.updateMany({
+        where: { id: doc.id, status: 'SIGNED' },
+        data: {
+          status: 'COMPLETED',
+          finalFilePath: finalFileName,
+          finalHash,
+          completedAt,
+        },
+      });
+      if (claimed.count !== 1) {
+        const winner = await tx.esignDocument.findUniqueOrThrow({
+          where: { id: doc.id },
+        });
+        return { ...winner, alreadyFinalized: true as const };
+      }
+      const u = await tx.esignDocument.findUniqueOrThrow({
+        where: { id: doc.id },
+      });
+      return { ...u, alreadyFinalized: false as const };
+    }
     const u = await tx.esignDocument.update({
       where: { id: doc.id },
       data: {
@@ -255,8 +279,19 @@ export async function finalizeDocument(
         completedAt,
       },
     });
-    return u;
+    return { ...u, alreadyFinalized: false as const };
   });
+  if (updated.alreadyFinalized) {
+    return {
+      documentId: doc.id,
+      documentNumber: doc.documentNumber,
+      status: updated.status,
+      finalFilePath: updated.finalFilePath ?? finalFileName,
+      finalHash: updated.finalHash ?? finalHash,
+      completedAt: updated.completedAt ?? completedAt,
+      placed,
+    };
+  }
 
   await esignAudit({
     organizationId: doc.organizationId,

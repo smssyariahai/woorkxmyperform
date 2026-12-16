@@ -359,6 +359,9 @@ model User {
   phone             String?
   status            String                @default("ACTIVE")
   emailVerified     DateTime?
+  // Fase 2 audit 2026-12-16 (K-4): versi sesi legacy, pola sama dengan
+  // PlatformUser.tokenVersion di master (lihat catatan di sana).
+  tokenVersion      Int                   @default(0)
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
   isSuperAdmin      Boolean               @default(false)
@@ -826,10 +829,14 @@ model ConversationMessage {
   body           String
   messageType    String       @default("TEXT")
   metadata       String       @default("{}")
+  // Fase 3 audit B-7: ID pesan eksternal (mid Meta / key.id WA) dedupe.
+  externalMessageId String?
   createdAt      DateTime     @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender         User?        @relation("MessageSender", fields: [senderId], references: [id])
 
+  @@unique([conversationId, externalMessageId])
+  @@index([externalMessageId])
   @@index([conversationId])
   @@index([createdAt])
 }
@@ -988,6 +995,11 @@ model CampaignRecipient {
   sentAt      DateTime?
   waMessageId String?
   readAt      DateTime?
+  // Fase 3 audit B-3: klaim pengiriman — hanya worker pemegang
+  // claimToken yang boleh mengirim; SENDING basi (>15 mnt) boleh
+  // diklaim ulang, SENDING segar tidak.
+  claimedAt   DateTime?
+  claimToken  String?
   campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
@@ -1507,7 +1519,8 @@ model EsignSigner {
 model EsignSignature {
   id                    String   @id @default(cuid())
   documentId            String
-  signerId              String
+  // Fase 3 audit B-10: satu tanda tangan per signer (double-sign ditolak DB).
+  signerId              String   @unique
   signatureAsset        String
   signatureMethod       String
   signatureHash         String
@@ -1519,7 +1532,6 @@ model EsignSignature {
   signer                EsignSigner   @relation(fields: [signerId], references: [id], onDelete: Cascade)
 
   @@index([documentId])
-  @@index([signerId])
 }
 
 model EsignProfile {

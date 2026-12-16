@@ -77,8 +77,41 @@ model PlatformUser {
   passwordHash String?
   status       String   @default("ACTIVE")
   isSuperAdmin Boolean  @default(false)
+  // Fase 2 audit 2026-12-16 (K-4): versi sesi. JWT membawa nilai ini saat
+  // login; requireAuth membandingkannya dengan DB tiap panggilan.
+  // Logout / ganti / reset password menaikkannya -> semua JWT lama
+  // (termasuk cookie curian) ditolak. Default 0 = sesi lama (tanpa field
+  // di JWT, dianggap 0) tetap sah sampai pencabutan pertama.
+  tokenVersion Int      @default(0)
+  // Fase 2 audit (K-5): kapan email terbukti milik pengguna (tautan
+  // verifikasi Jalur A / klaim email_verified Google). NULL = akun lama
+  // sebelum fitur ini (grandfathered, login tidak diblokir).
+  emailVerifiedAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+// Fase 2 audit 2026-12-16 (K-5): pendaftaran Jalur A (form sederhana)
+// menunggu verifikasi email SEBELUM provisioning database tenant.
+// Token hanya disimpan sebagai SHA-256 hash (K-12). Baris kedaluwarsa
+// 24 jam; verifikasi (tautan email / manual Administrator Pusat bila
+// SMTP belum diatur) memanggil registerCompany lalu menghapus baris.
+model PendingCompanyRegistration {
+  id           String   @id @default(cuid())
+  companyName  String
+  adminName    String
+  adminEmail   String
+  passwordHash String
+  tokenHash    String   @unique
+  expiresAt    DateTime
+  // Hasil pengiriman email verifikasi: SENT | SMTP_NOT_CONFIGURED |
+  // SEND_FAILED — terlihat admin agar tidak gagal diam-diam.
+  emailStatus  String   @default("PENDING")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([adminEmail])
+  @@index([expiresAt])
 }
 
 model TenantMembership {
@@ -112,6 +145,10 @@ model Subscription {
   userTierId         String?
   storageTierId      String?
   moduleKeys         String[] @default([])
+  // K-29 (Fase 4 audit): grandfathered EKSPLISIT — hanya tenant lama
+  // bertanda ini yang semua modulnya aktif walau moduleKeys kosong.
+  // Tenant baru default false: paket kosong/error baca = tertutup.
+  grandfathered      Boolean  @default(false)
   packageSnapshotJson String  @default("{}")
   // Fase 4 (Bab 5.5/7.4/7.5): siklus hidup langganan. lifecycleStatus =
   // TRIAL | AKTIF | MENUNGGAK | DITANGGUHKAN | NONAKTIF | DIHAPUS.
@@ -181,13 +218,66 @@ model SubscriptionInvoice {
   sayaBayarPaymentUrl String?
   sayaBayarStatus     String?
   sayaBayarAmount     Int?
+  // Fase 3 audit B-4: klaim pembuatan QRIS — hanya pemegang klaim
+  // (token + waktu) yang boleh memanggil SayaBayar untuk invoice ini;
+  // klik kedua bersamaan menunggu/menolak, bukan membuat invoice kedua.
+  qrisClaimAt         DateTime?
+  qrisClaimToken      String?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
   @@index([tenantId])
   @@index([subscriptionId])
+  @@index([subscriptionId, periodEnd])
   @@index([status])
   @@index([validUntil])
+}
+
+// Fase 3 audit B-4: SEMUA invoice SayaBayar yang pernah dibuat untuk satu
+// invoice WOORK dicatat di sini (bukan hanya yang terakhir di kolom
+// sayaBayarInvoiceId). Pembayaran ke QR lama tetap bisa direkonsiliasi
+// lewat check-qris/settleQrisInvoice — tidak ada pembayaran yatim.
+// Partial unique renewal/FIRST ada di SQL migrasi (Prisma tidak bisa
+// mengekspresikan partial index): satu invoice RENEWAL aktif
+// (Belum Dibayar/Lunas) per (subscriptionId, periodEnd) dan satu FIRST
+// Belum Dibayar per subscriptionId (B-8).
+model QrisPaymentAttempt {
+  id                 String   @id @default(cuid())
+  invoiceId          String
+  tenantId           String
+  sayaBayarInvoiceId String   @unique
+  paymentUrl         String?
+  status             String?
+  amount             Int?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([invoiceId])
+  @@index([tenantId])
+}
+
+// Fase 3 audit B-5: pekerjaan membuka modul setelah pembayaran lunas
+// (pembayaran pertama / upgrade). Ditulis SEBELUM unlock dicoba; gagal
+// = status PENDING/FAILED + lastError + nextRetryAt, di-retry otomasi
+// langganan per jam dan terlihat di monitoring Master — bukan lagi
+// console.error yang hilang. Satu job per (invoiceId, kind).
+model PaymentUnlockJob {
+  id             String    @id @default(cuid())
+  tenantId       String
+  subscriptionId String
+  invoiceId      String?
+  kind           String // FIRST | UPGRADE
+  payloadJson    String    @default("{}")
+  status         String    @default("PENDING") // PENDING | DONE | FAILED
+  attempts       Int       @default(0)
+  lastError      String?
+  nextRetryAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([invoiceId, kind])
+  @@index([status, nextRetryAt])
+  @@index([tenantId])
 }
 
 // Fase 6 (§9.5): rekening penampung Master — satu rekening per bank.
@@ -259,7 +349,10 @@ model SubscriptionCredit {
 // selisih ditangani) — wajib audit per spec.
 model ManualSettlement {
   id               String   @id @default(cuid())
-  invoiceId        String
+  // Fase 3 audit B-1: satu settlement per invoice — pelunasan manual
+  // dobel (double-submit/retry) ditolak unique constraint, bukan
+  // menggandakan kredit kelebihan bayar.
+  invoiceId        String   @unique
   tenantId         String
   actorUserId      String
   amountReceived   Int
@@ -272,7 +365,6 @@ model ManualSettlement {
   reason           String
   createdAt        DateTime @default(now())
 
-  @@index([invoiceId])
   @@index([tenantId])
 }
 
@@ -513,6 +605,7 @@ model TenantRegistration {
   npwpStatus          String   @default("HAS_NPWP")
   npwpStatement       String?
   status              String   @default("PENDING_VERIFICATION")
+  // Fase 2 audit (K-12): SHA-256 hash token status, bukan plaintext.
   statusToken         String   @unique
   decidedByUserId     String?
   decidedAt           DateTime?
@@ -819,3 +912,26 @@ model CompanyVerificationPolicy {
   @@index([sortOrder])
 }
 
+
+// ---------------------------------------------------------------------------
+// Fase 1 audit 2026-12-16 (K-3): rate-limit auth DB-backed di master.
+// Bucket per (scope + identifier ter-hash HMAC) — identifier mentah
+// (email/IP) TIDAK disimpan. Jendela geser sederhana: count dalam
+// windowStart..+window, blockedUntil saat ambang tercapai; sesudah
+// blokir+jendela lewat hitungan mulai lagi dari nol (tidak ada kunci
+// permanen). Baris kedaluwarsa dibersihkan oportunistik oleh
+// lib/auth-rate-limit.ts. Lihat file itu untuk ambang tiap scope.
+// ---------------------------------------------------------------------------
+
+model AuthRateLimit {
+  id           String    @id @default(cuid())
+  bucketKey    String    @unique // "<scope>:<hmac-sha256(identifier)>"
+  count        Int       @default(0)
+  windowStart  DateTime  @default(now())
+  blockedUntil DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([blockedUntil])
+  @@index([windowStart])
+}

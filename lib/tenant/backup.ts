@@ -190,6 +190,11 @@ export async function restoreTenantDb(
       adminConnectionStringForDb(code),
       `GRANT USAGE, CREATE ON SCHEMA public TO "${code}"`,
     );
+    // B-13: extension pg_trgm (pemilik DB) untuk index pencarian inbox.
+    await runPsql(
+      adminConnectionStringForDb(code),
+      'CREATE EXTENSION IF NOT EXISTS pg_trgm',
+    );
     await execFileAsync(
       'psql',
       ['-h', 'localhost', '-p', '5432', '-U', code, '-d', code, '-w', '-v', 'ON_ERROR_STOP=1', '-f', filePath],

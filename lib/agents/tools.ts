@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import { formatBulanTahun, monthRange } from './month';
+import { startOfTodayJakarta } from '@/lib/date-jakarta';
 
 /**
  * Tool Registry — Master Prompt §11.
@@ -23,10 +24,9 @@ export interface ToolDef {
   run: (ctx: ToolContext, args: Record<string, any>) => Promise<{ summary: string; data: any }>;
 }
 
+// B-14: "hari ini" = hari Asia/Jakarta, bukan zona server.
 function startOfDay(d = new Date()) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
+  return startOfTodayJakarta(d);
 }
 
 export const TOOLS: Record<string, ToolDef> = {

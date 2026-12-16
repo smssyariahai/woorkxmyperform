@@ -72,6 +72,8 @@ export const PERMISSIONS = {
   ATTENDANCE_VIEW: 'ATTENDANCE_VIEW',
   ATTENDANCE_CHECKIN: 'ATTENDANCE_CHECKIN',
   ATTENDANCE_MANAGE: 'ATTENDANCE_MANAGE',
+  // --- Pengumuman ---
+  PENGUMUMAN_MANAGE: 'PENGUMUMAN_MANAGE',
   // --- Website Builder ---
   WEBSITE_VIEW: 'WEBSITE_VIEW',
   WEBSITE_MANAGE: 'WEBSITE_MANAGE',
@@ -168,6 +170,8 @@ export const PERMISSION_CATALOG: PermissionDef[] = [
   { key: 'ATTENDANCE_VIEW', module: 'Attendance', description: 'Melihat riwayat absensi sendiri & jadwal kerja' },
   { key: 'ATTENDANCE_CHECKIN', module: 'Attendance', description: 'Check in / check out (website & WhatsApp)' },
   { key: 'ATTENDANCE_MANAGE', module: 'Attendance', description: 'Mengelola absensi semua karyawan, lokasi, shift, jadwal, koreksi & lembur' },
+  // --- Pengumuman ---
+  { key: 'PENGUMUMAN_MANAGE', module: 'Pengumuman', description: 'Membuat, mengubah, menghapus & menerbitkan pengumuman kantor (termasuk email)' },
   // --- Website Builder ---
   { key: 'WEBSITE_VIEW', module: 'Website', description: 'Melihat Website Builder & situs kantor' },
   { key: 'WEBSITE_MANAGE', module: 'Website', description: 'Membuat & mengedit halaman website kantor' },
@@ -211,7 +215,7 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'CALENDAR_VIEW', 'CALENDAR_CREATE', 'CALENDAR_MANAGE',
     'DAILY_VIEW', 'DAILY_MANAGE',
     'ATTENDANCE_VIEW', 'ATTENDANCE_CHECKIN', 'ATTENDANCE_MANAGE',
-    'WEBSITE_VIEW', 'WEBSITE_MANAGE', 'WEBSITE_PUBLISH',
+    'WEBSITE_VIEW', 'WEBSITE_MANAGE', 'WEBSITE_PUBLISH', 'PENGUMUMAN_MANAGE',
     'USERS_VIEW', 'USERS_CREATE', 'USERS_UPDATE', 'USERS_DEACTIVATE', 'USERS_ASSIGN_ROLE', 'USERS_DELETE',
     'ROLES_VIEW', 'ROLES_CREATE', 'ROLES_UPDATE', 'ROLES_DELETE', 'PERMISSIONS_MANAGE',
     'DEPARTMENTS_VIEW', 'DEPARTMENTS_MANAGE',
@@ -228,14 +232,14 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'CALENDAR_VIEW', 'CALENDAR_CREATE', 'CALENDAR_MANAGE',
     'DAILY_VIEW', 'DAILY_MANAGE',
     'ATTENDANCE_VIEW', 'ATTENDANCE_CHECKIN', 'ATTENDANCE_MANAGE',
-    'WEBSITE_VIEW', 'WEBSITE_MANAGE', 'WEBSITE_PUBLISH',
+    'WEBSITE_VIEW', 'WEBSITE_MANAGE', 'WEBSITE_PUBLISH', 'PENGUMUMAN_MANAGE',
     'USERS_VIEW', 'USERS_CREATE', 'USERS_UPDATE', 'USERS_DEACTIVATE', 'USERS_ASSIGN_ROLE', 'USERS_DELETE',
     'ROLES_VIEW', 'ROLES_CREATE', 'ROLES_UPDATE', 'ROLES_DELETE', 'PERMISSIONS_MANAGE',
     'DEPARTMENTS_VIEW', 'DEPARTMENTS_MANAGE',
   ],
   SUPERVISOR: [
     'INBOX_VIEW', 'INBOX_REPLY', 'CRM_VIEW', 'CRM_EDIT',
-    'BROADCAST_CREATE', 'AUDIT_VIEW', 'HR_VIEW', 'APPROVALS_REVIEW',
+    'BROADCAST_CREATE', 'AUDIT_VIEW', 'HR_VIEW', 'APPROVALS_REVIEW', 'PENGUMUMAN_MANAGE',
     'ESIGN_VIEW', 'ESIGN_SIGN', 'ESIGN_APPROVE',
     'TIKET_VIEW', 'TIKET_CREATE',
     'EARSIP_VIEW', 'EARSIP_CREATE',

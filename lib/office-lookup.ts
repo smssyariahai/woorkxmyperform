@@ -22,6 +22,15 @@ export async function resolveOfficeClient(
 ): Promise<ResolvedOffice | null> {
   const slug = subdomain.toLowerCase();
 
+  // K-44: bila slug ini milik tenant master yang TIDAK aktif
+  // (SUSPENDED/DELETED/dll), situs publik tidak boleh tayang lewat
+  // jalur legacy mirror lama.
+  const masterTenant = await masterPrisma.tenant.findFirst({
+    where: { companySlug: { equals: slug, mode: 'insensitive' } },
+    select: { tenantStatus: true },
+  }).catch(() => null);
+  if (masterTenant && masterTenant.tenantStatus !== 'ACTIVE') return null;
+
   // 1) Kantor lama: Organization di DB legacy.
   const legacy = await prisma.organization.findFirst({
     where: { subdomain: slug, isActive: true },

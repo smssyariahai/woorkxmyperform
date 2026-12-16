@@ -32,7 +32,7 @@ export async function requireApiManagement(req?: Request): Promise<ApiManagement
   if (!ctx.tenantCode) {
     throw apiErr('API & webhook CRM hanya tersedia untuk kantor tenant.', 403);
   }
-  const sub = await getSubscription(ctx.organizationId);
+  const sub = await getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode });
   if (!isModuleSubscribed(sub, 'chat')) {
     throw apiErr('Modul Chat (Inbox & CRM) tidak aktif dalam langganan kantor ini.', 403);
   }

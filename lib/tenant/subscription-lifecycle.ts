@@ -30,7 +30,7 @@ import {
   type BillingCycle,
 } from '@/lib/pricing-catalog';
 import { syncPackageModulesToTenant } from './package-sync';
-import { resolvePackageChangeRequest } from './package-change-requests';
+import { enqueueUnlockJob, runUnlockJob } from './payment-unlock';
 
 /** Error dengan status HTTP (pola RegistrationError Fase 2/3). */
 export class LifecycleError extends Error {
@@ -265,8 +265,11 @@ export async function transitionSubscription(
         : {};
 
   const updated = await masterPrisma.$transaction(async (tx) => {
-    const sub = await tx.subscription.update({
-      where: { id: subscription.id },
+    // B-2: klaim kondisional — transisi hanya berlaku bila status asal
+    // MASIH sama seperti terbaca. Pembayaran yang baru lunas (AKTIF)
+    // tidak boleh ditimpa auto-suspend/expire yang membaca status lama.
+    const claimed = await tx.subscription.updateMany({
+      where: { id: subscription.id, lifecycleStatus: from },
       data: {
         lifecycleStatus: to,
         previousLifecycleStatus:
@@ -276,6 +279,15 @@ export async function transitionSubscription(
         lifecycleChangedByUserId: opts.actorId,
         ...retention,
       },
+    });
+    if (claimed.count !== 1) {
+      throw new LifecycleError(
+        'Status langganan baru saja berubah oleh proses lain — transisi dibatalkan.',
+        409,
+      );
+    }
+    const sub = await tx.subscription.findUniqueOrThrow({
+      where: { id: subscription.id },
     });
     await tx.subscriptionStatusLog.create({
       data: {
@@ -456,24 +468,31 @@ export async function extendPeriod(
   const { subscription, tenant } = await loadSubscription(tenantId);
   const ms = days * 24 * 60 * 60 * 1000;
   const now = new Date();
-  let updated: Subscription;
-  if (subscription.lifecycleStatus === 'TRIAL') {
-    const base = subscription.trialEndsAt && subscription.trialEndsAt > now
-      ? subscription.trialEndsAt
-      : now;
-    updated = await masterPrisma.subscription.update({
+  // B-1: baca-hitung-tulis dalam satu transaksi ber-advisory-lock per
+  // langganan — dua perpanjangan bersamaan tidak saling menimpa
+  // (yang kedua menghitung dari hasil yang pertama).
+  const updated = await masterPrisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`woork-subscription:${subscription.id}`}))`;
+    const fresh = await tx.subscription.findUniqueOrThrow({
       where: { id: subscription.id },
-      data: { trialEndsAt: new Date(base.getTime() + ms) },
     });
-  } else {
-    const base = subscription.currentPeriodEndsAt && subscription.currentPeriodEndsAt > now
-      ? subscription.currentPeriodEndsAt
+    if (fresh.lifecycleStatus === 'TRIAL') {
+      const base = fresh.trialEndsAt && fresh.trialEndsAt > now
+        ? fresh.trialEndsAt
+        : now;
+      return tx.subscription.update({
+        where: { id: fresh.id },
+        data: { trialEndsAt: new Date(base.getTime() + ms) },
+      });
+    }
+    const base = fresh.currentPeriodEndsAt && fresh.currentPeriodEndsAt > now
+      ? fresh.currentPeriodEndsAt
       : now;
-    updated = await masterPrisma.subscription.update({
-      where: { id: subscription.id },
+    return tx.subscription.update({
+      where: { id: fresh.id },
       data: { currentPeriodEndsAt: new Date(base.getTime() + ms) },
     });
-  }
+  });
   await masterPrisma.platformAuditLog.create({
     data: {
       actorUserId: actorId,
@@ -570,69 +589,115 @@ export async function applyPayment(
     }
   }
   const paidAt = opts.paidAt ?? new Date();
-  // Bayar-dulu (2026-12-03): tandai apakah ini pembayaran PERTAMA
-  // langganan (belum pernah ada invoice Lunas). Dipakai di bawah untuk
-  // membuka modul paket + cermin status tenant. Dihitung SEBELUM
-  // transaksi — invoice yang sedang dibayar masih 'Belum Dibayar'.
-  const priorPaidCount = await masterPrisma.subscriptionInvoice.count({
-    where: { subscriptionId: subscription.id, status: 'Lunas' },
-  });
-  const isFirstPayment = priorPaidCount === 0;
-  const wasSuspended = from === 'DITANGGUHKAN';
-  const dueAt =
-    from === 'TRIAL'
-      ? subscription.trialEndsAt
-      : subscription.currentPeriodEndsAt;
-  const cycle = (subscription.billingCycle === 'YEARLY'
-    ? 'YEARLY'
-    : 'MONTHLY') as BillingCycle;
-  const baseDate = wasSuspended ? paidAt : (dueAt ?? paidAt);
-  // Upgrade bayar-dulu (2026-12-04): invoice UPGRADE TIDAK memperpanjang
-  // periode — modul baru aktif sampai akhir periode berjalan, dan renewal
-  // berikutnya memakai harga paket baru. newEnd = akhir periode berjalan
-  // (atau paidAt bila langganan tanpa periode — hanya nilai kembalian;
-  // kolom DB di bawah TIDAK diubah untuk upgrade).
-  const isUpgrade = invoice?.purpose === 'UPGRADE';
-  const newEnd = isUpgrade
-    ? (dueAt ?? paidAt)
-    : addBillingCycle(baseDate, cycle);
   const now = new Date();
 
-  const updated = await masterPrisma.$transaction(async (tx) => {
-    if (invoice) {
-      await tx.subscriptionInvoice.update({
-        where: { id: invoice.id },
+  // B-1/B-2: SELURUH keputusan pelunasan di dalam satu transaksi yang
+  // dikunci advisory-lock per langganan, dengan baris dibaca ULANG di
+  // dalam transaksi:
+  // - invoice diklaim updateMany status='Belum Dibayar' (count wajib 1)
+  //   — double-submit/retry webhook kedua gagal 409, tidak menggandakan
+  //   perpanjangan/kredit/settlement di pemanggil;
+  // - subscription diklaim updateMany lifecycleStatus=status terbaca di
+  //   dalam transaksi — otomasi expire/suspend yang bersamaan tidak
+  //   menimpa pembayaran lunas, dan sebaliknya;
+  // - newEnd dihitung dari baris segar dalam transaksi (dua renewal
+  //   berbeda yang dibayar bersamaan memperpanjang dua periode);
+  // - isFirstPayment dihitung di dalam lock (pembayaran pertama hanya
+  //   satu yang membuka modul).
+  const txResult = await masterPrisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`woork-subscription:${subscription.id}`}))`;
+    const freshSub = await tx.subscription.findUniqueOrThrow({
+      where: { id: subscription.id },
+    });
+    const fromTx = freshSub.lifecycleStatus;
+    if (fromTx === 'NONAKTIF' || fromTx === 'DIHAPUS') {
+      throw new LifecycleError(
+        'Langganan sudah berhenti/dihapus — pembayaran tidak bisa diterapkan.',
+        409,
+      );
+    }
+    let freshInvoice: SubscriptionInvoice | null = null;
+    if (opts.invoiceId) {
+      freshInvoice = await tx.subscriptionInvoice.findUnique({
+        where: { id: opts.invoiceId },
+      });
+      if (!freshInvoice || freshInvoice.subscriptionId !== freshSub.id) {
+        throw new LifecycleError(
+          'Invoice tidak ditemukan untuk langganan ini.',
+          404,
+        );
+      }
+      const claimed = await tx.subscriptionInvoice.updateMany({
+        where: { id: freshInvoice.id, status: 'Belum Dibayar' },
         data: {
           status: 'Lunas',
           paidAt,
           paidAmount: opts.amount,
-          paidBank: opts.paidBank ?? invoice.paidBank,
-          paidMutationId: opts.paidMutationId ?? invoice.paidMutationId,
+          paidBank: opts.paidBank ?? freshInvoice.paidBank,
+          paidMutationId: opts.paidMutationId ?? freshInvoice.paidMutationId,
         },
       });
+      if (claimed.count !== 1) {
+        throw new LifecycleError(
+          `Invoice sudah berstatus ${freshInvoice.status}.`,
+          409,
+        );
+      }
+      freshInvoice = await tx.subscriptionInvoice.findUniqueOrThrow({
+        where: { id: freshInvoice.id },
+      });
     }
-    const sub = await tx.subscription.update({
-      where: { id: subscription.id },
+    const priorPaidCount = await tx.subscriptionInvoice.count({
+      where: {
+        subscriptionId: freshSub.id,
+        status: 'Lunas',
+        ...(freshInvoice ? { id: { not: freshInvoice.id } } : {}),
+      },
+    });
+    const isFirstPaymentTx = priorPaidCount === 0;
+    const wasSuspendedTx = fromTx === 'DITANGGUHKAN';
+    const dueAtTx =
+      fromTx === 'TRIAL' ? freshSub.trialEndsAt : freshSub.currentPeriodEndsAt;
+    const cycleTx = (freshSub.billingCycle === 'YEARLY'
+      ? 'YEARLY'
+      : 'MONTHLY') as BillingCycle;
+    const baseDateTx = wasSuspendedTx ? paidAt : (dueAtTx ?? paidAt);
+    const isUpgradeTx = freshInvoice?.purpose === 'UPGRADE';
+    const newEndTx = isUpgradeTx
+      ? (dueAtTx ?? paidAt)
+      : addBillingCycle(baseDateTx, cycleTx);
+
+    const subClaimed = await tx.subscription.updateMany({
+      where: { id: freshSub.id, lifecycleStatus: fromTx },
       data: {
         lifecycleStatus: 'AKTIF',
-        previousLifecycleStatus: wasSuspended
-          ? from
-          : subscription.previousLifecycleStatus,
+        previousLifecycleStatus: wasSuspendedTx
+          ? fromTx
+          : freshSub.previousLifecycleStatus,
         lifecycleReason: reason,
         lifecycleChangedAt: now,
         lifecycleChangedByUserId: opts.actorId,
         trialEndsAt: null,
-        currentPeriodEndsAt: isUpgrade
-          ? subscription.currentPeriodEndsAt
-          : newEnd,
+        currentPeriodEndsAt: isUpgradeTx
+          ? freshSub.currentPeriodEndsAt
+          : newEndTx,
         graceEndsAt: null,
       },
     });
+    if (subClaimed.count !== 1) {
+      throw new LifecycleError(
+        'Status langganan baru saja berubah oleh proses lain — pembayaran dibatalkan, coba lagi.',
+        409,
+      );
+    }
+    const sub = await tx.subscription.findUniqueOrThrow({
+      where: { id: freshSub.id },
+    });
     await tx.subscriptionStatusLog.create({
       data: {
-        subscriptionId: subscription.id,
-        tenantId: subscription.tenantId,
-        fromStatus: from,
+        subscriptionId: freshSub.id,
+        tenantId: freshSub.tenantId,
+        fromStatus: fromTx,
         toStatus: 'AKTIF',
         reason,
         changedByUserId: opts.actorId,
@@ -642,21 +707,36 @@ export async function applyPayment(
       data: {
         actorUserId: opts.actorId,
         action: 'SUBSCRIPTION_PAYMENT_APPLIED',
-        tenantId: subscription.tenantId,
+        tenantId: freshSub.tenantId,
         metadata: JSON.stringify({
           tenantCode: tenant.tenantCode,
-          invoiceId: invoice?.id ?? null,
-          invoiceNumber: invoice?.number ?? null,
+          invoiceId: freshInvoice?.id ?? null,
+          invoiceNumber: freshInvoice?.number ?? null,
           amount: opts.amount,
           paidAt: paidAt.toISOString(),
-          newEnd: newEnd.toISOString(),
-          wasSuspended,
-          note: invoice ? undefined : 'tanpa invoice',
+          newEnd: newEndTx.toISOString(),
+          wasSuspended: wasSuspendedTx,
+          note: freshInvoice ? undefined : 'tanpa invoice',
         }),
       },
     });
-    return sub;
+    return {
+      sub,
+      invoice: freshInvoice,
+      newEnd: newEndTx,
+      wasSuspended: wasSuspendedTx,
+      isFirstPayment: isFirstPaymentTx,
+      isUpgrade: isUpgradeTx,
+      from: fromTx,
+      moduleKeys: freshSub.moduleKeys ?? [],
+    };
   });
+  const updated = txResult.sub;
+  invoice = txResult.invoice;
+  const newEnd = txResult.newEnd;
+  const wasSuspended = txResult.wasSuspended;
+  const isFirstPayment = txResult.isFirstPayment;
+  const isUpgrade = txResult.isUpgrade;
 
   const mapped = LIFECYCLE_TO_TENANT_STATUS['AKTIF'];
   if (tenant.tenantStatus !== mapped) {
@@ -687,118 +767,51 @@ export async function applyPayment(
     },
   });
 
-  // Bayar-dulu (2026-12-03): pembayaran PERTAMA membuka modul paket +
-  // cermin status tenant. Semua jalur validasi Master (mark-paid,
-  // settleManually, resolve laporan) bermuara di sini, jadi satu tempat
-  // ini cukup. Best-effort SETELAH pembayaran commit — kegagalan sync
-  // TIDAK boleh membatalkan pembayaran yang sudah lunas; Master bisa
-  // mengulang lewat skrip sync-package-modules. Untuk langganan lama
-  // (sudah pernah bayar) isFirstPayment false — tidak ada yang berubah.
+  // B-5: membuka modul = PaymentUnlockJob tercatat, bukan console.error.
+  // Job dibuat (idempoten per invoice+kind) lalu langsung dicoba sekali;
+  // kegagalan tercatat di job + log PAYMENT_UNLOCK_FAILED dan di-retry
+  // otomasi per jam sampai berhasil/FAILED — pembayaran yang sudah
+  // lunas TIDAK pernah dibatalkan oleh kegagalan unlock.
   if (isFirstPayment) {
     try {
-      await syncPackageModulesToTenant(subscription.tenantId, {
-        moduleKeys: subscription.moduleKeys ?? [],
-        subscriptionStatus: 'ACTIVE',
+      const job = await enqueueUnlockJob({
+        tenantId: subscription.tenantId,
+        subscriptionId: subscription.id,
+        invoiceId: invoice?.id ?? null,
+        kind: 'FIRST',
+        payload: { moduleKeys: txResult.moduleKeys },
       });
-      await masterPrisma.subscriptionAutoActionLog.create({
-        data: {
-          tenantId: subscription.tenantId,
-          subscriptionId: subscription.id,
-          action: 'FIRST_PAYMENT_UNLOCKED',
-          detail: 'Pembayaran pertama divalidasi — modul paket dibuka.',
-          reason,
-          actorType: opts.actorType ?? 'MASTER',
-          actorUserId: opts.actorId,
-          metadataJson: JSON.stringify({
-            invoiceId: invoice?.id ?? null,
-            moduleKeys: subscription.moduleKeys ?? [],
-          }),
-        },
-      });
+      await runUnlockJob(job.id, { actorId: opts.actorId, reason, force: true });
     } catch (e) {
+      // Enqueue sendiri gagal (DB master bermasalah) — pembayaran tetap
+      // lunas; catat keras supaya terlihat, Master bisa sync manual.
       console.error(
-        '[applyPayment] pembukaan modul pembayaran pertama gagal:',
+        '[applyPayment] enqueue unlock pembayaran pertama gagal:',
         (e as Error)?.message ?? String(e),
       );
     }
   }
-
-  // Upgrade bayar-dulu (2026-12-04): invoice UPGRADE yang lunas membuka
-  // modul baru via changePackage (paket master + sync ke DB tenant) lalu
-  // permintaan upgrade ditandai APPLIED. Semua jalur validasi Master
-  // (mark-paid, settleManually, resolve laporan, rekonsiliasi otomatis)
-  // bermuara di sini, jadi satu tempat ini cukup. Best-effort SETELAH
-  // pembayaran commit — kegagalan unlock TIDAK boleh membatalkan
-  // pembayaran yang sudah lunas. HANYA bila permintaan masih PENDING:
-  // request yang sudah REJECTED/APPLIED (mis. Master terapkan manual
-  // sebelum bayar) tidak dibuka lagi; Master bisa terapkan manual.
   if (isUpgrade && invoice) {
+    let requestId: string | null = null;
     try {
-      let requestId: string | null = null;
-      try {
-        const snap = JSON.parse(invoice.packageSnapshotJson ?? '');
-        requestId =
-          typeof snap?.upgradeRequestId === 'string'
-            ? snap.upgradeRequestId
-            : null;
-      } catch {
-        requestId = null;
-      }
-      if (!requestId) {
-        console.warn(
-          `[applyPayment] invoice UPGRADE ${invoice.number} tanpa upgradeRequestId — modul tidak dibuka otomatis.`,
-        );
-      } else {
-        const req = await masterPrisma.packageChangeRequest.findUnique({
-          where: { id: requestId },
-        });
-        if (!req) {
-          console.warn(
-            `[applyPayment] permintaan upgrade ${requestId} tidak ditemukan — modul tidak dibuka otomatis.`,
-          );
-        } else if (req.status !== 'PENDING') {
-          console.warn(
-            `[applyPayment] permintaan upgrade ${requestId} sudah ${req.status} — modul tidak dibuka otomatis.`,
-          );
-        } else {
-          await changePackage(
-            subscription.tenantId,
-            {
-              userTierId: req.userTierId,
-              storageTierId: req.storageTierId,
-              moduleKeys: req.moduleKeys,
-              billingCycle: (req.billingCycle === 'YEARLY'
-                ? 'YEARLY'
-                : 'MONTHLY') as BillingCycle,
-            },
-            opts.actorId,
-          );
-          await resolvePackageChangeRequest(req.id, {
-            status: 'APPLIED',
-            decidedByUserId: opts.actorId,
-            reason: `Pembayaran invoice ${invoice.number} divalidasi — modul upgrade dibuka.`,
-          });
-          await masterPrisma.subscriptionAutoActionLog.create({
-            data: {
-              tenantId: subscription.tenantId,
-              subscriptionId: subscription.id,
-              action: 'UPGRADE_UNLOCKED',
-              detail: `Invoice upgrade ${invoice.number} lunas — modul ${req.moduleKeys.join(', ')} dibuka.`,
-              reason,
-              actorType: opts.actorType ?? 'MASTER',
-              actorUserId: opts.actorId,
-              metadataJson: JSON.stringify({
-                invoiceId: invoice.id,
-                requestId: req.id,
-                moduleKeys: req.moduleKeys,
-              }),
-            },
-          });
-        }
-      }
+      const snap = JSON.parse(invoice.packageSnapshotJson ?? '');
+      requestId =
+        typeof snap?.upgradeRequestId === 'string' ? snap.upgradeRequestId : null;
+    } catch {
+      requestId = null;
+    }
+    try {
+      const job = await enqueueUnlockJob({
+        tenantId: subscription.tenantId,
+        subscriptionId: subscription.id,
+        invoiceId: invoice.id,
+        kind: 'UPGRADE',
+        payload: { requestId, invoiceNumber: invoice.number },
+      });
+      await runUnlockJob(job.id, { actorId: opts.actorId, reason, force: true });
     } catch (e) {
       console.error(
-        '[applyPayment] pembukaan modul upgrade gagal:',
+        '[applyPayment] enqueue unlock upgrade gagal:',
         (e as Error)?.message ?? String(e),
       );
     }
@@ -867,8 +880,10 @@ export async function confirmDeletion(
   // 4) Master: DIHAPUS + tombstone + log + audit (satu transaksi).
   const deletedAt = new Date();
   await masterPrisma.$transaction(async (tx) => {
-    await tx.subscription.update({
-      where: { id: subscription.id },
+    // B-2: klaim kondisional NONAKTIF — reaktivasi bersamaan tidak
+    // boleh ditimpa penghapusan.
+    const claimed = await tx.subscription.updateMany({
+      where: { id: subscription.id, lifecycleStatus: 'NONAKTIF' },
       data: {
         lifecycleStatus: 'DIHAPUS',
         lifecycleReason: reason,
@@ -878,6 +893,12 @@ export async function confirmDeletion(
         deletionConfirmedByUserId: opts.actorId,
       },
     });
+    if (claimed.count !== 1) {
+      throw new LifecycleError(
+        'Status langganan baru saja berubah — penghapusan dibatalkan.',
+        409,
+      );
+    }
     await tx.tenant.update({
       where: { id: tenantId },
       data: { tenantStatus: 'DELETED' },

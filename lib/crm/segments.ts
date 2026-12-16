@@ -70,7 +70,13 @@ export interface SegmentPreview {
   excludedDuplicate: number;
   sample: Array<{ id: string; name: string; phone: string }>;
   recipients: Array<{ id: string; name: string; phone: string }>;
+  /** B-13: true bila segmen melebihi batas evaluasi — angka pratinjau
+   *  dihitung dari batas itu, totalMatched adalah hitungan DB penuh. */
+  truncated: boolean;
 }
+
+/** Batas evaluasi segmen per pratinjau/pembuatan campaign (B-13). */
+export const SEGMENT_EVAL_LIMIT = 10000;
 
 /**
  * Evaluasi segmen SavedView CRM milik ownerId di kantor ini.
@@ -107,23 +113,29 @@ export async function previewSegment(
         recordType: 'CUSTOMER',
       },
       select: { recordId: true },
-      take: 10000,
+      take: SEGMENT_EVAL_LIMIT,
     });
     favoriteIds = favs.map((f: any) => f.recordId);
   }
   const where = buildCustomerListWhere(args.organizationId, filter, favoriteIds);
-  const customers: SegmentCustomer[] = await client.customer.findMany({
-    where,
-    select: { id: true, name: true, phone: true, waOptOut: true },
-    orderBy: { name: 'asc' },
-    take: 10000,
-  });
+  // B-13: total dihitung DB; baris yang dimuat dibatasi eksplisit dan
+  // pemotongan dilaporkan (truncated), bukan diam-diam.
+  const [totalMatched, customers] = await Promise.all([
+    client.customer.count({ where }),
+    client.customer.findMany({
+      where,
+      select: { id: true, name: true, phone: true, waOptOut: true },
+      orderBy: { name: 'asc' },
+      take: SEGMENT_EVAL_LIMIT,
+    }) as Promise<SegmentCustomer[]>,
+  ]);
   const result = filterEligibleRecipients(customers);
   return {
     viewId: view.id,
     viewName: view.name,
     definition,
-    totalMatched: customers.length,
+    totalMatched,
+    truncated: totalMatched > customers.length,
     eligibleCount: result.eligible.length,
     excludedInvalidPhone: result.excludedInvalidPhone,
     excludedOptOut: result.excludedOptOut,

@@ -26,6 +26,7 @@ import {
   validateRegistrationDocs,
   validateRegistrationFields,
   validateRegistrationPackage,
+  rotateRegistrationStatusToken,
   verifyRegistrationToken,
   type CreateRegistrationInput,
   type RegistrationFiles,
@@ -526,7 +527,8 @@ export async function approveRegistration(
       where: { id: tenantId },
       select: { companySlug: true },
     });
-    const links = registrationPublicLinks(reg.id, reg.statusToken);
+    // K-12: token tersimpan sebagai hash — rotasi untuk tautan email ini.
+    const links = registrationPublicLinks(reg.id, await rotateRegistrationStatusToken(reg.id));
     const officeUrl = tenant?.companySlug
       ? `https://${tenant.companySlug}.${OFFICE_DOMAIN}`
       : links.statusUrl;
@@ -607,7 +609,7 @@ async function decideRegistration(
   // Email keputusan ke PIC — best-effort SETELAH transaksi commit
   // (email yang sudah terkirim tidak bisa dibatalkan, dan kegagalannya
   // tidak boleh menggagalkan keputusan).
-  const links = registrationPublicLinks(reg.id, reg.statusToken);
+  const links = registrationPublicLinks(reg.id, await rotateRegistrationStatusToken(reg.id));
   try {
     const sent =
       status === 'NEEDS_REVISION'

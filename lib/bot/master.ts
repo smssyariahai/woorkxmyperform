@@ -81,6 +81,14 @@ export async function debitMasterTx(
 ): Promise<number> {
   const { amount, type, description, organizationId, createdById } = opts;
   if (!Number.isInteger(amount) || amount <= 0) throw new Error('Nominal harus bilangan bulat positif.');
+  // B-11: model MasterBalance hanya ada di DB legacy (woork_saas),
+  // TIDAK di DB tenant — di konteks tenant tx.masterBalance undefined
+  // dan leg master selalu throw (refund/reservasi ikut rollback).
+  // Lewati leg master dengan log keras; saldo tenant tetap benar.
+  if (!tx.masterBalance) {
+    console.error('[bot-master] MasterBalance tidak ada di DB ini — leg saldo master dilewati (debit).');
+    return 0;
+  }
   const { minBalance } = await getMasterLimits();
 
   // Atomik: kurangi hanya bila sisa tetap >= saldo minimum (anti race)
@@ -120,6 +128,10 @@ export async function creditMasterTx(
 ): Promise<number> {
   const { amount, type, description, createdById } = opts;
   if (!Number.isInteger(amount) || amount <= 0) throw new Error('Nominal harus bilangan bulat positif.');
+  if (!tx.masterBalance) {
+    console.error('[bot-master] MasterBalance tidak ada di DB ini — leg saldo master dilewati (kredit/refund).');
+    return 0;
+  }
   const row = await tx.masterBalance.update({
     where: { id: MASTER_ID },
     data: { balance: { increment: amount } },

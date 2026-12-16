@@ -2,14 +2,28 @@ import NextAuth from 'next-auth';
 import { getToken } from 'next-auth/jwt';
 import { NextResponse } from 'next/server';
 import { authConfig } from '@/lib/auth.config';
+import { TENANT_HEADER, TENANT_HEADER_SIG, tenantHeaderPayload } from '@/lib/tenant-header';
 
 const { auth } = NextAuth(authConfig);
 
 // Header yang membawa kode tenant dari middleware ke aplikasi. HANYA
 // middleware yang boleh menulisnya: nilainya diambil dari JWT
-// terverifikasi (bukan dari header kiriman client), dan dihapus bila
-// tidak ada sesi tenant yang ACTIVE.
-const TENANT_HEADER = 'x-tenant-code';
+// terverifikasi (bukan dari header kiriman client), dihapus bila tidak
+// ada sesi tenant yang ACTIVE, dan SELALU disertai tanda tangan HMAC
+// (x-tenant-code-sig, K-7) yang diverifikasi proxy DB — header mentah
+// tanpa tanda tangan tidak pernah dipercaya lib/db.ts.
+
+/** Tanda tangan HMAC-SHA256 (hex) atas kode tenant, WebCrypto edge. */
+async function signTenantCode(code: string): Promise<string | null> {
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || '';
+  if (!secret) return null;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(tenantHeaderPayload(code)));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 // Subdomain yang dicadangkan: tidak di-rewrite ke situs kantor.
 const RESERVED_SUB = new Set([
@@ -26,6 +40,7 @@ const PUBLIC_PATHS = [
   '/login',
   '/register',
   '/forgot-password',
+  '/verify-email', // tautan verifikasi email pendaftaran (K-5)
   '/reset-password',
   '/pricing',
   '/features',
@@ -125,24 +140,67 @@ async function tenantHeaders(req: any): Promise<Headers> {
     const token =
       (await getToken({ req, secret: process.env.AUTH_SECRET, secureCookie: true })) ??
       (await getToken({ req, secret: process.env.AUTH_SECRET, secureCookie: false }));
-    const code = (token as any)?.tenantCode as string | undefined;
+    // "Ingat saya" (Fase 5): sesi melewati batas umur absolutnya tidak
+    // lagi membawa header tenant; penegakan penuh ada di callback jwt.
+    const lifetimeExpired =
+      typeof (token as any)?.sessionExpiresAt === 'number' &&
+      Date.now() > (token as any).sessionExpiresAt;
+    const code = lifetimeExpired
+      ? undefined
+      : ((token as any)?.tenantCode as string | undefined);
     const status = (token as any)?.tenantStatus as string | undefined;
     const role = (token as any)?.role as string | undefined;
-    if (
-      code &&
-      (status === 'ACTIVE' || (status === 'SUSPENDED' && role === 'OWNER'))
-    ) {
+    const sig =
+      code && (status === 'ACTIVE' || (status === 'SUSPENDED' && role === 'OWNER'))
+        ? await signTenantCode(code)
+        : null;
+    if (code && sig) {
       modified.set(TENANT_HEADER, code);
+      modified.set(TENANT_HEADER_SIG, sig);
     } else {
+      // Tanpa secret tidak ada tanda tangan = fail-closed: header
+      // dihapus, proxy tidak merutekan ke tenant mana pun.
       modified.delete(TENANT_HEADER);
+      modified.delete(TENANT_HEADER_SIG);
     }
   } catch {
     modified.delete(TENANT_HEADER);
+    modified.delete(TENANT_HEADER_SIG);
   }
   return modified;
 }
 
+// K-24 (Fase 4): batas ukuran body per kelas route dari Content-Length
+// SEBELUM handler membuffer file utuh ke memori. Kelas: unggahan
+// multipart maks 32 MB (file terbesar sah 10 MB; registrasi publik
+// bisa membawa beberapa dokumen sekaligus), JSON privat maks 12 MB
+// (foto base64 koperasi 3x2 MB ≈ 8 MB + margin), JSON publik maks
+// 2 MB. Body chunked tanpa
+// Content-Length tidak tertangkap di sini — route unggahan tetap
+// mengecek ukuran file hasil parse (lapis kedua yang sudah ada).
+const BODY_LIMITS = { multipart: 32 * 1024 * 1024, json: 12 * 1024 * 1024, publicJson: 2 * 1024 * 1024 };
+function bodyTooLarge(req: any): boolean {
+  const method = String(req.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false;
+  const declared = Number(req.headers.get('content-length') || 0);
+  if (!Number.isFinite(declared) || declared <= 0) return false;
+  const ct = String(req.headers.get('content-type') || '').toLowerCase();
+  const path = req.nextUrl.pathname as string;
+  const limit = ct.startsWith('multipart/form-data')
+    ? BODY_LIMITS.multipart
+    : path.startsWith('/api/public/')
+      ? BODY_LIMITS.publicJson
+      : BODY_LIMITS.json;
+  return declared > limit;
+}
+
 export default async function middleware(req: any) {
+  if (bodyTooLarge(req)) {
+    return NextResponse.json(
+      { success: false, message: 'Permintaan terlalu besar.', errors: [] },
+      { status: 413 },
+    );
+  }
   // Subdomain kantor -> rewrite ke /o/<subdomain> SEBELUM logika auth.
   // Hanya string matching (edge-safe); validasi DB ada di halaman /o/[subdomain].
   // Jalur rewrite TIDAK disuntik header tenant: halaman /o bersifat
@@ -160,7 +218,16 @@ export default async function middleware(req: any) {
         // Hindari prefix ganda bila path sudah /o/<subdomain>/...
         const target = p === '/' ? prefix : (p === prefix || p.startsWith(prefix + '/') ? p : prefix + p);
         const dest = new URL(target, req.url);
-        return NextResponse.rewrite(dest);
+        // K-7: jalur rewrite TIDAK boleh meneruskan header tenant
+        // kiriman client — halaman /o bersifat publik (legacy), dan
+        // header spoof di sini akan merutekan query proxy `prisma`
+        // ke DB tenant pilihan penyerang. Strip sebelum rewrite,
+        // sama seperti path publik di bawah.
+        const headers = new Headers(req.headers);
+        headers.delete(TENANT_HEADER);
+        headers.delete(TENANT_HEADER_SIG);
+        headers.set('x-pathname', target);
+        return NextResponse.rewrite(dest, { request: { headers } });
       }
     }
   } catch {
@@ -177,6 +244,7 @@ export default async function middleware(req: any) {
     ? (() => {
         const h = new Headers(req.headers);
         h.delete(TENANT_HEADER);
+        h.delete(TENANT_HEADER_SIG);
         return h;
       })()
     : await tenantHeaders(req);
@@ -225,5 +293,14 @@ export default async function middleware(req: any) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)'],
+  // K-7: matcher lama mengecualikan SEMUA path bertitik, sehingga
+  // route API bertitik (mis. /api/.../file.json) melewati middleware
+  // dan header x-tenant-code kiriman client sampai mentah ke proxy
+  // DB. Sekarang: /api/* SELALU lewat middleware (header ditimpa dari
+  // JWT / dihapus untuk path publik), dan pengecualian file statis
+  // hanya untuk ekstensi aset yang dikenal.
+  matcher: [
+    '/api/:path*',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|css|js|mjs|map|txt|xml|json|woff|woff2|ttf|otf|mp3|mp4|webm|wav|ogg|pdf)$).*)',
+  ],
 };

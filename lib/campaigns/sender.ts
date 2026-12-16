@@ -4,6 +4,7 @@ import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
 import { audit } from '@/lib/audit';
+import { randomUUID } from 'node:crypto';
 
 /** Jeda antar pesan agar tidak kena rate-limit / ban WhatsApp. */
 const DELAY_MS = 2500;
@@ -34,7 +35,8 @@ export type SendResult = { sent: number; failed: number };
 /**
  * Kirim campaign via WhatsApp ke semua penerima PENDING.
  * Aman dipanggil berulang / paralel: tiap penerima diklaim atomik
- * (PENDING -> SENDING) sehingga tidak ada double-kirim.
+ * (PENDING -> SENDING + claimToken; SENDING hanya boleh diklaim ulang
+ * bila klaimnya basi >15 menit) sehingga tidak ada double-kirim.
  */
 export async function sendCampaign(campaignId: string): Promise<SendResult> {
   const campaign = await prisma.campaign.findUnique({
@@ -72,11 +74,23 @@ export async function sendCampaign(campaignId: string): Promise<SendResult> {
   let failed = 0;
 
   for (const r of campaign.recipients) {
-    // Klaim atomik: hanya proses bila masih PENDING/SENDING dan belum diklaim worker lain.
+    // B-3 klaim atomik: hanya dari PENDING, atau SENDING BASI (klaim
+    // >15 menit = worker lama mati) — SENDING segar milik worker lain
+    // TIDAK boleh diklaim ulang (itulah broadcast dobel). Token klaim
+    // memastikan hanya pemegang klaim yang menulis hasil akhir.
+    const claimToken = randomUUID();
+    const staleBefore = new Date(Date.now() - STUCK_MINUTES * 60_000);
     const claimed = await prisma.campaignRecipient.updateMany({
-      where: { id: r.id, status: { in: ['PENDING', 'SENDING'] } },
-      data: { status: 'SENDING' },
-    });
+      where: {
+        id: r.id,
+        OR: [
+          { status: 'PENDING' },
+          { status: 'SENDING', claimedAt: { lt: staleBefore } },
+          { status: 'SENDING', claimedAt: null, sentAt: null },
+        ],
+      },
+      data: { status: 'SENDING', claimedAt: new Date(), claimToken },
+    } as any);
     if (claimed.count === 0) continue;
 
     const text = personalize(campaign.message, r.customer?.name ?? null);
@@ -95,8 +109,8 @@ export async function sendCampaign(campaignId: string): Promise<SendResult> {
           );
       if (res.ok) {
         sent++;
-        await prisma.campaignRecipient.update({
-          where: { id: r.id },
+        await prisma.campaignRecipient.updateMany({
+          where: { id: r.id, claimToken } as any,
           data: {
             status: 'SENT',
             sentAt: new Date(),
@@ -132,6 +146,8 @@ export async function sendCampaign(campaignId: string): Promise<SendResult> {
               }
             }
             if (conv) {
+              // B-7: externalMessageId deterministik per penerima —
+              // catat inbox yang diulang tidak menggandakan pesan.
               const created = await prisma.conversationMessage.create({
                 data: {
                   conversationId: conv.id,
@@ -139,7 +155,8 @@ export async function sendCampaign(campaignId: string): Promise<SendResult> {
                   body: text.slice(0, 4000),
                   messageType: poster ? 'IMAGE' : 'TEXT',
                   metadata: '{}',
-                },
+                  externalMessageId: `campaign:${r.id}`,
+                } as any,
               });
               // simpan poster agar bisa ditampilkan di inbox
               let imageUrl: string | null = null;
@@ -184,15 +201,15 @@ export async function sendCampaign(campaignId: string): Promise<SendResult> {
         } catch {}
       } else {
         failed++;
-        await prisma.campaignRecipient.update({
-          where: { id: r.id },
+        await prisma.campaignRecipient.updateMany({
+          where: { id: r.id, claimToken } as any,
           data: { status: 'FAILED', error: res.error || 'Gagal dikirim via WhatsApp' },
         });
       }
     } catch (e: any) {
       failed++;
-      await prisma.campaignRecipient.update({
-        where: { id: r.id },
+      await prisma.campaignRecipient.updateMany({
+        where: { id: r.id, claimToken } as any,
         data: { status: 'FAILED', error: String(e?.message || e).slice(0, 300) },
       });
     }

@@ -204,9 +204,9 @@ async function handleIncoming(orgId: string, sock: any) {
           null;
         const imageMsg = m.message.imageMessage || null;
         const media = imageMsg
-          ? { kind: 'image' as const, mimeType: imageMsg.mimetype, fileName: null as string | null, caption: imageMsg.caption || '' }
+          ? { kind: 'image' as const, mimeType: imageMsg.mimetype, fileName: null as string | null, caption: imageMsg.caption || '', fileLength: Number((imageMsg as any).fileLength ?? 0) }
           : docMsg
-            ? { kind: 'document' as const, mimeType: docMsg.mimetype, fileName: docMsg.fileName || null, caption: docMsg.caption || '' }
+            ? { kind: 'document' as const, mimeType: docMsg.mimetype, fileName: docMsg.fileName || null, caption: docMsg.caption || '', fileLength: Number((docMsg as any).fileLength ?? 0) }
             : null;
         const unsupportedMedia = !media && (m.message.videoMessage || m.message.audioMessage)
           ? (m.message.videoMessage ? 'Video' : 'Audio')
@@ -235,6 +235,21 @@ async function handleIncoming(orgId: string, sock: any) {
         }
         if (!phone) continue;
         const pushName = m.pushName || null;
+
+        // B-7: upsert WA bisa terulang (reconnect/retry Baileys) —
+        // pesan dengan key.id yang sudah tercatat dibuang sebelum
+        // efek samping (unread, BotFlow, AI, kredit).
+        const waExternalId = m.key.id ? String(m.key.id) : null;
+        if (waExternalId) {
+          const dup = await (prisma as any).conversationMessage.findFirst({
+            where: {
+              externalMessageId: waExternalId,
+              conversation: { organizationId: orgId },
+            },
+            select: { id: true },
+          }).catch(() => null);
+          if (dup) continue;
+        }
 
         // Cari pelanggan WA dengan query terindeks (Fase 3 CRM):
         // phoneNormalized lalu waLid — tidak memuat semua pelanggan
@@ -292,6 +307,11 @@ async function handleIncoming(orgId: string, sock: any) {
         if (media) {
           messageType = media.kind === 'image' ? 'IMAGE' : 'DOCUMENT';
           try {
+            // K-42: tolak dari fileLength yang dideklarasikan SEBELUM
+            // mengunduh/membuffer utuh (batas lampiran 10 MB).
+            if (media.fileLength > 10 * 1024 * 1024) {
+              throw new Error('Media melebihi batas 10 MB.');
+            }
             const buffer = await downloadMediaMessage(
               m,
               'buffer',
@@ -353,15 +373,23 @@ async function handleIncoming(orgId: string, sock: any) {
           };
         }
 
-        const created = await prisma.conversationMessage.create({
-          data: {
-            conversationId: conv.id,
-            senderType: 'CUSTOMER',
-            body,
-            messageType,
-            ...attachmentData,
-          } as any,
-        });
+        let created;
+        try {
+          created = await prisma.conversationMessage.create({
+            data: {
+              conversationId: conv.id,
+              senderType: 'CUSTOMER',
+              body,
+              messageType,
+              ...(waExternalId ? { externalMessageId: waExternalId } : {}),
+              ...attachmentData,
+            } as any,
+          });
+        } catch (e) {
+          // B-7: balapan upsert bersamaan — unique yang menang.
+          if ((e as { code?: string })?.code === 'P2002') continue;
+          throw e;
+        }
         const now = new Date();
         // Fase 4 CSAT: balasan rating dalam jendela survei TIDAK membuka
         // kembali percakapan Selesai (penangkapan ratingnya sendiri di

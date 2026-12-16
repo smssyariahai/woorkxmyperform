@@ -64,6 +64,10 @@ export const AUTO_ACTIONS = [
   // Upgrade modul bayar-dulu (2026-12-04): invoice upgrade + pembukaan modul.
   'UPGRADE_INVOICE_ISSUED',
   'UPGRADE_UNLOCKED',
+  // Fase 3 audit B-5: kegagalan membuka modul tercatat + di-retry.
+  'PAYMENT_UNLOCK_FAILED',
+  // Fase 3 audit B-4: pembayaran QR lama (dobel) jadi kredit.
+  'QRIS_DUPLICATE_CREDIT',
 ] as const;
 export type AutoAction = (typeof AUTO_ACTIONS)[number];
 
@@ -305,7 +309,8 @@ export function shapeInvoice(inv: SubscriptionInvoice) {
 
 /** Client transaksi yang cukup untuk pembuatan invoice (dipakai helper
  *  kode unik + nomor invoice, dipakai ulang Fase 6 — bukan diduplikasi). */
-export type InvoiceTxClient = Pick<PrismaClient, 'subscriptionInvoice'>;
+export type InvoiceTxClient = Pick<PrismaClient, 'subscriptionInvoice'> &
+  Pick<PrismaClient, '$executeRaw'>;
 
 /**
  * Kode unik 3 digit, unik antar SEMUA invoice Belum Dibayar (cek di
@@ -327,16 +332,37 @@ export async function generateUniqueCode(
 }
 
 /** Nomor invoice berikutnya INV/YYYY/MM/NNN — satu urutan untuk semua
- *  invoice (sistem + manual, desain §3.7). */
+ *  invoice (sistem + manual, desain §3.7).
+ *  B-9: advisory-lock transaksi menyerialkan penomoran (dua penerbitan
+ *  bersamaan tidak lagi menghitung count yang sama lalu tabrakan
+ *  unique number -> 500); nomor = suffix TERBESAR bulan itu + 1
+ *  (bukan count — invoice terhapus/dibatalkan tidak memakai ulang
+ *  nomor); prefix bulan menurut Asia/Jakarta, bukan UTC server. */
 export async function nextInvoiceNumber(tx: InvoiceTxClient): Promise<string> {
-  const now = new Date();
-  const yyyy = now.getUTCFullYear();
-  const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('woork-invoice-number'))`;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(new Date());
+  const yyyy = parts.find((x) => x.type === 'year')?.value ?? '0000';
+  const mm = parts.find((x) => x.type === 'month')?.value ?? '01';
   const prefix = `INV/${yyyy}/${mm}/`;
-  const countThisMonth = await tx.subscriptionInvoice.count({
+  const rows = await tx.subscriptionInvoice.findMany({
     where: { number: { startsWith: prefix } },
+    select: { number: true },
   });
-  return `${prefix}${String(countThisMonth + 1).padStart(3, '0')}`;
+  let max = 0;
+  for (const r of rows) {
+    const suffix = Number(r.number.slice(prefix.length));
+    if (Number.isInteger(suffix) && suffix > max) max = suffix;
+  }
+  return `${prefix}${String(max + 1).padStart(3, '0')}`;
+}
+
+/** B-8: apakah error Prisma unique-constraint (P2002)? */
+export function isUniqueViolation(e: unknown): boolean {
+  return (e as { code?: string })?.code === 'P2002';
 }
 
 export type PaymentStatus =
@@ -520,6 +546,10 @@ export async function issueRenewalInvoice(
   const now = new Date();
 
   const result = await masterPrisma.$transaction(async (tx) => {
+    // B-8: serialkan penerbitan renewal periode yang sama — cek
+    // existing + konsumsi kredit + create jadi atomik terhadap
+    // penerbit bersamaan (partial unique index = backstop DB).
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`woork-renewal:${subscription.id}:${periodEnd.toISOString()}`}))`;
     const existing = await tx.subscriptionInvoice.findFirst({
       where: { subscriptionId: subscription.id, periodEnd },
       orderBy: { issuedAt: 'desc' },
@@ -629,6 +659,8 @@ export async function issueFirstInvoice(
   const now = new Date();
 
   const result = await masterPrisma.$transaction(async (tx) => {
+    // B-8: serialkan penerbitan invoice pertama langganan ini.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`woork-first-invoice:${subscription.id}`}))`;
     const existingFirst = await tx.subscriptionInvoice.findFirst({
       where: {
         subscriptionId: subscription.id,
@@ -743,6 +775,8 @@ export async function issueUpgradeInvoice(
   const now = new Date();
 
   const result = await masterPrisma.$transaction(async (tx) => {
+    // B-8: serialkan penerbitan invoice upgrade untuk request yang sama.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`woork-upgrade-invoice:${input.requestId}`}))`;
     const unpaidUpgrades = await tx.subscriptionInvoice.findMany({
       where: {
         subscriptionId: subscription.id,
@@ -843,11 +877,14 @@ export async function expireInvoices(
   });
   const expired: string[] = [];
   for (const inv of due) {
-    await masterPrisma.$transaction(async (tx) => {
-      await tx.subscriptionInvoice.update({
-        where: { id: inv.id },
+    // B-2: klaim kondisional — invoice yang baru saja Lunas tidak
+    // boleh ditimpa Kedaluwarsa oleh otomasi yang membaca status lama.
+    const didExpire = await masterPrisma.$transaction(async (tx) => {
+      const claimed = await tx.subscriptionInvoice.updateMany({
+        where: { id: inv.id, status: 'Belum Dibayar', validUntil: { lte: now } },
         data: { status: 'Kedaluwarsa' },
       });
+      if (claimed.count !== 1) return false;
       await logAutoAction(tx, {
         tenantId: inv.tenantId,
         subscriptionId: inv.subscriptionId,
@@ -856,8 +893,9 @@ export async function expireInvoices(
         detail: `Invoice ${inv.number} kedaluwarsa`,
         metadata: { invoiceId: inv.id, number: inv.number },
       });
+      return true;
     });
-    expired.push(inv.number);
+    if (didExpire) expired.push(inv.number);
   }
   return { expired };
 }
@@ -962,10 +1000,19 @@ export async function runAutomationForTenant(
     if (graceEndsAt <= now) {
       const reason = `Otomatis: tenggang berakhir ${graceEndsAt.toISOString().slice(0, 10)} tanpa pembayaran — langganan ditangguhkan.`;
       if (!dryRun) {
-        await transitionSubscription(tenantId, 'DITANGGUHKAN', {
-          reason,
-          actorId: SYSTEM_ACTOR,
-        });
+        try {
+          await transitionSubscription(tenantId, 'DITANGGUHKAN', {
+            reason,
+            actorId: SYSTEM_ACTOR,
+          });
+        } catch (e) {
+          // B-2: status berubah di tengah jalan (mis. baru lunas) —
+          // otomasi kalah, JANGAN timpa. Bukan error.
+          if (e instanceof LifecycleError && e.status === 409) {
+            return { tenantId, tenantCode, actions, skipped: 'concurrent-change', dryRun };
+          }
+          throw e;
+        }
         await logAutoAction(masterPrisma, {
           tenantId,
           subscriptionId: sub.id,
@@ -1031,13 +1078,23 @@ export async function runAutomationForTenant(
         dueAt.getTime() + settings.graceDays * 24 * 60 * 60 * 1000,
       );
       if (!dryRun) {
-        await transitionSubscription(tenantId, 'MENUNGGAK', {
-          reason,
-          actorId: SYSTEM_ACTOR,
-        });
         try {
-          await masterPrisma.subscription.update({
-            where: { id: sub.id },
+          await transitionSubscription(tenantId, 'MENUNGGAK', {
+            reason,
+            actorId: SYSTEM_ACTOR,
+          });
+        } catch (e) {
+          // B-2: pembayaran/transisi lain menang — jangan timpa.
+          if (e instanceof LifecycleError && e.status === 409) {
+            return { tenantId, tenantCode, actions, skipped: 'concurrent-change', dryRun };
+          }
+          throw e;
+        }
+        try {
+          // B-2: graceEndsAt hanya bila MASIH Menunggak (pembayaran
+          // yang lunas di antaranya membersihkan grace — jangan isi lagi).
+          await masterPrisma.subscription.updateMany({
+            where: { id: sub.id, lifecycleStatus: 'MENUNGGAK' },
             data: { graceEndsAt },
           });
         } catch (e) {
@@ -1141,6 +1198,18 @@ export async function runAutomationAll(
   opts: { dryRun?: boolean } = {},
 ): Promise<AutomationRunSummary> {
   const dryRun = opts.dryRun ?? false;
+  // B-5: retry membuka modul pasca-pembayaran berjalan SEBELUM cek
+  // automationEnabled — tenant yang sudah bayar tetap wajib terbuka
+  // walau otomasi langganan dimatikan Master. Impor dinamis: modul
+  // unlock mengimpor subscription-lifecycle (siklus).
+  if (!dryRun) {
+    try {
+      const { retryDueUnlockJobs } = await import('./payment-unlock');
+      await retryDueUnlockJobs();
+    } catch (e) {
+      console.error('[automation] retry unlock gagal:', (e as Error).message);
+    }
+  }
   const settings = shapeAutomationSettings(await getAutomationSettings());
   if (!settings.automationEnabled) {
     return { disabled: true, checked: 0, actions: [], errors: [], dryRun };

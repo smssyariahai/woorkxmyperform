@@ -183,7 +183,7 @@ export async function maybeAiReply(
     }
     const ai = await chatCompletion(cfg, buildDocQaMessages(docQa), { maxTokens: 1000 });
     if (!ai.ok || !ai.text) {
-      await refundCredit(usageId, ai.error ?? 'AI gagal').catch(() => {});
+      await refundCredit(usageId, ai.error ?? 'AI gagal').catch((e) => console.error('[bot] refund kredit gagal:', (e as Error).message));
       return { handled: false, reason: 'esign-docqa-ai-failed' };
     }
     let replyText = ai.text;
@@ -194,10 +194,10 @@ export async function maybeAiReply(
     const send = deps?.sendText ?? (await import('@/lib/wa/manager')).sendText;
     const sent = await send(orgId, { phone: msg.phone, waLid: msg.waLid }, replyText);
     if (!sent.ok) {
-      await refundCredit(usageId, sent.error ?? 'Kirim WA gagal').catch(() => {});
+      await refundCredit(usageId, sent.error ?? 'Kirim WA gagal').catch((e) => console.error('[bot] refund kredit gagal:', (e as Error).message));
       return { handled: false, reason: 'send-failed' };
     }
-    await finalizeCharge(usageId).catch(() => {});
+    await finalizeCharge(usageId).catch((e) => console.error('[bot] finalisasi kredit gagal:', (e as Error).message));
     await saveBotMessage(msg.conversationId, replyText, {
       sentVia: 'whatsapp',
       aiBot: true,
@@ -261,7 +261,7 @@ export async function maybeAiReply(
     { role: 'user', content: text },
   ]);
   if (!ai.ok || !ai.text) {
-    await refundCredit(usageId, ai.error ?? 'AI gagal').catch(() => {});
+    await refundCredit(usageId, ai.error ?? 'AI gagal').catch((e) => console.error('[bot] refund kredit gagal:', (e as Error).message));
     return { handled: false, reason: 'ai-failed' };
   }
 
@@ -269,12 +269,12 @@ export async function maybeAiReply(
   const send = deps?.sendText ?? (await import('@/lib/wa/manager')).sendText;
   const sent = await send(orgId, { phone: msg.phone, waLid: msg.waLid }, ai.text);
   if (!sent.ok) {
-    await refundCredit(usageId, sent.error ?? 'Kirim WA gagal').catch(() => {});
+    await refundCredit(usageId, sent.error ?? 'Kirim WA gagal').catch((e) => console.error('[bot] refund kredit gagal:', (e as Error).message));
     return { handled: false, reason: 'send-failed' };
   }
 
   // 11. Finalisasi tagihan
-  await finalizeCharge(usageId).catch(() => {});
+  await finalizeCharge(usageId).catch((e) => console.error('[bot] finalisasi kredit gagal:', (e as Error).message));
 
   // 13. Simpan pesan bot ke DB (riwayat percakapan)
   await saveBotMessage(msg.conversationId, ai.text, {
@@ -344,14 +344,14 @@ export async function generateChannelAiReply(
     { role: 'user', content: text },
   ]);
   if (!ai.ok || !ai.text) {
-    await (deps.refund ?? refundCredit)(usageId, ai.error ?? 'AI gagal').catch(() => {});
+    await (deps.refund ?? refundCredit)(usageId, ai.error ?? 'AI gagal').catch((e) => console.error('[bot] refund kredit gagal:', (e as Error).message));
     return { ok: false, reason: 'ai-failed' };
   }
   return { ok: true, reply: ai.text, usageId, model: cfg.model };
 }
 
 export async function finalizeChannelAiCharge(usageId: string, deps: ChannelAiDeps = {}): Promise<void> {
-  await (deps.finalize ?? finalizeCharge)(usageId).catch(() => {});
+  await (deps.finalize ?? finalizeCharge)(usageId).catch((e) => console.error('[bot] finalisasi kredit gagal:', (e as Error).message));
 }
 
 export async function refundChannelAiCharge(
@@ -359,5 +359,5 @@ export async function refundChannelAiCharge(
   reason: string,
   deps: ChannelAiDeps = {},
 ): Promise<void> {
-  await (deps.refund ?? refundCredit)(usageId, reason).catch(() => {});
+  await (deps.refund ?? refundCredit)(usageId, reason).catch((e) => console.error('[bot] refund kredit gagal:', (e as Error).message));
 }

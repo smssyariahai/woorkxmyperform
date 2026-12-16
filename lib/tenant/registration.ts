@@ -29,6 +29,7 @@
 //   - `createTenantRecord` dari provisioning.ts TIDAK dipakai di sini
 //     karena ia mewajibkan adminPassword min 8 karakter (validateProvisionInput)
 //     sehingga tidak bisa dipakai jalur OAuth.
+import { passwordPolicyError } from '@/lib/password-policy'; // K-33
 import { randomUUID } from 'node:crypto';
 import type { ProvisioningJob, Tenant } from '@prisma/master-client';
 import { masterPrisma } from './master';
@@ -161,8 +162,8 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Regi
   // Password tidak di-trim (spasi bisa jadi bagian password). String kosong
   // diperlakukan sama dengan tidak diberikan -> jalur OAuth.
   const hasPassword = input.adminPassword !== undefined && input.adminPassword !== null && input.adminPassword !== '';
-  if (hasPassword && input.adminPassword!.length < 8) {
-    throw new Error('Password minimal 8 karakter');
+  if (hasPassword && passwordPolicyError(input.adminPassword!)) {
+    throw new Error(passwordPolicyError(input.adminPassword!) ?? 'Password tidak valid');
   }
 
   // Fase 7 — IDEMPOTENCY: kunci diperiksa SEBELUM cek keunikan slug/email

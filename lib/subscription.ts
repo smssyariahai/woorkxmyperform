@@ -1,9 +1,12 @@
 // Helper langganan Sistem Modular: status langganan kantor, modul yang
 // diambil, level akses per pengguna, kuota karyawan, dan nomor invoice.
 //
-// Aturan grandfathering: kantor TANPA baris Subscription (data lama) =
-// semua modul aktif, tanpa batas kuota. Setelah seed Fase 7, keempat kantor
-// yang ada sudah punya Subscription.
+// K-29 (Fase 4 audit 2026-12-16): grandfathering kini EKSPLISIT.
+// Kantor legacy (tanpa konteks tenant) dan tenant bertanda
+// Subscription.grandfathered di master mempertahankan perilaku lama
+// (semua modul aktif). Tenant non-grandfathered tanpa baris
+// Subscription / moduleKeys kosong / error baca master = FAIL-CLOSED
+// (modul tertutup, dashboard+setting tetap terbuka).
 
 import { prisma, legacyPrisma } from './db';
 import { masterPrisma } from './tenant/master';
@@ -36,32 +39,77 @@ export interface SubscriptionInfo {
   modules: SubscriptionModuleRow[];
   /**
    * Daftar modul paket tenant dari master Subscription.moduleKeys
-   * (organizationId == id Tenant master). null = tidak ditemukan di master
-   * (konteks legacy / data lama) -> dianggap grandfathered.
+   * (organizationId == id Tenant master). null = master tidak bisa
+   * dibaca / tidak ada barisnya.
    */
   packageModuleKeys?: string[] | null;
+  /** K-29: grandfathered eksplisit (legacy atau flag master). */
+  grandfathered?: boolean;
+  /** K-29: true bila konteksnya tenant (bukan kantor legacy). */
+  isTenant?: boolean;
 }
 
-export async function getSubscription(organizationId: string): Promise<SubscriptionInfo | null> {
+export async function getSubscription(
+  organizationId: string,
+  opts?: { tenantCode?: string },
+): Promise<SubscriptionInfo | null> {
   const sub = await prisma.subscription.findUnique({
     where: { organizationId },
     include: { modules: true },
   });
-  if (!sub) return null;
-  // Kunci modul paket dari master (untuk gerbang modul yang dulu selalu
-  // aktif — opsi A 2026-12-04, ketat: hanya modul dalam paket yang tampil).
-  // Best-effort: bila master tidak bisa dibaca / tidak ada barisnya ->
-  // null (grandfathered, perilaku lama) supaya gerbang tidak pernah
-  // menyembunyikan semua modul karena gangguan baca.
+  // Kunci modul paket + flag grandfathered dari master.
+  // K-29: error baca master TIDAK lagi fail-open untuk tenant —
+  // grandfathered hanya bila flag master true, atau konteksnya
+  // kantor legacy (tanpa tenantCode dan tidak ada Tenant master
+  // untuk organizationId ini).
   let packageModuleKeys: string[] | null = null;
+  let grandfathered = false;
+  let masterKnown = false;
   try {
     const masterSub = await masterPrisma.subscription.findUnique({
       where: { tenantId: organizationId },
-      select: { moduleKeys: true },
+      select: { moduleKeys: true, grandfathered: true },
     });
-    packageModuleKeys = masterSub?.moduleKeys ?? null;
+    if (masterSub) {
+      masterKnown = true;
+      packageModuleKeys = masterSub.moduleKeys ?? [];
+      grandfathered = masterSub.grandfathered === true;
+    } else if (!opts?.tenantCode) {
+      // Tanpa konteks tenant: legacy bila memang bukan tenant master.
+      const tenant = await masterPrisma.tenant.findUnique({
+        where: { id: organizationId },
+        select: { id: true },
+      });
+      masterKnown = true;
+      grandfathered = !tenant;
+      packageModuleKeys = tenant ? [] : null;
+    }
   } catch {
+    // Master tak terbaca: tenant = fail-closed (grandfathered false,
+    // keys null); legacy tanpa konteks tenant tetap grandfathered
+    // agar gangguan master tidak mengunci kantor lama.
+    grandfathered = !opts?.tenantCode;
     packageModuleKeys = null;
+    masterKnown = false;
+  }
+  void masterKnown;
+  if (!sub) {
+    // Kantor legacy tanpa baris Subscription = grandfathering lama.
+    if (!opts?.tenantCode && grandfathered) return null;
+    // K-29: tenant tanpa baris Subscription tenant-DB = tertutup
+    // (sentinel status NONE), bukan semua modul aktif.
+    return {
+      id: '',
+      status: 'NONE',
+      billingCycle: 'MONTHLY',
+      userQuota: 0,
+      startDate: null,
+      endDate: null,
+      modules: [],
+      packageModuleKeys,
+      grandfathered,
+      isTenant: !!opts?.tenantCode,
+    };
   }
   return {
     id: sub.id,
@@ -76,6 +124,8 @@ export async function getSubscription(organizationId: string): Promise<Subscript
       status: m.status,
     })),
     packageModuleKeys,
+    grandfathered,
+    isTenant: !!opts?.tenantCode,
   };
 }
 
@@ -84,7 +134,7 @@ export async function getSubscription(organizationId: string): Promise<Subscript
  * PENDING_PAYMENT / CANCELLED / SUSPENDED / EXPIRED = tidak aktif.
  */
 export function effectiveSubscriptionStatus(sub: SubscriptionInfo | null): string {
-  if (!sub) return 'ACTIVE'; // tanpa langganan = grandfathering
+  if (!sub) return 'ACTIVE'; // legacy grandfathered (getSubscription null hanya untuk legacy)
   if (sub.status === 'ACTIVE' && sub.endDate && sub.endDate.getTime() <= Date.now()) {
     return 'EXPIRED';
   }
@@ -134,15 +184,15 @@ export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: Modu
   // ini bisa membuka /bot tetap bisa membuka /ai tanpa baris
   // SubscriptionModule baru.
   if (moduleKey === 'ai') return isModuleSubscribed(sub, 'chat');
-  // Opsi A (2026-12-04): modul yang dulu selalu aktif kini mengikuti
-  // paket — tampil hanya bila kuncinya ada di `packageModuleKeys` master,
-  // atau bila tenant grandfathered (paket lama tanpa moduleKeys / tanpa
-  // baris langganan master). Tanpa baris Subscription = data lama
-  // (grandfathering, semua aktif).
+  // Opsi A (2026-12-04) + K-29: modul paket tampil hanya bila kuncinya
+  // ada di `packageModuleKeys` master, atau grandfathered EKSPLISIT.
+  // moduleKeys kosong / null (error master) untuk tenant
+  // non-grandfathered = tertutup (fail-closed).
   if ((PACKAGE_GATED_KEYS as readonly string[]).includes(moduleKey)) {
-    if (!sub) return true;
+    if (!sub) return true; // legacy grandfathered
+    if (sub.grandfathered) return true;
     const keys = sub.packageModuleKeys;
-    if (!keys || keys.length === 0) return true;
+    if (!keys || keys.length === 0) return false;
     return keys.includes(moduleKey);
   }
   if ((PAID_MODULE_KEYS as readonly string[]).includes(moduleKey)) {
@@ -152,13 +202,16 @@ export function isModuleSubscribed(sub: SubscriptionInfo | null, moduleKey: Modu
     // 2026-11-25): modul tidak boleh muncul di tenant baru sebelum
     // sinkronisasi paket (approve / change-package / skrip) menulis
     // barisnya. Baris yang ada dibaca apa adanya: hanya ACTIVE yang aktif.
-    if (!sub) return true;
+    if (!sub) return true; // legacy grandfathered
+    if (sub.grandfathered && sub.modules.length === 0) return true;
     const row = sub.modules.find((m) => m.moduleKey === moduleKey);
     if (!row) return false;
     return row.status === 'ACTIVE';
   }
-  if (!sub) return true; // grandfathering
-  if (sub.modules.length === 0) return true; // belum ada pilihan modul = semua aktif
+  if (!sub) return true; // legacy grandfathered
+  // K-29: tanpa baris modul hanya grandfathered yang semua aktif;
+  // tenant non-grandfathered tanpa pilihan modul = tertutup.
+  if (sub.modules.length === 0) return sub.grandfathered === true;
   return sub.modules.some((m) => m.moduleKey === moduleKey && m.status === 'ACTIVE');
 }
 
@@ -324,7 +377,7 @@ export async function syncOrgModulesFromSubscription(
 /** Modul berbayar apa saja yang diambil kantor ini (untuk tampilan). */
 export function subscribedBillableModules(sub: SubscriptionInfo | null): string[] {
   if (!sub) return ['chat', 'hris', 'audit'];
-  if (sub.modules.length === 0) return ['chat', 'hris', 'audit'];
+  if (sub.modules.length === 0) return sub.grandfathered ? ['chat', 'hris', 'audit'] : [];
   return sub.modules.filter((m) => m.status === 'ACTIVE').map((m) => m.moduleKey);
 }
 

@@ -419,6 +419,9 @@ export async function deployTenantMigrationAdaptive(args: {
 const tenantClients = new Map<string, PrismaClient>();
 /** Terakhir client dipakai (ms sejak epoch), per kode tenant. */
 const tenantClientLastUsed = new Map<string, number>();
+/** Query yang sedang berjalan per kode tenant (B-6: client aktif tidak
+ *  pernah dieviksi di tengah query). */
+const tenantClientInFlight = new Map<string, number>();
 /** Batas idle sebelum client dieviksi (30 menit, rekomendasi audit §2.3). */
 const TENANT_CLIENT_IDLE_MS = 30 * 60 * 1000;
 
@@ -442,10 +445,16 @@ export function onTenantClientEvicted(handler: (code: string) => void): void {
  * sudah lewat batas (request yang sedang berjalan selalu memperbarui
  * lastUsed di awal resolve, jadi tidak ikut terhapus).
  */
-function evictIdleClients(exceptCode: string): void {
+export function evictIdleClients(exceptCode: string): void {
   const now = Date.now();
   for (const [code, client] of tenantClients) {
     if (code === exceptCode) continue;
+    // B-6: query masih berjalan -> jangan disconnect; segarkan
+    // lastUsed supaya dievaluasi lagi nanti.
+    if ((tenantClientInFlight.get(code) ?? 0) > 0) {
+      tenantClientLastUsed.set(code, now);
+      continue;
+    }
     const lastUsed = tenantClientLastUsed.get(code) ?? 0;
     if (now - lastUsed <= TENANT_CLIENT_IDLE_MS) continue;
     tenantClients.delete(code);
@@ -459,6 +468,33 @@ function evictIdleClients(exceptCode: string): void {
     // pool-nya di latar belakang.
     void client.$disconnect().catch(() => {});
   }
+}
+
+/**
+ * B-6: tandai client tenant baru saja dipakai. Dipanggil jalur cache
+ * resolver + proxy lib/db.ts pada SETIAP akses query — sebelumnya
+ * lastUsed hanya diperbarui getTenantClient (jalur resolve awal),
+ * sehingga tenant yang aktif terus tetap dieviksi tiap ±30 menit.
+ */
+export function touchTenantClient(code: string, at: number = Date.now()): void {
+  if (tenantClients.has(code)) tenantClientLastUsed.set(code, at);
+}
+
+/** B-6: mulai/selesai satu query tenant (dipakai proxy lib/db.ts). */
+export function beginTenantClientUse(code: string): void {
+  tenantClientInFlight.set(code, (tenantClientInFlight.get(code) ?? 0) + 1);
+  touchTenantClient(code);
+}
+export function endTenantClientUse(code: string): void {
+  const n = (tenantClientInFlight.get(code) ?? 1) - 1;
+  if (n <= 0) tenantClientInFlight.delete(code);
+  else tenantClientInFlight.set(code, n);
+  touchTenantClient(code);
+}
+
+/** Untuk verifikasi: apakah client kode ini ada di cache. */
+export function hasTenantClient(code: string): boolean {
+  return tenantClients.has(code);
 }
 
 function tenantCodeFromUrl(tenantUrl: string): string {

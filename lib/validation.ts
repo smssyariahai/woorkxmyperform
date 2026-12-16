@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { passwordPolicyError } from './password-policy';
 
 export const loginSchema = z.object({
   email: z.string().min(1, 'Email wajib diisi').email('Format email tidak valid'),
@@ -11,7 +12,7 @@ export const registerSchema = z
     company: z.string().min(2, 'Nama perusahaan wajib diisi').max(100),
     email: z.string().min(1, 'Email wajib diisi').email('Format email tidak valid'),
     phone: z.string().min(9, 'Nomor WhatsApp tidak valid').max(20),
-    password: z.string().min(8, 'Password minimal 8 karakter').max(100),
+    password: z.string().max(100).refine((v) => !passwordPolicyError(v), (v) => ({ message: passwordPolicyError(v) ?? 'Password tidak valid.' })),
     confirmPassword: z.string().min(1, 'Konfirmasi password wajib diisi'),
     agree: z.literal(true, {
       errorMap: () => ({ message: 'Anda harus menyetujui Terms & Privacy Policy' }),
@@ -29,7 +30,7 @@ export const forgotPasswordSchema = z.object({
 export const resetPasswordSchema = z
   .object({
     token: z.string().min(1),
-    password: z.string().min(8, 'Password minimal 8 karakter').max(100),
+    password: z.string().max(100).refine((v) => !passwordPolicyError(v), (v) => ({ message: passwordPolicyError(v) ?? 'Password tidak valid.' })),
     confirmPassword: z.string().min(1, 'Konfirmasi password wajib diisi'),
   })
   .refine((d) => d.password === d.confirmPassword, {
