@@ -565,6 +565,17 @@ export async function sendWidgetMessage(
     incoming = null; // orkestrasi gagal tidak menggagalkan pesan tersimpan
   }
 
+  // Fase 0 native: Notification + push pesan masuk (fire-and-forget).
+  void import('./notify-incoming')
+    .then(({ notifyIncomingInboxMessage }) =>
+      notifyIncomingInboxMessage({
+        organizationId: session.organizationId,
+        conversationId: session.conversationId,
+        customerName: args.customerName ?? null,
+        body: created.body,
+      }),
+    )
+    .catch(() => {});
   return { ok: true, message: toWidgetMessageView(created), duplicate: false, incoming };
 }
 

@@ -214,14 +214,14 @@ export interface CheckInInput {
   longitude: number | null | undefined;
   note?: string | null;
   isRemote?: boolean;
-  method: 'WEB' | 'WHATSAPP' | 'MANUAL';
+  method: 'WEB' | 'WHATSAPP' | 'MANUAL' | 'MOBILE';
   /** photoId dari POST /api/absensi/photo (path `absensi/<file>`). */
   photoId?: string | null;
   now?: Date;
 }
 
 export interface CheckOutInput extends Omit<CheckInInput, 'method'> {
-  method: 'WEB' | 'WHATSAPP' | 'MANUAL';
+  method: 'WEB' | 'WHATSAPP' | 'MANUAL' | 'MOBILE';
 }
 
 async function loadShiftWindow(

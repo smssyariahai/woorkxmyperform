@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { auth } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth-helpers';
 import { requireAuth } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit } from '@/lib/audit';
@@ -47,8 +47,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       participantId = verified.participant.id;
       guestName = verified.participant.guestName;
     } else {
-      const session = await auth();
-      const sessionUserId = (session?.user as { id?: string } | undefined)?.id;
+      const sessionUserId = (await getSessionUser())?.id as string | undefined;
       if (!sessionUserId) return apiErr('Belum login. Silakan masuk kembali.', 401);
       ctx = await requireAuth({ organizationId: meeting.organizationId });
       userId = ctx.userId;

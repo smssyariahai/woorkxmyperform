@@ -14,6 +14,8 @@
 // now) sebelum Notification dibuat; hanya pemenang klaim yang
 // mengirim, jalan dua kali bersamaan pun satu notifikasi.
 
+import { notify } from '../notify';
+
 export const FOLLOWUP_STATUSES = ['PENDING', 'DONE', 'CANCELLED'] as const;
 export type FollowUpStatus = (typeof FOLLOWUP_STATUSES)[number];
 
@@ -171,15 +173,14 @@ export async function processDueFollowUpReminders(
     claimed += 1;
     const userId = row.assignedToId ?? row.customer?.ownerId ?? null;
     if (!userId) continue;
-    await client.notification.create({
-      data: {
-        organizationId: row.organizationId,
-        userId,
-        type: 'FOLLOWUP_DUE',
-        title: 'Follow up jatuh tempo',
-        body: `${row.customer?.name ?? 'Pelanggan'} — terjadwal ${row.scheduledAt.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB${row.notes ? `. ${row.notes}` : ''}`,
-      },
-      select: { id: true },
+    await notify({
+      organizationId: row.organizationId,
+      userIds: [userId],
+      type: 'FOLLOWUP_DUE',
+      title: 'Follow up jatuh tempo',
+      body: `${row.customer?.name ?? 'Pelanggan'} — terjadwal ${row.scheduledAt.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB${row.notes ? `. ${row.notes}` : ''}`,
+      data: { type: 'followup', followUpId: row.id },
+      client,
     });
     sent += 1;
   }

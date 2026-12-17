@@ -1,4 +1,4 @@
-import { auth } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { resolveOwnSubscription } from '@/lib/tenant/subscription-lifecycle';
 import { getSayaBayarConfig } from '@/lib/sayabayar';
@@ -10,8 +10,7 @@ export const dynamic = 'force-dynamic';
  *  dari route ini; qrisEnabled = toggle Master ON dan key terisi. */
 export async function GET() {
   try {
-    const session = await auth();
-    const u = session?.user as any;
+    const u = await getSessionUser();
     if (!u?.id && !u?.email) {
       return apiErr('Belum login. Silakan masuk kembali.', 401);
     }

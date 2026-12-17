@@ -14,47 +14,25 @@ import { legacyPrisma as prisma } from './db';
 // tenant belum ter-resolve) dan/atau membaca model yang tidak ada di
 // skema tenant (SystemSetting, password User, Session legacy).
 // Cabang tenant memakai masterPrisma / tenant client langsung.
-import { verifyPassword, verifyPasswordDummy } from './password';
 import { revokeAllSessions } from './session-revocation';
-import { loginSchema } from './validation';
 import { audit } from './audit';
-import { getSystemSettings, verifyTurnstile } from './system-settings';
-import { getSubscription } from './subscription';
+import { getSystemSettings } from './system-settings';
 import { masterPrisma } from './tenant/master';
 import { safeAuthRedirect } from './safe-redirect';
-import { hitRateLimits, clearRateLimit } from './auth-rate-limit';
 import { getClientIpFromRequest } from './client-ip';
-import { registerCompany } from './tenant/registration';
+import {
+  authorizeCredentials,
+  clearLoginRateLimit,
+  isAdminDoorUser,
+  isLoginBlockedBySubscription,
+  resolveGoogleIdentity,
+  WrongDoorError,
+} from './auth-core';
 import {
   isSessionLifetimeExpired,
   parseRememberMe,
   sessionMaxAgeSec,
 } from './session-lifetime';
-
-/**
- * Langganan kantor yang statusnya PENDING_PAYMENT / CANCELLED memblokir
- * login anggotanya (kecuali Administrator Pusat). EXPIRED / SUSPENDED
- * masih boleh login (baca saja; tulis diblokir di assertPermission).
- */
-async function isLoginBlockedBySubscription(organizationId: string, isSuperAdmin: boolean): Promise<boolean> {
-  if (isSuperAdmin) return false;
-  const sub = await getSubscription(organizationId);
-  if (!sub) return false;
-  return sub.status === 'PENDING_PAYMENT' || sub.status === 'CANCELLED';
-}
-
-// Login terpisah (lihat files/login-terpisah-admin-vs-kantor.md):
-// pintu /admin hanya untuk Administrator Pusat + Admin WOORK (platform role
-// dengan organizationId null); pintu /login hanya untuk pengguna kantor.
-// Pemeriksaan ini HANYA dipanggil setelah password terverifikasi, supaya
-// pesan "salah pintu" tidak bisa dipakai untuk menebak jenis akun.
-async function isAdminDoorUser(userId: string, isSuperAdmin: boolean): Promise<boolean> {
-  if (isSuperAdmin) return true;
-  const n = await prisma.platformRoleAssignment.count({
-    where: { userId, role: { organizationId: null } },
-  });
-  return n > 0;
-}
 
 function wrongDoorError(code: 'wrong-door-admin' | 'wrong-door-office'): CredentialsSignin {
   const err = new CredentialsSignin(
@@ -87,193 +65,27 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
         rememberMe: { label: 'Ingat saya', type: 'text' },
       },
       async authorize(credentials, request) {
-        const parsed = loginSchema.safeParse(credentials);
-        if (!parsed.success) return null;
-        const email = parsed.data.email.toLowerCase().trim();
-        // K-3: rate-limit DB-backed per email + IP (CF-Connecting-IP,
-        // K-14) SEBELUM cek password/Turnstile. Bucket email dibersihkan
-        // saat login sukses (events.signIn), jadi pengguna sah yang
-        // sesekali salah ketik tidak menumpuk hitungan; penyerang
-        // dibatasi 10 percobaan/15 menit per email.
-        const ip = request ? getClientIpFromRequest(request) : 'unknown';
-        const rl = await hitRateLimits([
-          ['login-email', email],
-          ['login-ip', ip],
-        ]);
-        if (!rl.allowed) {
-          console.warn(
-            `[auth] login dibatasi rate-limit (coba lagi ~${rl.retryAfterSec} dtk)`,
-          );
-          return null;
-        }
-        // Cloudflare Turnstile: wajib lolos bila dikonfigurasi
-        const tOk = await verifyTurnstile((credentials as any)?.turnstileToken);
-        if (!tOk) return null;
+        // Logika bersama web+mobile di lib/auth-core.ts (Fase 0 native).
+        // Perilaku web tidak berubah: rate-limit DB, Turnstile, pintu,
+        // cabang master->legacy, pesan generik.
         const loginType = (credentials as any)?.loginType === 'admin' ? 'admin' : 'office';
-        const rememberMaxAgeSec = sessionMaxAgeSec(
-          parseRememberMe((credentials as any)?.rememberMe),
-        );
-        // LAPISAN D (database-per-tenant): cek PlatformUser di master DULU.
-        // - Cocok (status ACTIVE + passwordHash terverifikasi) -> sesi tenant:
-        //   id = PlatformUser.id, tenant dari TenantMembership ACTIVE.
-        // - Tidak ada di master, passwordHash null, atau password tidak cocok
-        //   -> jatuh ke lookup User legacy di bawah (perilaku lama).
-        // - Password cocok TAPI status master bukan ACTIVE, atau tidak ada
-        //   membership ACTIVE -> return null (jangan jatuh ke legacy: identitas
-        //   platform sudah terverifikasi, jadi penolakan ini disengaja).
-        // Pesan error tetap generik di semua cabang (LoginForm hanya menampilkan
-        // "Email atau password salah"), jadi tidak bocor apakah email ada di
-        // master atau di legacy.
-        const platformUser = await masterPrisma.platformUser.findUnique({ where: { email } });
-        if (platformUser?.passwordHash) {
-          const pwOk = await verifyPassword(parsed.data.password, platformUser.passwordHash);
-          if (pwOk) {
-            if (platformUser.status !== 'ACTIVE') return null;
-            // Pintu login: tenant (office) selalu boleh; pintu admin hanya
-            // untuk Administrator Pusat (PlatformUser.isSuperAdmin).
-            if (loginType === 'admin' && !platformUser.isSuperAdmin) {
-              throw wrongDoorError('wrong-door-office');
-            }
-            // Multi-membership: pakai membership ACTIVE pertama secara
-            // deterministik (createdAt paling awal). User single-tenant —
-            // satu-satunya kasus yang didukung lapisan ini — tidak terdampak.
-            // Ganti tenant aktif (switch-org) belum didukung untuk tenant
-            // (lihat LAPISAN D di callback jwt + laporan).
-            const tenantMembership = await masterPrisma.tenantMembership.findFirst({
-              where: { userId: platformUser.id, membershipStatus: 'ACTIVE' },
-              include: { tenant: { select: { id: true, tenantCode: true, companyName: true, tenantStatus: true } } },
-              orderBy: { createdAt: 'asc' },
-            });
-            if (!tenantMembership) {
-              // Administrator Pusat tanpa membership tetap boleh masuk pintu
-              // admin (konsisten dengan cabang Google lapisan B yang tidak
-              // mewajibkan membership); selain itu tidak ada tenant untuk
-              // dimasuki -> tolak.
-              if (loginType === 'admin' && platformUser.isSuperAdmin) {
-                return {
-                  id: platformUser.id,
-                  name: platformUser.name,
-                  email: platformUser.email,
-                  image: null,
-                  isSuperAdmin: true,
-                  loginDoor: loginType,
-                  tenantCode: null,
-                  tenantId: null,
-                  tenantStatus: null,
-                  tokenVersion: platformUser.tokenVersion,
-                  sessionMaxAgeSec: rememberMaxAgeSec,
-                };
-              }
-              // Login-lihat-status (2026-12-03): pendaftar yang akunnya
-              // dibuat saat submit pendaftaran, tapi pendaftarannya belum
-              // disetujui, BOLEH login lewat pintu office — sesinya HANYA
-              // membawa pendingRegistrationId/Status (tanpa tenant). Ia
-              // dibatasi ke halaman Status Pendaftaran oleh middleware.
-              // Pintu admin tetap ditolak (bukan super admin).
-              if (loginType === 'office') {
-                const pending = await masterPrisma.tenantRegistration.findFirst({
-                  where: {
-                    platformUserId: platformUser.id,
-                    status: {
-                      in: ['PENDING_VERIFICATION', 'NEEDS_REVISION', 'REJECTED'],
-                    },
-                  },
-                  select: { id: true, status: true },
-                  orderBy: { createdAt: 'desc' },
-                });
-                if (pending) {
-                  return {
-                    id: platformUser.id,
-                    name: platformUser.name,
-                    email: platformUser.email,
-                    image: null,
-                    isSuperAdmin: false,
-                    loginDoor: loginType,
-                    tenantCode: null,
-                    tenantId: null,
-                    tenantStatus: null,
-                    pendingRegistrationId: pending.id,
-                    pendingRegistrationStatus: pending.status,
-                    tokenVersion: platformUser.tokenVersion,
-                  sessionMaxAgeSec: rememberMaxAgeSec,
-                  };
-                }
-              }
-              return null;
-            }
-            // Tenant yang masih PENDING_PROVISIONING / FAILED TIDAK diblokir
-            // di sini — login tetap sukses, lalu alur login (LoginForm +
-            // backstop root layout) mengarahkan ke /provisioning.
-            // Pengecekan langganan legacy tidak berlaku untuk tenant.
-            return {
-              id: platformUser.id,
-              name: platformUser.name,
-              email: platformUser.email,
-              image: null,
-              organizationId: tenantMembership.tenant.id,
-              organizationName: tenantMembership.tenant.companyName,
-              role: tenantMembership.roleReference,
-              isSuperAdmin: platformUser.isSuperAdmin,
-              loginDoor: loginType,
-              tenantCode: tenantMembership.tenant.tenantCode,
-              tenantId: tenantMembership.tenant.id,
-              tenantStatus: tenantMembership.tenant.tenantStatus,
-              tokenVersion: platformUser.tokenVersion,
-                  sessionMaxAgeSec: rememberMaxAgeSec,
-            };
-          }
-          // Password tidak cocok di master -> jatuh ke legacy di bawah.
+        try {
+          const result = await authorizeCredentials({
+            email: String((credentials as any)?.email ?? ''),
+            password: String((credentials as any)?.password ?? ''),
+            loginType,
+            ip: request ? getClientIpFromRequest(request) : 'unknown',
+            turnstileToken: (credentials as any)?.turnstileToken,
+            sessionMaxAgeSec: sessionMaxAgeSec(
+              parseRememberMe((credentials as any)?.rememberMe),
+            ),
+          });
+          if (!result.ok) return null;
+          return result.identity as any;
+        } catch (e) {
+          if (e instanceof WrongDoorError) throw wrongDoorError(e.code);
+          throw e;
         }
-        // --- Jalur legacy (woork_saas), perilaku LAMA, tidak diubah. ---
-        const user = await prisma.user.findUnique({ where: { email } });
-        if (!user || !user.password || user.status !== 'ACTIVE') {
-          // K-16: samakan waktu respons dengan jalur password salah
-          // (bcrypt dummy) agar email terdaftar tidak bisa ditebak
-          // dari timing. Bila master tadi sudah menjalankan bcrypt
-          // (password tidak cocok), dummy ini membuat totalnya tetap
-          // sebanding untuk semua cabang gagal.
-          await verifyPasswordDummy(parsed.data.password);
-          return null;
-        }
-        const ok = await verifyPassword(parsed.data.password, user.password);
-        if (!ok) return null;
-        // Pintu login (Opsi B — sesi ikut pintu): /admin hanya untuk
-        // Administrator WOORK; /login untuk pengguna kantor — TAPI admin yang
-        // juga anggota aktif kantor boleh masuk /login sebagai karyawan murni
-        // (sesi office-door tidak membawa hak admin). Penolakan peran tetap
-        // hanya setelah password benar.
-        const isAdminDoor = await isAdminDoorUser(user.id, user.isSuperAdmin);
-        if (loginType === 'admin' && !isAdminDoor) throw wrongDoorError('wrong-door-office');
-        const membership = await prisma.membership.findFirst({
-          where: { userId: user.id, status: 'ACTIVE' },
-          include: { organization: true, role: true },
-          orderBy: { joinedAt: 'asc' },
-        });
-        if (!membership) {
-          // Admin tanpa keanggotaan kantor tidak bisa masuk /login — arahkan
-          // ke pintu admin (bukan gagal generik).
-          if (loginType === 'office' && isAdminDoor) throw wrongDoorError('wrong-door-admin');
-          return null;
-        }
-        // Bypass kantor/langganan hanya untuk Administrator Pusat yang login
-        // lewat pintu admin; sesi karyawan tunduk pada aturan kantor seperti
-        // karyawan lainnya.
-        const adminBypass = user.isSuperAdmin && loginType === 'admin';
-        if (!membership.organization.isActive && !adminBypass) return null;
-        if (await isLoginBlockedBySubscription(membership.organizationId, adminBypass)) return null;
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          image: user.avatar ?? null,
-          organizationId: membership.organizationId,
-          organizationName: membership.organization.name,
-          role: membership.role.name,
-          isSuperAdmin: user.isSuperAdmin,
-          loginDoor: loginType,
-          tokenVersion: user.tokenVersion,
-          sessionMaxAgeSec: rememberMaxAgeSec,
-        };
       },
     }),
   ];
@@ -309,128 +121,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
         //     (baca saja; JANGAN buat tenant baru, JANGAN tulis ke woork_saas).
         // Callback jwt/session TIDAK diubah di sini — itu tugas lapisan D.
         if (account?.provider === 'google' && user.email) {
-          const email = user.email.toLowerCase();
-          // K-5: email Google hanya dipercaya bila Google sendiri
-          // menyatakan email itu terverifikasi. Tanpa klaim ini,
-          // akun Google bisa memakai email perusahaan orang lain
-          // untuk membuat tenant / masuk sebagai pemiliknya.
-          if ((profile as any)?.email_verified !== true) return false;
-          const platformUser = await masterPrisma.platformUser.findUnique({ where: { email } });
-          if (platformUser) {
-            // K-6: akun platform nonaktif ditolak (pola authorize
-            // kredensial), dan role diambil dari membership DB yang
-            // sebenarnya — BUKAN dipaksa OWNER. Sebelumnya karyawan
-            // biasa yang login Google jadi OWNER efektif ±5 menit
-            // sampai refresh token berikutnya.
-            if (platformUser.status !== 'ACTIVE') return false;
-            const membership = await masterPrisma.tenantMembership.findFirst({
-              where: { userId: platformUser.id, membershipStatus: 'ACTIVE' },
-              include: { tenant: { select: { id: true, tenantCode: true, companyName: true, tenantStatus: true } } },
-              orderBy: { createdAt: 'asc' },
-            });
-            (user as any).tenantId = membership?.tenant.id ?? null;
-            (user as any).tenantCode = membership?.tenant.tenantCode ?? null;
-            (user as any).tenantStatus = membership?.tenant.tenantStatus ?? null;
-            (user as any).organizationName = membership?.tenant.companyName ?? platformUser.name;
-            (user as any).role = membership?.roleReference ?? null;
-            (user as any).isSuperAdmin = platformUser.isSuperAdmin;
-            (user as any).loginDoor = 'office';
-            (user as any).tokenVersion = platformUser.tokenVersion;
-            if (!platformUser.emailVerifiedAt) {
-              await masterPrisma.platformUser
-                .update({ where: { id: platformUser.id }, data: { emailVerifiedAt: new Date() } })
-                .catch(() => {});
-            }
-            user.id = platformUser.id;
-            user.name = platformUser.name;
-            // Login-lihat-status: akun platform TANPA membership bisa jadi
-            // akun pendaftar yang pendaftarannya belum disetujui (akun
-            // dibuat saat submit) — bawa flag pendingnya supaya sesi
-            // dibatasi ke halaman Status Pendaftaran, bukan ditolak.
-            if (!membership) {
-              const pending = await masterPrisma.tenantRegistration.findFirst({
-                where: {
-                  platformUserId: platformUser.id,
-                  status: {
-                    in: ['PENDING_VERIFICATION', 'NEEDS_REVISION', 'REJECTED'],
-                  },
-                },
-                select: { id: true, status: true },
-                orderBy: { createdAt: 'desc' },
-              });
-              if (pending) {
-                (user as any).pendingRegistrationId = pending.id;
-                (user as any).pendingRegistrationStatus = pending.status;
-              } else {
-                // K-6: tanpa membership ACTIVE dan tanpa pendaftaran
-                // pending = tidak ada tenant untuk dimasuki (pola
-                // authorize kredensial pintu office). Dulu cabang ini
-                // tetap lolos dengan role OWNER tanpa tenant.
-                return false;
-              }
-            }
-            return true;
-          }
-
-          let dbUser = await prisma.user.findUnique({ where: { email } });
-          if (!dbUser) {
-            // (b) Pengguna baru sama sekali: buat tenant via provisioning
-            // engine. Nama perusahaan dari profil Google; bila kosong,
-            // pakai bagian sebelum '@' dari email.
-            const adminName = user.name || email.split('@')[0];
-            const companyName = user.name || email.split('@')[0];
-            // K-5: email sudah terverifikasi Google (di atas), tapi
-            // pembuatan tenant tetap dibatasi kuota global + per email
-            // agar skrip massal tidak menghabiskan disk/koneksi PC.
-            const quota = await hitRateLimits([
-              ['provisioning-global', 'global'],
-              ['google-register-email', email],
-            ]);
-            if (!quota.allowed) return false;
-            const created = await registerCompany({
-              companyName,
-              adminName,
-              adminEmail: email,
-              adminPassword: undefined,
-            });
-            (user as any).tenantId = created.tenantId;
-            (user as any).tenantCode = created.tenantCode;
-            (user as any).organizationName = companyName;
-            (user as any).role = 'OWNER';
-            (user as any).isSuperAdmin = false;
-            (user as any).loginDoor = 'office';
-            (user as any).tokenVersion = 0;
-            await masterPrisma.platformUser
-              .update({ where: { id: created.platformUserId }, data: { emailVerifiedAt: new Date() } })
-              .catch(() => {});
-            // Samakan id sesi dengan id PlatformUser di master DB.
-            // Tanpa ini, token JWT memakai id OAuth (Google sub) yang tidak
-            // ada di tabel mana pun -> sesi tidak konsisten.
-            user.id = created.platformUserId;
-            user.name = adminName;
-            return true;
-          }
-          // (c) Hanya ada di legacy — jalur lama, tidak berubah.
-          {
-            const membership = await prisma.membership.findFirst({
-              where: { userId: dbUser.id, status: 'ACTIVE' },
-              include: { organization: true, role: true },
-              orderBy: { joinedAt: 'asc' },
-            });
-            if (!membership || dbUser.status !== 'ACTIVE') return false;
-            // Google hanya ada di /login (pintu office): sesi karyawan murni,
-            // tanpa bypass kantor/langganan untuk Administrator Pusat.
-            if (!membership.organization.isActive) return false;
-            if (await isLoginBlockedBySubscription(membership.organizationId, false)) return false;
-            (user as any).organizationId = membership.organizationId;
-            (user as any).organizationName = membership.organization.name;
-            (user as any).role = membership.role.name;
-            (user as any).isSuperAdmin = dbUser.isSuperAdmin;
-            (user as any).loginDoor = 'office';
-            (user as any).tokenVersion = dbUser.tokenVersion;
-            user.id = dbUser.id;
-            user.name = dbUser.name;
-          }
+          // Cabang pasca-Google bersama web+mobile (lib/auth-core.ts):
+          // pengguna lama / provisioning tenant baru / pending / legacy,
+          // syarat email_verified + kuota provisioning sama persis.
+          const identity = await resolveGoogleIdentity({
+            email: user.email,
+            name: user.name,
+            image: user.image,
+            emailVerified: (profile as any)?.email_verified === true,
+          });
+          if (!identity) return false;
+          user.id = identity.id;
+          user.name = identity.name;
+          // image sesi web tetap foto Google seperti sebelumnya.
+          (user as any).organizationId = identity.organizationId;
+          (user as any).organizationName = identity.organizationName;
+          (user as any).role = identity.role;
+          (user as any).isSuperAdmin = identity.isSuperAdmin;
+          (user as any).loginDoor = identity.loginDoor;
+          (user as any).tenantCode = identity.tenantCode ?? null;
+          (user as any).tenantId = identity.tenantId ?? null;
+          (user as any).tenantStatus = identity.tenantStatus ?? null;
+          (user as any).pendingRegistrationId = identity.pendingRegistrationId;
+          (user as any).pendingRegistrationStatus = identity.pendingRegistrationStatus;
+          (user as any).tokenVersion = identity.tokenVersion;
+          return true;
         }
         return true;
       },
@@ -724,7 +439,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
       async signIn({ user }) {
         // K-3: login sukses membersihkan bucket rate-limit email.
         if (user.email) {
-          await clearRateLimit('login-email', user.email.toLowerCase().trim());
+          await clearLoginRateLimit(user.email);
         }
         // LAPISAN D: sesi tenant tidak punya Organization legacy — jangan
         // tulis prisma.session / audit legacy di sini (organizationId-nya

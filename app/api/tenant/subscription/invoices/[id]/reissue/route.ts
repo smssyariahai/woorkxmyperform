@@ -1,4 +1,4 @@
-import { auth } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
 import { reissueInvoice } from '@/lib/tenant/bank-reconciliation';
@@ -19,8 +19,7 @@ export async function POST(
   { params }: { params: { id: string } },
 ) {
   try {
-    const session = await auth();
-    const u = session?.user as any;
+    const u = await getSessionUser();
     if (!u?.id && !u?.email) {
       return apiErr('Belum login. Silakan masuk kembali.', 401);
     }

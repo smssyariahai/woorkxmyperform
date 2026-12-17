@@ -35,6 +35,15 @@ export async function GET(req: Request) {
   const door = url.searchParams.get('door') === 'admin' ? 'admin' : 'office';
   const loginPath = door === 'admin' ? '/admin' : '/login';
 
+  // Fase 0 native: logout web ini mencabut SEMUA sesi (tokenVersion).
+  // Permintaan Bearer mobile TIDAK boleh ke sini — logout mobile per
+  // perangkat lewat POST /api/mobile/auth/logout.
+  if (/^Bearer\s+/i.test(req.headers.get('authorization') ?? '')) {
+    return NextResponse.json(
+      { success: false, message: 'Gunakan POST /api/mobile/auth/logout untuk keluar dari aplikasi.', errors: [] },
+      { status: 400 },
+    );
+  }
   // Hapus semua baris sesi legacy user ini (bukan cuma 60 detik terakhir).
   try {
     const session = await auth();

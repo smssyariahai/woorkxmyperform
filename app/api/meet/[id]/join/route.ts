@@ -12,7 +12,7 @@
 
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { auth } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth-helpers';
 import { requireAuth } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import { audit } from '@/lib/audit';
@@ -49,8 +49,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     // Password (kecuali host — pemilik meeting tidak perlu memasukkan password buatannya).
-    const session = await auth();
-    const sessionUserId = (session?.user as { id?: string } | undefined)?.id;
+    const sessionUserId = (await getSessionUser())?.id as string | undefined;
     const isHost = !!sessionUserId && sessionUserId === meeting.hostId;
     if (meeting.password && !isHost) {
       const plain = parsed.data.password ?? '';

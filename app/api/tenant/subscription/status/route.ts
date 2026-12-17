@@ -1,4 +1,4 @@
-import { auth } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth-helpers';
 import { apiOk, apiErr } from '@/lib/utils';
 import {
   resolveOwnSubscription,
@@ -13,8 +13,7 @@ export const dynamic = 'force-dynamic';
  *  master (resolveOwnSubscription). 404 bila tidak ada tenant. */
 export async function GET() {
   try {
-    const session = await auth();
-    const u = session?.user as any;
+    const u = await getSessionUser();
     if (!u?.id && !u?.email) {
       return apiErr('Belum login. Silakan masuk kembali.', 401);
     }

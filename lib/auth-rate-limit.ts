@@ -61,6 +61,10 @@ export const RATE_LIMIT_RULES = {
   // K-43: oracle status tenant publik per IP (polling provisioning
   // sah ± tiap 2-3 dtk selama beberapa menit tetap muat).
   'tenant-status-ip': { limit: 120, windowMs: 5 * 60_000, blockMs: 5 * 60_000 },
+  // Fase 0 native: refresh/exchange token mobile per IP. Tokennya acak
+  // 384-bit, ini rem kasar anti-banjir; longgar untuk NAT kantor.
+  'mobile-refresh-ip': { limit: 120, windowMs: 15 * 60_000, blockMs: 15 * 60_000 },
+  'mobile-exchange-ip': { limit: 60, windowMs: 15 * 60_000, blockMs: 15 * 60_000 },
 } as const satisfies Record<string, RateLimitRule>;
 
 export type RateLimitScope = keyof typeof RATE_LIMIT_RULES;

@@ -14,6 +14,9 @@ const schema = z.object({
   isRemote: z.boolean().optional().default(false),
   // photoId dari POST /api/absensi/photo (wajib bila requireSelfie ON).
   photoId: z.string().max(200).nullable().optional(),
+  // Fase 0 native: aplikasi mengirim method MOBILE untuk laporan;
+  // web tidak mengirimnya -> tetap WEB (perilaku lama).
+  method: z.enum(['WEB', 'MOBILE']).optional().default('WEB'),
 });
 
 export async function POST(req: Request) {
@@ -33,7 +36,7 @@ export async function POST(req: Request) {
       longitude: d.longitude ?? null,
       note: d.note ?? null,
       isRemote: d.isRemote,
-      method: 'WEB',
+      method: d.method,
       photoId: d.photoId ?? null,
     });
     return apiOk({

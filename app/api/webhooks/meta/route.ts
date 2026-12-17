@@ -177,6 +177,17 @@ async function ingest(m: IncomingMsg) {
   } catch (e) {
     console.error('[meta] orkestrasi inbox gagal:', (e as Error).message);
   }
+  // Fase 0 native: Notification + push pesan masuk (fire-and-forget).
+  void import('@/lib/inbox/notify-incoming')
+    .then(({ notifyIncomingInboxMessage }) =>
+      notifyIncomingInboxMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        customerName: senderName,
+        body: created.body,
+      }),
+    )
+    .catch(() => {});
 }
 
 interface PageOwner {

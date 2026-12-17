@@ -6,6 +6,7 @@ import { followUpSchema } from '@/lib/validation';
 import { isAssignableMember } from '@/lib/crm/assignment';
 import { refreshCustomerNextFollowUp, type FollowUpClient } from '@/lib/crm/followups';
 import { syncSourceEvent } from '@/lib/calendar/sync';
+import { notify } from '@/lib/notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,14 +91,13 @@ export async function POST(req: Request) {
     // crm_followup; kegagalan sync tidak menggagalkan follow-up —
     // cron calendar-sync menyusul).
     await syncSourceEvent(ctx.organizationId, 'crm_followup', fu.id).catch(() => {});
-    await prisma.notification.create({
-      data: {
-        organizationId: ctx.organizationId,
-        userId: fu.assignedToId!,
-        type: 'FOLLOWUP',
-        title: 'Follow up dijadwalkan',
-        body: `${customer.name} — ${fu.scheduledAt.toLocaleString('id-ID')}`,
-      },
+    await notify({
+      organizationId: ctx.organizationId,
+      userIds: [fu.assignedToId!],
+      type: 'FOLLOWUP',
+      title: 'Follow up dijadwalkan',
+      body: `${customer.name} — ${fu.scheduledAt.toLocaleString('id-ID')}`,
+      data: { type: 'followup', followUpId: fu.id, customerId: customer.id },
     });
     await audit({
       organizationId: ctx.organizationId,

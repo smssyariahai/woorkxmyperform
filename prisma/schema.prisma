@@ -1061,6 +1061,9 @@ model Notification {
   title          String
   body           String?
   isRead         Boolean      @default(false)
+  // Fase 0 aplikasi native (2026-12-17): payload deep-link push/in-app,
+  // mis. {"type":"inbox","conversationId":"..."}. NULL = notifikasi lama.
+  data           Json?
   createdAt      DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)

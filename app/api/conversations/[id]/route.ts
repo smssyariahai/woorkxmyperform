@@ -20,24 +20,75 @@ export const dynamic = 'force-dynamic';
  * percakapan (kolom/tabel hanya ada di skema tenant; sesi legacy
  * menerima nilai default Normal/tanpa snooze/tanpa label).
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   try {
     const ctx = await requirePermission('INBOX_VIEW');
     const tenant = ctx.tenantCode ? await getTenantClientForCode(ctx.tenantCode) : null;
     const client: any = tenant ?? prisma;
+    // Fase 0 native: paginasi cursor pesan. Tanpa parameter limit/cursor
+    // perilaku web lama dipertahankan (500 pesan pertama urut naik).
+    // Dengan ?limit=50[&cursor=...] diambil halaman TERBARU sebelum
+    // cursor, dikembalikan urut naik + nextCursor untuk halaman lebih
+    // lama (null bila habis). Cursor = base64url JSON {createdAt,id}.
+    const url = new URL(req.url);
+    const paginated = url.searchParams.has('limit') || url.searchParams.has('cursor');
+    const limitRaw = Number(url.searchParams.get('limit') || 50);
+    const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 100) : 50;
+    let cursor: { createdAt: Date; id: string } | null = null;
+    const cursorRaw = url.searchParams.get('cursor');
+    if (cursorRaw) {
+      try {
+        const parsed = JSON.parse(Buffer.from(cursorRaw, 'base64url').toString('utf8'));
+        const createdAt = new Date(parsed.createdAt);
+        if (!parsed.id || Number.isNaN(createdAt.getTime())) throw new Error('cursor');
+        cursor = { createdAt, id: String(parsed.id) };
+      } catch {
+        return apiErr('Cursor pesan tidak sah.', 400);
+      }
+    }
     const row = await client.conversation.findFirst({
       where: { id: params.id, organizationId: ctx.organizationId },
       include: {
         customer: { include: { tags: { include: { tag: true } } } },
         channel: true,
-        messages: {
-          orderBy: { createdAt: 'asc' },
-          take: 500,
-        },
+        ...(paginated
+          ? {}
+          : {
+              messages: {
+                orderBy: { createdAt: 'asc' },
+                take: 500,
+              },
+            }),
         ...(tenant ? { tags: { include: { tag: true } } } : {}),
       },
     });
     if (!row) return apiErr('Percakapan tidak ditemukan.', 404);
+    let nextCursor: string | null = null;
+    if (paginated) {
+      const page = await client.conversationMessage.findMany({
+        where: {
+          conversationId: row.id,
+          ...(cursor
+            ? {
+                OR: [
+                  { createdAt: { lt: cursor.createdAt } },
+                  { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+      });
+      const hasMore = page.length > limit;
+      const items = page.slice(0, limit).reverse();
+      row.messages = items;
+      if (hasMore && items.length > 0) {
+        nextCursor = Buffer.from(
+          JSON.stringify({ createdAt: items[0].createdAt, id: items[0].id }),
+        ).toString('base64url');
+      }
+    }
     // Conversation TIDAK punya relasi `assignee` dan ConversationMessage
     // TIDAK punya relasi `sender` di tenant client — ambil dari mirror User
     // (Lapisan F).
@@ -84,6 +135,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     const { tags, ...customerRest } = conv.customer as any;
     return apiOk({
       ...conv,
+      nextCursor,
       customer: { ...customerRest, tags: (tags ?? []).map((t: any) => t.tag) },
     });
   } catch (e: any) {

@@ -538,6 +538,18 @@ async function handleIncoming(orgId: string, sock: any) {
         } else {
           await runWaBots();
         }
+        // Fase 0 native: Notification + push ke assignee (atau pemegang
+        // INBOX_VIEW bila belum ada assignee). Fire-and-forget.
+        void import('@/lib/inbox/notify-incoming')
+          .then(({ notifyIncomingInboxMessage }) =>
+            notifyIncomingInboxMessage({
+              organizationId: orgId,
+              conversationId: conv.id,
+              customerName: pushName || customer.name,
+              body: created.body,
+            }),
+          )
+          .catch(() => {});
       } catch (e) {
         console.error('[wa] incoming gagal:', (e as Error).message);
       }

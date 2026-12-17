@@ -6,15 +6,14 @@
 // ditautkan saat submit. Pendaftaran lama (tanpa platformUserId) tidak
 // terlihat di sini — PIC memakai tautan status di email.
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth-helpers';
 import { masterPrisma } from '@/lib/tenant/master';
 import { rotateRegistrationStatusToken } from '@/lib/tenant/tenant-registration';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const session = await auth();
-  const userId = (session?.user as any)?.id as string | undefined;
+  const userId = (await getSessionUser())?.id as string | undefined;
   if (!userId) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }

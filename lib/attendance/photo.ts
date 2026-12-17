@@ -68,11 +68,12 @@ export const SELFIE_EXEMPT_METHODS = ['WHATSAPP', 'MANUAL'] as const;
  * service.ts memanggil fungsi ini, bukan membandingkan method inline.
  */
 export function isSelfieRequired(input: {
-  method: 'WEB' | 'WHATSAPP' | 'MANUAL';
+  method: 'WEB' | 'WHATSAPP' | 'MANUAL' | 'MOBILE';
   requireSelfie: boolean;
 }): boolean {
   if (!input.requireSelfie) return false;
-  return input.method === 'WEB';
+  // MOBILE (aplikasi native) sama seperti WEB: kamera tersedia.
+  return input.method === 'WEB' || input.method === 'MOBILE';
 }
 
 /** Magic bytes JPG / PNG / WebP (cek header, bukan ekstensi / file.type). */

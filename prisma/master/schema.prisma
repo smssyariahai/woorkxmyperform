@@ -935,3 +935,73 @@ model AuthRateLimit {
   @@index([blockedUntil])
   @@index([windowStart])
 }
+
+// ---------------------------------------------------------------------------
+// Aplikasi native Android Fase 0 (2026-12-17): lapisan auth mobile + push.
+// Semua tabel di MASTER: refresh token per perangkat, device token FCM, dan
+// kode sekali pakai penukaran Google. Token plaintext TIDAK pernah disimpan
+// — hanya SHA-256 hash (pola K-12 lib/token-hash.ts). userId = PlatformUser.id
+// untuk pengguna tenant; pengguna legacy murni memakai User.id legacy
+// (organizationId terisi, tenantCode null). Tanpa FK Prisma (pola Opsi A).
+// ---------------------------------------------------------------------------
+
+model MobileRefreshToken {
+  id               String    @id @default(cuid())
+  userId           String
+  // Keluarga token = satu perangkat/sesi mobile. Rotasi membuat baris baru
+  // dalam keluarga yang sama; reuse token lama mencabut SELURUH keluarga.
+  familyId         String
+  tokenHash        String    @unique
+  tenantCode       String?
+  organizationId   String?
+  deviceName       String?
+  // tokenVersion identitas saat token diterbitkan. Refresh menolak bila
+  // versi DB sudah naik (logout web / ganti / reset password mencabut
+  // juga sesi mobile). Logout mobile TIDAK menaikkan versi (per perangkat).
+  tokenVersion     Int       @default(0)
+  expiresAt        DateTime
+  familyExpiresAt  DateTime
+  revokedAt        DateTime?
+  replacedById     String?
+  lastUsedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model MobileDeviceToken {
+  id             String   @id @default(cuid())
+  userId         String
+  tenantCode     String?
+  organizationId String?
+  fcmToken       String   @unique
+  platform       String   @default("android")
+  deviceName     String?
+  lastSeenAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([tenantCode])
+}
+
+// Kode sekali pakai hasil login Google mobile (browser sistem -> deep link).
+// Deep link hanya membawa kode ini, BUKAN token. Umur pendek (5 menit),
+// hash tersimpan, sekali tukar langsung mati.
+model MobileAuthCode {
+  id             String    @id @default(cuid())
+  codeHash       String    @unique
+  userId         String
+  tenantCode     String?
+  organizationId String?
+  deviceName     String?
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([expiresAt])
+}

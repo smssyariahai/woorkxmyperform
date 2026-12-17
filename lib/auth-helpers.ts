@@ -26,6 +26,12 @@ import {
 import { audit, getClientIp } from '@/lib/audit';
 import { isWritePermission } from '@/lib/trial';
 import { sessionTokenVersion } from '@/lib/session-revocation';
+import { headers } from 'next/headers';
+import {
+  bearerTokenFromHeader,
+  verifyMobileAccessToken,
+  type MobileAccessClaims,
+} from '@/lib/mobile/access-token';
 
 export interface AuthContext {
   userId: string;
@@ -49,6 +55,81 @@ export interface AuthContext {
    * `lib/tenant/resolver.ts` (`enterTenantContext`).
    */
   tenantCode?: string;
+}
+
+
+/**
+ * Identitas Bearer mobile dari header Authorization request ini.
+ * - Tidak ada header Bearer -> null (jalur cookie seperti biasa).
+ * - Ada Bearer tapi tidak sah/kedaluwarsa -> 'invalid' (fail-closed:
+ *   JANGAN jatuh ke cookie, supaya token curian yang mati tidak
+ *   diam-diam menjadi sesi browser).
+ */
+export async function getMobileBearerClaims(): Promise<MobileAccessClaims | 'invalid' | null> {
+  let header: string | null = null;
+  try {
+    header = headers().get('authorization');
+  } catch {
+    return null; // di luar request scope (script/cron)
+  }
+  const token = bearerTokenFromHeader(header);
+  if (!token) return null;
+  const claims = await verifyMobileAccessToken(token);
+  return claims ?? 'invalid';
+}
+
+/** Bentuk user sesi dari klaim Bearer (cermin session.user NextAuth). */
+function bearerSessionUser(claims: MobileAccessClaims): any {
+  return {
+    id: claims.sub,
+    email: claims.email,
+    name: claims.name,
+    image: claims.image,
+    organizationId: claims.organizationId ?? claims.tenantId ?? undefined,
+    organizationName: claims.organizationName ?? undefined,
+    role: claims.role ?? undefined,
+    isSuperAdmin: claims.isSuperAdmin,
+    // Aplikasi native = pintu office: tidak pernah membawa hak admin
+    // platform, walau user-nya Administrator Pusat.
+    loginDoor: 'office',
+    tenantCode: claims.tenantCode,
+    tenantId: claims.tenantId,
+    tenantStatus: claims.tenantStatus,
+    pendingRegistrationId: claims.pendingRegistrationId,
+    pendingRegistrationStatus: claims.pendingRegistrationStatus,
+    tokenVersion: claims.tokenVersion,
+    mobile: true,
+  };
+}
+
+/**
+ * Pengganti `auth()` langsung untuk route yang hanya butuh identitas
+ * sesi (13 route lama): menerima cookie web ATAU Bearer mobile.
+ * Untuk Bearer, tokenVersion dicek ke DB (master/legacy) seperti
+ * requireAuth; membership/tenant tetap urusan pemanggil/requireAuth.
+ * null = belum login / token tidak sah.
+ */
+export async function getSessionUser(): Promise<any | null> {
+  const bearer = await getMobileBearerClaims();
+  if (bearer === 'invalid') return null;
+  if (bearer) {
+    const pu = await masterPrisma.platformUser.findUnique({
+      where: { id: bearer.sub },
+      select: { status: true, tokenVersion: true },
+    });
+    if (pu) {
+      if (pu.status !== 'ACTIVE' || pu.tokenVersion !== bearer.tokenVersion) return null;
+    } else {
+      const lu = await legacyPrisma.user.findUnique({
+        where: { id: bearer.sub },
+        select: { status: true, tokenVersion: true },
+      });
+      if (!lu || lu.status !== 'ACTIVE' || lu.tokenVersion !== bearer.tokenVersion) return null;
+    }
+    return bearerSessionUser(bearer);
+  }
+  const session = await auth();
+  return (session?.user as any) ?? null;
 }
 
 export interface AuthOptions {
@@ -76,8 +157,15 @@ export interface AuthOptions {
  * Dengan opts.organizationId, keanggotaan diverifikasi di organisasi itu.
  */
 export async function requireAuth(opts?: AuthOptions): Promise<AuthContext> {
-  const session = await auth();
-  const u = session?.user as any;
+  // Fase 0 native: Bearer mobile diterima di sini, lalu pemeriksaan DB
+  // yang SAMA PERSIS dengan cookie berjalan di bawah (tokenVersion,
+  // membership, tenantStatus ACTIVE / SUSPENDED+OWNER, role segar).
+  const bearer = await getMobileBearerClaims();
+  if (bearer === 'invalid') {
+    throw apiErr('Sesi Anda telah berakhir. Silakan masuk kembali.', 401);
+  }
+  const session = bearer ? null : await auth();
+  const u = bearer ? bearerSessionUser(bearer) : (session?.user as any);
   if (!u?.id) {
     throw apiErr('Belum login. Silakan masuk kembali.', 401);
   }
@@ -181,7 +269,11 @@ export async function requireAuth(opts?: AuthOptions): Promise<AuthContext> {
     organizationName: membership.organization.name,
     // Role sesi berlaku untuk organisasi aktif sesi; bila otorisasi
     // dialihkan ke organisasi dokumen, pakai role di organisasi itu.
-    role: opts?.organizationId ? (membership.role?.name ?? u.role) : u.role,
+    // Mobile selalu role segar dari membership (bukan klaim token).
+    role:
+      opts?.organizationId || (u as any).mobile
+        ? (membership.role?.name ?? u.role)
+        : u.role,
     isSuperAdmin: effectiveSuperAdmin,
     loginDoor,
   };
@@ -294,7 +386,12 @@ async function requireAuthTenant(
     name: u.name,
     organizationId: targetOrgId,
     organizationName: org.name,
-    role: opts?.organizationId ? (membership.role?.name ?? u.role) : u.role,
+    // Mobile: role SEGAR dari membership, bukan klaim token. Web tetap
+    // perilaku lama (role sesi) kecuali override organisasi.
+    role:
+      opts?.organizationId || (u as any).mobile
+        ? (membership.role?.name ?? u.role)
+        : u.role,
     isSuperAdmin: effectiveSuperAdmin,
     loginDoor,
     tenantCode,

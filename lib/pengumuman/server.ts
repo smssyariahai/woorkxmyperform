@@ -392,11 +392,27 @@ export async function fanOutAnnouncement(
               type: 'PENGUMUMAN',
               title: row.title,
               body: row.summary || row.content.slice(0, 160),
+              data: { type: 'pengumuman', announcementId: row.id },
             })),
           }),
         ]
       : []),
   ]);
+
+  // 1b) Push FCM (Fase 0 native, best-effort sesudah transaksi commit;
+  // no-op tercatat bila Firebase belum dikonfigurasi).
+  if (appRecipients.length > 0) {
+    const { sendPushToUsers } = await import('@/lib/push/fcm');
+    await sendPushToUsers({
+      organizationId,
+      userIds: appRecipients.map((m) => m.id),
+      message: {
+        title: row.title,
+        body: row.summary || row.content.slice(0, 160),
+        data: { type: 'pengumuman', announcementId: row.id },
+      },
+    }).catch(() => {});
+  }
 
   // 2) Email (best-effort, di luar transaksi).
   let emailStatus = updated.emailStatus;

@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { auth } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth-helpers';
 import { apiErr } from '@/lib/utils';
 import { masterPrisma } from '@/lib/tenant/master';
 import {
@@ -19,8 +19,7 @@ export const dynamic = 'force-dynamic';
  *  SUBSCRIPTION_EXPORT_DOWNLOADED. */
 export async function GET() {
   try {
-    const session = await auth();
-    const u = session?.user as any;
+    const u = await getSessionUser();
     if (!u?.id && !u?.email) {
       return apiErr('Belum login. Silakan masuk kembali.', 401);
     }

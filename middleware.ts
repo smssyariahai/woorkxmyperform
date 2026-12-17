@@ -3,6 +3,10 @@ import { getToken } from 'next-auth/jwt';
 import { NextResponse } from 'next/server';
 import { authConfig } from '@/lib/auth.config';
 import { TENANT_HEADER, TENANT_HEADER_SIG, tenantHeaderPayload } from '@/lib/tenant-header';
+import {
+  bearerTokenFromHeader,
+  verifyMobileAccessToken,
+} from '@/lib/mobile/access-token';
 
 const { auth } = NextAuth(authConfig);
 
@@ -100,6 +104,7 @@ const TENANT_HEADER_SKIP_API = [
   '/api/public/', // data publik lintas perusahaan (lowongan, dsb.)
   '/api/esign/sign/', // tautan tanda tangan publik (token)
   '/api/auth/', // endpoint auth — tidak query data tenant
+  '/api/mobile/auth/', // login/refresh/google mobile — master+legacy saja
   '/api/webhooks/', // webhook pihak ketiga — tanpa sesi tenant
 ];
 
@@ -138,6 +143,31 @@ function skipTenantHeader(pathname: string): boolean {
  */
 async function tenantHeaders(req: any): Promise<Headers> {
   const modified = new Headers(req.headers);
+  // Fase 0 native: Bearer mobile yang sah menerbitkan header tenant
+  // ber-HMAC yang SAMA PERSIS dengan jalur cookie (dari klaim token
+  // terverifikasi; status segar tetap diverifikasi requireAuth).
+  // Bearer tidak sah -> header dihapus (fail-closed, tidak jatuh ke
+  // cookie) dan requireAuth menolak 401. Header x-tenant-code kiriman
+  // client selalu ditimpa/dihapus di semua jalur (anti-spoofing).
+  const bearer = bearerTokenFromHeader(req.headers.get('authorization'));
+  if (bearer) {
+    const claims = await verifyMobileAccessToken(bearer).catch(() => null);
+    const code = claims?.tenantCode ?? undefined;
+    const sig =
+      code &&
+      (claims?.tenantStatus === 'ACTIVE' ||
+        (claims?.tenantStatus === 'SUSPENDED' && claims?.role === 'OWNER'))
+        ? await signTenantCode(code)
+        : null;
+    if (code && sig) {
+      modified.set(TENANT_HEADER, code);
+      modified.set(TENANT_HEADER_SIG, sig);
+    } else {
+      modified.delete(TENANT_HEADER);
+      modified.delete(TENANT_HEADER_SIG);
+    }
+    return modified;
+  }
   try {
     // getToken default secureCookie=false → mencari cookie
     // `authjs.session-token`, padahal aplikasi ini memakai cookie

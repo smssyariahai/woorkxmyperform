@@ -9,6 +9,7 @@
 // sekali jalan, tanpa WA/email di v1.
 
 import { prisma } from '@/lib/db';
+import { notify } from '@/lib/notify';
 import type { AuthContext } from '@/lib/auth-helpers';
 import { getUserPermissions } from '@/lib/auth-helpers';
 import type { TicketCategory, TicketItem, TicketPriority, TicketStatus } from './client';
@@ -290,10 +291,14 @@ async function createNotifications(
   title: string,
   body: string
 ): Promise<void> {
-  const unique = [...new Set(userIds)].filter(Boolean);
-  if (unique.length === 0) return;
-  await prisma.notification.createMany({
-    data: unique.map((userId) => ({ organizationId, userId, type: 'TIKET', title, body })),
+  // Fase 0 native: lewat helper terpusat (in-app + push + deep-link).
+  await notify({
+    organizationId,
+    userIds,
+    type: 'TIKET',
+    title,
+    body,
+    data: { type: 'tiket' },
   });
 }
 
