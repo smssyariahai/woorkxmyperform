@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Toaster } from 'sonner';
 import { Providers } from '@/components/providers';
 import { TenantProvisioningGuard } from '@/components/auth/TenantProvisioningGuard';
+import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 import { auth } from '@/lib/auth';
 import { masterPrisma } from '@/lib/tenant/master';
 import './globals.css';
@@ -10,6 +11,19 @@ export const metadata: Metadata = {
   title: 'WOORK — Omnichannel CRM & Customer Management Platform',
   description:
     'Kelola WhatsApp, Instagram, Facebook, lead, follow up, dan customer relationship dalam satu workspace.',
+  // PWA/TWA: manifest + ikon agar WOORK installable dan aplikasi
+  // Android (TWA id.woork.app) bisa verifikasi domain via
+  // /.well-known/assetlinks.json.
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    title: 'WOORK',
+    statusBarStyle: 'default',
+  },
+  icons: {
+    icon: '/icons/icon-192.png',
+    apple: '/icons/icon-192.png',
+  },
 };
 
 // viewport-fit=cover: aktifkan safe-area iOS (notch / home indicator) —
@@ -20,6 +34,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: '#0F2A4A',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -58,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="id" suppressHydrationWarning>
       <body>
         <Providers>{children}</Providers>
+        <ServiceWorkerRegister />
         {guardProps ? <TenantProvisioningGuard {...guardProps} /> : null}
         <Toaster position="top-right" richColors closeButton toastOptions={{ duration: 3500 }} />
       </body>

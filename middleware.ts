@@ -52,6 +52,12 @@ const PUBLIC_PATHS = [
   '/esign/sign', // tautan tanda tangan: dicek kedaluwarsanya sebelum login
   '/meet/guest', // tautan undangan tamu WOORK MEET: dicek tokennya sebelum login
   '/meet/live', // room publik tamu WOORK MEET (?token=): tanpa login, dicek tokennya di halaman
+  // PWA/TWA: manifest, service worker, ikon, dan assetlinks harus bisa
+  // diambil tanpa login (verifikasi domain Android + installable).
+  '/manifest.json',
+  '/sw.js',
+  '/icons',
+  '/.well-known',
 ];
 
 // Halaman login admin (/admin) bersifat publik TAPI persis di path itu saja:
@@ -213,7 +219,16 @@ export default async function middleware(req: any) {
     if (m && !RESERVED_SUB.has(m[1])) {
       const p = req.nextUrl.pathname;
       // Jangan rewrite API routes & file statis Next — serve langsung.
-      if (!p.startsWith('/api/') && !p.startsWith('/_next/')) {
+      // File PWA/TWA juga serve langsung di host mana pun: assetlinks
+      // yang ter-rewrite ke /o/<subdomain> akan gagal verifikasi Android.
+      if (
+        !p.startsWith('/api/') &&
+        !p.startsWith('/_next/') &&
+        !p.startsWith('/.well-known/') &&
+        !p.startsWith('/icons/') &&
+        p !== '/manifest.json' &&
+        p !== '/sw.js'
+      ) {
         const prefix = `/o/${m[1]}`;
         // Hindari prefix ganda bila path sudah /o/<subdomain>/...
         const target = p === '/' ? prefix : (p === prefix || p.startsWith(prefix + '/') ? p : prefix + p);
