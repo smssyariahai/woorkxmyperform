@@ -14,8 +14,12 @@
 // `MeetingSession`); yang hilang hanya presence real-time sesaat.
 // Perilaku ini disengaja untuk Fase 3 (single-proses, tanpa Redis).
 
-import { auth } from '@/lib/auth';
-import { requireAuth, getUserPermissions, type AuthContext } from '@/lib/auth-helpers';
+import {
+  requireAuth,
+  getSessionUser,
+  getUserPermissions,
+  type AuthContext,
+} from '@/lib/auth-helpers';
 import { apiErr } from '@/lib/utils';
 import {
   canManageMeeting,
@@ -345,7 +349,7 @@ export interface SignalIdentity {
 }
 
 /**
- * Resolusi identitas pemanggil signaling — sesi NextAuth ATAU guestToken.
+ * Resolusi identitas pemanggil signaling — sesi web/Bearer mobile ATAU guestToken.
  * Pola guard sama seperti join/chat Fase 2:
  * - Tamu: `verifyGuestToken` (token ada, tidak kedaluwarsa/TTL 7 hari,
  *   tidak dicabut, milik meeting ini); gagal -> 404 generik / 410.
@@ -382,8 +386,11 @@ export async function resolveSignalIdentity(
     };
   }
 
-  const session = await auth();
-  const sessionUserId = (session?.user as { id?: string } | undefined)?.id;
+  // getSessionUser (bukan auth() langsung): menerima cookie web ATAU
+  // Bearer mobile (Fase 6 aplikasi native) — pola yang sama seperti
+  // join/leave/chat. requireAuth di bawah tetap memeriksa membership +
+  // tokenVersion ke DB, jadi identitas tidak dipercaya dari token saja.
+  const sessionUserId = (await getSessionUser())?.id as string | undefined;
   if (!sessionUserId) {
     throw apiErr('Belum login. Silakan masuk kembali.', 401);
   }

@@ -4,7 +4,7 @@
 // (ReadableStream, heartbeat `: ping` tiap 25 detik, `force-dynamic`,
 // `runtime='nodejs'`, subscribe/unsubscribe).
 //
-// Auth: sesi NextAuth (peserta/host/MEET_MANAGE) ATAU `?guestToken=`
+// Auth: sesi web/Bearer mobile (peserta/host/MEET_MANAGE) ATAU `?guestToken=`
 // (validasi sama seperti GET /api/meet/guest/[token]).
 // Event SSE (`event:` + `data:` JSON):
 //   room-state   — daftar peer aktif + waiting (dikirim segera setelah subscribe)

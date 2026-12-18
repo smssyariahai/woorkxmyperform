@@ -6,7 +6,7 @@
 // eksternal; TIDAK ADA persistensi di sini (chat persist tetap lewat
 // POST /api/meet/[id]/chat yang sudah ada).
 //
-// Auth: sesi NextAuth (peserta/host/MEET_MANAGE) ATAU `guestToken` di
+// Auth: sesi web/Bearer mobile (peserta/host/MEET_MANAGE) ATAU `guestToken` di
 // body/query (validasi sama seperti GET /api/meet/guest/[token]).
 // Rate limit: 120 POST/menit per peer (in-memory, pola E-Sign).
 

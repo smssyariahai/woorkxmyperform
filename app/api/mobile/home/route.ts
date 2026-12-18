@@ -1,5 +1,5 @@
 import { apiOk, apiErr } from '@/lib/utils';
-import { hasPermission, requireAuth, type AuthContext } from '@/lib/auth-helpers';
+import { getUserPermissions, hasPermission, requireAuth, type AuthContext } from '@/lib/auth-helpers';
 import { prisma } from '@/lib/db';
 import { runWithTenant } from '@/lib/tenant/resolver';
 import { getTodayStatus } from '@/lib/attendance/service';
@@ -10,6 +10,7 @@ import {
   getUserModuleLevels,
 } from '@/lib/subscription';
 import { MODULAR_MODULE_MAP } from '@/lib/modular';
+import { getAllModuleMenus } from '@/lib/sidebar-favorites';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,13 @@ export const dynamic = 'force-dynamic';
  * pengumuman belum dibaca, tiket saya terbuka, notifikasi belum
  * dibaca, modul aktif. Disaring per permission: bagian yang tidak
  * diizinkan = null/0, TIDAK pernah 403 total.
+ *
+ * Fase 2 (aditif, klien lama mengabaikan field baru):
+ * - allModules: menu "Semua Modul" yang terlihat user ini, dihitung
+ *   getAllModuleMenus dengan aturan visibilitas sidebar web yang sama
+ *   (paket + level per pengguna + permission halaman).
+ * - permissions: permission role user, untuk gating sub-modul/tombol
+ *   di aplikasi (Inbox vs CRM, Persetujuan, buat acara kalender).
  */
 export async function GET(req: Request) {
   try {
@@ -42,7 +50,7 @@ async function buildHome(ctx: AuthContext, req: Request) {
     hasPermission(ctx, 'TIKET_VIEW'),
   ]);
 
-  const [attendance, announcementUnread, myOpenTickets, notificationUnread, subscription, moduleLevels] =
+  const [attendance, announcementUnread, myOpenTickets, notificationUnread, subscription, moduleLevels, allModules, permissions] =
     await Promise.all([
       canAttendance
         ? getTodayStatus(ctx.organizationId, ctx.userId)
@@ -93,6 +101,12 @@ async function buildHome(ctx: AuthContext, req: Request) {
         .catch(() => 0),
       getSubscription(ctx.organizationId, { tenantCode: ctx.tenantCode }).catch(() => null),
       getUserModuleLevels(ctx.userId, ctx.organizationId).catch(() => ({})),
+      // Gagal hitung menu (mis. org legacy tanpa baris tenant master)
+      // tidak boleh menjatuhkan beranda: klien jatuh ke daftar modules.
+      getAllModuleMenus(ctx).catch(() => null),
+      getUserPermissions(ctx)
+        .then((perms) => [...perms])
+        .catch(() => [] as string[]),
     ]);
 
   void req;
@@ -115,5 +129,7 @@ async function buildHome(ctx: AuthContext, req: Request) {
       label: MODULAR_MODULE_MAP.get(key)?.label ?? key,
       level: effectiveModuleLevel(moduleLevels as Record<string, never>, key),
     })),
+    allModules,
+    permissions,
   };
 }
