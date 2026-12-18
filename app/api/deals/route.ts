@@ -27,7 +27,7 @@ export async function GET(req: Request) {
         },
         include: {
           stage: true,
-          customer: { select: { id: true, name: true, company: true } },
+          customer: { select: { id: true, name: true, company: true, photoUrl: true } },
         },
         orderBy: { updatedAt: 'desc' },
         take: 200,

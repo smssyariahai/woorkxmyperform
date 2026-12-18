@@ -21,7 +21,7 @@ export async function GET(req: Request) {
         leads: {
           where: ownerId ? { ownerId } : undefined,
           include: {
-            customer: { select: { id: true, name: true, company: true, phone: true } },
+            customer: { select: { id: true, name: true, company: true, phone: true, photoUrl: true } },
           },
           orderBy: { updatedAt: 'desc' },
         },

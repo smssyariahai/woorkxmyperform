@@ -50,7 +50,7 @@ async function buildHome(ctx: AuthContext, req: Request) {
     hasPermission(ctx, 'TIKET_VIEW'),
   ]);
 
-  const [attendance, announcementUnread, myOpenTickets, notificationUnread, subscription, moduleLevels, allModules, permissions] =
+  const [attendance, announcementUnread, myOpenTickets, notificationUnread, subscription, moduleLevels, allModules, permissions, fotoProfil] =
     await Promise.all([
       canAttendance
         ? getTodayStatus(ctx.organizationId, ctx.userId)
@@ -107,6 +107,11 @@ async function buildHome(ctx: AuthContext, req: Request) {
       getUserPermissions(ctx)
         .then((perms) => [...perms])
         .catch(() => [] as string[]),
+      // Foto profil pengguna (User.avatar; mirror tenant / legacy).
+      prisma.user
+        .findUnique({ where: { id: ctx.userId }, select: { avatar: true } })
+        .then((u) => u?.avatar ?? null)
+        .catch(() => null),
     ]);
 
   void req;
@@ -116,6 +121,7 @@ async function buildHome(ctx: AuthContext, req: Request) {
       name: ctx.name,
       email: ctx.email,
       role: ctx.role,
+      image: fotoProfil,
       organizationId: ctx.organizationId,
       organizationName: ctx.organizationName,
       tenantCode: ctx.tenantCode ?? null,
