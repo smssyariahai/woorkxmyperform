@@ -15,6 +15,7 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { masterPrisma } from '@/lib/tenant/master';
+import { getTenantClientForCode } from '@/lib/tenant/resolver';
 import { legacyPrisma } from '@/lib/db';
 import { hashToken } from '@/lib/token-hash';
 import type { AuthIdentity } from '@/lib/auth-core';
@@ -157,6 +158,39 @@ export async function issueMobileTokens(
  * null = tidak lagi berhak (akun nonaktif / membership dicabut / versi
  * sesi berubah bila expectedTokenVersion diberikan).
  */
+/**
+ * Foto profil pengguna tenant: PlatformUser di master tidak punya kolom
+ * avatar; foto tersimpan di mirror User database tenant (User.avatar),
+ * dengan fallback baris legacy bila ada. Gagal baca = null (inisial),
+ * tidak boleh menjatuhkan login/profil.
+ */
+async function avatarTenant(
+  tenantCode: string | null,
+  userId: string,
+): Promise<string | null> {
+  if (tenantCode) {
+    try {
+      const client = await getTenantClientForCode(tenantCode);
+      const u = await client.user.findUnique({
+        where: { id: userId },
+        select: { avatar: true },
+      });
+      if (u?.avatar) return u.avatar;
+    } catch {
+      // lanjut ke fallback legacy
+    }
+  }
+  try {
+    const u = await legacyPrisma.user.findUnique({
+      where: { id: userId },
+      select: { avatar: true },
+    });
+    return u?.avatar ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveFreshIdentity(opts: {
   userId: string;
   tenantCode?: string | null;
@@ -192,7 +226,7 @@ export async function resolveFreshIdentity(opts: {
         id: platformUser.id,
         name: platformUser.name,
         email: platformUser.email,
-        image: null,
+        image: await avatarTenant(chosen.tenant.tenantCode, platformUser.id),
         organizationId: chosen.tenant.id,
         organizationName: chosen.tenant.companyName,
         role: chosen.roleReference,
@@ -220,7 +254,7 @@ export async function resolveFreshIdentity(opts: {
       id: platformUser.id,
       name: platformUser.name,
       email: platformUser.email,
-      image: null,
+      image: await avatarTenant(null, platformUser.id),
       isSuperAdmin: false,
       loginDoor: 'office',
       tenantCode: null,
